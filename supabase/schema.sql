@@ -305,11 +305,12 @@ create policy "Public can view roadmap items"
   using (true);
 
 drop policy if exists "Admins can add roadmap items" on public.roadmap_items;
-create policy "Admins can add roadmap items"
+drop policy if exists "Approved contributors can add roadmap items" on public.roadmap_items;
+create policy "Approved contributors can add roadmap items"
   on public.roadmap_items
   for insert
   to authenticated
-  with check (public.is_admin_user());
+  with check (public.is_approved_user() and done = false);
 
 drop policy if exists "Admins can update roadmap items" on public.roadmap_items;
 create policy "Admins can update roadmap items"

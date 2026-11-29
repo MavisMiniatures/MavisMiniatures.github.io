@@ -1,9 +1,9 @@
-import { CONFIG, isSupabaseConfigured } from './config.js?v=20261129-6';
+import { CONFIG, isSupabaseConfigured } from './config.js?v=20261129-8';
 import {
   SEED_LOANS,
   SEED_MINIATURES,
   SEED_ROADMAP_ITEMS,
-} from './seed-data.js?v=20261129-6';
+} from './seed-data.js?v=20261129-8';
 import {
   canEditMiniature,
   displayNameFromUser,
@@ -11,12 +11,12 @@ import {
   isAdmin,
   normalizeTags,
   usernameToEmail,
-} from './filters.js?v=20261129-6';
+} from './filters.js?v=20261129-8';
 import {
   blobToDataUrl,
   compressImage,
   slugifyFilename,
-} from './image-utils.js?v=20261129-6';
+} from './image-utils.js?v=20261129-8';
 
 const DEMO_MINIATURES_KEY = 'mavis_demo_miniatures_v1';
 const DEMO_USER_KEY = 'mavis_demo_user_v1';
@@ -503,8 +503,11 @@ function createDemoStore() {
 
     async saveRoadmapItem(item) {
       const profile = getProfile();
-      if (!profile?.is_admin) {
-        throw new Error('Only admins can edit the roadmap.');
+      if (!profile?.approved) {
+        throw new Error('Only approved contributors can add roadmap requests.');
+      }
+      if (item.id && !profile.is_admin) {
+        throw new Error('Only admins can edit roadmap items.');
       }
       const title = String(item.title ?? '').trim();
       if (!title) {
@@ -538,7 +541,7 @@ function createDemoStore() {
         id: `demo-roadmap-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
         title,
         description: String(item.description ?? '').trim(),
-        done: Boolean(item.done),
+        done: false,
         sort_order: maxOrder + 1,
         created_at: now,
         updated_at: now,
@@ -1080,7 +1083,7 @@ function createSupabaseStore() {
 
       const { data, error } = await supabase
         .from('roadmap_items')
-        .insert({ ...payload, sort_order: sortOrder })
+        .insert({ ...payload, done: false, sort_order: sortOrder })
         .select()
         .single();
       if (error) {

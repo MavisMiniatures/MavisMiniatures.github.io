@@ -1,4 +1,4 @@
-import { CREATURE_TYPES, SIZES, SUGGESTED_TAGS } from './config.js?v=20261129-6';
+import { CREATURE_TYPES, SIZES, SUGGESTED_TAGS } from './config.js?v=20261129-8';
 import {
   canContribute,
   canEditMiniature,
@@ -11,8 +11,8 @@ import {
   normalizeTag,
   sortProfilesForAdmin,
   sortRoadmapItems,
-} from './filters.js?v=20261129-6';
-import { createStore } from './store.js?v=20261129-6';
+} from './filters.js?v=20261129-8';
+import { createStore } from './store.js?v=20261129-8';
 
 const FALLBACK_SVG_URL =
   'data:image/svg+xml;charset=UTF-8,' +
@@ -546,7 +546,7 @@ function describeAvailability(avail) {
   }
   if (avail.status === 'partial') {
     return {
-      text: `${avail.availableQty} / ${avail.total} Avail`,
+      text: `${avail.availableQty}/${avail.total} Available`,
       cls: 'partial',
     };
   }
@@ -1239,7 +1239,8 @@ function captureCameraPhoto() {
 
 function renderRoadmapItems() {
   const admin = isAdmin(state.profile);
-  els.roadmapAdminWrap.classList.toggle('hidden', !admin);
+  const contributor = canContribute(state.profile);
+  els.roadmapAdminWrap.classList.toggle('hidden', !contributor);
   els.roadmapSetupNotice.classList.toggle(
     'hidden',
     !(admin && state.roadmapTableMissing)
@@ -1353,6 +1354,15 @@ function renderRoadmapItems() {
 }
 
 function openRoadmapForm(item = null) {
+  if (item && !isAdmin(state.profile)) {
+    showToast('Only admins can edit roadmap items.', true);
+    return;
+  }
+  if (!canContribute(state.profile)) {
+    showToast('Only approved contributors can add requests.', true);
+    return;
+  }
+
   els.roadmapError.classList.add('hidden');
   els.roadmapError.textContent = '';
 
