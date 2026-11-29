@@ -1,0 +1,658 @@
+import { CONFIG, isSupabaseConfigured } from './config.js';
+import { SEED_MINIATURES } from './seed-data.js';
+import {
+  displayNameFromUser,
+  normalizeTags,
+  usernameToEmail,
+} from './filters.js';
+import {
+  blobToDataUrl,
+  compressImage,
+  slugifyFilename,
+} from './image-utils.js';
+
+const DEMO_MINIATURES_KEY = 'mavis_demo_miniatures_v1';
+const DEMO_USER_KEY = 'mavis_demo_user_v1';
+const DEMO_PROFILES_KEY = 'mavis_demo_profiles_v1';
+
+const DEFAULT_DEMO_PROFILES = [
+  {
+    id: 'demo-mavis',
+    username: 'Mavis',
+    email: `mavis@${CONFIG.USERNAME_EMAIL_DOMAIN}`,
+    approved: true,
+    is_admin: true,
+    created_at: '2024-01-01T10:00:00.000Z',
+  },
+  {
+    id: 'demo-alex',
+    username: 'Alex',
+    email: `alex@${CONFIG.USERNAME_EMAIL_DOMAIN}`,
+    approved: false,
+    is_admin: false,
+    created_at: '2024-01-10T10:00:00.000Z',
+  },
+];
+
+function sanitizeMiniatureRecord(raw) {
+  return {
+    id: raw.id,
+    name: String(raw.name ?? '').trim(),
+    owner: String(raw.owner ?? '').trim(),
+    creature_type: String(raw.creature_type ?? '').trim(),
+    size: String(raw.size ?? '').trim(),
+    subtitle: String(raw.subtitle ?? '').trim(),
+    quantity: Math.max(1, Number.parseInt(raw.quantity, 10) || 1),
+    tags: normalizeTags(raw.tags),
+    notes: String(raw.notes ?? '').trim(),
+    image_url: String(raw.image_url ?? '').trim(),
+    image_path: raw.image_path || null,
+    created_by: raw.created_by || null,
+    created_at: raw.created_at || new Date().toISOString(),
+    updated_at: raw.updated_at || new Date().toISOString(),
+  };
+}
+
+function sanitizeProfileRecord(raw) {
+  if (!raw) return null;
+  return {
+    id: raw.id,
+    username: String(raw.username ?? '').trim() || 'Adventurer',
+    email: String(raw.email ?? '').trim(),
+    approved: Boolean(raw.approved),
+    is_admin: Boolean(raw.is_admin),
+    created_at: raw.created_at || new Date().toISOString(),
+  };
+}
+
+function formatDisplayUsername(input) {
+  const clean = String(input ?? '').trim();
+  const base = clean.includes('@') ? clean.split('@')[0] : clean;
+  if (!base) return 'Adventurer';
+  return base.charAt(0).toUpperCase() + base.slice(1);
+}
+
+function createDemoStore() {
+  let authCallback = null;
+
+  function loadMiniatures() {
+    try {
+      const raw = localStorage.getItem(DEMO_MINIATURES_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          return parsed.map(sanitizeMiniatureRecord);
+        }
+      }
+    } catch {
+      // Fall back to seed data if storage is corrupted
+    }
+    const seeded = SEED_MINIATURES.map(sanitizeMiniatureRecord);
+    saveMiniatures(seeded);
+    return seeded;
+  }
+
+  function saveMiniatures(list) {
+    try {
+      localStorage.setItem(DEMO_MINIATURES_KEY, JSON.stringify(list));
+    } catch (err) {
+      if (err && err.name === 'QuotaExceededError') {
+        throw new Error(
+          'Browser localStorage quota exceeded. Try smaller images, an external URL, or Reset Demo Data.'
+        );
+      }
+      throw err;
+    }
+  }
+
+  function loadProfiles() {
+    try {
+      const raw = localStorage.getItem(DEMO_PROFILES_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          return parsed.map(sanitizeProfileRecord);
+        }
+      }
+    } catch {
+      // Fall back to defaults
+    }
+    const defaults = DEFAULT_DEMO_PROFILES.map(sanitizeProfileRecord);
+    saveProfiles(defaults);
+    return defaults;
+  }
+
+  function saveProfiles(list) {
+    localStorage.setItem(DEMO_PROFILES_KEY, JSON.stringify(list));
+  }
+
+  function getUser() {
+    try {
+      const raw = localStorage.getItem(DEMO_USER_KEY);
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function getProfile() {
+    const user = getUser();
+    if (!user) return null;
+    const profiles = loadProfiles();
+    return profiles.find((p) => p.id === user.id) || null;
+  }
+
+  function notifyAuth() {
+    if (typeof authCallback === 'function') {
+      authCallback({ user: getUser(), profile: getProfile() });
+    }
+  }
+
+  function buildDemoUser(profile) {
+    return {
+      id: profile.id,
+      email: profile.email,
+      user_metadata: { display_name: profile.username },
+    };
+  }
+
+  return {
+    mode: 'demo',
+
+    async initAuth(cb) {
+      authCallback = cb;
+      loadProfiles();
+      notifyAuth();
+    },
+
+    getUser,
+    getProfile,
+
+    async refreshProfile() {
+      const profile = getProfile();
+      notifyAuth();
+      return profile;
+    },
+
+    async signIn(username, password) {
+      const cleanName = String(username ?? '').trim();
+      const cleanPass = String(password ?? '');
+      if (!cleanName || !cleanPass) {
+        throw new Error('Please enter both a username and password.');
+      }
+
+      const email = usernameToEmail(cleanName, CONFIG.USERNAME_EMAIL_DOMAIN);
+      const profiles = loadProfiles();
+      let profile = profiles.find(
+        (p) =>
+          p.email.toLowerCase() === email.toLowerCase() ||
+          p.username.toLowerCase() === cleanName.toLowerCase()
+      );
+
+      if (!profile) {
+        const isDefaultAdmin = cleanName.toLowerCase() === 'mavis';
+        profile = sanitizeProfileRecord({
+          id: `demo-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          username: formatDisplayUsername(cleanName),
+          email,
+          approved: isDefaultAdmin,
+          is_admin: isDefaultAdmin,
+          created_at: new Date().toISOString(),
+        });
+        profiles.push(profile);
+        saveProfiles(profiles);
+      }
+
+      const user = buildDemoUser(profile);
+      localStorage.setItem(DEMO_USER_KEY, JSON.stringify(user));
+      notifyAuth();
+      return { user, profile };
+    },
+
+    async signUp(username, password) {
+      const cleanName = String(username ?? '').trim();
+      const cleanPass = String(password ?? '');
+      if (!cleanName || cleanPass.length < 6) {
+        throw new Error('Username is required and password must be at least 6 characters.');
+      }
+
+      const email = usernameToEmail(cleanName, CONFIG.USERNAME_EMAIL_DOMAIN);
+      const profiles = loadProfiles();
+      const duplicate = profiles.find(
+        (p) =>
+          p.email.toLowerCase() === email.toLowerCase() ||
+          p.username.toLowerCase() === cleanName.toLowerCase()
+      );
+      if (duplicate) {
+        throw new Error('An account with that username already exists. Please sign in instead.');
+      }
+
+      const profile = sanitizeProfileRecord({
+        id: `demo-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        username: formatDisplayUsername(cleanName),
+        email,
+        approved: false,
+        is_admin: false,
+        created_at: new Date().toISOString(),
+      });
+
+      profiles.push(profile);
+      saveProfiles(profiles);
+
+      const user = buildDemoUser(profile);
+      localStorage.setItem(DEMO_USER_KEY, JSON.stringify(user));
+      notifyAuth();
+      return { user, profile, needsEmailConfirmation: false };
+    },
+
+    async signOut() {
+      localStorage.removeItem(DEMO_USER_KEY);
+      notifyAuth();
+    },
+
+    async listProfiles() {
+      const current = getProfile();
+      if (!current?.is_admin) {
+        throw new Error('Only admins can view all contributors.');
+      }
+      return loadProfiles();
+    },
+
+    async setUserApproval(profileId, approved) {
+      const current = getProfile();
+      if (!current?.is_admin) {
+        throw new Error('Only admins can approve or revoke contributors.');
+      }
+      const profiles = loadProfiles();
+      const idx = profiles.findIndex((p) => p.id === profileId);
+      if (idx === -1) {
+        throw new Error('Contributor profile not found.');
+      }
+      profiles[idx] = sanitizeProfileRecord({
+        ...profiles[idx],
+        approved: Boolean(approved),
+      });
+      saveProfiles(profiles);
+      if (profiles[idx].id === current.id) {
+        notifyAuth();
+      }
+      return profiles[idx];
+    },
+
+    async listMiniatures() {
+      return loadMiniatures();
+    },
+
+    async saveMiniature(data, imageFile) {
+      const user = getUser();
+      const profile = getProfile();
+      if (!user) {
+        throw new Error('You must be signed in to add or edit miniatures.');
+      }
+      if (!profile?.approved) {
+        throw new Error('Your account is pending admin approval.');
+      }
+
+      const list = loadMiniatures();
+      let imageUrl = String(data.image_url ?? '').trim();
+
+      if (imageFile) {
+        const compressed = await compressImage(imageFile, {
+          maxDimension: CONFIG.IMAGE_MAX_DIMENSION,
+          quality: CONFIG.IMAGE_QUALITY,
+        });
+        imageUrl = await blobToDataUrl(compressed.blob);
+      }
+
+      if (!imageUrl) {
+        throw new Error('Please upload an image or provide an image URL.');
+      }
+
+      const now = new Date().toISOString();
+      const tags = normalizeTags(data.tags);
+      const quantity = Math.max(1, Number.parseInt(data.quantity, 10) || 1);
+
+      if (data.id) {
+        const idx = list.findIndex((item) => item.id === data.id);
+        if (idx === -1) {
+          throw new Error('Miniature not found.');
+        }
+        const updated = sanitizeMiniatureRecord({
+          ...list[idx],
+          ...data,
+          tags,
+          quantity,
+          image_url: imageUrl,
+          updated_at: now,
+        });
+        list[idx] = updated;
+        saveMiniatures(list);
+        return updated;
+      }
+
+      const newId =
+        typeof crypto !== 'undefined' && crypto.randomUUID
+          ? crypto.randomUUID()
+          : `demo-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+
+      const created = sanitizeMiniatureRecord({
+        ...data,
+        id: newId,
+        tags,
+        quantity,
+        image_url: imageUrl,
+        image_path: null,
+        created_by: user.id,
+        created_at: now,
+        updated_at: now,
+      });
+
+      list.push(created);
+      saveMiniatures(list);
+      return created;
+    },
+
+    async deleteMiniature(mini) {
+      const user = getUser();
+      const profile = getProfile();
+      if (!user) {
+        throw new Error('You must be signed in to delete miniatures.');
+      }
+      if (!profile?.approved) {
+        throw new Error('Your account is pending admin approval.');
+      }
+      const list = loadMiniatures();
+      const next = list.filter((item) => item.id !== mini.id);
+      saveMiniatures(next);
+    },
+
+    resetDemoData() {
+      const seeded = SEED_MINIATURES.map(sanitizeMiniatureRecord);
+      saveMiniatures(seeded);
+      const defaultProfiles = DEFAULT_DEMO_PROFILES.map(sanitizeProfileRecord);
+      saveProfiles(defaultProfiles);
+      localStorage.removeItem(DEMO_USER_KEY);
+      notifyAuth();
+      return seeded;
+    },
+  };
+}
+
+function createSupabaseStore() {
+  let clientPromise = null;
+  let currentUser = null;
+  let currentProfile = null;
+  let authCallback = null;
+
+  async function getClient() {
+    if (!clientPromise) {
+      clientPromise = import(
+        'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm'
+      ).then(({ createClient }) =>
+        createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY)
+      );
+    }
+    return clientPromise;
+  }
+
+  async function fetchProfileForUser(supabase, user) {
+    if (!user) return null;
+    const { data, error } = await supabase
+      .from('profiles')
+      .select('*')
+      .eq('id', user.id)
+      .maybeSingle();
+
+    if (error || !data) {
+      return sanitizeProfileRecord({
+        id: user.id,
+        username: displayNameFromUser(user),
+        email: user.email || '',
+        approved: false,
+        is_admin: false,
+        created_at: user.created_at,
+      });
+    }
+    return sanitizeProfileRecord(data);
+  }
+
+  function emitAuth() {
+    if (typeof authCallback === 'function') {
+      authCallback({ user: currentUser, profile: currentProfile });
+    }
+  }
+
+  return {
+    mode: 'supabase',
+
+    async initAuth(cb) {
+      authCallback = cb;
+      const supabase = await getClient();
+      const { data, error } = await supabase.auth.getSession();
+      if (error) throw error;
+      currentUser = data?.session?.user ?? null;
+      currentProfile = await fetchProfileForUser(supabase, currentUser);
+      emitAuth();
+
+      supabase.auth.onAuthStateChange(async (_event, session) => {
+        currentUser = session?.user ?? null;
+        currentProfile = await fetchProfileForUser(supabase, currentUser);
+        emitAuth();
+      });
+    },
+
+    getUser() {
+      return currentUser;
+    },
+
+    getProfile() {
+      return currentProfile;
+    },
+
+    async refreshProfile() {
+      const supabase = await getClient();
+      const { data } = await supabase.auth.getUser();
+      currentUser = data?.user ?? currentUser;
+      currentProfile = await fetchProfileForUser(supabase, currentUser);
+      emitAuth();
+      return currentProfile;
+    },
+
+    async signIn(username, password) {
+      const supabase = await getClient();
+      const email = usernameToEmail(username, CONFIG.USERNAME_EMAIL_DOMAIN);
+      if (!email || !password) {
+        throw new Error('Please enter both a username and password.');
+      }
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email,
+        password,
+      });
+      if (error) throw error;
+      currentUser = data.user;
+      currentProfile = await fetchProfileForUser(supabase, currentUser);
+      emitAuth();
+      return { user: currentUser, profile: currentProfile };
+    },
+
+    async signUp(username, password) {
+      const supabase = await getClient();
+      const cleanName = String(username ?? '').trim();
+      const email = usernameToEmail(cleanName, CONFIG.USERNAME_EMAIL_DOMAIN);
+      if (!cleanName || String(password ?? '').length < 6) {
+        throw new Error('Username is required and password must be at least 6 characters.');
+      }
+
+      const displayName = formatDisplayUsername(cleanName);
+      const { data, error } = await supabase.auth.signUp({
+        email,
+        password,
+        options: {
+          data: { display_name: displayName },
+        },
+      });
+      if (error) throw error;
+
+      const needsEmailConfirmation = !data.session;
+      currentUser = data.session?.user ?? null;
+      currentProfile = currentUser
+        ? await fetchProfileForUser(supabase, currentUser)
+        : null;
+      emitAuth();
+
+      return {
+        user: currentUser,
+        profile: currentProfile,
+        needsEmailConfirmation,
+      };
+    },
+
+    async signOut() {
+      const supabase = await getClient();
+      const { error } = await supabase.auth.signOut();
+      if (error) throw error;
+      currentUser = null;
+      currentProfile = null;
+      emitAuth();
+    },
+
+    async listProfiles() {
+      const supabase = await getClient();
+      const { data, error } = await supabase
+        .from('profiles')
+        .select('*')
+        .order('created_at', { ascending: false });
+      if (error) throw error;
+      return (data || []).map(sanitizeProfileRecord);
+    },
+
+    async setUserApproval(profileId, approved) {
+      const supabase = await getClient();
+      const { data, error } = await supabase
+        .from('profiles')
+        .update({ approved: Boolean(approved) })
+        .eq('id', profileId)
+        .select()
+        .single();
+      if (error) throw error;
+      const updated = sanitizeProfileRecord(data);
+      if (currentUser && updated.id === currentUser.id) {
+        currentProfile = updated;
+        emitAuth();
+      }
+      return updated;
+    },
+
+    async listMiniatures() {
+      const supabase = await getClient();
+      const { data, error } = await supabase
+        .from('miniatures')
+        .select('*')
+        .order('name', { ascending: true });
+      if (error) throw error;
+      return (data || []).map(sanitizeMiniatureRecord);
+    },
+
+    async saveMiniature(data, imageFile) {
+      const supabase = await getClient();
+      const user = currentUser || (await supabase.auth.getUser()).data?.user;
+      if (!user) {
+        throw new Error('You must be signed in to add or edit miniatures.');
+      }
+
+      let imageUrl = String(data.image_url ?? '').trim();
+      let imagePath = data.image_path || null;
+      const oldImagePath = data.image_path || null;
+
+      if (imageFile) {
+        const compressed = await compressImage(imageFile, {
+          maxDimension: CONFIG.IMAGE_MAX_DIMENSION,
+          quality: CONFIG.IMAGE_QUALITY,
+        });
+        const slug = slugifyFilename(data.name);
+        const newPath = `${user.id}/${Date.now()}-${slug}.${compressed.extension}`;
+
+        const { error: uploadError } = await supabase.storage
+          .from(CONFIG.STORAGE_BUCKET)
+          .upload(newPath, compressed.blob, {
+            contentType: compressed.contentType,
+            upsert: false,
+          });
+        if (uploadError) throw uploadError;
+
+        const { data: pubData } = supabase.storage
+          .from(CONFIG.STORAGE_BUCKET)
+          .getPublicUrl(newPath);
+
+        imageUrl = pubData.publicUrl;
+        imagePath = newPath;
+      }
+
+      if (!imageUrl) {
+        throw new Error('Please upload an image or provide an image URL.');
+      }
+
+      const payload = {
+        name: String(data.name ?? '').trim(),
+        owner: String(data.owner ?? '').trim(),
+        creature_type: String(data.creature_type ?? '').trim() || null,
+        size: String(data.size ?? '').trim() || null,
+        subtitle: String(data.subtitle ?? '').trim() || null,
+        quantity: Math.max(1, Number.parseInt(data.quantity, 10) || 1),
+        tags: normalizeTags(data.tags),
+        notes: String(data.notes ?? '').trim() || null,
+        image_url: imageUrl,
+        image_path: imagePath,
+      };
+
+      let saved;
+      if (data.id) {
+        const { data: updated, error } = await supabase
+          .from('miniatures')
+          .update(payload)
+          .eq('id', data.id)
+          .select()
+          .single();
+        if (error) throw error;
+        saved = sanitizeMiniatureRecord(updated);
+
+        if (imageFile && oldImagePath && oldImagePath !== imagePath) {
+          await supabase.storage.from(CONFIG.STORAGE_BUCKET).remove([oldImagePath]);
+        }
+      } else {
+        const { data: inserted, error } = await supabase
+          .from('miniatures')
+          .insert({
+            ...payload,
+            created_by: user.id,
+          })
+          .select()
+          .single();
+        if (error) throw error;
+        saved = sanitizeMiniatureRecord(inserted);
+      }
+
+      return saved;
+    },
+
+    async deleteMiniature(mini) {
+      const supabase = await getClient();
+      const { error } = await supabase
+        .from('miniatures')
+        .delete()
+        .eq('id', mini.id);
+      if (error) throw error;
+
+      if (mini.image_path) {
+        await supabase.storage.from(CONFIG.STORAGE_BUCKET).remove([mini.image_path]);
+      }
+    },
+  };
+}
+
+export function createStore() {
+  if (isSupabaseConfigured()) {
+    return createSupabaseStore();
+  }
+  return createDemoStore();
+}

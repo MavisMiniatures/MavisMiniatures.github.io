@@ -1,31 +1,573 @@
----
-layout: default
----
-{% assign letters = "A B C D E F G H I J K L M N O P Q R S T U V W X Y Z" | split: ' ' %}
-{% assign all_miniatures = site.miniatures | sort: 'name' %}
-<div class="home">
-  <h1 class="page-heading">All Miniatures</h1>
-  <p id="creatureSearch">Search by name: <input type="search" id="jetsSearch"></p>
-  <!-- <p id="sortBy">Sort By: <a href="{{ site.baseurl }}/cr">CR</a> | <a href="{{ site.baseurl }}/">Name</a></p> -->
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Mavis' Miniatures</title>
+    <meta
+      name="description"
+      content="A collaborative D&amp;D miniature compendium with owner badges, multi-tag filtering, and contributor uploads."
+    />
+    <link rel="shortcut icon" href="favicon.ico" type="image/x-icon" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Crimson+Pro:ital,wght@0,400;0,600;0,700;1,400&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="css/styles.css" />
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="container header-inner">
+        <div class="brand-group">
+          <h1 class="site-title">Mavis' Miniatures</h1>
+          <p class="site-tagline">Collaborative D&amp;D Tabletop Miniature Compendium</p>
+        </div>
+        <div class="header-actions">
+          <span id="userBadge" class="user-badge hidden"></span>
+          <button id="manageUsersBtn" type="button" class="btn btn-secondary hidden">
+            Users
+          </button>
+          <button id="addMiniBtn" type="button" class="btn btn-primary hidden">
+            + Add Miniature
+          </button>
+          <button id="loginOpenBtn" type="button" class="btn btn-primary">
+            Contributor Login
+          </button>
+          <button id="logoutBtn" type="button" class="btn btn-secondary hidden">
+            Log Out
+          </button>
+        </div>
+      </div>
+    </header>
 
-  <dl class="tag-list">
-    <dt class="spacing">Letter:</dt>
-    {% for letter in letters %}
-    <dd class="spacing">
-      <a href="#{{ letter }}">{{ letter }}</a>
-    </dd>
-    {% endfor %}
-  </dl>
-  {% for letter in letters %}
-  <a id="{{ letter }}"></a>
-  <h2 class="post-list-head jetsHide">{{ letter }}</h2>
-  <ul class="post-list jetsContent">
-    {% for miniatures in all_miniatures %}
-    {% assign l = miniatures.name | slice: 0 %}
-    {% if l != letter %}{% continue %}{% endif %}
-    <li>
-      <a class="post-link" href="{{ miniatures.url | prepend: site.baseurl }}">{{ miniatures.name }}</a>
-    </li>
-    {% endfor %}
-  </ul>
-  {% endfor %}
+    <div id="demoBanner" class="demo-banner hidden">
+      <div class="container demo-banner-inner">
+        <span>
+          <strong>Local Demo Mode:</strong> Changes are saved in this browser only. Connect
+          your free Supabase backend via <code>SETUP.md</code> to share uploads with friends.
+        </span>
+        <div class="demo-banner-actions">
+          <button id="resetDemoBtn" type="button" class="btn btn-secondary btn-sm">
+            Reset Demo Data
+          </button>
+          <button id="dismissDemoBtn" type="button" class="btn-link">Dismiss</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="pendingBanner" class="pending-banner hidden">
+      <div class="container demo-banner-inner">
+        <span>
+          <strong>Account Pending Approval:</strong> You can browse the compendium now, and
+          once an admin grants you access you'll be able to upload and edit miniatures.
+        </span>
+        <div class="demo-banner-actions">
+          <button id="checkApprovalBtn" type="button" class="btn btn-secondary btn-sm">
+            Check Approval Status
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <main class="main-content">
+      <div class="container">
+        <section class="filter-deck" aria-label="Search and filter miniatures">
+          <span class="orange-border"></span>
+          <div class="filter-deck-body">
+            <div class="filter-controls-row">
+              <div class="field-group">
+                <label class="field-label" for="searchInput">Search</label>
+                <input
+                  id="searchInput"
+                  class="input"
+                  type="search"
+                  placeholder="Name, owner, type, tag, notes..."
+                />
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="typeSelect">Creature Type</label>
+                <select id="typeSelect" class="select">
+                  <option value="">All Types</option>
+                </select>
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="sizeSelect">Size</label>
+                <select id="sizeSelect" class="select">
+                  <option value="">All Sizes</option>
+                </select>
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="sortSelect">Sort By</label>
+                <select id="sortSelect" class="select">
+                  <option value="name-asc">Name (A–Z)</option>
+                  <option value="name-desc">Name (Z–A)</option>
+                  <option value="newest">Newest First</option>
+                  <option value="owner">Owner (A–Z)</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="facet-section">
+              <div class="facet-header">
+                <span class="facet-title">Filter by Owner</span>
+              </div>
+              <div id="ownerChips" class="chip-list"></div>
+            </div>
+
+            <div class="facet-section">
+              <div class="facet-header">
+                <button
+                  id="tagSectionToggle"
+                  type="button"
+                  class="facet-toggle-btn"
+                  aria-expanded="false"
+                  aria-controls="tagSectionBody"
+                >
+                  <span id="tagToggleChevron" class="facet-chevron" aria-hidden="true">&#9656;</span>
+                  <span class="facet-title">Filter by Tags</span>
+                  <span id="tagTotalCount" class="chip-count"></span>
+                  <span id="tagActiveBadge" class="count-pill hidden"></span>
+                </button>
+              </div>
+              <div id="tagSectionBody" class="tag-section-body hidden">
+                <div class="facet-tools tag-section-tools">
+                  <input
+                    id="tagFilterSearch"
+                    class="tag-filter-search"
+                    type="search"
+                    placeholder="Find tag..."
+                    aria-label="Filter tag chips"
+                  />
+                  <div class="mode-toggle" role="group" aria-label="Tag matching mode">
+                    <button
+                      id="tagModeAnd"
+                      type="button"
+                      class="mode-btn active"
+                      title="Must have all selected tags"
+                    >
+                      Match ALL
+                    </button>
+                    <button
+                      id="tagModeOr"
+                      type="button"
+                      class="mode-btn"
+                      title="Must have any selected tag"
+                    >
+                      Match ANY
+                    </button>
+                  </div>
+                </div>
+                <div id="tagChips" class="chip-list"></div>
+              </div>
+            </div>
+          </div>
+          <span class="orange-border"></span>
+        </section>
+
+        <div class="summary-bar">
+          <span id="resultsSummary">Loading miniatures...</span>
+          <button id="clearFiltersBtn" type="button" class="btn-link hidden">
+            Clear all filters
+          </button>
+        </div>
+
+        <section id="galleryGrid" class="gallery-grid" aria-live="polite"></section>
+
+        <div id="emptyState" class="empty-state hidden">
+          <h3>No Miniatures Match</h3>
+          <p>Try clearing some filters or adding a new miniature to the compendium.</p>
+          <button id="emptyClearBtn" type="button" class="btn btn-secondary">
+            Clear All Filters
+          </button>
+        </div>
+      </div>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container footer-inner">
+        <span>Mavis' Miniatures &mdash; Tabletop Miniature Library</span>
+        <span>
+          <a
+            href="https://github.com/MavisMiniatures/MavisMiniatures.github.io"
+            target="_blank"
+            rel="noopener noreferrer"
+            >GitHub Repository</a
+          >
+        </span>
+      </div>
+    </footer>
+
+    <!-- Detail Stat-Block Modal -->
+    <div id="detailModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+      <div class="modal-card">
+        <span class="orange-border"></span>
+        <div class="modal-inner">
+          <div class="modal-header">
+            <div>
+              <h2 id="detailName" class="mini-card-title" style="font-size: 1.5rem"></h2>
+              <p id="detailSubtitle" class="mini-card-subtitle"></p>
+            </div>
+            <button
+              id="detailCloseBtn"
+              type="button"
+              class="modal-close"
+              aria-label="Close detail dialog"
+            >
+              &times;
+            </button>
+          </div>
+
+          <svg height="5" width="100%" class="tapered-rule" viewBox="0 0 400 5" preserveAspectRatio="none">
+            <polyline points="0,0 400,2.5 0,5"></polyline>
+          </svg>
+
+          <div class="detail-image-wrap">
+            <img id="detailImg" alt="" />
+          </div>
+
+          <p class="property-line">
+            <strong>Owner:</strong> <span id="detailOwner"></span>
+          </p>
+          <p class="property-line">
+            <strong>Creature Type:</strong> <span id="detailType"></span>
+          </p>
+          <p class="property-line">
+            <strong>Size:</strong> <span id="detailSize"></span>
+          </p>
+          <p class="property-line">
+            <strong>Quantity:</strong> <span id="detailQuantity"></span>
+          </p>
+          <div id="detailNotesWrap" class="detail-notes hidden"></div>
+
+          <svg height="5" width="100%" class="tapered-rule" viewBox="0 0 400 5" preserveAspectRatio="none">
+            <polyline points="0,0 400,2.5 0,5"></polyline>
+          </svg>
+
+          <div id="detailTags" class="mini-card-tags"></div>
+
+          <div id="detailAuthActions" class="modal-footer-actions hidden">
+            <button id="detailDeleteBtn" type="button" class="btn btn-danger">
+              Delete
+            </button>
+            <button id="detailEditBtn" type="button" class="btn btn-primary">
+              Edit Miniature
+            </button>
+          </div>
+        </div>
+        <span class="orange-border"></span>
+      </div>
+    </div>
+
+    <!-- Login / Sign Up Modal -->
+    <div id="loginModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+      <div class="modal-card modal-sm">
+        <span class="orange-border"></span>
+        <div class="modal-inner">
+          <div class="modal-header">
+            <h2 id="loginModalTitle" class="mini-card-title" style="font-size: 1.35rem">
+              Contributor Access
+            </h2>
+            <button
+              id="loginCloseBtn"
+              type="button"
+              class="modal-close"
+              aria-label="Close login dialog"
+            >
+              &times;
+            </button>
+          </div>
+
+          <div class="modal-tabs" role="tablist" aria-label="Authentication mode">
+            <button
+              id="tabSignInBtn"
+              type="button"
+              class="modal-tab active"
+              role="tab"
+              aria-selected="true"
+            >
+              Sign In
+            </button>
+            <button
+              id="tabSignUpBtn"
+              type="button"
+              class="modal-tab"
+              role="tab"
+              aria-selected="false"
+            >
+              Request Access
+            </button>
+          </div>
+
+          <form id="loginForm" class="form-stack">
+            <div id="loginDemoHint" class="info-box hidden">
+              Demo Mode: sign in as <code>mavis</code> (admin) with any password to test
+              approving pending contributor <code>alex</code>, or use Request Access.
+            </div>
+
+            <div id="signUpNote" class="info-box hidden">
+              Create a username and password. An admin must approve your account before
+              you can upload or edit miniatures.
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="loginUsername">Username</label>
+              <input
+                id="loginUsername"
+                class="input"
+                type="text"
+                autocomplete="username"
+                placeholder="e.g. mavis"
+                required
+              />
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="loginPassword">Password</label>
+              <input
+                id="loginPassword"
+                class="input"
+                type="password"
+                autocomplete="current-password"
+                minlength="6"
+                required
+              />
+            </div>
+
+            <div id="loginPasswordConfirmWrap" class="field-group hidden">
+              <label class="field-label" for="loginPasswordConfirm">Confirm Password</label>
+              <input
+                id="loginPasswordConfirm"
+                class="input"
+                type="password"
+                autocomplete="new-password"
+                minlength="6"
+              />
+            </div>
+
+            <div id="loginError" class="form-error hidden"></div>
+
+            <div class="modal-footer-actions">
+              <button id="loginCancelBtn" type="button" class="btn btn-secondary">
+                Cancel
+              </button>
+              <button id="loginSubmitBtn" type="submit" class="btn btn-primary">
+                Sign In
+              </button>
+            </div>
+          </form>
+        </div>
+        <span class="orange-border"></span>
+      </div>
+    </div>
+
+    <!-- Admin: Manage Contributors Modal -->
+    <div id="usersModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+      <div class="modal-card">
+        <span class="orange-border"></span>
+        <div class="modal-inner">
+          <div class="modal-header">
+            <div>
+              <h2 class="mini-card-title" style="font-size: 1.35rem">
+                Manage Contributors
+              </h2>
+              <p class="mini-card-subtitle">
+                Approve new sign-ups or revoke upload access
+              </p>
+            </div>
+            <div class="facet-tools">
+              <button id="usersRefreshBtn" type="button" class="btn btn-secondary btn-sm">
+                Refresh
+              </button>
+              <button
+                id="usersCloseBtn"
+                type="button"
+                class="modal-close"
+                aria-label="Close contributors dialog"
+              >
+                &times;
+              </button>
+            </div>
+          </div>
+
+          <svg height="5" width="100%" class="tapered-rule" viewBox="0 0 400 5" preserveAspectRatio="none">
+            <polyline points="0,0 400,2.5 0,5"></polyline>
+          </svg>
+
+          <div id="usersError" class="form-error hidden"></div>
+          <div id="usersList" class="users-list"></div>
+        </div>
+        <span class="orange-border"></span>
+      </div>
+    </div>
+
+    <!-- Add / Edit Miniature Modal -->
+    <div id="editorModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+      <div class="modal-card">
+        <span class="orange-border"></span>
+        <div class="modal-inner">
+          <div class="modal-header">
+            <h2 id="editorTitle" class="mini-card-title" style="font-size: 1.35rem">
+              Add Miniature
+            </h2>
+            <button
+              id="editorCloseBtn"
+              type="button"
+              class="modal-close"
+              aria-label="Close miniature editor"
+            >
+              &times;
+            </button>
+          </div>
+
+          <form id="editorForm" class="form-stack">
+            <input id="editorId" type="hidden" />
+
+            <div class="field-group">
+              <span class="field-label">Miniature Photo</span>
+              <div id="uploadDropzone" class="upload-dropzone" tabindex="0">
+                <img id="uploadPreview" class="upload-preview hidden" alt="Preview" />
+                <div id="uploadPrompt">
+                  <strong>Tap or drop an image here</strong>
+                  <p class="upload-hint">
+                    Photos are automatically resized and compressed in your browser before
+                    saving.
+                  </p>
+                </div>
+                <input
+                  id="editorFileInput"
+                  type="file"
+                  accept="image/*"
+                  class="sr-only"
+                />
+              </div>
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="editorImageUrl">
+                Or Image URL (optional if uploading a file)
+              </label>
+              <input
+                id="editorImageUrl"
+                class="input"
+                type="url"
+                placeholder="https://..."
+              />
+            </div>
+
+            <div class="form-grid-2">
+              <div class="field-group">
+                <label class="field-label" for="editorName">Name *</label>
+                <input
+                  id="editorName"
+                  class="input"
+                  type="text"
+                  placeholder="e.g. Goblin Archer"
+                  required
+                />
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="editorOwner">Owner *</label>
+                <input
+                  id="editorOwner"
+                  class="input"
+                  type="text"
+                  list="ownerSuggestions"
+                  placeholder="e.g. Mavis"
+                  required
+                />
+                <datalist id="ownerSuggestions"></datalist>
+              </div>
+            </div>
+
+            <div class="form-grid-2">
+              <div class="field-group">
+                <label class="field-label" for="editorType">Creature Type</label>
+                <select id="editorType" class="select">
+                  <option value="">Select type...</option>
+                </select>
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="editorSize">Size</label>
+                <select id="editorSize" class="select">
+                  <option value="">Select size...</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-grid-2">
+              <div class="field-group">
+                <label class="field-label" for="editorSubtitle">Stat-Block Subtitle</label>
+                <input
+                  id="editorSubtitle"
+                  class="input"
+                  type="text"
+                  placeholder="e.g. Small humanoid (goblinoid)"
+                />
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="editorQuantity">Quantity</label>
+                <input
+                  id="editorQuantity"
+                  class="input"
+                  type="number"
+                  min="1"
+                  max="999"
+                  value="1"
+                />
+              </div>
+            </div>
+
+            <div class="field-group">
+              <span class="field-label">Tags</span>
+              <div class="tag-builder-box">
+                <div id="editorActiveTags" class="active-tags-row"></div>
+                <div class="tag-input-row">
+                  <input
+                    id="editorTagInput"
+                    class="input"
+                    type="text"
+                    placeholder="Type a tag and press Enter (e.g. painted, boss)..."
+                  />
+                  <button id="editorAddTagBtn" type="button" class="btn btn-secondary">
+                    Add
+                  </button>
+                </div>
+                <div class="suggested-tags-wrap">
+                  <span class="suggested-tags-label">Quick add:</span>
+                  <div id="editorSuggestedTags" class="chip-list"></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="editorNotes">Notes</label>
+              <textarea
+                id="editorNotes"
+                class="textarea"
+                placeholder="Paint scheme, storage box, base size, proxy uses..."
+              ></textarea>
+            </div>
+
+            <div id="editorError" class="form-error hidden"></div>
+
+            <div class="modal-footer-actions">
+              <button id="editorCancelBtn" type="button" class="btn btn-secondary">
+                Cancel
+              </button>
+              <button id="editorSubmitBtn" type="submit" class="btn btn-primary">
+                Save Miniature
+              </button>
+            </div>
+          </form>
+        </div>
+        <span class="orange-border"></span>
+      </div>
+    </div>
+
+    <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+    <script type="module" src="js/app.js"></script>
+  </body>
+</html>

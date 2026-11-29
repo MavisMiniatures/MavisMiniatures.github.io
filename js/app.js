@@ -1,0 +1,1165 @@
+import { CREATURE_TYPES, SIZES, SUGGESTED_TAGS } from './config.js';
+import {
+  canContribute,
+  collectFacets,
+  displayNameFromUser,
+  filterMiniatures,
+  isAdmin,
+  normalizeTag,
+  sortProfilesForAdmin,
+} from './filters.js';
+import { createStore } from './store.js';
+
+const FALLBACK_SVG_URL =
+  'data:image/svg+xml;charset=UTF-8,' +
+  encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300">' +
+      '<rect width="400" height="300" fill="#e9dec7"/>' +
+      '<path d="M160 215l22-72-18-12 10-38c4-14 14-23 26-23s22 9 26 23l10 38-18 12 22 72z" fill="#cbb799"/>' +
+      '<circle cx="200" cy="52" r="18" fill="#cbb799"/>' +
+      '<text x="200" y="255" text-anchor="middle" font-family="Georgia,serif" font-size="18" fill="#7a200d">Image Unavailable</text>' +
+      '</svg>'
+  );
+
+function isSafeImageUrl(url) {
+  const value = String(url ?? '').trim();
+  return (
+    value.startsWith('https://') ||
+    value.startsWith('http://') ||
+    value.startsWith('data:image/')
+  );
+}
+
+function resolveImageUrl(url) {
+  return isSafeImageUrl(url) ? url : FALLBACK_SVG_URL;
+}
+
+const store = createStore();
+
+const state = {
+  user: null,
+  profile: null,
+  pendingCount: 0,
+  authMode: 'signin',
+  miniatures: [],
+  filters: {
+    query: '',
+    owners: [],
+    creatureType: '',
+    size: '',
+    tags: [],
+    tagMode: 'and',
+    sortBy: 'name-asc',
+  },
+  tagSearch: '',
+  tagSectionOpen: false,
+  selectedMiniature: null,
+  editorTags: [],
+  editorFile: null,
+  editorExistingImagePath: null,
+};
+
+const els = {
+  userBadge: document.getElementById('userBadge'),
+  manageUsersBtn: document.getElementById('manageUsersBtn'),
+  addMiniBtn: document.getElementById('addMiniBtn'),
+  loginOpenBtn: document.getElementById('loginOpenBtn'),
+  logoutBtn: document.getElementById('logoutBtn'),
+  demoBanner: document.getElementById('demoBanner'),
+  resetDemoBtn: document.getElementById('resetDemoBtn'),
+  dismissDemoBtn: document.getElementById('dismissDemoBtn'),
+  pendingBanner: document.getElementById('pendingBanner'),
+  checkApprovalBtn: document.getElementById('checkApprovalBtn'),
+  searchInput: document.getElementById('searchInput'),
+  typeSelect: document.getElementById('typeSelect'),
+  sizeSelect: document.getElementById('sizeSelect'),
+  sortSelect: document.getElementById('sortSelect'),
+  ownerChips: document.getElementById('ownerChips'),
+  tagSectionToggle: document.getElementById('tagSectionToggle'),
+  tagToggleChevron: document.getElementById('tagToggleChevron'),
+  tagTotalCount: document.getElementById('tagTotalCount'),
+  tagActiveBadge: document.getElementById('tagActiveBadge'),
+  tagSectionBody: document.getElementById('tagSectionBody'),
+  tagFilterSearch: document.getElementById('tagFilterSearch'),
+  tagModeAnd: document.getElementById('tagModeAnd'),
+  tagModeOr: document.getElementById('tagModeOr'),
+  tagChips: document.getElementById('tagChips'),
+  resultsSummary: document.getElementById('resultsSummary'),
+  clearFiltersBtn: document.getElementById('clearFiltersBtn'),
+  galleryGrid: document.getElementById('galleryGrid'),
+  emptyState: document.getElementById('emptyState'),
+  emptyClearBtn: document.getElementById('emptyClearBtn'),
+  detailModal: document.getElementById('detailModal'),
+  detailName: document.getElementById('detailName'),
+  detailSubtitle: document.getElementById('detailSubtitle'),
+  detailCloseBtn: document.getElementById('detailCloseBtn'),
+  detailImg: document.getElementById('detailImg'),
+  detailOwner: document.getElementById('detailOwner'),
+  detailType: document.getElementById('detailType'),
+  detailSize: document.getElementById('detailSize'),
+  detailQuantity: document.getElementById('detailQuantity'),
+  detailNotesWrap: document.getElementById('detailNotesWrap'),
+  detailTags: document.getElementById('detailTags'),
+  detailAuthActions: document.getElementById('detailAuthActions'),
+  detailDeleteBtn: document.getElementById('detailDeleteBtn'),
+  detailEditBtn: document.getElementById('detailEditBtn'),
+  loginModal: document.getElementById('loginModal'),
+  loginCloseBtn: document.getElementById('loginCloseBtn'),
+  loginCancelBtn: document.getElementById('loginCancelBtn'),
+  tabSignInBtn: document.getElementById('tabSignInBtn'),
+  tabSignUpBtn: document.getElementById('tabSignUpBtn'),
+  loginForm: document.getElementById('loginForm'),
+  loginDemoHint: document.getElementById('loginDemoHint'),
+  signUpNote: document.getElementById('signUpNote'),
+  loginUsername: document.getElementById('loginUsername'),
+  loginPassword: document.getElementById('loginPassword'),
+  loginPasswordConfirmWrap: document.getElementById('loginPasswordConfirmWrap'),
+  loginPasswordConfirm: document.getElementById('loginPasswordConfirm'),
+  loginError: document.getElementById('loginError'),
+  loginSubmitBtn: document.getElementById('loginSubmitBtn'),
+  usersModal: document.getElementById('usersModal'),
+  usersRefreshBtn: document.getElementById('usersRefreshBtn'),
+  usersCloseBtn: document.getElementById('usersCloseBtn'),
+  usersError: document.getElementById('usersError'),
+  usersList: document.getElementById('usersList'),
+  editorModal: document.getElementById('editorModal'),
+  editorTitle: document.getElementById('editorTitle'),
+  editorCloseBtn: document.getElementById('editorCloseBtn'),
+  editorCancelBtn: document.getElementById('editorCancelBtn'),
+  editorForm: document.getElementById('editorForm'),
+  editorId: document.getElementById('editorId'),
+  uploadDropzone: document.getElementById('uploadDropzone'),
+  uploadPreview: document.getElementById('uploadPreview'),
+  uploadPrompt: document.getElementById('uploadPrompt'),
+  editorFileInput: document.getElementById('editorFileInput'),
+  editorImageUrl: document.getElementById('editorImageUrl'),
+  editorName: document.getElementById('editorName'),
+  editorOwner: document.getElementById('editorOwner'),
+  ownerSuggestions: document.getElementById('ownerSuggestions'),
+  editorType: document.getElementById('editorType'),
+  editorSize: document.getElementById('editorSize'),
+  editorSubtitle: document.getElementById('editorSubtitle'),
+  editorQuantity: document.getElementById('editorQuantity'),
+  editorActiveTags: document.getElementById('editorActiveTags'),
+  editorTagInput: document.getElementById('editorTagInput'),
+  editorAddTagBtn: document.getElementById('editorAddTagBtn'),
+  editorSuggestedTags: document.getElementById('editorSuggestedTags'),
+  editorNotes: document.getElementById('editorNotes'),
+  editorError: document.getElementById('editorError'),
+  editorSubmitBtn: document.getElementById('editorSubmitBtn'),
+  toastContainer: document.getElementById('toastContainer'),
+};
+
+function showToast(message, isError = false) {
+  const toast = document.createElement('div');
+  toast.className = isError ? 'toast toast-error' : 'toast';
+  toast.textContent = message;
+  els.toastContainer.appendChild(toast);
+  setTimeout(() => {
+    toast.remove();
+  }, 3600);
+}
+
+function populateSelectOptions(selectEl, values, placeholder) {
+  selectEl.replaceChildren();
+  const defaultOpt = document.createElement('option');
+  defaultOpt.value = '';
+  defaultOpt.textContent = placeholder;
+  selectEl.appendChild(defaultOpt);
+
+  for (const val of values) {
+    const opt = document.createElement('option');
+    opt.value = val;
+    opt.textContent = val;
+    selectEl.appendChild(opt);
+  }
+}
+
+function hasActiveFilters() {
+  const f = state.filters;
+  return Boolean(
+    f.query.trim() ||
+      f.owners.length > 0 ||
+      f.creatureType ||
+      f.size ||
+      f.tags.length > 0
+  );
+}
+
+function toggleOwnerFilter(owner) {
+  const idx = state.filters.owners.findIndex(
+    (o) => o.toLowerCase() === owner.toLowerCase()
+  );
+  if (idx >= 0) {
+    state.filters.owners.splice(idx, 1);
+  } else {
+    state.filters.owners.push(owner);
+  }
+  render();
+}
+
+function toggleTagFilter(tag) {
+  const norm = normalizeTag(tag);
+  if (!norm) return;
+  const idx = state.filters.tags.indexOf(norm);
+  if (idx >= 0) {
+    state.filters.tags.splice(idx, 1);
+  } else {
+    state.filters.tags.push(norm);
+  }
+  render();
+}
+
+function clearAllFilters() {
+  state.filters.query = '';
+  state.filters.owners = [];
+  state.filters.creatureType = '';
+  state.filters.size = '';
+  state.filters.tags = [];
+  state.tagSearch = '';
+  els.searchInput.value = '';
+  els.typeSelect.value = '';
+  els.sizeSelect.value = '';
+  els.tagFilterSearch.value = '';
+  render();
+}
+
+function renderManageUsersButton() {
+  els.manageUsersBtn.replaceChildren();
+  const label = document.createElement('span');
+  label.textContent = 'Users';
+  els.manageUsersBtn.appendChild(label);
+
+  if (state.pendingCount > 0) {
+    const pill = document.createElement('span');
+    pill.className = 'count-pill';
+    pill.textContent = String(state.pendingCount);
+    els.manageUsersBtn.appendChild(pill);
+  }
+}
+
+async function refreshPendingCount() {
+  if (!isAdmin(state.profile)) {
+    state.pendingCount = 0;
+    return;
+  }
+  try {
+    const profiles = await store.listProfiles();
+    state.pendingCount = profiles.filter((p) => !p.approved).length;
+    renderManageUsersButton();
+  } catch {
+    // Non-fatal if profile list cannot load yet
+  }
+}
+
+function renderAuth() {
+  const approved = canContribute(state.profile);
+  const admin = isAdmin(state.profile);
+
+  if (state.user) {
+    const displayName =
+      state.profile?.username || displayNameFromUser(state.user);
+    els.userBadge.textContent = approved
+      ? `Signed in: ${displayName}`
+      : `${displayName} (Pending Approval)`;
+    els.userBadge.classList.toggle('pending', !approved);
+    els.userBadge.classList.remove('hidden');
+
+    els.addMiniBtn.classList.toggle('hidden', !approved);
+    els.manageUsersBtn.classList.toggle('hidden', !admin);
+    els.logoutBtn.classList.remove('hidden');
+    els.loginOpenBtn.classList.add('hidden');
+    els.pendingBanner.classList.toggle('hidden', approved);
+
+    if (admin) {
+      renderManageUsersButton();
+    }
+  } else {
+    els.userBadge.classList.add('hidden');
+    els.addMiniBtn.classList.add('hidden');
+    els.manageUsersBtn.classList.add('hidden');
+    els.logoutBtn.classList.add('hidden');
+    els.loginOpenBtn.classList.remove('hidden');
+    els.pendingBanner.classList.add('hidden');
+  }
+
+  if (state.selectedMiniature && !els.detailModal.classList.contains('hidden')) {
+    els.detailAuthActions.classList.toggle('hidden', !approved);
+  }
+}
+
+function renderFacets(facets) {
+  els.ownerChips.replaceChildren();
+  if (facets.owners.length === 0) {
+    const empty = document.createElement('span');
+    empty.className = 'upload-hint';
+    empty.textContent = 'No owners yet.';
+    els.ownerChips.appendChild(empty);
+  } else {
+    for (const item of facets.owners) {
+      const active = state.filters.owners.some(
+        (o) => o.toLowerCase() === item.value.toLowerCase()
+      );
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = active
+        ? 'filter-chip owner-chip active'
+        : 'filter-chip owner-chip';
+      btn.addEventListener('click', () => toggleOwnerFilter(item.value));
+
+      const label = document.createElement('span');
+      label.textContent = item.value;
+      const count = document.createElement('span');
+      count.className = 'chip-count';
+      count.textContent = `(${item.count})`;
+
+      btn.appendChild(label);
+      btn.appendChild(count);
+      els.ownerChips.appendChild(btn);
+    }
+  }
+
+  els.tagChips.replaceChildren();
+  const tagQuery = state.tagSearch.trim().toLowerCase();
+  const visibleTags = facets.tags.filter((item) =>
+    tagQuery ? item.value.includes(tagQuery) : true
+  );
+
+  if (visibleTags.length === 0) {
+    const empty = document.createElement('span');
+    empty.className = 'upload-hint';
+    empty.textContent = facets.tags.length ? 'No matching tags.' : 'No tags yet.';
+    els.tagChips.appendChild(empty);
+  } else {
+    for (const item of visibleTags) {
+      const active = state.filters.tags.includes(item.value);
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = active ? 'filter-chip active' : 'filter-chip';
+      btn.addEventListener('click', () => toggleTagFilter(item.value));
+
+      const label = document.createElement('span');
+      label.textContent = item.value;
+      const count = document.createElement('span');
+      count.className = 'chip-count';
+      count.textContent = `(${item.count})`;
+
+      btn.appendChild(label);
+      btn.appendChild(count);
+      els.tagChips.appendChild(btn);
+    }
+  }
+
+  els.tagSectionToggle.setAttribute('aria-expanded', String(state.tagSectionOpen));
+  els.tagToggleChevron.textContent = state.tagSectionOpen ? '▾' : '▸';
+  els.tagSectionBody.classList.toggle('hidden', !state.tagSectionOpen);
+  els.tagTotalCount.textContent = `(${facets.tags.length})`;
+
+  const activeTagCount = state.filters.tags.length;
+  els.tagActiveBadge.textContent = `${activeTagCount} active`;
+  els.tagActiveBadge.classList.toggle('hidden', activeTagCount === 0);
+
+  els.tagModeAnd.classList.toggle('active', state.filters.tagMode === 'and');
+  els.tagModeOr.classList.toggle('active', state.filters.tagMode === 'or');
+
+  els.ownerSuggestions.replaceChildren();
+  for (const item of facets.owners) {
+    const opt = document.createElement('option');
+    opt.value = item.value;
+    els.ownerSuggestions.appendChild(opt);
+  }
+}
+
+function createTaperedDivider() {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('class', 'tapered-rule');
+  svg.setAttribute('viewBox', '0 0 400 5');
+  svg.setAttribute('preserveAspectRatio', 'none');
+  const poly = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
+  poly.setAttribute('points', '0,0 400,2.5 0,5');
+  svg.appendChild(poly);
+  return svg;
+}
+
+function buildMiniatureCard(mini) {
+  const card = document.createElement('article');
+  card.className = 'mini-card';
+  card.tabIndex = 0;
+  card.setAttribute('role', 'button');
+  card.setAttribute('aria-label', `View ${mini.name}`);
+
+  card.addEventListener('click', () => openDetailModal(mini));
+  card.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      openDetailModal(mini);
+    }
+  });
+
+  const topBar = document.createElement('span');
+  topBar.className = 'orange-border';
+  card.appendChild(topBar);
+
+  const media = document.createElement('div');
+  media.className = 'mini-card-media';
+  const img = document.createElement('img');
+  img.loading = 'lazy';
+  img.alt = mini.name;
+  img.src = resolveImageUrl(mini.image_url);
+  img.addEventListener('error', () => {
+    if (img.src !== FALLBACK_SVG_URL) img.src = FALLBACK_SVG_URL;
+  });
+  media.appendChild(img);
+
+  if (mini.quantity > 1) {
+    const qty = document.createElement('span');
+    qty.className = 'qty-badge';
+    qty.textContent = `×${mini.quantity}`;
+    media.appendChild(qty);
+  }
+  card.appendChild(media);
+
+  const body = document.createElement('div');
+  body.className = 'mini-card-body';
+
+  const title = document.createElement('h3');
+  title.className = 'mini-card-title';
+  title.textContent = mini.name;
+  body.appendChild(title);
+
+  const subtitleText =
+    mini.subtitle ||
+    [mini.size, mini.creature_type].filter(Boolean).join(' ') ||
+    'Miniature';
+  const sub = document.createElement('p');
+  sub.className = 'mini-card-subtitle';
+  sub.textContent = subtitleText;
+  body.appendChild(sub);
+
+  body.appendChild(createTaperedDivider());
+
+  const ownerRow = document.createElement('div');
+  ownerRow.className = 'mini-card-owner-row';
+  const ownerBadge = document.createElement('span');
+  ownerBadge.className = 'owner-badge';
+  ownerBadge.textContent = `Owner: ${mini.owner || 'Unknown'}`;
+  ownerRow.appendChild(ownerBadge);
+  body.appendChild(ownerRow);
+
+  const tagsWrap = document.createElement('div');
+  tagsWrap.className = 'mini-card-tags';
+  for (const tag of mini.tags) {
+    const pill = document.createElement('button');
+    pill.type = 'button';
+    pill.className = 'tag-pill';
+    pill.textContent = tag;
+    pill.addEventListener('click', (e) => {
+      e.stopPropagation();
+      toggleTagFilter(tag);
+    });
+    tagsWrap.appendChild(pill);
+  }
+  body.appendChild(tagsWrap);
+  card.appendChild(body);
+
+  const bottomBar = document.createElement('span');
+  bottomBar.className = 'orange-border';
+  card.appendChild(bottomBar);
+
+  return card;
+}
+
+function render() {
+  const facets = collectFacets(state.miniatures);
+  renderFacets(facets);
+
+  const visible = filterMiniatures(state.miniatures, state.filters);
+  els.resultsSummary.textContent = `Showing ${visible.length} of ${state.miniatures.length} miniatures`;
+  els.clearFiltersBtn.classList.toggle('hidden', !hasActiveFilters());
+
+  els.galleryGrid.replaceChildren();
+  if (visible.length === 0) {
+    els.emptyState.classList.remove('hidden');
+  } else {
+    els.emptyState.classList.add('hidden');
+    for (const mini of visible) {
+      els.galleryGrid.appendChild(buildMiniatureCard(mini));
+    }
+  }
+}
+
+function openDetailModal(mini) {
+  state.selectedMiniature = mini;
+  els.detailName.textContent = mini.name;
+  els.detailSubtitle.textContent =
+    mini.subtitle || [mini.size, mini.creature_type].filter(Boolean).join(' ');
+  els.detailImg.src = resolveImageUrl(mini.image_url);
+  els.detailImg.alt = mini.name;
+  els.detailImg.onerror = () => {
+    if (els.detailImg.src !== FALLBACK_SVG_URL) {
+      els.detailImg.src = FALLBACK_SVG_URL;
+    }
+  };
+
+  els.detailOwner.textContent = mini.owner || 'Unknown';
+  els.detailType.textContent = mini.creature_type || '—';
+  els.detailSize.textContent = mini.size || '—';
+  els.detailQuantity.textContent = String(mini.quantity || 1);
+
+  if (mini.notes) {
+    els.detailNotesWrap.textContent = mini.notes;
+    els.detailNotesWrap.classList.remove('hidden');
+  } else {
+    els.detailNotesWrap.textContent = '';
+    els.detailNotesWrap.classList.add('hidden');
+  }
+
+  els.detailTags.replaceChildren();
+  for (const tag of mini.tags) {
+    const pill = document.createElement('button');
+    pill.type = 'button';
+    pill.className = 'tag-pill';
+    pill.textContent = tag;
+    pill.addEventListener('click', () => {
+      closeDetailModal();
+      if (!state.filters.tags.includes(tag)) {
+        state.filters.tags.push(tag);
+      }
+      render();
+    });
+    els.detailTags.appendChild(pill);
+  }
+
+  els.detailAuthActions.classList.toggle('hidden', !canContribute(state.profile));
+  els.detailModal.classList.remove('hidden');
+}
+
+function closeDetailModal() {
+  state.selectedMiniature = null;
+  els.detailModal.classList.add('hidden');
+}
+
+function setAuthMode(mode) {
+  state.authMode = mode === 'signup' ? 'signup' : 'signin';
+  const isSignUp = state.authMode === 'signup';
+
+  els.tabSignInBtn.classList.toggle('active', !isSignUp);
+  els.tabSignInBtn.setAttribute('aria-selected', String(!isSignUp));
+  els.tabSignUpBtn.classList.toggle('active', isSignUp);
+  els.tabSignUpBtn.setAttribute('aria-selected', String(isSignUp));
+
+  els.loginPasswordConfirmWrap.classList.toggle('hidden', !isSignUp);
+  els.loginPasswordConfirm.required = isSignUp;
+  els.loginPassword.autocomplete = isSignUp ? 'new-password' : 'current-password';
+  els.signUpNote.classList.toggle('hidden', !isSignUp);
+  els.loginDemoHint.classList.toggle(
+    'hidden',
+    isSignUp || store.mode !== 'demo'
+  );
+  els.loginSubmitBtn.textContent = isSignUp ? 'Create Account' : 'Sign In';
+  els.loginError.classList.add('hidden');
+  els.loginError.textContent = '';
+}
+
+function openLoginModal() {
+  els.loginForm.reset();
+  setAuthMode('signin');
+  els.loginModal.classList.remove('hidden');
+  els.loginUsername.focus();
+}
+
+function closeLoginModal() {
+  els.loginModal.classList.add('hidden');
+}
+
+async function loadAndRenderUsers() {
+  els.usersError.classList.add('hidden');
+  els.usersList.replaceChildren();
+
+  const loading = document.createElement('p');
+  loading.className = 'upload-hint';
+  loading.textContent = 'Loading contributors...';
+  els.usersList.appendChild(loading);
+
+  try {
+    const rawProfiles = await store.listProfiles();
+    const profiles = sortProfilesForAdmin(rawProfiles);
+    state.pendingCount = profiles.filter((p) => !p.approved).length;
+    renderManageUsersButton();
+
+    els.usersList.replaceChildren();
+    if (profiles.length === 0) {
+      const empty = document.createElement('p');
+      empty.className = 'upload-hint';
+      empty.textContent = 'No contributor accounts yet.';
+      els.usersList.appendChild(empty);
+      return;
+    }
+
+    const currentUserId = state.user?.id;
+
+    for (const profile of profiles) {
+      const row = document.createElement('div');
+      row.className = 'user-row';
+
+      const meta = document.createElement('div');
+      meta.className = 'user-meta';
+
+      const nameLine = document.createElement('div');
+      nameLine.className = 'user-name-line';
+
+      const nameEl = document.createElement('span');
+      nameEl.textContent = profile.username;
+      nameLine.appendChild(nameEl);
+
+      if (profile.is_admin) {
+        const adminPill = document.createElement('span');
+        adminPill.className = 'status-pill admin';
+        adminPill.textContent = 'Admin';
+        nameLine.appendChild(adminPill);
+      }
+
+      const statusPill = document.createElement('span');
+      statusPill.className = profile.approved
+        ? 'status-pill approved'
+        : 'status-pill pending';
+      statusPill.textContent = profile.approved ? 'Approved' : 'Pending';
+      nameLine.appendChild(statusPill);
+
+      meta.appendChild(nameLine);
+
+      const sub = document.createElement('span');
+      sub.className = 'user-sub';
+      sub.textContent = profile.email || profile.id;
+      meta.appendChild(sub);
+
+      row.appendChild(meta);
+
+      const actions = document.createElement('div');
+      if (profile.id === currentUserId) {
+        const selfTag = document.createElement('span');
+        selfTag.className = 'user-sub';
+        selfTag.textContent = 'You';
+        actions.appendChild(selfTag);
+      } else {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = profile.approved
+          ? 'btn btn-danger btn-sm'
+          : 'btn btn-primary btn-sm';
+        btn.textContent = profile.approved ? 'Revoke' : 'Approve';
+        btn.addEventListener('click', async () => {
+          btn.disabled = true;
+          try {
+            await store.setUserApproval(profile.id, !profile.approved);
+            showToast(
+              profile.approved
+                ? `Revoked access for ${profile.username}.`
+                : `Approved ${profile.username}!`
+            );
+            await loadAndRenderUsers();
+          } catch (err) {
+            showToast(err?.message || 'Could not update contributor.', true);
+            btn.disabled = false;
+          }
+        });
+        actions.appendChild(btn);
+      }
+      row.appendChild(actions);
+
+      els.usersList.appendChild(row);
+    }
+  } catch (err) {
+    els.usersList.replaceChildren();
+    els.usersError.textContent =
+      err?.message || 'Could not load contributor profiles.';
+    els.usersError.classList.remove('hidden');
+  }
+}
+
+async function openUsersModal() {
+  if (!isAdmin(state.profile)) return;
+  els.usersModal.classList.remove('hidden');
+  await loadAndRenderUsers();
+}
+
+function closeUsersModal() {
+  els.usersModal.classList.add('hidden');
+}
+
+function renderEditorTags() {
+  els.editorActiveTags.replaceChildren();
+  for (const tag of state.editorTags) {
+    const chip = document.createElement('span');
+    chip.className = 'active-tag-chip';
+    const text = document.createElement('span');
+    text.textContent = tag;
+    const removeBtn = document.createElement('button');
+    removeBtn.type = 'button';
+    removeBtn.setAttribute('aria-label', `Remove tag ${tag}`);
+    removeBtn.textContent = '×';
+    removeBtn.addEventListener('click', () => {
+      state.editorTags = state.editorTags.filter((t) => t !== tag);
+      renderEditorTags();
+    });
+    chip.appendChild(text);
+    chip.appendChild(removeBtn);
+    els.editorActiveTags.appendChild(chip);
+  }
+
+  const allSuggestions = new Set(SUGGESTED_TAGS);
+  for (const mini of state.miniatures) {
+    for (const tag of mini.tags) allSuggestions.add(tag);
+  }
+  const available = Array.from(allSuggestions)
+    .filter((tag) => !state.editorTags.includes(tag))
+    .sort((a, b) => a.localeCompare(b));
+
+  els.editorSuggestedTags.replaceChildren();
+  for (const tag of available) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'filter-chip';
+    btn.textContent = `+ ${tag}`;
+    btn.addEventListener('click', () => {
+      addEditorTag(tag);
+    });
+    els.editorSuggestedTags.appendChild(btn);
+  }
+}
+
+function addEditorTag(raw) {
+  const parts = String(raw ?? '').split(',');
+  let added = false;
+  for (const part of parts) {
+    const clean = normalizeTag(part);
+    if (clean && !state.editorTags.includes(clean)) {
+      state.editorTags.push(clean);
+      added = true;
+    }
+  }
+  if (added) {
+    state.editorTags.sort((a, b) => a.localeCompare(b));
+    renderEditorTags();
+  }
+}
+
+function showEditorPreview(src) {
+  if (src && isSafeImageUrl(src)) {
+    els.uploadPreview.src = src;
+    els.uploadPreview.classList.remove('hidden');
+  } else {
+    els.uploadPreview.removeAttribute('src');
+    els.uploadPreview.classList.add('hidden');
+  }
+}
+
+function handleSelectedFile(file) {
+  if (!file || !file.type.startsWith('image/')) {
+    showToast('Please choose an image file.', true);
+    return;
+  }
+  state.editorFile = file;
+  const reader = new FileReader();
+  reader.onload = () => showEditorPreview(String(reader.result));
+  reader.readAsDataURL(file);
+}
+
+function openEditorModal(mini = null) {
+  if (!state.user) {
+    openLoginModal();
+    return;
+  }
+  if (!canContribute(state.profile)) {
+    showToast('Your account is still pending admin approval.', true);
+    return;
+  }
+
+  els.editorError.classList.add('hidden');
+  els.editorError.textContent = '';
+  els.editorFileInput.value = '';
+  state.editorFile = null;
+
+  if (mini) {
+    els.editorTitle.textContent = `Edit ${mini.name}`;
+    els.editorId.value = mini.id;
+    els.editorName.value = mini.name;
+    els.editorOwner.value = mini.owner || '';
+    els.editorType.value = mini.creature_type || '';
+    els.editorSize.value = mini.size || '';
+    els.editorSubtitle.value = mini.subtitle || '';
+    els.editorQuantity.value = String(mini.quantity || 1);
+    els.editorNotes.value = mini.notes || '';
+    els.editorImageUrl.value =
+      mini.image_url && !mini.image_url.startsWith('data:') ? mini.image_url : '';
+    state.editorExistingImagePath = mini.image_path || null;
+    state.editorTags = [...mini.tags];
+    showEditorPreview(mini.image_url);
+  } else {
+    els.editorTitle.textContent = 'Add Miniature';
+    els.editorForm.reset();
+    els.editorId.value = '';
+    els.editorOwner.value =
+      state.profile?.username || displayNameFromUser(state.user);
+    els.editorQuantity.value = '1';
+    state.editorExistingImagePath = null;
+    state.editorTags = [];
+    showEditorPreview('');
+  }
+
+  renderEditorTags();
+  els.editorModal.classList.remove('hidden');
+  els.editorName.focus();
+}
+
+function closeEditorModal() {
+  els.editorModal.classList.add('hidden');
+}
+
+function closeAllModals() {
+  closeDetailModal();
+  closeLoginModal();
+  closeUsersModal();
+  closeEditorModal();
+}
+
+function wireEvents() {
+  els.searchInput.addEventListener('input', (e) => {
+    state.filters.query = e.target.value;
+    render();
+  });
+
+  els.typeSelect.addEventListener('change', (e) => {
+    state.filters.creatureType = e.target.value;
+    render();
+  });
+
+  els.sizeSelect.addEventListener('change', (e) => {
+    state.filters.size = e.target.value;
+    render();
+  });
+
+  els.sortSelect.addEventListener('change', (e) => {
+    state.filters.sortBy = e.target.value;
+    render();
+  });
+
+  els.tagFilterSearch.addEventListener('input', (e) => {
+    state.tagSearch = e.target.value;
+    render();
+  });
+
+  els.tagModeAnd.addEventListener('click', () => {
+    state.filters.tagMode = 'and';
+    render();
+  });
+
+  els.tagModeOr.addEventListener('click', () => {
+    state.filters.tagMode = 'or';
+    render();
+  });
+
+  els.tagSectionToggle.addEventListener('click', () => {
+    state.tagSectionOpen = !state.tagSectionOpen;
+    render();
+  });
+
+  els.clearFiltersBtn.addEventListener('click', clearAllFilters);
+  els.emptyClearBtn.addEventListener('click', clearAllFilters);
+
+  els.dismissDemoBtn.addEventListener('click', () => {
+    els.demoBanner.classList.add('hidden');
+  });
+
+  els.resetDemoBtn.addEventListener('click', () => {
+    if (typeof store.resetDemoData === 'function') {
+      state.miniatures = store.resetDemoData();
+      clearAllFilters();
+      showToast('Demo catalog and contributor accounts restored.');
+    }
+  });
+
+  els.checkApprovalBtn.addEventListener('click', async () => {
+    els.checkApprovalBtn.disabled = true;
+    try {
+      const refreshed = await store.refreshProfile();
+      if (canContribute(refreshed)) {
+        showToast('Access approved! You can now add miniatures.');
+      } else {
+        showToast('Still pending admin approval.');
+      }
+    } catch (err) {
+      showToast(err?.message || 'Could not check status.', true);
+    } finally {
+      els.checkApprovalBtn.disabled = false;
+    }
+  });
+
+  // Auth & Sign-Up Modal
+  els.loginOpenBtn.addEventListener('click', openLoginModal);
+  els.loginCloseBtn.addEventListener('click', closeLoginModal);
+  els.loginCancelBtn.addEventListener('click', closeLoginModal);
+  els.tabSignInBtn.addEventListener('click', () => setAuthMode('signin'));
+  els.tabSignUpBtn.addEventListener('click', () => setAuthMode('signup'));
+
+  els.logoutBtn.addEventListener('click', async () => {
+    await store.signOut();
+    showToast('Signed out.');
+  });
+
+  els.loginForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    els.loginError.classList.add('hidden');
+    const isSignUp = state.authMode === 'signup';
+    const username = els.loginUsername.value.trim();
+    const password = els.loginPassword.value;
+
+    if (isSignUp) {
+      if (password.length < 6) {
+        els.loginError.textContent = 'Password must be at least 6 characters.';
+        els.loginError.classList.remove('hidden');
+        return;
+      }
+      if (password !== els.loginPasswordConfirm.value) {
+        els.loginError.textContent = 'Passwords do not match.';
+        els.loginError.classList.remove('hidden');
+        return;
+      }
+    }
+
+    els.loginSubmitBtn.disabled = true;
+    els.loginSubmitBtn.textContent = isSignUp ? 'Creating...' : 'Signing in...';
+
+    try {
+      if (isSignUp) {
+        const res = await store.signUp(username, password);
+        closeLoginModal();
+        if (res.needsEmailConfirmation) {
+          showToast('Account created! Confirm your email and wait for admin approval.');
+        } else if (canContribute(res.profile)) {
+          showToast('Admin account created and approved!');
+        } else {
+          showToast('Access requested! An admin can now approve your account.');
+        }
+      } else {
+        const res = await store.signIn(username, password);
+        closeLoginModal();
+        if (canContribute(res.profile)) {
+          showToast('Welcome back!');
+        } else {
+          showToast('Signed in (pending admin approval).');
+        }
+      }
+    } catch (err) {
+      els.loginError.textContent = err?.message || 'Authentication failed.';
+      els.loginError.classList.remove('hidden');
+    } finally {
+      els.loginSubmitBtn.disabled = false;
+      els.loginSubmitBtn.textContent = isSignUp ? 'Create Account' : 'Sign In';
+    }
+  });
+
+  // Admin Manage Contributors modal
+  els.manageUsersBtn.addEventListener('click', openUsersModal);
+  els.usersRefreshBtn.addEventListener('click', loadAndRenderUsers);
+  els.usersCloseBtn.addEventListener('click', closeUsersModal);
+  els.usersModal.addEventListener('click', (e) => {
+    if (e.target === els.usersModal) closeUsersModal();
+  });
+
+  // Detail modal
+  els.detailCloseBtn.addEventListener('click', closeDetailModal);
+  els.detailModal.addEventListener('click', (e) => {
+    if (e.target === els.detailModal) closeDetailModal();
+  });
+
+  els.detailEditBtn.addEventListener('click', () => {
+    const mini = state.selectedMiniature;
+    closeDetailModal();
+    if (mini) openEditorModal(mini);
+  });
+
+  els.detailDeleteBtn.addEventListener('click', async () => {
+    const mini = state.selectedMiniature;
+    if (!mini) return;
+    if (!window.confirm(`Delete "${mini.name}" from the compendium?`)) return;
+
+    els.detailDeleteBtn.disabled = true;
+    try {
+      await store.deleteMiniature(mini);
+      state.miniatures = state.miniatures.filter((m) => m.id !== mini.id);
+      closeDetailModal();
+      render();
+      showToast(`Deleted "${mini.name}".`);
+    } catch (err) {
+      showToast(err?.message || 'Failed to delete miniature.', true);
+    } finally {
+      els.detailDeleteBtn.disabled = false;
+    }
+  });
+
+  // Editor modal
+  els.addMiniBtn.addEventListener('click', () => openEditorModal(null));
+  els.editorCloseBtn.addEventListener('click', closeEditorModal);
+  els.editorCancelBtn.addEventListener('click', closeEditorModal);
+  els.editorModal.addEventListener('click', (e) => {
+    if (e.target === els.editorModal) closeEditorModal();
+  });
+  els.loginModal.addEventListener('click', (e) => {
+    if (e.target === els.loginModal) closeLoginModal();
+  });
+
+  els.uploadDropzone.addEventListener('click', () => els.editorFileInput.click());
+  els.uploadDropzone.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      els.editorFileInput.click();
+    }
+  });
+  els.uploadDropzone.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    els.uploadDropzone.classList.add('drag-over');
+  });
+  els.uploadDropzone.addEventListener('dragleave', () => {
+    els.uploadDropzone.classList.remove('drag-over');
+  });
+  els.uploadDropzone.addEventListener('drop', (e) => {
+    e.preventDefault();
+    els.uploadDropzone.classList.remove('drag-over');
+    const file = e.dataTransfer?.files?.[0];
+    if (file) handleSelectedFile(file);
+  });
+
+  els.editorFileInput.addEventListener('change', (e) => {
+    const file = e.target.files?.[0];
+    if (file) handleSelectedFile(file);
+  });
+
+  els.editorImageUrl.addEventListener('input', (e) => {
+    if (!state.editorFile) {
+      showEditorPreview(e.target.value.trim());
+    }
+  });
+
+  els.editorTagInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ',') {
+      e.preventDefault();
+      addEditorTag(els.editorTagInput.value);
+      els.editorTagInput.value = '';
+    }
+  });
+
+  els.editorAddTagBtn.addEventListener('click', () => {
+    addEditorTag(els.editorTagInput.value);
+    els.editorTagInput.value = '';
+  });
+
+  els.editorForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    els.editorError.classList.add('hidden');
+
+    if (els.editorTagInput.value.trim()) {
+      addEditorTag(els.editorTagInput.value);
+      els.editorTagInput.value = '';
+    }
+
+    const existingId = els.editorId.value || null;
+    const existingMini = existingId
+      ? state.miniatures.find((m) => m.id === existingId)
+      : null;
+
+    const imageUrlInput = els.editorImageUrl.value.trim();
+    const effectiveUrl =
+      imageUrlInput || (existingMini ? existingMini.image_url : '');
+
+    if (!state.editorFile && !effectiveUrl) {
+      els.editorError.textContent =
+        'Please upload an image file or enter an image URL.';
+      els.editorError.classList.remove('hidden');
+      return;
+    }
+
+    if (!state.editorFile && imageUrlInput && !isSafeImageUrl(imageUrlInput)) {
+      els.editorError.textContent =
+        'Image URL must start with https:// or http://.';
+      els.editorError.classList.remove('hidden');
+      return;
+    }
+
+    els.editorSubmitBtn.disabled = true;
+    els.editorSubmitBtn.textContent = 'Saving...';
+
+    try {
+      const saved = await store.saveMiniature(
+        {
+          id: existingId,
+          name: els.editorName.value.trim(),
+          owner: els.editorOwner.value.trim(),
+          creature_type: els.editorType.value,
+          size: els.editorSize.value,
+          subtitle: els.editorSubtitle.value.trim(),
+          quantity: els.editorQuantity.value,
+          tags: state.editorTags,
+          notes: els.editorNotes.value.trim(),
+          image_url: effectiveUrl,
+          image_path: state.editorExistingImagePath,
+        },
+        state.editorFile
+      );
+
+      if (existingId) {
+        state.miniatures = state.miniatures.map((m) =>
+          m.id === saved.id ? saved : m
+        );
+        showToast(`Updated "${saved.name}".`);
+      } else {
+        state.miniatures.push(saved);
+        showToast(`Added "${saved.name}" to the compendium!`);
+      }
+
+      closeEditorModal();
+      render();
+    } catch (err) {
+      els.editorError.textContent = err?.message || 'Failed to save miniature.';
+      els.editorError.classList.remove('hidden');
+    } finally {
+      els.editorSubmitBtn.disabled = false;
+      els.editorSubmitBtn.textContent = 'Save Miniature';
+    }
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      closeAllModals();
+    }
+  });
+}
+
+async function init() {
+  populateSelectOptions(els.typeSelect, CREATURE_TYPES, 'All Types');
+  populateSelectOptions(els.sizeSelect, SIZES, 'All Sizes');
+  populateSelectOptions(els.editorType, CREATURE_TYPES, 'Select type...');
+  populateSelectOptions(els.editorSize, SIZES, 'Select size...');
+
+  if (store.mode === 'demo') {
+    els.demoBanner.classList.remove('hidden');
+  }
+
+  wireEvents();
+
+  try {
+    await store.initAuth(({ user, profile }) => {
+      state.user = user;
+      state.profile = profile;
+      renderAuth();
+      refreshPendingCount();
+    });
+    state.miniatures = await store.listMiniatures();
+    render();
+  } catch (err) {
+    els.resultsSummary.textContent = 'Could not load miniatures.';
+    showToast(err?.message || 'Failed to initialize compendium.', true);
+  }
+}
+
+init();

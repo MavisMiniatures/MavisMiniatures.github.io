@@ -1,0 +1,110 @@
+/**
+ * Browser-side image resizing and compression helpers.
+ */
+
+/**
+ * Converts a miniature name or filename into a safe ASCII slug (max 40 chars).
+ * @param {string} name
+ * @returns {string}
+ */
+export function slugifyFilename(name) {
+  const slug = String(name ?? '')
+    .toLowerCase()
+    .replace(/\.[^.]+$/, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 40);
+  return slug || 'miniature';
+}
+
+function loadImageFromFile(file) {
+  return new Promise((resolve, reject) => {
+    const objectUrl = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      URL.revokeObjectURL(objectUrl);
+      resolve(img);
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      reject(new Error('Could not read the selected image file.'));
+    };
+    img.src = objectUrl;
+  });
+}
+
+function canvasToBlob(canvas, type, quality) {
+  return new Promise((resolve) => {
+    canvas.toBlob((blob) => resolve(blob), type, quality);
+  });
+}
+
+/**
+ * Scales down and compresses an image file in the browser (WebP with JPEG fallback).
+ * @param {File|Blob} file
+ * @param {{ maxDimension?: number, quality?: number }} [options]
+ * @returns {Promise<{ blob: Blob, contentType: string, extension: string, width: number, height: number }>}
+ */
+export async function compressImage(file, options = {}) {
+  const maxDimension = options.maxDimension || 1400;
+  const quality = options.quality || 0.82;
+
+  const img = await loadImageFromFile(file);
+  let width = img.naturalWidth || img.width;
+  let height = img.naturalHeight || img.height;
+
+  if (width > maxDimension || height > maxDimension) {
+    if (width >= height) {
+      height = Math.round((height * maxDimension) / width);
+      width = maxDimension;
+    } else {
+      width = Math.round((width * maxDimension) / height);
+      height = maxDimension;
+    }
+  }
+
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, width);
+  canvas.height = Math.max(1, height);
+  const ctx = canvas.getContext('2d');
+  if (!ctx) {
+    throw new Error('Browser canvas context is unavailable.');
+  }
+  ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+  let blob = await canvasToBlob(canvas, 'image/webp', quality);
+  let contentType = 'image/webp';
+  let extension = 'webp';
+
+  if (!blob || blob.type !== 'image/webp') {
+    blob = await canvasToBlob(canvas, 'image/jpeg', quality);
+    contentType = 'image/jpeg';
+    extension = 'jpg';
+  }
+
+  if (!blob) {
+    throw new Error('Image compression failed.');
+  }
+
+  return {
+    blob,
+    contentType,
+    extension,
+    width: canvas.width,
+    height: canvas.height,
+  };
+}
+
+/**
+ * Reads a Blob into a Base64 Data URL for previews and Demo Mode persistence.
+ * @param {Blob} blob
+ * @returns {Promise<string>}
+ */
+export function blobToDataUrl(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(new Error('Failed to read compressed image data.'));
+    reader.readAsDataURL(blob);
+  });
+}

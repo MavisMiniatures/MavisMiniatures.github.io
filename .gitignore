@@ -1,6 +1,5 @@
 .DS_Store
-_site/
-_drafts/
-grimoire.sublime*
-.sass-cache/
-.jekyll-metadata
+Thumbs.db
+.env
+.env.local
+node_modules/

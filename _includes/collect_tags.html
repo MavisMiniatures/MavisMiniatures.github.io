@@ -1,5 +1,0 @@
-{% assign rawtags = [] %}
-{% for miniature in site.miniatures %}
-{% assign rawtags = rawtags | uniq | concat: miniature.tags %}
-{% endfor %}
-{% assign site.tags = rawtags %}

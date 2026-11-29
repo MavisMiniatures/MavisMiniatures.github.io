@@ -1,0 +1,70 @@
+export const CONFIG = {
+  SUPABASE_URL: 'https://quvznysxbtiwtaumkyko.supabase.co',
+  SUPABASE_ANON_KEY: 'sb_publishable_r_FLYWWB0JAJ8Tj_WJY6gw_GrKx2-Vo',
+  STORAGE_BUCKET: 'miniature-images',
+  USERNAME_EMAIL_DOMAIN: 'mavis.local',
+  IMAGE_MAX_DIMENSION: 1400,
+  IMAGE_QUALITY: 0.82,
+};
+
+export const CREATURE_TYPES = [
+  'Aberration',
+  'Beast',
+  'Celestial',
+  'Construct',
+  'Dragon',
+  'Elemental',
+  'Fey',
+  'Fiend',
+  'Giant',
+  'Humanoid',
+  'Monstrosity',
+  'Ooze',
+  'Plant',
+  'Undead',
+  'Terrain / Other',
+];
+
+export const SIZES = [
+  'Tiny',
+  'Small',
+  'Medium',
+  'Large',
+  'Huge',
+  'Gargantuan',
+];
+
+export const SUGGESTED_TAGS = [
+  'painted',
+  'unpainted',
+  'primed',
+  'minion',
+  'boss',
+  'hero',
+  'support',
+  'flying',
+  'homebrew',
+  'group',
+  'swarm',
+  'human',
+  'elf',
+  'tabaxi',
+  'druid',
+  'ranger',
+  'rogue',
+  'terrain',
+];
+
+/**
+ * Returns true once Supabase credentials have been filled in.
+ */
+export function isSupabaseConfigured() {
+  const url = (CONFIG.SUPABASE_URL || '').trim();
+  const key = (CONFIG.SUPABASE_ANON_KEY || '').trim();
+  return (
+    url.startsWith('https://') &&
+    !url.includes('YOUR_SUPABASE_') &&
+    key.length > 0 &&
+    !key.includes('YOUR_SUPABASE_')
+  );
+}

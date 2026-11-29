@@ -1,0 +1,202 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+import { CONFIG, isSupabaseConfigured } from '../js/config.js';
+import { SEED_MINIATURES } from '../js/seed-data.js';
+import {
+  canContribute,
+  collectFacets,
+  displayNameFromUser,
+  filterMiniatures,
+  isAdmin,
+  normalizeTag,
+  normalizeTags,
+  sortProfilesForAdmin,
+  usernameToEmail,
+} from '../js/filters.js';
+
+test('isSupabaseConfigured returns true with clean base Supabase URL and key', () => {
+  assert.equal(isSupabaseConfigured(), true);
+  assert.equal(CONFIG.SUPABASE_URL.includes('/rest/v1'), false);
+});
+
+test('normalizeTag cleans whitespace, casing, underscores, and special chars', () => {
+  assert.equal(normalizeTag('  Boss_Fight! '), 'boss-fight');
+  assert.equal(normalizeTag('CR1/2'), 'cr1/2');
+  assert.equal(normalizeTag('---Painted   Mini---'), 'painted-mini');
+  assert.equal(normalizeTag('   '), '');
+  assert.equal(normalizeTag(null), '');
+});
+
+test('normalizeTags handles arrays and comma-separated strings with deduplication and sorting', () => {
+  assert.deepEqual(
+    normalizeTags(['Rogue', 'rogue', ' Tabaxi ', 'support_unit']),
+    ['rogue', 'support-unit', 'tabaxi']
+  );
+  assert.deepEqual(
+    normalizeTags('minion, Boss, minion, flying'),
+    ['boss', 'flying', 'minion']
+  );
+  assert.deepEqual(normalizeTags(undefined), []);
+});
+
+test('usernameToEmail and displayNameFromUser convert simple usernames cleanly', () => {
+  assert.equal(usernameToEmail('Mavis'), 'mavis@mavis.local');
+  assert.equal(usernameToEmail('alex@example.com'), 'alex@example.com');
+  assert.equal(usernameToEmail('   '), '');
+
+  assert.equal(
+    displayNameFromUser({ user_metadata: { display_name: 'Alex' }, email: 'alex@mavis.local' }),
+    'Alex'
+  );
+  assert.equal(
+    displayNameFromUser({ email: 'sarah@mavis.local' }),
+    'Sarah'
+  );
+  assert.equal(displayNameFromUser(null), 'Adventurer');
+});
+
+test('SEED_MINIATURES contains all 8 valid miniatures with normalized tags', () => {
+  assert.equal(SEED_MINIATURES.length, 8);
+  for (const mini of SEED_MINIATURES) {
+    assert.ok(mini.id, 'id is required');
+    assert.ok(mini.name, 'name is required');
+    assert.ok(mini.owner, 'owner is required');
+    assert.ok(mini.image_url, 'image_url is required');
+    assert.ok(mini.quantity >= 1, 'quantity must be >= 1');
+    assert.deepEqual(mini.tags, normalizeTags(mini.tags));
+  }
+});
+
+const SAMPLE_SET = [
+  ...SEED_MINIATURES,
+  {
+    id: 'extra-1',
+    name: 'Red Dragon Wyrmling',
+    owner: 'Alex',
+    creature_type: 'Dragon',
+    size: 'Medium',
+    subtitle: 'Medium dragon',
+    quantity: 2,
+    tags: ['boss', 'flying', 'painted'],
+    notes: 'Stored in red box',
+    image_url: 'https://example.com/dragon.png',
+    created_at: '2025-02-10T12:00:00.000Z',
+  },
+  {
+    id: 'extra-2',
+    name: 'Skeleton Warrior',
+    owner: 'Sarah',
+    creature_type: 'Undead',
+    size: 'Medium',
+    subtitle: 'Medium undead',
+    quantity: 4,
+    tags: ['minion', 'painted'],
+    notes: 'Boneyards set',
+    image_url: 'https://example.com/skeleton.png',
+    created_at: '2025-03-01T12:00:00.000Z',
+  },
+];
+
+test('collectFacets computes sorted counts for owners, tags, types, and sizes', () => {
+  const facets = collectFacets(SAMPLE_SET);
+  assert.deepEqual(facets.owners, [
+    { value: 'Alex', count: 1 },
+    { value: 'Mavis', count: 8 },
+    { value: 'Sarah', count: 1 },
+  ]);
+  const minionTag = facets.tags.find((t) => t.value === 'minion');
+  assert.deepEqual(minionTag, { value: 'minion', count: 3 });
+  const paintedTag = facets.tags.find((t) => t.value === 'painted');
+  assert.deepEqual(paintedTag, { value: 'painted', count: 2 });
+});
+
+test('filterMiniatures filters by query, owners, type, size, and tags (AND vs OR)', () => {
+  // Query matches notes and tags as well as name
+  const boxMatches = filterMiniatures(SAMPLE_SET, { query: 'red box' });
+  assert.deepEqual(boxMatches.map((m) => m.name), ['Red Dragon Wyrmling']);
+
+  // Multi-owner OR filter
+  const multiOwner = filterMiniatures(SAMPLE_SET, { owners: ['alex', 'sarah'] });
+  assert.deepEqual(multiOwner.map((m) => m.name), [
+    'Red Dragon Wyrmling',
+    'Skeleton Warrior',
+  ]);
+
+  // Creature type + size
+  const smallHumanoids = filterMiniatures(SAMPLE_SET, {
+    creatureType: 'Humanoid',
+    size: 'Small',
+  });
+  assert.deepEqual(smallHumanoids.map((m) => m.name), ['Goblin', 'Kobold']);
+
+  // Multi-tag AND mode
+  const flyingAndPainted = filterMiniatures(SAMPLE_SET, {
+    tags: ['flying', 'painted'],
+    tagMode: 'and',
+  });
+  assert.deepEqual(flyingAndPainted.map((m) => m.name), ['Red Dragon Wyrmling']);
+
+  // Multi-tag OR mode
+  const flyingOrPainted = filterMiniatures(SAMPLE_SET, {
+    tags: ['flying', 'painted'],
+    tagMode: 'or',
+  });
+  assert.deepEqual(flyingOrPainted.map((m) => m.name), [
+    'Banana Warriors',
+    'Red Dragon Wyrmling',
+    'Skeleton Warrior',
+  ]);
+});
+
+test('filterMiniatures supports all 4 sort orders without mutating input', () => {
+  const snapshot = SAMPLE_SET.map((m) => m.id);
+
+  const desc = filterMiniatures(SAMPLE_SET, { sortBy: 'name-desc' });
+  assert.equal(desc[0].name, 'Skeleton Warrior');
+  assert.equal(desc[desc.length - 1].name, 'Banana Warriors');
+
+  const newest = filterMiniatures(SAMPLE_SET, { sortBy: 'newest' });
+  assert.equal(newest[0].name, 'Skeleton Warrior');
+  assert.equal(newest[1].name, 'Red Dragon Wyrmling');
+
+  const byOwner = filterMiniatures(SAMPLE_SET, { sortBy: 'owner' });
+  assert.equal(byOwner[0].owner, 'Alex');
+  assert.equal(byOwner[byOwner.length - 1].owner, 'Sarah');
+
+  assert.deepEqual(
+    SAMPLE_SET.map((m) => m.id),
+    snapshot
+  );
+});
+
+test('canContribute and isAdmin check approval and admin flags safely', () => {
+  assert.equal(canContribute(null), false);
+  assert.equal(canContribute({ approved: false, is_admin: true }), false);
+  assert.equal(canContribute({ approved: true, is_admin: false }), true);
+
+  assert.equal(isAdmin(undefined), false);
+  assert.equal(isAdmin({ approved: true, is_admin: false }), false);
+  assert.equal(isAdmin({ approved: true, is_admin: true }), true);
+});
+
+test('sortProfilesForAdmin places pending newest first, then admins, then approved alphabetically without mutating input', () => {
+  const input = [
+    { id: '1', username: 'Zara', approved: true, is_admin: false, created_at: '2025-01-01T00:00:00Z' },
+    { id: '2', username: 'Alex', approved: false, is_admin: false, created_at: '2025-01-02T00:00:00Z' },
+    { id: '3', username: 'Mavis', approved: true, is_admin: true, created_at: '2025-01-01T00:00:00Z' },
+    { id: '4', username: 'Bella', approved: false, is_admin: false, created_at: '2025-01-05T00:00:00Z' },
+    { id: '5', username: 'Chris', approved: true, is_admin: false, created_at: '2025-01-03T00:00:00Z' },
+  ];
+  const snapshot = input.map((p) => p.id);
+
+  const sorted = sortProfilesForAdmin(input);
+  assert.deepEqual(
+    sorted.map((p) => p.username),
+    ['Bella', 'Alex', 'Mavis', 'Chris', 'Zara']
+  );
+  assert.deepEqual(
+    input.map((p) => p.id),
+    snapshot
+  );
+});
