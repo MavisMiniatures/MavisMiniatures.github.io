@@ -69,6 +69,7 @@ const els = {
   resetDemoBtn: document.getElementById('resetDemoBtn'),
   dismissDemoBtn: document.getElementById('dismissDemoBtn'),
   pendingBanner: document.getElementById('pendingBanner'),
+  pendingBannerText: document.getElementById('pendingBannerText'),
   checkApprovalBtn: document.getElementById('checkApprovalBtn'),
   searchInput: document.getElementById('searchInput'),
   typeSelect: document.getElementById('typeSelect'),
@@ -270,6 +271,15 @@ function renderAuth() {
     els.logoutBtn.classList.remove('hidden');
     els.loginOpenBtn.classList.add('hidden');
     els.pendingBanner.classList.toggle('hidden', approved);
+
+    if (!approved && els.pendingBannerText) {
+      if (state.profile?.error) {
+        els.pendingBannerText.textContent = `Profile check failed: ${state.profile.error}`;
+      } else {
+        els.pendingBannerText.textContent =
+          "Account Pending Approval: You can browse the compendium now, and once an admin grants you access you'll be able to upload and edit miniatures.";
+      }
+    }
 
     if (admin) {
       renderManageUsersButton();
@@ -885,6 +895,8 @@ function wireEvents() {
       const refreshed = await store.refreshProfile();
       if (canContribute(refreshed)) {
         showToast('Access approved! You can now add miniatures.');
+      } else if (refreshed?.error) {
+        showToast(refreshed.error, true);
       } else {
         showToast('Still pending admin approval.');
       }

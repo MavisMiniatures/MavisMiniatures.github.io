@@ -21,7 +21,6 @@ jobs:
 
           status=$(curl -s -o /dev/null -w "%{http_code}" \
             -H "apikey: $SUPABASE_ANON_KEY" \
-            -H "Authorization: Bearer $SUPABASE_ANON_KEY" \
             "${SUPABASE_URL%/}/rest/v1/miniatures?select=id&limit=1")
 
           echo "Supabase keep-alive response status: $status"

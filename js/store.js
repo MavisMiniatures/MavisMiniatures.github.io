@@ -62,6 +62,7 @@ function sanitizeProfileRecord(raw) {
     approved: Boolean(raw.approved),
     is_admin: Boolean(raw.is_admin),
     created_at: raw.created_at || new Date().toISOString(),
+    error: raw.error ? String(raw.error) : null,
   };
 }
 
@@ -383,6 +384,7 @@ function createSupabaseStore() {
   let currentUser = null;
   let currentProfile = null;
   let authCallback = null;
+  let authSyncSeq = 0;
 
   async function getClient() {
     if (!clientPromise) {
@@ -403,7 +405,8 @@ function createSupabaseStore() {
       .eq('id', user.id)
       .maybeSingle();
 
-    if (error || !data) {
+    if (error) {
+      console.error('[Mavis] Profile fetch error:', error);
       return sanitizeProfileRecord({
         id: user.id,
         username: displayNameFromUser(user),
@@ -411,8 +414,23 @@ function createSupabaseStore() {
         approved: false,
         is_admin: false,
         created_at: user.created_at,
+        error: error.message || 'Could not load profile from Supabase.',
       });
     }
+
+    if (!data) {
+      console.warn('[Mavis] Profile row missing or blocked by RLS for user:', user.id);
+      return sanitizeProfileRecord({
+        id: user.id,
+        username: displayNameFromUser(user),
+        email: user.email || '',
+        approved: false,
+        is_admin: false,
+        created_at: user.created_at,
+        error: 'Profile row not readable (check RLS policies or grants on public.profiles).',
+      });
+    }
+
     return sanitizeProfileRecord(data);
   }
 
@@ -420,6 +438,16 @@ function createSupabaseStore() {
     if (typeof authCallback === 'function') {
       authCallback({ user: currentUser, profile: currentProfile });
     }
+  }
+
+  async function syncUserAndProfile(supabase, user) {
+    const seq = ++authSyncSeq;
+    currentUser = user ?? null;
+    const profile = await fetchProfileForUser(supabase, currentUser);
+    if (seq !== authSyncSeq) return currentProfile;
+    currentProfile = profile;
+    emitAuth();
+    return currentProfile;
   }
 
   return {
@@ -430,14 +458,19 @@ function createSupabaseStore() {
       const supabase = await getClient();
       const { data, error } = await supabase.auth.getSession();
       if (error) throw error;
-      currentUser = data?.session?.user ?? null;
-      currentProfile = await fetchProfileForUser(supabase, currentUser);
-      emitAuth();
+      await syncUserAndProfile(supabase, data?.session?.user ?? null);
 
-      supabase.auth.onAuthStateChange(async (_event, session) => {
-        currentUser = session?.user ?? null;
-        currentProfile = await fetchProfileForUser(supabase, currentUser);
-        emitAuth();
+      supabase.auth.onAuthStateChange((_event, session) => {
+        const nextUser = session?.user ?? null;
+        const seq = ++authSyncSeq;
+        setTimeout(async () => {
+          if (seq !== authSyncSeq) return;
+          currentUser = nextUser;
+          const profile = await fetchProfileForUser(supabase, nextUser);
+          if (seq !== authSyncSeq) return;
+          currentProfile = profile;
+          emitAuth();
+        }, 0);
       });
     },
 
@@ -452,10 +485,7 @@ function createSupabaseStore() {
     async refreshProfile() {
       const supabase = await getClient();
       const { data } = await supabase.auth.getUser();
-      currentUser = data?.user ?? currentUser;
-      currentProfile = await fetchProfileForUser(supabase, currentUser);
-      emitAuth();
-      return currentProfile;
+      return syncUserAndProfile(supabase, data?.user ?? currentUser);
     },
 
     async signIn(username, password) {
@@ -469,10 +499,8 @@ function createSupabaseStore() {
         password,
       });
       if (error) throw error;
-      currentUser = data.user;
-      currentProfile = await fetchProfileForUser(supabase, currentUser);
-      emitAuth();
-      return { user: currentUser, profile: currentProfile };
+      const profile = await syncUserAndProfile(supabase, data.user);
+      return { user: currentUser, profile };
     },
 
     async signUp(username, password) {
@@ -494,15 +522,11 @@ function createSupabaseStore() {
       if (error) throw error;
 
       const needsEmailConfirmation = !data.session;
-      currentUser = data.session?.user ?? null;
-      currentProfile = currentUser
-        ? await fetchProfileForUser(supabase, currentUser)
-        : null;
-      emitAuth();
+      const profile = await syncUserAndProfile(supabase, data.session?.user ?? null);
 
       return {
         user: currentUser,
-        profile: currentProfile,
+        profile,
         needsEmailConfirmation,
       };
     },
@@ -511,6 +535,7 @@ function createSupabaseStore() {
       const supabase = await getClient();
       const { error } = await supabase.auth.signOut();
       if (error) throw error;
+      authSyncSeq++;
       currentUser = null;
       currentProfile = null;
       emitAuth();

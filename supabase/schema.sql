@@ -103,12 +103,14 @@ drop policy if exists "Users can view own profile or admins view all" on public.
 create policy "Users can view own profile or admins view all"
   on public.profiles
   for select
-  using (id = auth.uid() or public.is_admin_user());
+  to authenticated
+  using ((select auth.uid()) = id or public.is_admin_user());
 
 drop policy if exists "Admins can update profiles" on public.profiles;
 create policy "Admins can update profiles"
   on public.profiles
   for update
+  to authenticated
   using (public.is_admin_user())
   with check (public.is_admin_user());
 
@@ -233,3 +235,12 @@ create policy "Approved users can delete miniature images"
     bucket_id = 'miniature-images'
     and public.is_approved_user()
   );
+
+-- 4. Explicit Role Grants & Schema Cache Reload
+grant usage on schema public to anon, authenticated;
+grant select, update on public.profiles to authenticated;
+grant select on public.miniatures to anon, authenticated;
+grant insert, update, delete on public.miniatures to authenticated;
+grant execute on function public.is_approved_user(), public.is_admin_user() to anon, authenticated;
+
+notify pgrst, 'reload schema';
