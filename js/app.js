@@ -34,6 +34,24 @@ function resolveImageUrl(url) {
   return isSafeImageUrl(url) ? url : FALLBACK_SVG_URL;
 }
 
+function isMobileCameraSupported() {
+  const hasGetUserMedia = Boolean(
+    typeof navigator !== 'undefined' && navigator.mediaDevices?.getUserMedia
+  );
+  if (!hasGetUserMedia) return false;
+
+  const uaMobile = navigator.userAgentData?.mobile === true;
+  const uaRegex = /Android|iPhone|iPad|iPod|Mobile/i.test(
+    navigator.userAgent || ''
+  );
+  const coarsePointer =
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(pointer: coarse)').matches;
+
+  return uaMobile || uaRegex || coarsePointer;
+}
+
 const store = createStore();
 
 const state = {
@@ -57,6 +75,8 @@ const state = {
   editorTags: [],
   editorFile: null,
   editorExistingImagePath: null,
+  cameraStream: null,
+  cameraFacing: 'environment',
 };
 
 const els = {
@@ -133,8 +153,7 @@ const els = {
   uploadPreview: document.getElementById('uploadPreview'),
   uploadPrompt: document.getElementById('uploadPrompt'),
   editorFileInput: document.getElementById('editorFileInput'),
-  editorCameraInput: document.getElementById('editorCameraInput'),
-  editorChooseFileBtn: document.getElementById('editorChooseFileBtn'),
+  mobileCameraWrap: document.getElementById('mobileCameraWrap'),
   editorTakePhotoBtn: document.getElementById('editorTakePhotoBtn'),
   editorImageUrl: document.getElementById('editorImageUrl'),
   editorName: document.getElementById('editorName'),
@@ -154,6 +173,13 @@ const els = {
   roadmapOpenBtn: document.getElementById('roadmapOpenBtn'),
   roadmapModal: document.getElementById('roadmapModal'),
   roadmapCloseBtn: document.getElementById('roadmapCloseBtn'),
+  cameraModal: document.getElementById('cameraModal'),
+  cameraCloseBtn: document.getElementById('cameraCloseBtn'),
+  cameraCancelBtn: document.getElementById('cameraCancelBtn'),
+  cameraFlipBtn: document.getElementById('cameraFlipBtn'),
+  cameraCaptureBtn: document.getElementById('cameraCaptureBtn'),
+  cameraVideo: document.getElementById('cameraVideo'),
+  cameraError: document.getElementById('cameraError'),
   toastContainer: document.getElementById('toastContainer'),
 };
 
@@ -794,7 +820,6 @@ function openEditorModal(mini = null) {
   els.editorError.classList.add('hidden');
   els.editorError.textContent = '';
   els.editorFileInput.value = '';
-  els.editorCameraInput.value = '';
   state.editorFile = null;
 
   if (mini) {
@@ -833,6 +858,126 @@ function closeEditorModal() {
   els.editorModal.classList.add('hidden');
 }
 
+function stopCameraStream() {
+  if (state.cameraStream) {
+    for (const track of state.cameraStream.getTracks()) {
+      track.stop();
+    }
+    state.cameraStream = null;
+  }
+  if (els.cameraVideo) {
+    els.cameraVideo.srcObject = null;
+  }
+}
+
+async function startCameraStream() {
+  stopCameraStream();
+  els.cameraCaptureBtn.disabled = true;
+  els.cameraError.classList.add('hidden');
+  els.cameraError.textContent = '';
+
+  if (!navigator.mediaDevices?.getUserMedia) {
+    els.cameraError.textContent =
+      'Camera access is not supported in this browser (HTTPS is required).';
+    els.cameraError.classList.remove('hidden');
+    return;
+  }
+
+  try {
+    let stream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({
+        video: {
+          facingMode: { ideal: state.cameraFacing },
+          width: { ideal: 1920 },
+          height: { ideal: 1440 },
+        },
+        audio: false,
+      });
+    } catch (err) {
+      if (err && err.name === 'OverconstrainedError') {
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: true,
+          audio: false,
+        });
+      } else {
+        throw err;
+      }
+    }
+
+    if (els.cameraModal.classList.contains('hidden')) {
+      for (const track of stream.getTracks()) track.stop();
+      return;
+    }
+
+    state.cameraStream = stream;
+    els.cameraVideo.srcObject = stream;
+    await els.cameraVideo.play();
+    els.cameraCaptureBtn.disabled = false;
+  } catch (err) {
+    const name = err?.name || '';
+    if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
+      els.cameraError.textContent =
+        'Camera permission was denied. Please allow camera access for this site in your browser settings.';
+    } else if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
+      els.cameraError.textContent = 'No camera was detected on this device.';
+    } else {
+      els.cameraError.textContent =
+        err?.message || 'Could not start the camera.';
+    }
+    els.cameraError.classList.remove('hidden');
+  }
+}
+
+function openCameraModal() {
+  state.cameraFacing = 'environment';
+  els.cameraModal.classList.remove('hidden');
+  startCameraStream();
+}
+
+function closeCameraModal() {
+  stopCameraStream();
+  els.cameraModal.classList.add('hidden');
+}
+
+function captureCameraPhoto() {
+  const video = els.cameraVideo;
+  const width = video.videoWidth;
+  const height = video.videoHeight;
+  if (!width || !height) {
+    showToast('Camera is not ready yet.', true);
+    return;
+  }
+
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) {
+    showToast('Could not capture photo.', true);
+    return;
+  }
+  ctx.drawImage(video, 0, 0, width, height);
+
+  els.cameraCaptureBtn.disabled = true;
+  canvas.toBlob(
+    (blob) => {
+      if (!blob) {
+        showToast('Failed to capture image.', true);
+        els.cameraCaptureBtn.disabled = false;
+        return;
+      }
+      const file = new File([blob], `camera-${Date.now()}.jpg`, {
+        type: 'image/jpeg',
+      });
+      handleSelectedFile(file);
+      closeCameraModal();
+    },
+    'image/jpeg',
+    0.92
+  );
+}
+
 function openRoadmapModal() {
   els.roadmapModal.classList.remove('hidden');
 }
@@ -842,6 +987,7 @@ function closeRoadmapModal() {
 }
 
 function closeAllModals() {
+  closeCameraModal();
   closeDetailModal();
   closeLoginModal();
   closeUsersModal();
@@ -1065,18 +1211,23 @@ function wireEvents() {
     if (file) handleSelectedFile(file);
   });
 
-  els.editorChooseFileBtn.addEventListener('click', () => els.editorFileInput.click());
-  els.editorTakePhotoBtn.addEventListener('click', () => els.editorCameraInput.click());
-
   els.editorFileInput.addEventListener('change', (e) => {
     const file = e.target.files?.[0];
     if (file) handleSelectedFile(file);
   });
 
-  els.editorCameraInput.addEventListener('change', (e) => {
-    const file = e.target.files?.[0];
-    if (file) handleSelectedFile(file);
+  els.editorTakePhotoBtn.addEventListener('click', openCameraModal);
+  els.cameraCloseBtn.addEventListener('click', closeCameraModal);
+  els.cameraCancelBtn.addEventListener('click', closeCameraModal);
+  els.cameraModal.addEventListener('click', (e) => {
+    if (e.target === els.cameraModal) closeCameraModal();
   });
+  els.cameraFlipBtn.addEventListener('click', () => {
+    state.cameraFacing =
+      state.cameraFacing === 'environment' ? 'user' : 'environment';
+    startCameraStream();
+  });
+  els.cameraCaptureBtn.addEventListener('click', captureCameraPhoto);
 
   els.editorImageUrl.addEventListener('input', (e) => {
     if (!state.editorFile) {
@@ -1173,7 +1324,11 @@ function wireEvents() {
 
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
-      closeAllModals();
+      if (!els.cameraModal.classList.contains('hidden')) {
+        closeCameraModal();
+      } else {
+        closeAllModals();
+      }
     }
   });
 }
@@ -1183,6 +1338,10 @@ async function init() {
   populateSelectOptions(els.sizeSelect, SIZES, 'All Sizes');
   populateSelectOptions(els.editorType, CREATURE_TYPES, 'Select type...');
   populateSelectOptions(els.editorSize, SIZES, 'Select size...');
+
+  if (isMobileCameraSupported()) {
+    els.mobileCameraWrap.classList.remove('hidden');
+  }
 
   if (store.mode === 'demo') {
     els.demoBanner.classList.remove('hidden');

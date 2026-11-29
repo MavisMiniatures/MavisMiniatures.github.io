@@ -15,7 +15,7 @@
       href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Crimson+Pro:ital,wght@0,400;0,600;0,700;1,400&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="css/styles.css" />
+    <link rel="stylesheet" href="css/styles.css?v=20261129-3" />
   </head>
   <body>
     <header class="site-header">
@@ -445,19 +445,9 @@
                   accept="image/*"
                   class="sr-only"
                 />
-                <input
-                  id="editorCameraInput"
-                  type="file"
-                  accept="image/*"
-                  capture="environment"
-                  class="sr-only"
-                />
               </div>
-              <div class="upload-actions">
-                <button id="editorChooseFileBtn" type="button" class="btn btn-secondary">
-                  Choose Photo
-                </button>
-                <button id="editorTakePhotoBtn" type="button" class="btn btn-primary">
+              <div id="mobileCameraWrap" class="mobile-camera-wrap hidden">
+                <button id="editorTakePhotoBtn" type="button" class="btn btn-primary btn-full">
                   Take Photo
                 </button>
               </div>
@@ -639,8 +629,49 @@
       </div>
     </div>
 
+    <!-- In-App Mobile Camera Viewfinder Modal -->
+    <div id="cameraModal" class="modal-backdrop modal-top hidden" role="dialog" aria-modal="true">
+      <div class="modal-card modal-sm">
+        <span class="orange-border"></span>
+        <div class="modal-inner">
+          <div class="modal-header">
+            <h2 class="mini-card-title" style="font-size: 1.35rem">
+              Take Miniature Photo
+            </h2>
+            <button
+              id="cameraCloseBtn"
+              type="button"
+              class="modal-close"
+              aria-label="Close camera"
+            >
+              &times;
+            </button>
+          </div>
+
+          <div class="form-stack">
+            <div class="camera-viewfinder">
+              <video id="cameraVideo" autoplay playsinline muted></video>
+            </div>
+            <div id="cameraError" class="form-error hidden"></div>
+            <div class="modal-footer-actions">
+              <button id="cameraCancelBtn" type="button" class="btn btn-secondary">
+                Cancel
+              </button>
+              <button id="cameraFlipBtn" type="button" class="btn btn-secondary">
+                Flip Camera
+              </button>
+              <button id="cameraCaptureBtn" type="button" class="btn btn-primary" disabled>
+                Capture Photo
+              </button>
+            </div>
+          </div>
+        </div>
+        <span class="orange-border"></span>
+      </div>
+    </div>
+
     <div id="toastContainer" class="toast-container" aria-live="polite"></div>
 
-    <script type="module" src="js/app.js"></script>
+    <script type="module" src="js/app.js?v=20261129-3"></script>
   </body>
 </html>
