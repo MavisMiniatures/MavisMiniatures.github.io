@@ -131,32 +131,12 @@ export const SEED_MINIATURES = [
 
 export const SEED_ROADMAP_ITEMS = [
   {
-    id: 'roadmap-read-only',
-    title: 'Read-Only Accounts',
-    description:
-      'Support viewer-only accounts for friends who can browse the compendium without upload or edit permissions.',
-    done: false,
-    sort_order: 1,
-    created_at: '2024-02-01T10:00:00.000Z',
-    updated_at: '2024-02-01T10:00:00.000Z',
-  },
-  {
-    id: 'roadmap-owner-editing',
-    title: 'Owner-Only Editing',
-    description:
-      'Limit editing and deleting a miniature entry to its owner, while keeping full moderation access for admins.',
-    done: false,
-    sort_order: 2,
-    created_at: '2024-02-02T10:00:00.000Z',
-    updated_at: '2024-02-02T10:00:00.000Z',
-  },
-  {
     id: 'roadmap-borrowing',
     title: 'Miniature Borrowing & Tracking',
     description:
       'Allow contributors to request to borrow miniatures and track who currently has each model.',
     done: false,
-    sort_order: 3,
+    sort_order: 1,
     created_at: '2024-02-03T10:00:00.000Z',
     updated_at: '2024-02-03T10:00:00.000Z',
   },
@@ -166,7 +146,7 @@ export const SEED_ROADMAP_ITEMS = [
     description:
       'Add a lightweight vision LLM that analyzes uploaded miniature photos and automatically suggests matching tags.',
     done: false,
-    sort_order: 4,
+    sort_order: 2,
     created_at: '2024-02-04T10:00:00.000Z',
     updated_at: '2024-02-04T10:00:00.000Z',
   },

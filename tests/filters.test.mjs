@@ -5,6 +5,7 @@ import { CONFIG, isSupabaseConfigured } from '../js/config.js';
 import { SEED_MINIATURES, SEED_ROADMAP_ITEMS } from '../js/seed-data.js';
 import {
   canContribute,
+  canEditMiniature,
   collectFacets,
   displayNameFromUser,
   filterMiniatures,
@@ -202,17 +203,37 @@ test('sortProfilesForAdmin places pending newest first, then admins, then approv
   );
 });
 
-test('SEED_ROADMAP_ITEMS includes all 4 improvements including AI Tag Suggestions', () => {
-  assert.equal(SEED_ROADMAP_ITEMS.length, 4);
+test('SEED_ROADMAP_ITEMS includes remaining improvements including AI Tag Suggestions', () => {
+  assert.deepEqual(
+    SEED_ROADMAP_ITEMS.map((i) => i.title),
+    ['Miniature Borrowing & Tracking', 'AI Tag Suggestions']
+  );
   for (const item of SEED_ROADMAP_ITEMS) {
     assert.ok(item.id, 'id is required');
     assert.ok(item.title, 'title is required');
     assert.ok(item.description, 'description is required');
     assert.equal(typeof item.done, 'boolean');
   }
-  assert.ok(
-    SEED_ROADMAP_ITEMS.some((i) => /llm|ai tag/i.test(`${i.title} ${i.description}`))
-  );
+});
+
+test('canEditMiniature enforces owner-only editing with admin override', () => {
+  const alexMini = { id: 'm1', owner: 'Alex', created_by: 'uid-alex' };
+  const legacyMavisMini = { id: 'm2', owner: 'Mavis', created_by: null };
+  const adminProfile = { id: 'uid-admin', username: 'Marc', approved: true, is_admin: true };
+  const alexProfile = { id: 'uid-alex', username: 'Alex', approved: true, is_admin: false };
+  const alexCaseProfile = { id: 'uid-other', username: 'alex', approved: true, is_admin: false };
+  const sarahProfile = { id: 'uid-sarah', username: 'Sarah', approved: true, is_admin: false };
+  const pendingAlex = { id: 'uid-alex', username: 'Alex', approved: false, is_admin: false };
+
+  assert.equal(canEditMiniature(alexMini, null), false);
+  assert.equal(canEditMiniature(null, adminProfile), false);
+  assert.equal(canEditMiniature(alexMini, pendingAlex), false);
+  assert.equal(canEditMiniature(alexMini, adminProfile), true);
+  assert.equal(canEditMiniature(legacyMavisMini, adminProfile), true);
+  assert.equal(canEditMiniature(alexMini, alexProfile), true);
+  assert.equal(canEditMiniature(alexMini, alexCaseProfile), true);
+  assert.equal(canEditMiniature(alexMini, sarahProfile), false);
+  assert.equal(canEditMiniature(legacyMavisMini, sarahProfile), false);
 });
 
 test('sortRoadmapItems places incomplete first, then sort_order, created_at, and title without mutating input', () => {

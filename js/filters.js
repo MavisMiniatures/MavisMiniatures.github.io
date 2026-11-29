@@ -236,6 +236,31 @@ export function isAdmin(profile) {
 }
 
 /**
+ * Returns true when the given contributor profile can edit or delete a miniature.
+ * Admins can manage any entry; approved contributors can manage entries they own
+ * (matched by created_by user id or case-insensitive owner username).
+ * @param {object|null|undefined} mini
+ * @param {object|null|undefined} profile
+ * @returns {boolean}
+ */
+export function canEditMiniature(mini, profile) {
+  if (!mini || !canContribute(profile)) return false;
+  if (isAdmin(profile)) return true;
+
+  if (mini.created_by && profile.id && mini.created_by === profile.id) {
+    return true;
+  }
+
+  const miniOwner = String(mini.owner ?? '').trim().toLowerCase();
+  const profileName = String(profile.username ?? '').trim().toLowerCase();
+  if (miniOwner && profileName && miniOwner === profileName) {
+    return true;
+  }
+
+  return false;
+}
+
+/**
  * Sorts contributor profiles for the admin review panel:
  * 1. Pending users (!approved) first, newest created_at first
  * 2. Admins next, alphabetically by username

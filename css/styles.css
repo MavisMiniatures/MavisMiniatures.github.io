@@ -339,6 +339,12 @@ a:hover {
   border-color: var(--crimson-bright);
 }
 
+.input[readonly] {
+  background: var(--bg-parchment-alt);
+  color: var(--ink-muted);
+  cursor: not-allowed;
+}
+
 .textarea {
   resize: vertical;
   min-height: 74px;

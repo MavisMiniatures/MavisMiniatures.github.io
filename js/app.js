@@ -1,6 +1,7 @@
-import { CREATURE_TYPES, SIZES, SUGGESTED_TAGS } from './config.js?v=20261129-4';
+import { CREATURE_TYPES, SIZES, SUGGESTED_TAGS } from './config.js?v=20261129-5';
 import {
   canContribute,
+  canEditMiniature,
   collectFacets,
   displayNameFromUser,
   filterMiniatures,
@@ -8,8 +9,8 @@ import {
   normalizeTag,
   sortProfilesForAdmin,
   sortRoadmapItems,
-} from './filters.js?v=20261129-4';
-import { createStore } from './store.js?v=20261129-4';
+} from './filters.js?v=20261129-5';
+import { createStore } from './store.js?v=20261129-5';
 
 const FALLBACK_SVG_URL =
   'data:image/svg+xml;charset=UTF-8,' +
@@ -340,7 +341,10 @@ function renderAuth() {
   }
 
   if (state.selectedMiniature && !els.detailModal.classList.contains('hidden')) {
-    els.detailAuthActions.classList.toggle('hidden', !approved);
+    els.detailAuthActions.classList.toggle(
+      'hidden',
+      !canEditMiniature(state.selectedMiniature, state.profile)
+    );
   }
 
   if (!els.roadmapModal.classList.contains('hidden')) {
@@ -590,7 +594,10 @@ function openDetailModal(mini) {
     els.detailTags.appendChild(pill);
   }
 
-  els.detailAuthActions.classList.toggle('hidden', !canContribute(state.profile));
+  els.detailAuthActions.classList.toggle(
+    'hidden',
+    !canEditMiniature(mini, state.profile)
+  );
   els.detailModal.classList.remove('hidden');
 }
 
@@ -834,6 +841,16 @@ function openEditorModal(mini = null) {
     showToast('Your account is still pending admin approval.', true);
     return;
   }
+  if (mini && !canEditMiniature(mini, state.profile)) {
+    showToast('You can only edit miniatures you own.', true);
+    return;
+  }
+
+  const admin = isAdmin(state.profile);
+  els.editorOwner.readOnly = !admin;
+  els.editorOwner.title = admin
+    ? ''
+    : 'Owner is locked to your account name.';
 
   els.editorError.classList.add('hidden');
   els.editorError.textContent = '';

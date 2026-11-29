@@ -1,15 +1,17 @@
-import { CONFIG, isSupabaseConfigured } from './config.js?v=20261129-4';
-import { SEED_MINIATURES, SEED_ROADMAP_ITEMS } from './seed-data.js?v=20261129-4';
+import { CONFIG, isSupabaseConfigured } from './config.js?v=20261129-5';
+import { SEED_MINIATURES, SEED_ROADMAP_ITEMS } from './seed-data.js?v=20261129-5';
 import {
+  canEditMiniature,
   displayNameFromUser,
+  isAdmin,
   normalizeTags,
   usernameToEmail,
-} from './filters.js?v=20261129-4';
+} from './filters.js?v=20261129-5';
 import {
   blobToDataUrl,
   compressImage,
   slugifyFilename,
-} from './image-utils.js?v=20261129-4';
+} from './image-utils.js?v=20261129-5';
 
 const DEMO_MINIATURES_KEY = 'mavis_demo_miniatures_v1';
 const DEMO_USER_KEY = 'mavis_demo_user_v1';
@@ -360,15 +362,22 @@ function createDemoStore() {
       const now = new Date().toISOString();
       const tags = normalizeTags(data.tags);
       const quantity = Math.max(1, Number.parseInt(data.quantity, 10) || 1);
+      const effectiveOwner = isAdmin(profile)
+        ? String(data.owner ?? '').trim() || profile.username
+        : profile.username;
 
       if (data.id) {
         const idx = list.findIndex((item) => item.id === data.id);
         if (idx === -1) {
           throw new Error('Miniature not found.');
         }
+        if (!canEditMiniature(list[idx], profile)) {
+          throw new Error('You can only edit or delete miniatures you own.');
+        }
         const updated = sanitizeMiniatureRecord({
           ...list[idx],
           ...data,
+          owner: effectiveOwner,
           tags,
           quantity,
           image_url: imageUrl,
@@ -387,6 +396,7 @@ function createDemoStore() {
       const created = sanitizeMiniatureRecord({
         ...data,
         id: newId,
+        owner: effectiveOwner,
         tags,
         quantity,
         image_url: imageUrl,
@@ -411,6 +421,13 @@ function createDemoStore() {
         throw new Error('Your account is pending admin approval.');
       }
       const list = loadMiniatures();
+      const target = list.find((item) => item.id === mini.id);
+      if (!target) {
+        throw new Error('Miniature not found.');
+      }
+      if (!canEditMiniature(target, profile)) {
+        throw new Error('You can only edit or delete miniatures you own.');
+      }
       const next = list.filter((item) => item.id !== mini.id);
       saveMiniatures(next);
     },
@@ -726,9 +743,13 @@ function createSupabaseStore() {
         throw new Error('Please upload an image or provide an image URL.');
       }
 
+      const effectiveOwner = isAdmin(currentProfile)
+        ? String(data.owner ?? '').trim()
+        : currentProfile?.username || String(data.owner ?? '').trim();
+
       const payload = {
         name: String(data.name ?? '').trim(),
-        owner: String(data.owner ?? '').trim(),
+        owner: effectiveOwner,
         creature_type: String(data.creature_type ?? '').trim() || null,
         size: String(data.size ?? '').trim() || null,
         subtitle: String(data.subtitle ?? '').trim() || null,

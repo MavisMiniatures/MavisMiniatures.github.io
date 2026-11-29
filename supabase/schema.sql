@@ -44,6 +44,29 @@ as $$
   );
 $$;
 
+create or replace function public.can_manage_miniature(mini_created_by uuid, mini_owner text)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select exists (
+    select 1
+    from public.profiles
+    where id = auth.uid()
+      and approved = true
+      and (
+        is_admin = true
+        or (mini_created_by is not null and mini_created_by = auth.uid())
+        or (
+          mini_owner is not null
+          and lower(trim(username)) = lower(trim(mini_owner))
+        )
+      )
+  );
+$$;
+
 -- Automatically create a profile row on sign-up.
 -- The very first user in public.profiles is promoted to approved admin automatically;
 -- all subsequent sign-ups start with approved = false until an admin grants access.
@@ -167,27 +190,28 @@ drop policy if exists "Approved users can add miniatures" on public.miniatures;
 create policy "Approved users can add miniatures"
   on public.miniatures
   for insert
-  with check (public.is_approved_user());
+  to authenticated
+  with check (
+    public.is_approved_user()
+    and (public.is_admin_user() or created_by = auth.uid())
+  );
 
 drop policy if exists "Authenticated users can update miniatures" on public.miniatures;
 drop policy if exists "Approved users can update miniatures" on public.miniatures;
 create policy "Approved users can update miniatures"
   on public.miniatures
   for update
-  using (public.is_approved_user())
-  with check (public.is_approved_user());
+  to authenticated
+  using (public.can_manage_miniature(created_by, owner))
+  with check (public.can_manage_miniature(created_by, owner));
 
 drop policy if exists "Authenticated users can delete miniatures" on public.miniatures;
 drop policy if exists "Approved users can delete miniatures" on public.miniatures;
 create policy "Approved users can delete miniatures"
   on public.miniatures
   for delete
-  using (public.is_approved_user());
-
--- Optional stricter alternative (only creator or admin can edit/delete):
--- Replace the UPDATE and DELETE policies above with:
---   using (public.is_approved_user() and (auth.uid() = created_by or public.is_admin_user()))
---   with check (public.is_approved_user() and (auth.uid() = created_by or public.is_admin_user()))
+  to authenticated
+  using (public.can_manage_miniature(created_by, owner));
 
 -- 3. Public Storage Bucket for Uploaded Miniature Photos
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
@@ -211,9 +235,14 @@ drop policy if exists "Approved users can upload miniature images" on storage.ob
 create policy "Approved users can upload miniature images"
   on storage.objects
   for insert
+  to authenticated
   with check (
     bucket_id = 'miniature-images'
     and public.is_approved_user()
+    and (
+      public.is_admin_user()
+      or (storage.foldername(name))[1] = auth.uid()::text
+    )
   );
 
 drop policy if exists "Authenticated users can update miniature images" on storage.objects;
@@ -221,9 +250,14 @@ drop policy if exists "Approved users can update miniature images" on storage.ob
 create policy "Approved users can update miniature images"
   on storage.objects
   for update
+  to authenticated
   using (
     bucket_id = 'miniature-images'
     and public.is_approved_user()
+    and (
+      public.is_admin_user()
+      or (storage.foldername(name))[1] = auth.uid()::text
+    )
   );
 
 drop policy if exists "Authenticated users can delete miniature images" on storage.objects;
@@ -231,9 +265,14 @@ drop policy if exists "Approved users can delete miniature images" on storage.ob
 create policy "Approved users can delete miniature images"
   on storage.objects
   for delete
+  to authenticated
   using (
     bucket_id = 'miniature-images'
     and public.is_approved_user()
+    and (
+      public.is_admin_user()
+      or (storage.foldername(name))[1] = auth.uid()::text
+    )
   );
 
 -- 4. Roadmap / Planned Improvements Table (Public Read, Admin-Only Write)
@@ -289,28 +328,16 @@ select v.title, v.description, v.done, v.sort_order
 from (
   values
     (
-      'Read-Only Accounts',
-      'Support viewer-only accounts for friends who can browse the compendium without upload or edit permissions.',
-      false,
-      1
-    ),
-    (
-      'Owner-Only Editing',
-      'Limit editing and deleting a miniature entry to its owner, while keeping full moderation access for admins.',
-      false,
-      2
-    ),
-    (
       'Miniature Borrowing & Tracking',
       'Allow contributors to request to borrow miniatures and track who currently has each model.',
       false,
-      3
+      1
     ),
     (
       'AI Tag Suggestions',
       'Add a lightweight vision LLM that analyzes uploaded miniature photos and automatically suggests matching tags.',
       false,
-      4
+      2
     )
 ) as v(title, description, done, sort_order)
 where not exists (select 1 from public.roadmap_items);
@@ -322,6 +349,6 @@ grant select on public.miniatures to anon, authenticated;
 grant insert, update, delete on public.miniatures to authenticated;
 grant select on public.roadmap_items to anon, authenticated;
 grant insert, update, delete on public.roadmap_items to authenticated;
-grant execute on function public.is_approved_user(), public.is_admin_user() to anon, authenticated;
+grant execute on function public.is_approved_user(), public.is_admin_user(), public.can_manage_miniature(uuid, text) to anon, authenticated;
 
 notify pgrst, 'reload schema';
