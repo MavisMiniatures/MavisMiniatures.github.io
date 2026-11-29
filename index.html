@@ -188,7 +188,11 @@
     <footer class="site-footer">
       <div class="container footer-inner">
         <span>Mavis' Miniatures &mdash; Tabletop Miniature Library</span>
-        <span>
+        <span class="footer-links">
+          <button id="roadmapOpenBtn" type="button" class="btn-link footer-link-btn">
+            Roadmap &amp; To-Do
+          </button>
+          <span aria-hidden="true">&middot;</span>
           <a
             href="https://github.com/MavisMiniatures/MavisMiniatures.github.io"
             target="_blank"
@@ -441,6 +445,21 @@
                   accept="image/*"
                   class="sr-only"
                 />
+                <input
+                  id="editorCameraInput"
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
+                  class="sr-only"
+                />
+              </div>
+              <div class="upload-actions">
+                <button id="editorChooseFileBtn" type="button" class="btn btn-secondary">
+                  Choose Photo
+                </button>
+                <button id="editorTakePhotoBtn" type="button" class="btn btn-primary">
+                  Take Photo
+                </button>
               </div>
             </div>
 
@@ -561,6 +580,60 @@
               </button>
             </div>
           </form>
+        </div>
+        <span class="orange-border"></span>
+      </div>
+    </div>
+
+    <!-- Roadmap & To-Do Modal -->
+    <div id="roadmapModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+      <div class="modal-card">
+        <span class="orange-border"></span>
+        <div class="modal-inner">
+          <div class="modal-header">
+            <div>
+              <h2 class="mini-card-title" style="font-size: 1.5rem">
+                Planned Improvements
+              </h2>
+              <p class="mini-card-subtitle">Future quests for Mavis' Miniatures</p>
+            </div>
+            <button
+              id="roadmapCloseBtn"
+              type="button"
+              class="modal-close"
+              aria-label="Close roadmap dialog"
+            >
+              &times;
+            </button>
+          </div>
+
+          <svg height="5" width="100%" class="tapered-rule" viewBox="0 0 400 5" preserveAspectRatio="none">
+            <polyline points="0,0 400,2.5 0,5"></polyline>
+          </svg>
+
+          <ul class="roadmap-list">
+            <li class="roadmap-item">
+              <strong>Read-Only Accounts</strong>
+              <p>
+                Support viewer-only accounts for friends who can browse the compendium
+                without upload or edit permissions.
+              </p>
+            </li>
+            <li class="roadmap-item">
+              <strong>Owner-Only Editing</strong>
+              <p>
+                Limit editing and deleting a miniature entry to its owner, while keeping
+                full moderation access for admins.
+              </p>
+            </li>
+            <li class="roadmap-item">
+              <strong>Miniature Borrowing &amp; Tracking</strong>
+              <p>
+                Allow contributors to request to borrow miniatures and track who currently
+                has each model.
+              </p>
+            </li>
+          </ul>
         </div>
         <span class="orange-border"></span>
       </div>

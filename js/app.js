@@ -133,6 +133,9 @@ const els = {
   uploadPreview: document.getElementById('uploadPreview'),
   uploadPrompt: document.getElementById('uploadPrompt'),
   editorFileInput: document.getElementById('editorFileInput'),
+  editorCameraInput: document.getElementById('editorCameraInput'),
+  editorChooseFileBtn: document.getElementById('editorChooseFileBtn'),
+  editorTakePhotoBtn: document.getElementById('editorTakePhotoBtn'),
   editorImageUrl: document.getElementById('editorImageUrl'),
   editorName: document.getElementById('editorName'),
   editorOwner: document.getElementById('editorOwner'),
@@ -148,6 +151,9 @@ const els = {
   editorNotes: document.getElementById('editorNotes'),
   editorError: document.getElementById('editorError'),
   editorSubmitBtn: document.getElementById('editorSubmitBtn'),
+  roadmapOpenBtn: document.getElementById('roadmapOpenBtn'),
+  roadmapModal: document.getElementById('roadmapModal'),
+  roadmapCloseBtn: document.getElementById('roadmapCloseBtn'),
   toastContainer: document.getElementById('toastContainer'),
 };
 
@@ -788,6 +794,7 @@ function openEditorModal(mini = null) {
   els.editorError.classList.add('hidden');
   els.editorError.textContent = '';
   els.editorFileInput.value = '';
+  els.editorCameraInput.value = '';
   state.editorFile = null;
 
   if (mini) {
@@ -826,11 +833,20 @@ function closeEditorModal() {
   els.editorModal.classList.add('hidden');
 }
 
+function openRoadmapModal() {
+  els.roadmapModal.classList.remove('hidden');
+}
+
+function closeRoadmapModal() {
+  els.roadmapModal.classList.add('hidden');
+}
+
 function closeAllModals() {
   closeDetailModal();
   closeLoginModal();
   closeUsersModal();
   closeEditorModal();
+  closeRoadmapModal();
 }
 
 function wireEvents() {
@@ -985,6 +1001,13 @@ function wireEvents() {
     if (e.target === els.detailModal) closeDetailModal();
   });
 
+  // Roadmap modal
+  els.roadmapOpenBtn.addEventListener('click', openRoadmapModal);
+  els.roadmapCloseBtn.addEventListener('click', closeRoadmapModal);
+  els.roadmapModal.addEventListener('click', (e) => {
+    if (e.target === els.roadmapModal) closeRoadmapModal();
+  });
+
   els.detailEditBtn.addEventListener('click', () => {
     const mini = state.selectedMiniature;
     closeDetailModal();
@@ -1042,7 +1065,15 @@ function wireEvents() {
     if (file) handleSelectedFile(file);
   });
 
+  els.editorChooseFileBtn.addEventListener('click', () => els.editorFileInput.click());
+  els.editorTakePhotoBtn.addEventListener('click', () => els.editorCameraInput.click());
+
   els.editorFileInput.addEventListener('change', (e) => {
+    const file = e.target.files?.[0];
+    if (file) handleSelectedFile(file);
+  });
+
+  els.editorCameraInput.addEventListener('change', (e) => {
     const file = e.target.files?.[0];
     if (file) handleSelectedFile(file);
   });
