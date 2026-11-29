@@ -1050,18 +1050,61 @@ a:hover {
   border-radius: 2px;
 }
 
+.roadmap-item.done {
+  opacity: 0.72;
+  border-left-color: #6b8e6b;
+}
+
+.roadmap-item-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 3px;
+}
+
+.roadmap-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
 .roadmap-item strong {
   display: block;
   font-family: var(--font-display);
   font-size: 0.98rem;
   color: var(--crimson);
-  margin-bottom: 2px;
+}
+
+.roadmap-item.done strong {
+  text-decoration: line-through;
 }
 
 .roadmap-item p {
   margin: 0;
   font-size: 0.98rem;
   color: var(--ink);
+}
+
+.roadmap-item-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.roadmap-admin-wrap {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(122, 32, 13, 0.16);
+}
+
+.roadmap-form {
+  padding: 12px;
+  background: rgba(255, 255, 255, 0.55);
+  border: 1px solid var(--border-warm);
+  border-radius: 3px;
 }
 
 /* Toast */

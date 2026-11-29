@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { CONFIG, isSupabaseConfigured } from '../js/config.js';
-import { SEED_MINIATURES } from '../js/seed-data.js';
+import { SEED_MINIATURES, SEED_ROADMAP_ITEMS } from '../js/seed-data.js';
 import {
   canContribute,
   collectFacets,
@@ -12,6 +12,7 @@ import {
   normalizeTag,
   normalizeTags,
   sortProfilesForAdmin,
+  sortRoadmapItems,
   usernameToEmail,
 } from '../js/filters.js';
 
@@ -197,6 +198,39 @@ test('sortProfilesForAdmin places pending newest first, then admins, then approv
   );
   assert.deepEqual(
     input.map((p) => p.id),
+    snapshot
+  );
+});
+
+test('SEED_ROADMAP_ITEMS includes all 4 improvements including AI Tag Suggestions', () => {
+  assert.equal(SEED_ROADMAP_ITEMS.length, 4);
+  for (const item of SEED_ROADMAP_ITEMS) {
+    assert.ok(item.id, 'id is required');
+    assert.ok(item.title, 'title is required');
+    assert.ok(item.description, 'description is required');
+    assert.equal(typeof item.done, 'boolean');
+  }
+  assert.ok(
+    SEED_ROADMAP_ITEMS.some((i) => /llm|ai tag/i.test(`${i.title} ${i.description}`))
+  );
+});
+
+test('sortRoadmapItems places incomplete first, then sort_order, created_at, and title without mutating input', () => {
+  const input = [
+    { id: '1', title: 'Done Early', done: true, sort_order: 1, created_at: '2025-01-01T00:00:00Z' },
+    { id: '2', title: 'Beta', done: false, sort_order: 2, created_at: '2025-01-03T00:00:00Z' },
+    { id: '3', title: 'Alpha', done: false, sort_order: 2, created_at: '2025-01-03T00:00:00Z' },
+    { id: '4', title: 'First', done: false, sort_order: 1, created_at: '2025-01-02T00:00:00Z' },
+  ];
+  const snapshot = input.map((i) => i.id);
+
+  const sorted = sortRoadmapItems(input);
+  assert.deepEqual(
+    sorted.map((i) => i.title),
+    ['First', 'Alpha', 'Beta', 'Done Early']
+  );
+  assert.deepEqual(
+    input.map((i) => i.id),
     snapshot
   );
 });

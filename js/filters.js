@@ -268,3 +268,31 @@ export function sortProfilesForAdmin(profiles) {
     });
   });
 }
+
+/**
+ * Sorts roadmap items: incomplete (!done) first, then completed (done),
+ * ordered by sort_order asc, created_at asc, and title asc.
+ * @param {Array<object>} items
+ * @returns {Array<object>}
+ */
+export function sortRoadmapItems(items) {
+  return (items || []).slice().sort((a, b) => {
+    const aDone = Boolean(a.done);
+    const bDone = Boolean(b.done);
+    if (aDone !== bDone) {
+      return aDone ? 1 : -1;
+    }
+
+    const orderA = Number.isFinite(Number(a.sort_order)) ? Number(a.sort_order) : 0;
+    const orderB = Number.isFinite(Number(b.sort_order)) ? Number(b.sort_order) : 0;
+    if (orderA !== orderB) return orderA - orderB;
+
+    const timeA = Date.parse(a.created_at || '') || 0;
+    const timeB = Date.parse(b.created_at || '') || 0;
+    if (timeA !== timeB) return timeA - timeB;
+
+    return String(a.title ?? '').localeCompare(String(b.title ?? ''), undefined, {
+      sensitivity: 'base',
+    });
+  });
+}

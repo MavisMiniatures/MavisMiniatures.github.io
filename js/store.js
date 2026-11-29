@@ -1,19 +1,20 @@
-import { CONFIG, isSupabaseConfigured } from './config.js';
-import { SEED_MINIATURES } from './seed-data.js';
+import { CONFIG, isSupabaseConfigured } from './config.js?v=20261129-4';
+import { SEED_MINIATURES, SEED_ROADMAP_ITEMS } from './seed-data.js?v=20261129-4';
 import {
   displayNameFromUser,
   normalizeTags,
   usernameToEmail,
-} from './filters.js';
+} from './filters.js?v=20261129-4';
 import {
   blobToDataUrl,
   compressImage,
   slugifyFilename,
-} from './image-utils.js';
+} from './image-utils.js?v=20261129-4';
 
 const DEMO_MINIATURES_KEY = 'mavis_demo_miniatures_v1';
 const DEMO_USER_KEY = 'mavis_demo_user_v1';
 const DEMO_PROFILES_KEY = 'mavis_demo_profiles_v1';
+const DEMO_ROADMAP_KEY = 'mavis_demo_roadmap_v1';
 
 const DEFAULT_DEMO_PROFILES = [
   {
@@ -64,6 +65,32 @@ function sanitizeProfileRecord(raw) {
     created_at: raw.created_at || new Date().toISOString(),
     error: raw.error ? String(raw.error) : null,
   };
+}
+
+function sanitizeRoadmapItem(raw) {
+  return {
+    id: raw.id,
+    title: String(raw.title ?? '').trim(),
+    description: String(raw.description ?? '').trim(),
+    done: Boolean(raw.done),
+    sort_order: Number.isFinite(Number(raw.sort_order))
+      ? Number(raw.sort_order)
+      : 0,
+    created_at: raw.created_at || new Date().toISOString(),
+    updated_at: raw.updated_at || new Date().toISOString(),
+  };
+}
+
+function isMissingRoadmapTableError(error) {
+  if (!error) return false;
+  const code = String(error.code ?? '');
+  const msg = String(error.message ?? '').toLowerCase();
+  return (
+    code === '42P01' ||
+    code === 'PGRST205' ||
+    (msg.includes('roadmap_items') &&
+      (msg.includes('does not exist') || msg.includes('schema cache')))
+  );
 }
 
 function formatDisplayUsername(input) {
@@ -125,6 +152,27 @@ function createDemoStore() {
 
   function saveProfiles(list) {
     localStorage.setItem(DEMO_PROFILES_KEY, JSON.stringify(list));
+  }
+
+  function loadRoadmapItems() {
+    try {
+      const raw = localStorage.getItem(DEMO_ROADMAP_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          return parsed.map(sanitizeRoadmapItem);
+        }
+      }
+    } catch {
+      // Fall back to defaults
+    }
+    const seeded = SEED_ROADMAP_ITEMS.map(sanitizeRoadmapItem);
+    saveRoadmapItems(seeded);
+    return seeded;
+  }
+
+  function saveRoadmapItems(list) {
+    localStorage.setItem(DEMO_ROADMAP_KEY, JSON.stringify(list));
   }
 
   function getUser() {
@@ -367,11 +415,72 @@ function createDemoStore() {
       saveMiniatures(next);
     },
 
+    async listRoadmapItems() {
+      return { items: loadRoadmapItems(), tableMissing: false };
+    },
+
+    async saveRoadmapItem(item) {
+      const profile = getProfile();
+      if (!profile?.is_admin) {
+        throw new Error('Only admins can edit the roadmap.');
+      }
+      const title = String(item.title ?? '').trim();
+      if (!title) {
+        throw new Error('Title is required.');
+      }
+      const list = loadRoadmapItems();
+      const now = new Date().toISOString();
+
+      if (item.id) {
+        const idx = list.findIndex((entry) => entry.id === item.id);
+        if (idx === -1) {
+          throw new Error('Roadmap item not found.');
+        }
+        const updated = sanitizeRoadmapItem({
+          ...list[idx],
+          title,
+          description: String(item.description ?? '').trim(),
+          done: item.done !== undefined ? Boolean(item.done) : list[idx].done,
+          updated_at: now,
+        });
+        list[idx] = updated;
+        saveRoadmapItems(list);
+        return updated;
+      }
+
+      const maxOrder = list.reduce(
+        (max, entry) => Math.max(max, Number(entry.sort_order) || 0),
+        0
+      );
+      const created = sanitizeRoadmapItem({
+        id: `demo-roadmap-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        title,
+        description: String(item.description ?? '').trim(),
+        done: Boolean(item.done),
+        sort_order: maxOrder + 1,
+        created_at: now,
+        updated_at: now,
+      });
+      list.push(created);
+      saveRoadmapItems(list);
+      return created;
+    },
+
+    async deleteRoadmapItem(id) {
+      const profile = getProfile();
+      if (!profile?.is_admin) {
+        throw new Error('Only admins can delete roadmap items.');
+      }
+      const list = loadRoadmapItems();
+      saveRoadmapItems(list.filter((entry) => entry.id !== id));
+    },
+
     resetDemoData() {
       const seeded = SEED_MINIATURES.map(sanitizeMiniatureRecord);
       saveMiniatures(seeded);
       const defaultProfiles = DEFAULT_DEMO_PROFILES.map(sanitizeProfileRecord);
       saveProfiles(defaultProfiles);
+      saveRoadmapItems(SEED_ROADMAP_ITEMS.map(sanitizeRoadmapItem));
       localStorage.removeItem(DEMO_USER_KEY);
       notifyAuth();
       return seeded;
@@ -670,6 +779,96 @@ function createSupabaseStore() {
 
       if (mini.image_path) {
         await supabase.storage.from(CONFIG.STORAGE_BUCKET).remove([mini.image_path]);
+      }
+    },
+
+    async listRoadmapItems() {
+      const supabase = await getClient();
+      const { data, error } = await supabase
+        .from('roadmap_items')
+        .select('*')
+        .order('sort_order', { ascending: true })
+        .order('created_at', { ascending: true });
+
+      if (error) {
+        if (isMissingRoadmapTableError(error)) {
+          return {
+            items: SEED_ROADMAP_ITEMS.map(sanitizeRoadmapItem),
+            tableMissing: true,
+          };
+        }
+        throw error;
+      }
+
+      return {
+        items: (data || []).map(sanitizeRoadmapItem),
+        tableMissing: false,
+      };
+    },
+
+    async saveRoadmapItem(item) {
+      const supabase = await getClient();
+      const title = String(item.title ?? '').trim();
+      if (!title) {
+        throw new Error('Title is required.');
+      }
+      const payload = {
+        title,
+        description: String(item.description ?? '').trim(),
+        done: Boolean(item.done),
+      };
+
+      if (item.id) {
+        const { data, error } = await supabase
+          .from('roadmap_items')
+          .update(payload)
+          .eq('id', item.id)
+          .select()
+          .single();
+        if (error) {
+          if (isMissingRoadmapTableError(error)) {
+            throw new Error(
+              'Please run the updated supabase/schema.sql in Supabase SQL Editor first to create the roadmap_items table.'
+            );
+          }
+          throw error;
+        }
+        return sanitizeRoadmapItem(data);
+      }
+
+      const sortOrder = Number.isFinite(Number(item.sort_order))
+        ? Number(item.sort_order)
+        : Math.floor(Date.now() / 1000);
+
+      const { data, error } = await supabase
+        .from('roadmap_items')
+        .insert({ ...payload, sort_order: sortOrder })
+        .select()
+        .single();
+      if (error) {
+        if (isMissingRoadmapTableError(error)) {
+          throw new Error(
+            'Please run the updated supabase/schema.sql in Supabase SQL Editor first to create the roadmap_items table.'
+          );
+        }
+        throw error;
+      }
+      return sanitizeRoadmapItem(data);
+    },
+
+    async deleteRoadmapItem(id) {
+      const supabase = await getClient();
+      const { error } = await supabase
+        .from('roadmap_items')
+        .delete()
+        .eq('id', id);
+      if (error) {
+        if (isMissingRoadmapTableError(error)) {
+          throw new Error(
+            'Please run the updated supabase/schema.sql in Supabase SQL Editor first to create the roadmap_items table.'
+          );
+        }
+        throw error;
       }
     },
   };

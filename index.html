@@ -15,7 +15,7 @@
       href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Crimson+Pro:ital,wght@0,400;0,600;0,700;1,400&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="css/styles.css?v=20261129-3" />
+    <link rel="stylesheet" href="css/styles.css?v=20261129-4" />
   </head>
   <body>
     <header class="site-header">
@@ -601,29 +601,50 @@
             <polyline points="0,0 400,2.5 0,5"></polyline>
           </svg>
 
-          <ul class="roadmap-list">
-            <li class="roadmap-item">
-              <strong>Read-Only Accounts</strong>
-              <p>
-                Support viewer-only accounts for friends who can browse the compendium
-                without upload or edit permissions.
-              </p>
-            </li>
-            <li class="roadmap-item">
-              <strong>Owner-Only Editing</strong>
-              <p>
-                Limit editing and deleting a miniature entry to its owner, while keeping
-                full moderation access for admins.
-              </p>
-            </li>
-            <li class="roadmap-item">
-              <strong>Miniature Borrowing &amp; Tracking</strong>
-              <p>
-                Allow contributors to request to borrow miniatures and track who currently
-                has each model.
-              </p>
-            </li>
-          </ul>
+          <div id="roadmapSetupNotice" class="info-box hidden">
+            Showing default roadmap items. To enable live saving in Supabase, run the
+            updated <code>supabase/schema.sql</code> in Supabase SQL Editor.
+          </div>
+
+          <div id="roadmapError" class="form-error hidden"></div>
+
+          <ul id="roadmapList" class="roadmap-list"></ul>
+
+          <div id="roadmapAdminWrap" class="roadmap-admin-wrap hidden">
+            <button id="roadmapAddToggleBtn" type="button" class="btn btn-primary btn-sm">
+              + Add Improvement
+            </button>
+
+            <form id="roadmapForm" class="form-stack roadmap-form hidden">
+              <input id="roadmapItemId" type="hidden" />
+              <div class="field-group">
+                <label class="field-label" for="roadmapTitleInput">Title *</label>
+                <input
+                  id="roadmapTitleInput"
+                  class="input"
+                  type="text"
+                  placeholder="e.g. AI Tag Suggestions"
+                  required
+                />
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="roadmapDescInput">Description</label>
+                <textarea
+                  id="roadmapDescInput"
+                  class="textarea"
+                  placeholder="Describe the planned improvement..."
+                ></textarea>
+              </div>
+              <div class="modal-footer-actions">
+                <button id="roadmapCancelEditBtn" type="button" class="btn btn-secondary btn-sm">
+                  Cancel
+                </button>
+                <button id="roadmapSaveBtn" type="submit" class="btn btn-primary btn-sm">
+                  Save Item
+                </button>
+              </div>
+            </form>
+          </div>
         </div>
         <span class="orange-border"></span>
       </div>
@@ -672,6 +693,6 @@
 
     <div id="toastContainer" class="toast-container" aria-live="polite"></div>
 
-    <script type="module" src="js/app.js?v=20261129-3"></script>
+    <script type="module" src="js/app.js?v=20261129-4"></script>
   </body>
 </html>

@@ -236,11 +236,92 @@ create policy "Approved users can delete miniature images"
     and public.is_approved_user()
   );
 
--- 4. Explicit Role Grants & Schema Cache Reload
+-- 4. Roadmap / Planned Improvements Table (Public Read, Admin-Only Write)
+create table if not exists public.roadmap_items (
+  id uuid primary key default gen_random_uuid(),
+  title text not null,
+  description text not null default '',
+  done boolean not null default false,
+  sort_order integer not null default 0,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+drop trigger if exists trg_roadmap_items_updated_at on public.roadmap_items;
+create trigger trg_roadmap_items_updated_at
+  before update on public.roadmap_items
+  for each row
+  execute function public.set_updated_at();
+
+alter table public.roadmap_items enable row level security;
+
+drop policy if exists "Public can view roadmap items" on public.roadmap_items;
+create policy "Public can view roadmap items"
+  on public.roadmap_items
+  for select
+  using (true);
+
+drop policy if exists "Admins can add roadmap items" on public.roadmap_items;
+create policy "Admins can add roadmap items"
+  on public.roadmap_items
+  for insert
+  to authenticated
+  with check (public.is_admin_user());
+
+drop policy if exists "Admins can update roadmap items" on public.roadmap_items;
+create policy "Admins can update roadmap items"
+  on public.roadmap_items
+  for update
+  to authenticated
+  using (public.is_admin_user())
+  with check (public.is_admin_user());
+
+drop policy if exists "Admins can delete roadmap items" on public.roadmap_items;
+create policy "Admins can delete roadmap items"
+  on public.roadmap_items
+  for delete
+  to authenticated
+  using (public.is_admin_user());
+
+-- Seed initial roadmap items once if the table is empty
+insert into public.roadmap_items (title, description, done, sort_order)
+select v.title, v.description, v.done, v.sort_order
+from (
+  values
+    (
+      'Read-Only Accounts',
+      'Support viewer-only accounts for friends who can browse the compendium without upload or edit permissions.',
+      false,
+      1
+    ),
+    (
+      'Owner-Only Editing',
+      'Limit editing and deleting a miniature entry to its owner, while keeping full moderation access for admins.',
+      false,
+      2
+    ),
+    (
+      'Miniature Borrowing & Tracking',
+      'Allow contributors to request to borrow miniatures and track who currently has each model.',
+      false,
+      3
+    ),
+    (
+      'AI Tag Suggestions',
+      'Add a lightweight vision LLM that analyzes uploaded miniature photos and automatically suggests matching tags.',
+      false,
+      4
+    )
+) as v(title, description, done, sort_order)
+where not exists (select 1 from public.roadmap_items);
+
+-- 5. Explicit Role Grants & Schema Cache Reload
 grant usage on schema public to anon, authenticated;
 grant select, update on public.profiles to authenticated;
 grant select on public.miniatures to anon, authenticated;
 grant insert, update, delete on public.miniatures to authenticated;
+grant select on public.roadmap_items to anon, authenticated;
+grant insert, update, delete on public.roadmap_items to authenticated;
 grant execute on function public.is_approved_user(), public.is_admin_user() to anon, authenticated;
 
 notify pgrst, 'reload schema';
