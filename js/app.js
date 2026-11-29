@@ -533,6 +533,37 @@ function createTaperedDivider() {
   return svg;
 }
 
+function describeAvailability(avail) {
+  if (!avail.lendable) {
+    return { text: 'Display Only', cls: 'not-lendable' };
+  }
+  if (avail.status === 'borrowed') {
+    const label =
+      avail.activeLoans.length === 1
+        ? `Borrowed by ${avail.activeLoans[0].borrower_name}`
+        : 'All Lent Out';
+    return { text: label, cls: 'borrowed' };
+  }
+  if (avail.status === 'partial') {
+    return {
+      text: `${avail.availableQty} / ${avail.total} Avail`,
+      cls: 'partial',
+    };
+  }
+  return {
+    text: avail.total > 1 ? `${avail.total} Available` : 'Available',
+    cls: 'available',
+  };
+}
+
+function buildAvailabilityPill(avail) {
+  const info = describeAvailability(avail);
+  const pill = document.createElement('span');
+  pill.className = `avail-pill ${info.cls}`;
+  pill.textContent = info.text;
+  return pill;
+}
+
 function buildMiniatureCard(mini) {
   const card = document.createElement('article');
   card.className = 'mini-card';
@@ -589,37 +620,6 @@ function buildMiniatureCard(mini) {
   body.appendChild(sub);
 
   body.appendChild(createTaperedDivider());
-
-function describeAvailability(avail) {
-  if (!avail.lendable) {
-    return { text: 'Display Only', cls: 'not-lendable' };
-  }
-  if (avail.status === 'borrowed') {
-    const label =
-      avail.activeLoans.length === 1
-        ? `Borrowed by ${avail.activeLoans[0].borrower_name}`
-        : 'All Lent Out';
-    return { text: label, cls: 'borrowed' };
-  }
-  if (avail.status === 'partial') {
-    return {
-      text: `${avail.availableQty} / ${avail.total} Avail`,
-      cls: 'partial',
-    };
-  }
-  return {
-    text: avail.total > 1 ? `${avail.total} Available` : 'Available',
-    cls: 'available',
-  };
-}
-
-function buildAvailabilityPill(avail) {
-  const info = describeAvailability(avail);
-  const pill = document.createElement('span');
-  pill.className = `avail-pill ${info.cls}`;
-  pill.textContent = info.text;
-  return pill;
-}
 
   const ownerRow = document.createElement('div');
   ownerRow.className = 'mini-card-owner-row';
