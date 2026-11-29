@@ -2,13 +2,19 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { CONFIG, isSupabaseConfigured } from '../js/config.js';
-import { SEED_MINIATURES, SEED_ROADMAP_ITEMS } from '../js/seed-data.js';
+import {
+  SEED_LOANS,
+  SEED_MINIATURES,
+  SEED_ROADMAP_ITEMS,
+} from '../js/seed-data.js';
 import {
   canContribute,
   canEditMiniature,
+  categorizeLoansForUser,
   collectFacets,
   displayNameFromUser,
   filterMiniatures,
+  getMiniatureAvailability,
   isAdmin,
   normalizeTag,
   normalizeTags,
@@ -203,10 +209,10 @@ test('sortProfilesForAdmin places pending newest first, then admins, then approv
   );
 });
 
-test('SEED_ROADMAP_ITEMS includes remaining improvements including AI Tag Suggestions', () => {
+test('SEED_ROADMAP_ITEMS reflects Phase 2 improvements and SEED_LOANS is valid', () => {
   assert.deepEqual(
     SEED_ROADMAP_ITEMS.map((i) => i.title),
-    ['Miniature Borrowing & Tracking', 'AI Tag Suggestions']
+    ['Borrow Bag & Notifications', 'AI Tag Suggestions']
   );
   for (const item of SEED_ROADMAP_ITEMS) {
     assert.ok(item.id, 'id is required');
@@ -214,6 +220,8 @@ test('SEED_ROADMAP_ITEMS includes remaining improvements including AI Tag Sugges
     assert.ok(item.description, 'description is required');
     assert.equal(typeof item.done, 'boolean');
   }
+  assert.equal(SEED_LOANS.length, 1);
+  assert.equal(SEED_LOANS[0].status, 'pending');
 });
 
 test('canEditMiniature enforces owner-only editing with admin override', () => {
@@ -254,4 +262,77 @@ test('sortRoadmapItems places incomplete first, then sort_order, created_at, and
     input.map((i) => i.id),
     snapshot
   );
+});
+
+test('getMiniatureAvailability computes available, partial, borrowed, display-only, and pending counts', () => {
+  const goblins = { id: 'm1', quantity: 6, lendable: true };
+  const dragon = { id: 'm2', quantity: 1, lendable: true };
+  const showcase = { id: 'm3', quantity: 2, lendable: false };
+
+  const loans = [
+    { id: 'l1', miniature_id: 'm1', quantity: 2, status: 'active', borrower_name: 'Alex' },
+    { id: 'l2', miniature_id: 'm1', quantity: 1, status: 'pending', borrower_name: 'Sarah' },
+    { id: 'l3', miniature_id: 'm1', quantity: 4, status: 'returned', borrower_name: 'Bob' },
+    { id: 'l4', miniature_id: 'm2', quantity: 1, status: 'active', borrower_name: 'Alex' },
+  ];
+
+  const a1 = getMiniatureAvailability(goblins, loans);
+  assert.equal(a1.status, 'partial');
+  assert.equal(a1.availableQty, 4);
+  assert.equal(a1.borrowedQty, 2);
+  assert.equal(a1.pendingCount, 1);
+
+  const a2 = getMiniatureAvailability(dragon, loans);
+  assert.equal(a2.status, 'borrowed');
+  assert.equal(a2.availableQty, 0);
+
+  const a3 = getMiniatureAvailability(showcase, loans);
+  assert.equal(a3.status, 'not-lendable');
+  assert.equal(a3.availableQty, 0);
+});
+
+test('filterMiniatures filters by availability (available, borrowed, display-only)', () => {
+  const minis = [
+    { id: 'm1', name: 'Goblin Squad', owner: 'Marc', quantity: 4, lendable: true, tags: [] },
+    { id: 'm2', name: 'Red Dragon', owner: 'Marc', quantity: 1, lendable: true, tags: [] },
+    { id: 'm3', name: 'Tiamat Statue', owner: 'Marc', quantity: 1, lendable: false, tags: [] },
+  ];
+  const loans = [
+    { id: 'l1', miniature_id: 'm1', quantity: 1, status: 'active', borrower_name: 'Alex' },
+    { id: 'l2', miniature_id: 'm2', quantity: 1, status: 'active', borrower_name: 'Alex' },
+  ];
+
+  assert.deepEqual(
+    filterMiniatures(minis, { availability: 'available' }, loans).map((m) => m.id),
+    ['m1']
+  );
+  assert.deepEqual(
+    filterMiniatures(minis, { availability: 'borrowed' }, loans).map((m) => m.id),
+    ['m1', 'm2']
+  );
+  assert.deepEqual(
+    filterMiniatures(minis, { availability: 'display-only' }, loans).map((m) => m.id),
+    ['m3']
+  );
+});
+
+test('categorizeLoansForUser separates incoming, lentOut, and myBorrows newest first', () => {
+  const minis = new Map([
+    ['m1', { id: 'm1', name: 'Goblin', owner: 'Alex', created_by: 'uid-alex' }],
+    ['m2', { id: 'm2', name: 'Dragon', owner: 'Sarah', created_by: 'uid-sarah' }],
+  ]);
+  const alexProfile = { id: 'uid-alex', username: 'Alex', approved: true, is_admin: false };
+
+  const loans = [
+    { id: 'l1', miniature_id: 'm1', borrower_id: 'uid-sarah', borrower_name: 'Sarah', status: 'pending', created_at: '2025-01-01T00:00:00Z' },
+    { id: 'l2', miniature_id: 'm1', borrower_id: 'uid-bob', borrower_name: 'Bob', status: 'active', created_at: '2025-01-02T00:00:00Z' },
+    { id: 'l3', miniature_id: 'm2', borrower_id: 'uid-alex', borrower_name: 'Alex', status: 'pending', created_at: '2025-01-03T00:00:00Z' },
+    { id: 'l4', miniature_id: 'm2', borrower_id: null, borrower_name: 'alex', status: 'active', created_at: '2025-01-04T00:00:00Z' },
+    { id: 'l5', miniature_id: 'm2', borrower_id: 'uid-alex', borrower_name: 'Alex', status: 'returned', created_at: '2025-01-05T00:00:00Z' },
+  ];
+
+  const cat = categorizeLoansForUser(loans, minis, alexProfile);
+  assert.deepEqual(cat.incoming.map((l) => l.id), ['l1']);
+  assert.deepEqual(cat.lentOut.map((l) => l.id), ['l2']);
+  assert.deepEqual(cat.myBorrows.map((l) => l.id), ['l4', 'l3']);
 });

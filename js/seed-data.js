@@ -7,6 +7,7 @@ export const SEED_MINIATURES = [
     size: 'Medium',
     subtitle: 'Medium monstrosity (Banana)',
     quantity: 1,
+    lendable: true,
     tags: ['flying', 'homebrew'],
     notes: '',
     image_url:
@@ -23,6 +24,7 @@ export const SEED_MINIATURES = [
     size: 'Medium',
     subtitle: 'Medium humanoid (Human)',
     quantity: 1,
+    lendable: true,
     tags: ['druid', 'human', 'support'],
     notes: '',
     image_url:
@@ -39,6 +41,7 @@ export const SEED_MINIATURES = [
     size: 'Large',
     subtitle: 'Large beast',
     quantity: 1,
+    lendable: true,
     tags: ['spider'],
     notes: '',
     image_url:
@@ -55,6 +58,7 @@ export const SEED_MINIATURES = [
     size: 'Small',
     subtitle: 'Small humanoid (goblinoid)',
     quantity: 1,
+    lendable: true,
     tags: ['minion'],
     notes: '',
     image_url:
@@ -71,6 +75,7 @@ export const SEED_MINIATURES = [
     size: 'Small',
     subtitle: 'Small humanoid (kobold)',
     quantity: 1,
+    lendable: true,
     tags: ['minion'],
     notes: '',
     image_url:
@@ -87,6 +92,7 @@ export const SEED_MINIATURES = [
     size: 'Medium',
     subtitle: 'Medium humanoid (Elf / Human)',
     quantity: 1,
+    lendable: true,
     tags: ['elf', 'human', 'ranger', 'support'],
     notes: '',
     image_url:
@@ -103,6 +109,7 @@ export const SEED_MINIATURES = [
     size: 'Medium',
     subtitle: 'Medium humanoid (Tabaxi)',
     quantity: 1,
+    lendable: true,
     tags: ['rogue', 'support', 'tabaxi'],
     notes: '',
     image_url:
@@ -119,6 +126,7 @@ export const SEED_MINIATURES = [
     size: 'Medium',
     subtitle: 'Medium fey',
     quantity: 1,
+    lendable: true,
     tags: ['fey'],
     notes: '',
     image_url:
@@ -129,12 +137,28 @@ export const SEED_MINIATURES = [
   },
 ];
 
+export const SEED_LOANS = [
+  {
+    id: 'demo-loan-1',
+    miniature_id: 'seed-goblin',
+    borrower_id: 'demo-alex',
+    borrower_name: 'Alex',
+    quantity: 1,
+    status: 'pending',
+    note: 'Needed for Friday dungeon session!',
+    needed_by: null,
+    created_at: '2024-02-05T10:00:00.000Z',
+    updated_at: '2024-02-05T10:00:00.000Z',
+    returned_at: null,
+  },
+];
+
 export const SEED_ROADMAP_ITEMS = [
   {
-    id: 'roadmap-borrowing',
-    title: 'Miniature Borrowing & Tracking',
+    id: 'roadmap-borrow-bag',
+    title: 'Borrow Bag & Notifications',
     description:
-      'Allow contributors to request to borrow miniatures and track who currently has each model.',
+      'Multi-miniature DM borrow bag and optional Discord webhook notifications for loan requests.',
     done: false,
     sort_order: 1,
     created_at: '2024-02-03T10:00:00.000Z',

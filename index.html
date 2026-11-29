@@ -15,7 +15,7 @@
       href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Crimson+Pro:ital,wght@0,400;0,600;0,700;1,400&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="css/styles.css?v=20261129-5" />
+    <link rel="stylesheet" href="css/styles.css?v=20261129-6" />
   </head>
   <body>
     <header class="site-header">
@@ -26,6 +26,9 @@
         </div>
         <div class="header-actions">
           <span id="userBadge" class="user-badge hidden"></span>
+          <button id="loansOpenBtn" type="button" class="btn btn-secondary hidden">
+            Loans
+          </button>
           <button id="manageUsersBtn" type="button" class="btn btn-secondary hidden">
             Users
           </button>
@@ -96,6 +99,15 @@
                 <label class="field-label" for="sizeSelect">Size</label>
                 <select id="sizeSelect" class="select">
                   <option value="">All Sizes</option>
+                </select>
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="availabilitySelect">Availability</label>
+                <select id="availabilitySelect" class="select">
+                  <option value="">All</option>
+                  <option value="available">Available to Borrow</option>
+                  <option value="borrowed">Currently Borrowed</option>
+                  <option value="display-only">Display Only</option>
                 </select>
               </div>
               <div class="field-group">
@@ -244,6 +256,73 @@
             <strong>Quantity:</strong> <span id="detailQuantity"></span>
           </p>
           <div id="detailNotesWrap" class="detail-notes hidden"></div>
+
+          <div id="detailLoanSection" class="detail-loan-box">
+            <div class="detail-loan-header">
+              <div class="detail-loan-status-row">
+                <strong>Availability:</strong>
+                <span id="detailAvailBadge" class="avail-pill available"></span>
+              </div>
+              <div class="detail-loan-triggers">
+                <button id="detailRequestBorrowBtn" type="button" class="btn btn-primary btn-sm hidden">
+                  Request to Borrow
+                </button>
+                <button id="detailLogHandOffBtn" type="button" class="btn btn-secondary btn-sm hidden">
+                  Log Hand-Off
+                </button>
+              </div>
+            </div>
+
+            <div id="detailActiveBorrowers" class="active-borrowers-list hidden"></div>
+
+            <form id="detailBorrowForm" class="form-stack loan-inline-form hidden">
+              <div id="detailHandOffBorrowerWrap" class="field-group hidden">
+                <label class="field-label" for="detailBorrowName">Borrower Name *</label>
+                <input
+                  id="detailBorrowName"
+                  class="input"
+                  type="text"
+                  list="ownerSuggestions"
+                  placeholder="e.g. Alex"
+                />
+              </div>
+              <div class="form-grid-2">
+                <div class="field-group">
+                  <label class="field-label" for="detailBorrowQty">Quantity</label>
+                  <input
+                    id="detailBorrowQty"
+                    class="input"
+                    type="number"
+                    min="1"
+                    value="1"
+                    required
+                  />
+                </div>
+                <div class="field-group">
+                  <label class="field-label" for="detailBorrowDate">Needed By (optional)</label>
+                  <input id="detailBorrowDate" class="input" type="date" />
+                </div>
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="detailBorrowNote">Note (optional)</label>
+                <input
+                  id="detailBorrowNote"
+                  class="input"
+                  type="text"
+                  placeholder="e.g. For Friday dungeon, returning Sunday"
+                />
+              </div>
+              <div id="detailBorrowError" class="form-error hidden"></div>
+              <div class="modal-footer-actions">
+                <button id="detailBorrowCancelBtn" type="button" class="btn btn-secondary btn-sm">
+                  Cancel
+                </button>
+                <button id="detailBorrowSubmitBtn" type="submit" class="btn btn-primary btn-sm">
+                  Send Request
+                </button>
+              </div>
+            </form>
+          </div>
 
           <svg height="5" width="100%" class="tapered-rule" viewBox="0 0 400 5" preserveAspectRatio="none">
             <polyline points="0,0 400,2.5 0,5"></polyline>
@@ -528,6 +607,11 @@
               </div>
             </div>
 
+            <label class="checkbox-row" for="editorLendable">
+              <input id="editorLendable" type="checkbox" checked />
+              <span>Available for friends to borrow (uncheck for Display Only)</span>
+            </label>
+
             <div class="field-group">
               <span class="field-label">Tags</span>
               <div class="tag-builder-box">
@@ -691,8 +775,61 @@
       </div>
     </div>
 
+    <!-- Lending Ledger (Loans) Modal -->
+    <div id="loansModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+      <div class="modal-card">
+        <span class="orange-border"></span>
+        <div class="modal-inner">
+          <div class="modal-header">
+            <div>
+              <h2 class="mini-card-title" style="font-size: 1.35rem">
+                Lending Ledger
+              </h2>
+              <p class="mini-card-subtitle">
+                Manage borrow requests, lent miniatures, and items you borrowed
+              </p>
+            </div>
+            <div class="facet-tools">
+              <button id="loansRefreshBtn" type="button" class="btn btn-secondary btn-sm">
+                Refresh
+              </button>
+              <button
+                id="loansCloseBtn"
+                type="button"
+                class="modal-close"
+                aria-label="Close lending ledger"
+              >
+                &times;
+              </button>
+            </div>
+          </div>
+
+          <div id="loansSetupNotice" class="info-box hidden">
+            Lending requires the <code>public.loans</code> table. Please run the updated
+            <code>supabase/schema.sql</code> in Supabase SQL Editor.
+          </div>
+
+          <div class="modal-tabs modal-tabs-3" role="tablist" aria-label="Loan categories">
+            <button id="tabLoansIncoming" type="button" class="modal-tab active" role="tab" aria-selected="true">
+              Incoming
+            </button>
+            <button id="tabLoansLent" type="button" class="modal-tab" role="tab" aria-selected="false">
+              Lent Out
+            </button>
+            <button id="tabLoansMine" type="button" class="modal-tab" role="tab" aria-selected="false">
+              My Borrows
+            </button>
+          </div>
+
+          <div id="loansError" class="form-error hidden"></div>
+          <div id="loansList" class="users-list"></div>
+        </div>
+        <span class="orange-border"></span>
+      </div>
+    </div>
+
     <div id="toastContainer" class="toast-container" aria-live="polite"></div>
 
-    <script type="module" src="js/app.js?v=20261129-5"></script>
+    <script type="module" src="js/app.js?v=20261129-6"></script>
   </body>
 </html>

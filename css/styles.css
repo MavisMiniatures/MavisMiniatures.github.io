@@ -299,7 +299,7 @@ a:hover {
 
 .filter-controls-row {
   display: grid;
-  grid-template-columns: minmax(200px, 2fr) repeat(3, minmax(140px, 1fr));
+  grid-template-columns: minmax(190px, 2fr) repeat(4, minmax(125px, 1fr));
   gap: 12px;
   align-items: end;
 }
@@ -595,9 +595,10 @@ a:hover {
 
 .mini-card-owner-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 6px;
   margin-bottom: 8px;
   font-size: 0.92rem;
 }
@@ -614,6 +615,41 @@ a:hover {
   font-size: 0.73rem;
   font-weight: 700;
   color: #4f2a06;
+}
+
+.avail-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-family: var(--font-ui);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.avail-pill.available {
+  background: #e6f4ea;
+  color: #1b5e20;
+  border: 1px solid #a5d6a7;
+}
+
+.avail-pill.partial {
+  background: #fff4dc;
+  color: #7c4a03;
+  border: 1px solid #e6b85c;
+}
+
+.avail-pill.borrowed {
+  background: #fde8e8;
+  color: #8f1d1d;
+  border: 1px solid #e09b9b;
+}
+
+.avail-pill.not-lendable {
+  background: #efece6;
+  color: var(--ink-muted);
+  border: 1px solid var(--border-warm);
 }
 
 .mini-card-tags {
@@ -724,6 +760,10 @@ a:hover {
   padding: 4px;
   background: rgba(134, 116, 83, 0.15);
   border-radius: 4px;
+}
+
+.modal-tabs.modal-tabs-3 {
+  grid-template-columns: repeat(3, 1fr);
 }
 
 .modal-tab {
@@ -1111,6 +1151,92 @@ a:hover {
   background: rgba(255, 255, 255, 0.55);
   border: 1px solid var(--border-warm);
   border-radius: 3px;
+}
+
+/* Lending marketplace & detail loan box */
+.checkbox-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-ui);
+  font-size: 0.86rem;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.checkbox-row input[type='checkbox'] {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--crimson);
+}
+
+.detail-loan-box {
+  margin: 12px 0 6px;
+  padding: 10px 12px;
+  background: rgba(255, 255, 255, 0.55);
+  border: 1px solid var(--border-warm);
+  border-radius: 3px;
+}
+
+.detail-loan-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.detail-loan-status-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.detail-loan-triggers {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.active-borrowers-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(122, 32, 13, 0.14);
+}
+
+.active-borrower-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-family: var(--font-ui);
+  font-size: 0.82rem;
+}
+
+.loan-inline-form {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(122, 32, 13, 0.14);
+}
+
+.loan-mini-link {
+  background: transparent;
+  border: none;
+  padding: 0;
+  font-family: var(--font-ui);
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--crimson);
+  cursor: pointer;
+  text-align: left;
+}
+
+.loan-mini-link:hover {
+  text-decoration: underline;
 }
 
 /* Toast */

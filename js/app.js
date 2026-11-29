@@ -1,16 +1,18 @@
-import { CREATURE_TYPES, SIZES, SUGGESTED_TAGS } from './config.js?v=20261129-5';
+import { CREATURE_TYPES, SIZES, SUGGESTED_TAGS } from './config.js?v=20261129-6';
 import {
   canContribute,
   canEditMiniature,
+  categorizeLoansForUser,
   collectFacets,
   displayNameFromUser,
   filterMiniatures,
+  getMiniatureAvailability,
   isAdmin,
   normalizeTag,
   sortProfilesForAdmin,
   sortRoadmapItems,
-} from './filters.js?v=20261129-5';
-import { createStore } from './store.js?v=20261129-5';
+} from './filters.js?v=20261129-6';
+import { createStore } from './store.js?v=20261129-6';
 
 const FALLBACK_SVG_URL =
   'data:image/svg+xml;charset=UTF-8,' +
@@ -62,11 +64,16 @@ const state = {
   pendingCount: 0,
   authMode: 'signin',
   miniatures: [],
+  loans: [],
+  loansTableMissing: false,
+  loansTab: 'incoming',
+  detailBorrowMode: 'request',
   filters: {
     query: '',
     owners: [],
     creatureType: '',
     size: '',
+    availability: '',
     tags: [],
     tagMode: 'and',
     sortBy: 'name-asc',
@@ -85,6 +92,7 @@ const state = {
 
 const els = {
   userBadge: document.getElementById('userBadge'),
+  loansOpenBtn: document.getElementById('loansOpenBtn'),
   manageUsersBtn: document.getElementById('manageUsersBtn'),
   addMiniBtn: document.getElementById('addMiniBtn'),
   loginOpenBtn: document.getElementById('loginOpenBtn'),
@@ -98,6 +106,7 @@ const els = {
   searchInput: document.getElementById('searchInput'),
   typeSelect: document.getElementById('typeSelect'),
   sizeSelect: document.getElementById('sizeSelect'),
+  availabilitySelect: document.getElementById('availabilitySelect'),
   sortSelect: document.getElementById('sortSelect'),
   ownerChips: document.getElementById('ownerChips'),
   tagSectionToggle: document.getElementById('tagSectionToggle'),
@@ -124,6 +133,19 @@ const els = {
   detailSize: document.getElementById('detailSize'),
   detailQuantity: document.getElementById('detailQuantity'),
   detailNotesWrap: document.getElementById('detailNotesWrap'),
+  detailAvailBadge: document.getElementById('detailAvailBadge'),
+  detailRequestBorrowBtn: document.getElementById('detailRequestBorrowBtn'),
+  detailLogHandOffBtn: document.getElementById('detailLogHandOffBtn'),
+  detailActiveBorrowers: document.getElementById('detailActiveBorrowers'),
+  detailBorrowForm: document.getElementById('detailBorrowForm'),
+  detailHandOffBorrowerWrap: document.getElementById('detailHandOffBorrowerWrap'),
+  detailBorrowName: document.getElementById('detailBorrowName'),
+  detailBorrowQty: document.getElementById('detailBorrowQty'),
+  detailBorrowDate: document.getElementById('detailBorrowDate'),
+  detailBorrowNote: document.getElementById('detailBorrowNote'),
+  detailBorrowError: document.getElementById('detailBorrowError'),
+  detailBorrowCancelBtn: document.getElementById('detailBorrowCancelBtn'),
+  detailBorrowSubmitBtn: document.getElementById('detailBorrowSubmitBtn'),
   detailTags: document.getElementById('detailTags'),
   detailAuthActions: document.getElementById('detailAuthActions'),
   detailDeleteBtn: document.getElementById('detailDeleteBtn'),
@@ -167,6 +189,7 @@ const els = {
   editorSize: document.getElementById('editorSize'),
   editorSubtitle: document.getElementById('editorSubtitle'),
   editorQuantity: document.getElementById('editorQuantity'),
+  editorLendable: document.getElementById('editorLendable'),
   editorActiveTags: document.getElementById('editorActiveTags'),
   editorTagInput: document.getElementById('editorTagInput'),
   editorAddTagBtn: document.getElementById('editorAddTagBtn'),
@@ -195,6 +218,15 @@ const els = {
   cameraCaptureBtn: document.getElementById('cameraCaptureBtn'),
   cameraVideo: document.getElementById('cameraVideo'),
   cameraError: document.getElementById('cameraError'),
+  loansModal: document.getElementById('loansModal'),
+  loansRefreshBtn: document.getElementById('loansRefreshBtn'),
+  loansCloseBtn: document.getElementById('loansCloseBtn'),
+  loansSetupNotice: document.getElementById('loansSetupNotice'),
+  tabLoansIncoming: document.getElementById('tabLoansIncoming'),
+  tabLoansLent: document.getElementById('tabLoansLent'),
+  tabLoansMine: document.getElementById('tabLoansMine'),
+  loansError: document.getElementById('loansError'),
+  loansList: document.getElementById('loansList'),
   toastContainer: document.getElementById('toastContainer'),
 };
 
@@ -230,6 +262,7 @@ function hasActiveFilters() {
       f.owners.length > 0 ||
       f.creatureType ||
       f.size ||
+      f.availability ||
       f.tags.length > 0
   );
 }
@@ -263,13 +296,61 @@ function clearAllFilters() {
   state.filters.owners = [];
   state.filters.creatureType = '';
   state.filters.size = '';
+  state.filters.availability = '';
   state.filters.tags = [];
   state.tagSearch = '';
   els.searchInput.value = '';
   els.typeSelect.value = '';
   els.sizeSelect.value = '';
+  els.availabilitySelect.value = '';
   els.tagFilterSearch.value = '';
   render();
+}
+
+function getMiniaturesMap() {
+  const map = new Map();
+  for (const m of state.miniatures) {
+    map.set(m.id, m);
+  }
+  return map;
+}
+
+function renderLoansButton() {
+  els.loansOpenBtn.replaceChildren();
+  const label = document.createElement('span');
+  label.textContent = 'Loans';
+  els.loansOpenBtn.appendChild(label);
+
+  if (!canContribute(state.profile)) return;
+  const { incoming } = categorizeLoansForUser(
+    state.loans,
+    getMiniaturesMap(),
+    state.profile
+  );
+  if (incoming.length > 0) {
+    const pill = document.createElement('span');
+    pill.className = 'count-pill';
+    pill.textContent = String(incoming.length);
+    els.loansOpenBtn.appendChild(pill);
+  }
+}
+
+async function refreshLoans() {
+  try {
+    const { loans, tableMissing } = await store.listLoans();
+    state.loans = loans;
+    state.loansTableMissing = Boolean(tableMissing);
+    renderLoansButton();
+    render();
+    if (state.selectedMiniature && !els.detailModal.classList.contains('hidden')) {
+      renderDetailLoanSection(state.selectedMiniature);
+    }
+    if (!els.loansModal.classList.contains('hidden')) {
+      renderLoansModal();
+    }
+  } catch {
+    // Non-fatal if loans fail to load
+  }
 }
 
 function renderManageUsersButton() {
@@ -314,10 +395,15 @@ function renderAuth() {
     els.userBadge.classList.remove('hidden');
 
     els.addMiniBtn.classList.toggle('hidden', !approved);
+    els.loansOpenBtn.classList.toggle('hidden', !approved);
     els.manageUsersBtn.classList.toggle('hidden', !admin);
     els.logoutBtn.classList.remove('hidden');
     els.loginOpenBtn.classList.add('hidden');
     els.pendingBanner.classList.toggle('hidden', approved);
+
+    if (approved) {
+      renderLoansButton();
+    }
 
     if (!approved && els.pendingBannerText) {
       if (state.profile?.error) {
@@ -333,6 +419,7 @@ function renderAuth() {
     }
   } else {
     els.userBadge.classList.add('hidden');
+    els.loansOpenBtn.classList.add('hidden');
     els.addMiniBtn.classList.add('hidden');
     els.manageUsersBtn.classList.add('hidden');
     els.logoutBtn.classList.add('hidden');
@@ -345,6 +432,7 @@ function renderAuth() {
       'hidden',
       !canEditMiniature(state.selectedMiniature, state.profile)
     );
+    renderDetailLoanSection(state.selectedMiniature);
   }
 
   if (!els.roadmapModal.classList.contains('hidden')) {
@@ -502,12 +590,46 @@ function buildMiniatureCard(mini) {
 
   body.appendChild(createTaperedDivider());
 
+function describeAvailability(avail) {
+  if (!avail.lendable) {
+    return { text: 'Display Only', cls: 'not-lendable' };
+  }
+  if (avail.status === 'borrowed') {
+    const label =
+      avail.activeLoans.length === 1
+        ? `Borrowed by ${avail.activeLoans[0].borrower_name}`
+        : 'All Lent Out';
+    return { text: label, cls: 'borrowed' };
+  }
+  if (avail.status === 'partial') {
+    return {
+      text: `${avail.availableQty} / ${avail.total} Avail`,
+      cls: 'partial',
+    };
+  }
+  return {
+    text: avail.total > 1 ? `${avail.total} Available` : 'Available',
+    cls: 'available',
+  };
+}
+
+function buildAvailabilityPill(avail) {
+  const info = describeAvailability(avail);
+  const pill = document.createElement('span');
+  pill.className = `avail-pill ${info.cls}`;
+  pill.textContent = info.text;
+  return pill;
+}
+
   const ownerRow = document.createElement('div');
   ownerRow.className = 'mini-card-owner-row';
   const ownerBadge = document.createElement('span');
   ownerBadge.className = 'owner-badge';
   ownerBadge.textContent = `Owner: ${mini.owner || 'Unknown'}`;
   ownerRow.appendChild(ownerBadge);
+  ownerRow.appendChild(
+    buildAvailabilityPill(getMiniatureAvailability(mini, state.loans))
+  );
   body.appendChild(ownerRow);
 
   const tagsWrap = document.createElement('div');
@@ -537,7 +659,7 @@ function render() {
   const facets = collectFacets(state.miniatures);
   renderFacets(facets);
 
-  const visible = filterMiniatures(state.miniatures, state.filters);
+  const visible = filterMiniatures(state.miniatures, state.filters, state.loans);
   els.resultsSummary.textContent = `Showing ${visible.length} of ${state.miniatures.length} miniatures`;
   els.clearFiltersBtn.classList.toggle('hidden', !hasActiveFilters());
 
@@ -552,8 +674,105 @@ function render() {
   }
 }
 
+function closeDetailBorrowForm() {
+  els.detailBorrowForm.reset();
+  els.detailBorrowError.classList.add('hidden');
+  els.detailBorrowError.textContent = '';
+  els.detailBorrowForm.classList.add('hidden');
+}
+
+function openDetailBorrowForm(mode) {
+  const mini = state.selectedMiniature;
+  if (!mini) return;
+  const avail = getMiniatureAvailability(mini, state.loans);
+  if (avail.availableQty <= 0) {
+    showToast('None available to borrow right now.', true);
+    return;
+  }
+
+  state.detailBorrowMode = mode === 'handoff' ? 'handoff' : 'request';
+  const isHandOff = state.detailBorrowMode === 'handoff';
+
+  els.detailBorrowForm.reset();
+  els.detailBorrowError.classList.add('hidden');
+  els.detailBorrowError.textContent = '';
+  els.detailHandOffBorrowerWrap.classList.toggle('hidden', !isHandOff);
+  els.detailBorrowName.required = isHandOff;
+  els.detailBorrowQty.max = String(avail.availableQty);
+  els.detailBorrowQty.value = '1';
+  els.detailBorrowSubmitBtn.textContent = isHandOff
+    ? 'Log Hand-Off'
+    : 'Send Request';
+  els.detailBorrowForm.classList.remove('hidden');
+
+  if (isHandOff) {
+    els.detailBorrowName.focus();
+  } else {
+    els.detailBorrowQty.focus();
+  }
+}
+
+function renderDetailLoanSection(mini) {
+  const avail = getMiniatureAvailability(mini, state.loans);
+  const info = describeAvailability(avail);
+  els.detailAvailBadge.className = `avail-pill ${info.cls}`;
+  els.detailAvailBadge.textContent = info.text;
+
+  const approved = canContribute(state.profile);
+  const canManage = canEditMiniature(mini, state.profile);
+
+  els.detailRequestBorrowBtn.classList.toggle(
+    'hidden',
+    !(approved && !canManage && avail.lendable && avail.availableQty > 0)
+  );
+  els.detailLogHandOffBtn.classList.toggle(
+    'hidden',
+    !(canManage && avail.availableQty > 0)
+  );
+
+  els.detailActiveBorrowers.replaceChildren();
+  if (avail.activeLoans.length === 0) {
+    els.detailActiveBorrowers.classList.add('hidden');
+  } else {
+    els.detailActiveBorrowers.classList.remove('hidden');
+    for (const loan of avail.activeLoans) {
+      const row = document.createElement('div');
+      row.className = 'active-borrower-row';
+
+      const text = document.createElement('span');
+      const qtyPart = loan.quantity > 1 ? ` ×${loan.quantity}` : '';
+      const datePart = loan.needed_by ? ` (by ${loan.needed_by})` : '';
+      const notePart = loan.note ? ` — ${loan.note}` : '';
+      text.textContent = `With ${loan.borrower_name}${qtyPart}${datePart}${notePart}`;
+      row.appendChild(text);
+
+      if (canManage) {
+        const retBtn = document.createElement('button');
+        retBtn.type = 'button';
+        retBtn.className = 'btn btn-secondary btn-sm';
+        retBtn.textContent = 'Mark Returned';
+        retBtn.addEventListener('click', async () => {
+          retBtn.disabled = true;
+          try {
+            await store.updateLoanStatus(loan.id, 'returned');
+            showToast(`Marked returned from ${loan.borrower_name}.`);
+            await refreshLoans();
+          } catch (err) {
+            showToast(err?.message || 'Could not update loan.', true);
+            retBtn.disabled = false;
+          }
+        });
+        row.appendChild(retBtn);
+      }
+
+      els.detailActiveBorrowers.appendChild(row);
+    }
+  }
+}
+
 function openDetailModal(mini) {
   state.selectedMiniature = mini;
+  closeDetailBorrowForm();
   els.detailName.textContent = mini.name;
   els.detailSubtitle.textContent =
     mini.subtitle || [mini.size, mini.creature_type].filter(Boolean).join(' ');
@@ -577,6 +796,8 @@ function openDetailModal(mini) {
     els.detailNotesWrap.textContent = '';
     els.detailNotesWrap.classList.add('hidden');
   }
+
+  renderDetailLoanSection(mini);
 
   els.detailTags.replaceChildren();
   for (const tag of mini.tags) {
@@ -602,6 +823,7 @@ function openDetailModal(mini) {
 }
 
 function closeDetailModal() {
+  closeDetailBorrowForm();
   state.selectedMiniature = null;
   els.detailModal.classList.add('hidden');
 }
@@ -866,6 +1088,7 @@ function openEditorModal(mini = null) {
     els.editorSize.value = mini.size || '';
     els.editorSubtitle.value = mini.subtitle || '';
     els.editorQuantity.value = String(mini.quantity || 1);
+    els.editorLendable.checked = mini.lendable !== false;
     els.editorNotes.value = mini.notes || '';
     els.editorImageUrl.value =
       mini.image_url && !mini.image_url.startsWith('data:') ? mini.image_url : '';
@@ -879,6 +1102,7 @@ function openEditorModal(mini = null) {
     els.editorOwner.value =
       state.profile?.username || displayNameFromUser(state.user);
     els.editorQuantity.value = '1';
+    els.editorLendable.checked = true;
     state.editorExistingImagePath = null;
     state.editorTags = [];
     showEditorPreview('');
@@ -1187,11 +1411,205 @@ function closeRoadmapModal() {
   els.roadmapModal.classList.add('hidden');
 }
 
+function renderLoansModal() {
+  els.loansSetupNotice.classList.toggle('hidden', !state.loansTableMissing);
+  els.loansError.classList.add('hidden');
+
+  const minisById = getMiniaturesMap();
+  const categorized = categorizeLoansForUser(
+    state.loans,
+    minisById,
+    state.profile
+  );
+
+  els.tabLoansIncoming.textContent = `Incoming (${categorized.incoming.length})`;
+  els.tabLoansLent.textContent = `Lent Out (${categorized.lentOut.length})`;
+  els.tabLoansMine.textContent = `My Borrows (${categorized.myBorrows.length})`;
+
+  els.tabLoansIncoming.classList.toggle('active', state.loansTab === 'incoming');
+  els.tabLoansIncoming.setAttribute(
+    'aria-selected',
+    String(state.loansTab === 'incoming')
+  );
+  els.tabLoansLent.classList.toggle('active', state.loansTab === 'lent');
+  els.tabLoansLent.setAttribute('aria-selected', String(state.loansTab === 'lent'));
+  els.tabLoansMine.classList.toggle('active', state.loansTab === 'mine');
+  els.tabLoansMine.setAttribute('aria-selected', String(state.loansTab === 'mine'));
+
+  let activeList = categorized.incoming;
+  let emptyText = 'No incoming borrow requests.';
+  if (state.loansTab === 'lent') {
+    activeList = categorized.lentOut;
+    emptyText = 'None of your miniatures are currently lent out.';
+  } else if (state.loansTab === 'mine') {
+    activeList = categorized.myBorrows;
+    emptyText = 'You have no pending requests or active borrows.';
+  }
+
+  els.loansList.replaceChildren();
+  if (activeList.length === 0) {
+    const empty = document.createElement('p');
+    empty.className = 'upload-hint';
+    empty.textContent = emptyText;
+    els.loansList.appendChild(empty);
+    return;
+  }
+
+  for (const loan of activeList) {
+    const mini = minisById.get(loan.miniature_id);
+    const row = document.createElement('div');
+    row.className = 'user-row';
+
+    const meta = document.createElement('div');
+    meta.className = 'user-meta';
+
+    const nameLine = document.createElement('div');
+    nameLine.className = 'user-name-line';
+
+    if (mini) {
+      const miniBtn = document.createElement('button');
+      miniBtn.type = 'button';
+      miniBtn.className = 'loan-mini-link';
+      miniBtn.textContent =
+        loan.quantity > 1 ? `${mini.name} ×${loan.quantity}` : mini.name;
+      miniBtn.addEventListener('click', () => {
+        closeLoansModal();
+        openDetailModal(mini);
+      });
+      nameLine.appendChild(miniBtn);
+    } else {
+      const fallbackTitle = document.createElement('span');
+      fallbackTitle.textContent = `Miniature ×${loan.quantity}`;
+      nameLine.appendChild(fallbackTitle);
+    }
+
+    const statusPill = document.createElement('span');
+    statusPill.className =
+      loan.status === 'active'
+        ? 'status-pill approved'
+        : 'status-pill pending';
+    statusPill.textContent = loan.status === 'active' ? 'Borrowed' : 'Pending';
+    nameLine.appendChild(statusPill);
+    meta.appendChild(nameLine);
+
+    const details = [];
+    if (state.loansTab === 'mine') {
+      details.push(`Owner: ${mini?.owner || 'Unknown'}`);
+    } else {
+      details.push(`Borrower: ${loan.borrower_name}`);
+    }
+    if (loan.needed_by) details.push(`Needed by: ${loan.needed_by}`);
+    if (loan.note) details.push(loan.note);
+
+    const sub = document.createElement('span');
+    sub.className = 'user-sub';
+    sub.textContent = details.join(' • ');
+    meta.appendChild(sub);
+
+    row.appendChild(meta);
+
+    const actions = document.createElement('div');
+    actions.className = 'roadmap-item-actions';
+
+    if (state.loansTab === 'incoming') {
+      const approveBtn = document.createElement('button');
+      approveBtn.type = 'button';
+      approveBtn.className = 'btn btn-primary btn-sm';
+      approveBtn.textContent = 'Approve';
+      approveBtn.addEventListener('click', async () => {
+        approveBtn.disabled = true;
+        try {
+          await store.updateLoanStatus(loan.id, 'active');
+          showToast(`Approved request from ${loan.borrower_name}!`);
+          await refreshLoans();
+        } catch (err) {
+          showToast(err?.message || 'Could not approve request.', true);
+          approveBtn.disabled = false;
+        }
+      });
+
+      const declineBtn = document.createElement('button');
+      declineBtn.type = 'button';
+      declineBtn.className = 'btn btn-danger btn-sm';
+      declineBtn.textContent = 'Decline';
+      declineBtn.addEventListener('click', async () => {
+        declineBtn.disabled = true;
+        try {
+          await store.updateLoanStatus(loan.id, 'declined');
+          showToast(`Declined request from ${loan.borrower_name}.`);
+          await refreshLoans();
+        } catch (err) {
+          showToast(err?.message || 'Could not decline request.', true);
+          declineBtn.disabled = false;
+        }
+      });
+
+      actions.appendChild(approveBtn);
+      actions.appendChild(declineBtn);
+    } else if (state.loansTab === 'lent') {
+      const returnBtn = document.createElement('button');
+      returnBtn.type = 'button';
+      returnBtn.className = 'btn btn-primary btn-sm';
+      returnBtn.textContent = 'Mark Returned';
+      returnBtn.addEventListener('click', async () => {
+        returnBtn.disabled = true;
+        try {
+          await store.updateLoanStatus(loan.id, 'returned');
+          showToast(`Marked returned from ${loan.borrower_name}.`);
+          await refreshLoans();
+        } catch (err) {
+          showToast(err?.message || 'Could not mark returned.', true);
+          returnBtn.disabled = false;
+        }
+      });
+      actions.appendChild(returnBtn);
+    } else if (state.loansTab === 'mine' && loan.status === 'pending') {
+      const cancelBtn = document.createElement('button');
+      cancelBtn.type = 'button';
+      cancelBtn.className = 'btn btn-secondary btn-sm';
+      cancelBtn.textContent = 'Cancel Request';
+      cancelBtn.addEventListener('click', async () => {
+        cancelBtn.disabled = true;
+        try {
+          await store.updateLoanStatus(loan.id, 'cancelled');
+          showToast('Borrow request cancelled.');
+          await refreshLoans();
+        } catch (err) {
+          showToast(err?.message || 'Could not cancel request.', true);
+          cancelBtn.disabled = false;
+        }
+      });
+      actions.appendChild(cancelBtn);
+    }
+
+    row.appendChild(actions);
+    els.loansList.appendChild(row);
+  }
+}
+
+async function openLoansModal() {
+  if (!canContribute(state.profile)) return;
+  const { incoming } = categorizeLoansForUser(
+    state.loans,
+    getMiniaturesMap(),
+    state.profile
+  );
+  state.loansTab = incoming.length > 0 ? 'incoming' : state.loansTab || 'incoming';
+  els.loansModal.classList.remove('hidden');
+  renderLoansModal();
+  await refreshLoans();
+}
+
+function closeLoansModal() {
+  els.loansModal.classList.add('hidden');
+}
+
 function closeAllModals() {
   closeCameraModal();
   closeDetailModal();
   closeLoginModal();
   closeUsersModal();
+  closeLoansModal();
   closeEditorModal();
   closeRoadmapModal();
 }
@@ -1209,6 +1627,11 @@ function wireEvents() {
 
   els.sizeSelect.addEventListener('change', (e) => {
     state.filters.size = e.target.value;
+    render();
+  });
+
+  els.availabilitySelect.addEventListener('change', (e) => {
+    state.filters.availability = e.target.value;
     render();
   });
 
@@ -1244,11 +1667,12 @@ function wireEvents() {
     els.demoBanner.classList.add('hidden');
   });
 
-  els.resetDemoBtn.addEventListener('click', () => {
+  els.resetDemoBtn.addEventListener('click', async () => {
     if (typeof store.resetDemoData === 'function') {
       state.miniatures = store.resetDemoData();
+      await refreshLoans();
       clearAllFilters();
-      showToast('Demo catalog and contributor accounts restored.');
+      showToast('Demo catalog, loans, and contributor accounts restored.');
     }
   });
 
@@ -1340,6 +1764,87 @@ function wireEvents() {
   els.usersCloseBtn.addEventListener('click', closeUsersModal);
   els.usersModal.addEventListener('click', (e) => {
     if (e.target === els.usersModal) closeUsersModal();
+  });
+
+  // Lending Ledger (Loans) modal
+  els.loansOpenBtn.addEventListener('click', openLoansModal);
+  els.loansRefreshBtn.addEventListener('click', refreshLoans);
+  els.loansCloseBtn.addEventListener('click', closeLoansModal);
+  els.loansModal.addEventListener('click', (e) => {
+    if (e.target === els.loansModal) closeLoansModal();
+  });
+  els.tabLoansIncoming.addEventListener('click', () => {
+    state.loansTab = 'incoming';
+    renderLoansModal();
+  });
+  els.tabLoansLent.addEventListener('click', () => {
+    state.loansTab = 'lent';
+    renderLoansModal();
+  });
+  els.tabLoansMine.addEventListener('click', () => {
+    state.loansTab = 'mine';
+    renderLoansModal();
+  });
+
+  // Detail modal borrow & hand-off forms
+  els.detailRequestBorrowBtn.addEventListener('click', () =>
+    openDetailBorrowForm('request')
+  );
+  els.detailLogHandOffBtn.addEventListener('click', () =>
+    openDetailBorrowForm('handoff')
+  );
+  els.detailBorrowCancelBtn.addEventListener('click', closeDetailBorrowForm);
+  els.detailBorrowForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const mini = state.selectedMiniature;
+    if (!mini) return;
+
+    els.detailBorrowError.classList.add('hidden');
+    const avail = getMiniatureAvailability(mini, state.loans);
+    const qty = Number.parseInt(els.detailBorrowQty.value, 10) || 1;
+    if (qty < 1 || qty > avail.availableQty) {
+      els.detailBorrowError.textContent = `Please enter a quantity between 1 and ${avail.availableQty}.`;
+      els.detailBorrowError.classList.remove('hidden');
+      return;
+    }
+
+    const isHandOff = state.detailBorrowMode === 'handoff';
+    const borrowerName = els.detailBorrowName.value.trim();
+    if (isHandOff && !borrowerName) {
+      els.detailBorrowError.textContent = 'Please enter the borrower name.';
+      els.detailBorrowError.classList.remove('hidden');
+      return;
+    }
+
+    els.detailBorrowSubmitBtn.disabled = true;
+    try {
+      if (isHandOff) {
+        await store.logHandOff({
+          miniature_id: mini.id,
+          borrower_name: borrowerName,
+          quantity: qty,
+          note: els.detailBorrowNote.value.trim(),
+          needed_by: els.detailBorrowDate.value || null,
+        });
+        showToast(`Logged hand-off to ${borrowerName}.`);
+      } else {
+        await store.requestLoan({
+          miniature_id: mini.id,
+          quantity: qty,
+          note: els.detailBorrowNote.value.trim(),
+          needed_by: els.detailBorrowDate.value || null,
+        });
+        showToast(`Borrow request sent to ${mini.owner}!`);
+      }
+      closeDetailBorrowForm();
+      await refreshLoans();
+    } catch (err) {
+      els.detailBorrowError.textContent =
+        err?.message || 'Could not save loan.';
+      els.detailBorrowError.classList.remove('hidden');
+    } finally {
+      els.detailBorrowSubmitBtn.disabled = false;
+    }
   });
 
   // Detail modal
@@ -1540,6 +2045,7 @@ function wireEvents() {
           size: els.editorSize.value,
           subtitle: els.editorSubtitle.value.trim(),
           quantity: els.editorQuantity.value,
+          lendable: els.editorLendable.checked,
           tags: state.editorTags,
           notes: els.editorNotes.value.trim(),
           image_url: effectiveUrl,
@@ -1602,8 +2108,16 @@ async function init() {
       state.profile = profile;
       renderAuth();
       refreshPendingCount();
+      refreshLoans();
     });
-    state.miniatures = await store.listMiniatures();
+    const [minis, loanResult] = await Promise.all([
+      store.listMiniatures(),
+      store.listLoans(),
+    ]);
+    state.miniatures = minis;
+    state.loans = loanResult.loans;
+    state.loansTableMissing = Boolean(loanResult.tableMissing);
+    renderAuth();
     render();
   } catch (err) {
     els.resultsSummary.textContent = 'Could not load miniatures.';

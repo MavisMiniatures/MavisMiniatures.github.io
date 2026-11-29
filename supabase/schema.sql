@@ -146,6 +146,7 @@ create table if not exists public.miniatures (
   size text,
   subtitle text,
   quantity integer not null default 1 check (quantity >= 1),
+  lendable boolean not null default true,
   tags text[] not null default '{}',
   notes text,
   image_url text not null,
@@ -154,6 +155,9 @@ create table if not exists public.miniatures (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+
+alter table public.miniatures
+  add column if not exists lendable boolean not null default true;
 
 create index if not exists idx_miniatures_owner on public.miniatures (owner);
 create index if not exists idx_miniatures_tags on public.miniatures using gin (tags);
@@ -328,8 +332,8 @@ select v.title, v.description, v.done, v.sort_order
 from (
   values
     (
-      'Miniature Borrowing & Tracking',
-      'Allow contributors to request to borrow miniatures and track who currently has each model.',
+      'Borrow Bag & Notifications',
+      'Multi-miniature DM borrow bag and optional Discord webhook notifications for loan requests.',
       false,
       1
     ),
@@ -342,13 +346,112 @@ from (
 ) as v(title, description, done, sort_order)
 where not exists (select 1 from public.roadmap_items);
 
--- 5. Explicit Role Grants & Schema Cache Reload
+-- 5. Miniature Lending / Loans Table
+create table if not exists public.loans (
+  id uuid primary key default gen_random_uuid(),
+  miniature_id uuid not null references public.miniatures(id) on delete cascade,
+  borrower_id uuid references auth.users(id) on delete set null,
+  borrower_name text not null,
+  quantity integer not null default 1 check (quantity >= 1),
+  status text not null default 'pending' check (status in ('pending', 'active', 'returned', 'declined', 'cancelled')),
+  note text,
+  needed_by date,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  returned_at timestamptz
+);
+
+create index if not exists idx_loans_miniature_id on public.loans (miniature_id);
+create index if not exists idx_loans_borrower_id on public.loans (borrower_id);
+create index if not exists idx_loans_status on public.loans (status);
+
+drop trigger if exists trg_loans_updated_at on public.loans;
+create trigger trg_loans_updated_at
+  before update on public.loans
+  for each row
+  execute function public.set_updated_at();
+
+create or replace function public.can_manage_loan_miniature(target_miniature_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select exists (
+    select 1
+    from public.miniatures m
+    where m.id = target_miniature_id
+      and public.can_manage_miniature(m.created_by, m.owner)
+  );
+$$;
+
+alter table public.loans enable row level security;
+
+drop policy if exists "Public can view active loans; participants and owners view theirs" on public.loans;
+create policy "Public can view active loans; participants and owners view theirs"
+  on public.loans
+  for select
+  using (
+    status = 'active'
+    or (
+      auth.uid() is not null
+      and (
+        borrower_id = auth.uid()
+        or public.can_manage_loan_miniature(miniature_id)
+      )
+    )
+  );
+
+drop policy if exists "Approved users can request loans and owners can log handoffs" on public.loans;
+create policy "Approved users can request loans and owners can log handoffs"
+  on public.loans
+  for insert
+  to authenticated
+  with check (
+    (
+      public.is_approved_user()
+      and status = 'pending'
+      and borrower_id = auth.uid()
+    )
+    or (
+      public.can_manage_loan_miniature(miniature_id)
+      and status = 'active'
+    )
+  );
+
+drop policy if exists "Owners and admins can update loans" on public.loans;
+create policy "Owners and admins can update loans"
+  on public.loans
+  for update
+  to authenticated
+  using (public.can_manage_loan_miniature(miniature_id))
+  with check (public.can_manage_loan_miniature(miniature_id));
+
+drop policy if exists "Borrowers can cancel their pending loan requests" on public.loans;
+create policy "Borrowers can cancel their pending loan requests"
+  on public.loans
+  for update
+  to authenticated
+  using (borrower_id = auth.uid() and status = 'pending')
+  with check (borrower_id = auth.uid() and status = 'cancelled');
+
+drop policy if exists "Admins can delete loans" on public.loans;
+create policy "Admins can delete loans"
+  on public.loans
+  for delete
+  to authenticated
+  using (public.is_admin_user());
+
+-- 6. Explicit Role Grants & Schema Cache Reload
 grant usage on schema public to anon, authenticated;
 grant select, update on public.profiles to authenticated;
 grant select on public.miniatures to anon, authenticated;
 grant insert, update, delete on public.miniatures to authenticated;
 grant select on public.roadmap_items to anon, authenticated;
 grant insert, update, delete on public.roadmap_items to authenticated;
-grant execute on function public.is_approved_user(), public.is_admin_user(), public.can_manage_miniature(uuid, text) to anon, authenticated;
+grant select on public.loans to anon, authenticated;
+grant insert, update, delete on public.loans to authenticated;
+grant execute on function public.is_approved_user(), public.is_admin_user(), public.can_manage_miniature(uuid, text), public.can_manage_loan_miniature(uuid) to anon, authenticated;
 
 notify pgrst, 'reload schema';

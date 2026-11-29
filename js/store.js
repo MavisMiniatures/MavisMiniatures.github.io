@@ -1,22 +1,28 @@
-import { CONFIG, isSupabaseConfigured } from './config.js?v=20261129-5';
-import { SEED_MINIATURES, SEED_ROADMAP_ITEMS } from './seed-data.js?v=20261129-5';
+import { CONFIG, isSupabaseConfigured } from './config.js?v=20261129-6';
+import {
+  SEED_LOANS,
+  SEED_MINIATURES,
+  SEED_ROADMAP_ITEMS,
+} from './seed-data.js?v=20261129-6';
 import {
   canEditMiniature,
   displayNameFromUser,
+  getMiniatureAvailability,
   isAdmin,
   normalizeTags,
   usernameToEmail,
-} from './filters.js?v=20261129-5';
+} from './filters.js?v=20261129-6';
 import {
   blobToDataUrl,
   compressImage,
   slugifyFilename,
-} from './image-utils.js?v=20261129-5';
+} from './image-utils.js?v=20261129-6';
 
 const DEMO_MINIATURES_KEY = 'mavis_demo_miniatures_v1';
 const DEMO_USER_KEY = 'mavis_demo_user_v1';
 const DEMO_PROFILES_KEY = 'mavis_demo_profiles_v1';
 const DEMO_ROADMAP_KEY = 'mavis_demo_roadmap_v1';
+const DEMO_LOANS_KEY = 'mavis_demo_loans_v1';
 
 const DEFAULT_DEMO_PROFILES = [
   {
@@ -46,6 +52,7 @@ function sanitizeMiniatureRecord(raw) {
     size: String(raw.size ?? '').trim(),
     subtitle: String(raw.subtitle ?? '').trim(),
     quantity: Math.max(1, Number.parseInt(raw.quantity, 10) || 1),
+    lendable: raw.lendable !== false,
     tags: normalizeTags(raw.tags),
     notes: String(raw.notes ?? '').trim(),
     image_url: String(raw.image_url ?? '').trim(),
@@ -92,6 +99,43 @@ function isMissingRoadmapTableError(error) {
     code === 'PGRST205' ||
     (msg.includes('roadmap_items') &&
       (msg.includes('does not exist') || msg.includes('schema cache')))
+  );
+}
+
+function sanitizeLoanRecord(raw) {
+  return {
+    id: raw.id,
+    miniature_id: raw.miniature_id,
+    borrower_id: raw.borrower_id || null,
+    borrower_name: String(raw.borrower_name ?? '').trim() || 'Adventurer',
+    quantity: Math.max(1, Number.parseInt(raw.quantity, 10) || 1),
+    status: String(raw.status ?? 'pending').trim().toLowerCase(),
+    note: String(raw.note ?? '').trim(),
+    needed_by: raw.needed_by || null,
+    created_at: raw.created_at || new Date().toISOString(),
+    updated_at: raw.updated_at || new Date().toISOString(),
+    returned_at: raw.returned_at || null,
+  };
+}
+
+function isMissingLoansTableError(error) {
+  if (!error) return false;
+  const code = String(error.code ?? '');
+  const msg = String(error.message ?? '').toLowerCase();
+  return (
+    code === '42P01' ||
+    code === 'PGRST205' ||
+    (msg.includes('loans') &&
+      (msg.includes('does not exist') || msg.includes('schema cache')))
+  );
+}
+
+function isMissingLendableColumnError(error) {
+  if (!error) return false;
+  const code = String(error.code ?? '');
+  const msg = String(error.message ?? '').toLowerCase();
+  return (
+    (code === '42703' || code === 'PGRST204') && msg.includes('lendable')
   );
 }
 
@@ -175,6 +219,27 @@ function createDemoStore() {
 
   function saveRoadmapItems(list) {
     localStorage.setItem(DEMO_ROADMAP_KEY, JSON.stringify(list));
+  }
+
+  function loadLoans() {
+    try {
+      const raw = localStorage.getItem(DEMO_LOANS_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          return parsed.map(sanitizeLoanRecord);
+        }
+      }
+    } catch {
+      // Fall back to defaults
+    }
+    const seeded = SEED_LOANS.map(sanitizeLoanRecord);
+    saveLoans(seeded);
+    return seeded;
+  }
+
+  function saveLoans(list) {
+    localStorage.setItem(DEMO_LOANS_KEY, JSON.stringify(list));
   }
 
   function getUser() {
@@ -492,12 +557,143 @@ function createDemoStore() {
       saveRoadmapItems(list.filter((entry) => entry.id !== id));
     },
 
+    async listLoans() {
+      return { loans: loadLoans(), tableMissing: false };
+    },
+
+    async requestLoan({ miniature_id, quantity, note, needed_by }) {
+      const user = getUser();
+      const profile = getProfile();
+      if (!user || !profile?.approved) {
+        throw new Error('Only approved contributors can request to borrow miniatures.');
+      }
+
+      const minis = loadMiniatures();
+      const mini = minis.find((m) => m.id === miniature_id);
+      if (!mini) throw new Error('Miniature not found.');
+      if (mini.lendable === false) {
+        throw new Error('This miniature is marked as Display Only.');
+      }
+
+      const loans = loadLoans();
+      const avail = getMiniatureAvailability(mini, loans);
+      const qty = Math.max(1, Number.parseInt(quantity, 10) || 1);
+      if (qty > avail.availableQty) {
+        throw new Error(`Only ${avail.availableQty} available to borrow.`);
+      }
+
+      const now = new Date().toISOString();
+      const created = sanitizeLoanRecord({
+        id: `demo-loan-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        miniature_id,
+        borrower_id: user.id,
+        borrower_name: profile.username,
+        quantity: qty,
+        status: 'pending',
+        note: String(note ?? '').trim(),
+        needed_by: needed_by || null,
+        created_at: now,
+        updated_at: now,
+        returned_at: null,
+      });
+      loans.push(created);
+      saveLoans(loans);
+      return created;
+    },
+
+    async logHandOff({ miniature_id, borrower_name, quantity, note, needed_by }) {
+      const profile = getProfile();
+      if (!profile?.approved) {
+        throw new Error('Your account is pending admin approval.');
+      }
+      const minis = loadMiniatures();
+      const mini = minis.find((m) => m.id === miniature_id);
+      if (!mini) throw new Error('Miniature not found.');
+      if (!canEditMiniature(mini, profile)) {
+        throw new Error('Only the miniature owner or an admin can log hand-offs.');
+      }
+
+      const borrower = String(borrower_name ?? '').trim();
+      if (!borrower) throw new Error('Please enter who is borrowing this miniature.');
+
+      const loans = loadLoans();
+      const avail = getMiniatureAvailability(mini, loans);
+      const qty = Math.max(1, Number.parseInt(quantity, 10) || 1);
+      if (qty > avail.availableQty) {
+        throw new Error(`Only ${avail.availableQty} available to lend.`);
+      }
+
+      const now = new Date().toISOString();
+      const created = sanitizeLoanRecord({
+        id: `demo-loan-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        miniature_id,
+        borrower_id: null,
+        borrower_name: borrower,
+        quantity: qty,
+        status: 'active',
+        note: String(note ?? '').trim(),
+        needed_by: needed_by || null,
+        created_at: now,
+        updated_at: now,
+        returned_at: null,
+      });
+      loans.push(created);
+      saveLoans(loans);
+      return created;
+    },
+
+    async updateLoanStatus(loanId, status) {
+      const user = getUser();
+      const profile = getProfile();
+      if (!user || !profile) {
+        throw new Error('You must be signed in to update loans.');
+      }
+
+      const loans = loadLoans();
+      const idx = loans.findIndex((l) => l.id === loanId);
+      if (idx === -1) throw new Error('Loan record not found.');
+
+      const loan = loans[idx];
+      const minis = loadMiniatures();
+      const mini = minis.find((m) => m.id === loan.miniature_id);
+      const canManage = mini ? canEditMiniature(mini, profile) : isAdmin(profile);
+
+      if (status === 'cancelled') {
+        if (loan.borrower_id !== user.id && !canManage) {
+          throw new Error('Only the requester can cancel this request.');
+        }
+      } else if (!canManage) {
+        throw new Error('Only the miniature owner or an admin can update this loan.');
+      }
+
+      if (status === 'active' && mini) {
+        const avail = getMiniatureAvailability(mini, loans);
+        if (loan.quantity > avail.availableQty) {
+          throw new Error(
+            `Cannot approve ${loan.quantity}; only ${avail.availableQty} available right now.`
+          );
+        }
+      }
+
+      const now = new Date().toISOString();
+      const updated = sanitizeLoanRecord({
+        ...loan,
+        status,
+        updated_at: now,
+        returned_at: status === 'returned' ? now : loan.returned_at,
+      });
+      loans[idx] = updated;
+      saveLoans(loans);
+      return updated;
+    },
+
     resetDemoData() {
       const seeded = SEED_MINIATURES.map(sanitizeMiniatureRecord);
       saveMiniatures(seeded);
       const defaultProfiles = DEFAULT_DEMO_PROFILES.map(sanitizeProfileRecord);
       saveProfiles(defaultProfiles);
       saveRoadmapItems(SEED_ROADMAP_ITEMS.map(sanitizeRoadmapItem));
+      saveLoans(SEED_LOANS.map(sanitizeLoanRecord));
       localStorage.removeItem(DEMO_USER_KEY);
       notifyAuth();
       return seeded;
@@ -754,6 +950,7 @@ function createSupabaseStore() {
         size: String(data.size ?? '').trim() || null,
         subtitle: String(data.subtitle ?? '').trim() || null,
         quantity: Math.max(1, Number.parseInt(data.quantity, 10) || 1),
+        lendable: data.lendable !== false,
         tags: normalizeTags(data.tags),
         notes: String(data.notes ?? '').trim() || null,
         image_url: imageUrl,
@@ -762,20 +959,29 @@ function createSupabaseStore() {
 
       let saved;
       if (data.id) {
-        const { data: updated, error } = await supabase
+        let res = await supabase
           .from('miniatures')
           .update(payload)
           .eq('id', data.id)
           .select()
           .single();
-        if (error) throw error;
-        saved = sanitizeMiniatureRecord(updated);
+        if (res.error && isMissingLendableColumnError(res.error)) {
+          const { lendable: _omit, ...fallbackPayload } = payload;
+          res = await supabase
+            .from('miniatures')
+            .update(fallbackPayload)
+            .eq('id', data.id)
+            .select()
+            .single();
+        }
+        if (res.error) throw res.error;
+        saved = sanitizeMiniatureRecord(res.data);
 
         if (imageFile && oldImagePath && oldImagePath !== imagePath) {
           await supabase.storage.from(CONFIG.STORAGE_BUCKET).remove([oldImagePath]);
         }
       } else {
-        const { data: inserted, error } = await supabase
+        let res = await supabase
           .from('miniatures')
           .insert({
             ...payload,
@@ -783,8 +989,19 @@ function createSupabaseStore() {
           })
           .select()
           .single();
-        if (error) throw error;
-        saved = sanitizeMiniatureRecord(inserted);
+        if (res.error && isMissingLendableColumnError(res.error)) {
+          const { lendable: _omit, ...fallbackPayload } = payload;
+          res = await supabase
+            .from('miniatures')
+            .insert({
+              ...fallbackPayload,
+              created_by: user.id,
+            })
+            .select()
+            .single();
+        }
+        if (res.error) throw res.error;
+        saved = sanitizeMiniatureRecord(res.data);
       }
 
       return saved;
@@ -891,6 +1108,118 @@ function createSupabaseStore() {
         }
         throw error;
       }
+    },
+
+    async listLoans() {
+      const supabase = await getClient();
+      const { data, error } = await supabase
+        .from('loans')
+        .select('*')
+        .order('created_at', { ascending: false });
+
+      if (error) {
+        if (isMissingLoansTableError(error)) {
+          return { loans: [], tableMissing: true };
+        }
+        throw error;
+      }
+      return {
+        loans: (data || []).map(sanitizeLoanRecord),
+        tableMissing: false,
+      };
+    },
+
+    async requestLoan({ miniature_id, quantity, note, needed_by }) {
+      const supabase = await getClient();
+      const user = currentUser || (await supabase.auth.getUser()).data?.user;
+      if (!user || !currentProfile?.approved) {
+        throw new Error('Only approved contributors can request to borrow miniatures.');
+      }
+
+      const qty = Math.max(1, Number.parseInt(quantity, 10) || 1);
+      const { data, error } = await supabase
+        .from('loans')
+        .insert({
+          miniature_id,
+          borrower_id: user.id,
+          borrower_name: currentProfile.username || displayNameFromUser(user),
+          quantity: qty,
+          status: 'pending',
+          note: String(note ?? '').trim() || null,
+          needed_by: needed_by || null,
+        })
+        .select()
+        .single();
+
+      if (error) {
+        if (isMissingLoansTableError(error)) {
+          throw new Error(
+            'Please run the updated supabase/schema.sql in Supabase SQL Editor first to enable borrowing.'
+          );
+        }
+        throw error;
+      }
+      return sanitizeLoanRecord(data);
+    },
+
+    async logHandOff({ miniature_id, borrower_name, quantity, note, needed_by }) {
+      const supabase = await getClient();
+      const borrower = String(borrower_name ?? '').trim();
+      if (!borrower) {
+        throw new Error('Please enter who is borrowing this miniature.');
+      }
+
+      const qty = Math.max(1, Number.parseInt(quantity, 10) || 1);
+      const { data, error } = await supabase
+        .from('loans')
+        .insert({
+          miniature_id,
+          borrower_id: null,
+          borrower_name: borrower,
+          quantity: qty,
+          status: 'active',
+          note: String(note ?? '').trim() || null,
+          needed_by: needed_by || null,
+        })
+        .select()
+        .single();
+
+      if (error) {
+        if (isMissingLoansTableError(error)) {
+          throw new Error(
+            'Please run the updated supabase/schema.sql in Supabase SQL Editor first to enable borrowing.'
+          );
+        }
+        throw error;
+      }
+      return sanitizeLoanRecord(data);
+    },
+
+    async updateLoanStatus(loanId, status) {
+      const supabase = await getClient();
+      const patch = {
+        status,
+      };
+      if (status === 'returned') {
+        patch.returned_at = new Date().toISOString();
+      }
+
+      const { data, error } = await supabase
+        .from('loans')
+        .update(patch)
+        .eq('id', loanId)
+        .select()
+        .single();
+
+      if (error) {
+        if (isMissingLoansTableError(error)) {
+          throw new Error(
+            'Please run the updated supabase/schema.sql in Supabase SQL Editor first to enable borrowing.'
+          );
+        }
+        throw error;
+      }
+      return sanitizeLoanRecord(data);
     },
   };
 }

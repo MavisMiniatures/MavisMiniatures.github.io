@@ -119,17 +119,65 @@ export function collectFacets(miniatures) {
 }
 
 /**
+ * Computes lending availability for a miniature given all loaded loans.
+ * @param {object} mini
+ * @param {Array<object>} [loans=[]]
+ * @returns {{ total: number, borrowedQty: number, availableQty: number, pendingCount: number, lendable: boolean, status: string, activeLoans: Array<object> }}
+ */
+export function getMiniatureAvailability(mini, loans = []) {
+  const total = Math.max(1, Number.parseInt(mini?.quantity, 10) || 1);
+  const lendable = mini?.lendable !== false;
+  const activeLoans = [];
+  let borrowedQty = 0;
+  let pendingCount = 0;
+
+  for (const loan of loans || []) {
+    if (!loan || loan.miniature_id !== mini?.id) continue;
+    if (loan.status === 'active') {
+      const q = Math.max(1, Number.parseInt(loan.quantity, 10) || 1);
+      borrowedQty += q;
+      activeLoans.push(loan);
+    } else if (loan.status === 'pending') {
+      pendingCount += 1;
+    }
+  }
+
+  const availableQty = lendable ? Math.max(0, total - borrowedQty) : 0;
+
+  let status = 'available';
+  if (!lendable) {
+    status = 'not-lendable';
+  } else if (availableQty === 0) {
+    status = 'borrowed';
+  } else if (borrowedQty > 0) {
+    status = 'partial';
+  }
+
+  return {
+    total,
+    borrowedQty,
+    availableQty,
+    pendingCount,
+    lendable,
+    status,
+    activeLoans,
+  };
+}
+
+/**
  * Filters and sorts miniatures without mutating the input array.
  * @param {Array<object>} miniatures
  * @param {object} [state]
+ * @param {Array<object>} [loans=[]]
  * @returns {Array<object>}
  */
-export function filterMiniatures(miniatures, state = {}) {
+export function filterMiniatures(miniatures, state = {}, loans = []) {
   const {
     query = '',
     owners = [],
     creatureType = '',
     size = '',
+    availability = '',
     tags = [],
     tagMode = 'and',
     sortBy = 'name-asc',
@@ -141,6 +189,7 @@ export function filterMiniatures(miniatures, state = {}) {
   );
   const selectedType = String(creatureType).trim().toLowerCase();
   const selectedSize = String(size).trim().toLowerCase();
+  const selectedAvailability = String(availability).trim().toLowerCase();
   const selectedTags = normalizeTags(tags);
 
   const filtered = (miniatures || []).filter((mini) => {
@@ -157,6 +206,17 @@ export function filterMiniatures(miniatures, state = {}) {
     if (selectedSize) {
       const miniSize = String(mini.size ?? '').trim().toLowerCase();
       if (miniSize !== selectedSize) return false;
+    }
+
+    if (selectedAvailability) {
+      const avail = getMiniatureAvailability(mini, loans);
+      if (selectedAvailability === 'available') {
+        if (!avail.lendable || avail.availableQty <= 0) return false;
+      } else if (selectedAvailability === 'borrowed') {
+        if (avail.borrowedQty <= 0) return false;
+      } else if (selectedAvailability === 'display-only') {
+        if (avail.lendable) return false;
+      }
     }
 
     const miniTags = normalizeTags(mini.tags);
@@ -320,4 +380,67 @@ export function sortRoadmapItems(items) {
       sensitivity: 'base',
     });
   });
+}
+
+/**
+ * Categorizes loans for the current user's Lending Ledger modal (newest first).
+ * @param {Array<object>} loans
+ * @param {Map<string, object>|Record<string, object>} miniaturesById
+ * @param {object|null|undefined} profile
+ * @returns {{ incoming: Array<object>, lentOut: Array<object>, myBorrows: Array<object> }}
+ */
+export function categorizeLoansForUser(loans, miniaturesById, profile) {
+  const incoming = [];
+  const lentOut = [];
+  const myBorrows = [];
+
+  if (!profile) {
+    return { incoming, lentOut, myBorrows };
+  }
+
+  const getMini = (id) => {
+    if (!miniaturesById) return null;
+    if (typeof miniaturesById.get === 'function') {
+      return miniaturesById.get(id) || null;
+    }
+    return miniaturesById[id] || null;
+  };
+
+  const sorted = (loans || []).slice().sort((a, b) => {
+    const timeA = Date.parse(a.created_at || '') || 0;
+    const timeB = Date.parse(b.created_at || '') || 0;
+    return timeB - timeA;
+  });
+
+  const profileId = profile.id || null;
+  const profileUsername = String(profile.username ?? '').trim().toLowerCase();
+
+  for (const loan of sorted) {
+    const mini = getMini(loan.miniature_id);
+    const canManage = mini ? canEditMiniature(mini, profile) : false;
+
+    if (canManage && loan.status === 'pending') {
+      incoming.push(loan);
+    }
+    if (canManage && loan.status === 'active') {
+      lentOut.push(loan);
+    }
+
+    const isBorrowerById = Boolean(
+      loan.borrower_id && profileId && loan.borrower_id === profileId
+    );
+    const loanBorrowerName = String(loan.borrower_name ?? '').trim().toLowerCase();
+    const isBorrowerByName = Boolean(
+      !loan.borrower_id && profileUsername && loanBorrowerName === profileUsername
+    );
+
+    if (
+      (isBorrowerById || isBorrowerByName) &&
+      (loan.status === 'pending' || loan.status === 'active')
+    ) {
+      myBorrows.push(loan);
+    }
+  }
+
+  return { incoming, lentOut, myBorrows };
 }
