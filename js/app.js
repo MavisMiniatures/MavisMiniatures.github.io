@@ -1,4 +1,4 @@
-import { CONFIG, CREATURE_TYPES, SIZES, SUGGESTED_TAGS } from './config.js?v=20261130-1';
+import { CONFIG, CREATURE_TYPES, SIZES, SUGGESTED_TAGS } from './config.js?v=20261130-2';
 import {
   buildModalSearch,
   buildShareUrl,
@@ -18,7 +18,7 @@ import {
   sortProfilesForAdmin,
   sortRoadmapItems,
 } from './filters.js?v=20261130-3';
-import { createStore } from './store.js?v=20261130-1';
+import { createStore } from './store.js?v=20261130-2';
 
 const FALLBACK_SVG_URL =
   'data:image/svg+xml;charset=UTF-8,' +

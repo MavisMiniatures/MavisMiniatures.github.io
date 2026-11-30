@@ -1,4 +1,4 @@
-import { CONFIG, isSupabaseConfigured } from './config.js?v=20261130-1';
+import { CONFIG, isSupabaseConfigured } from './config.js?v=20261130-2';
 import {
   SEED_LOANS,
   SEED_MINIATURES,

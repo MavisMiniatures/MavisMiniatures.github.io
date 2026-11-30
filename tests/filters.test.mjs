@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { CONFIG, isSupabaseConfigured } from '../js/config.js';
+import { CONFIG, CREATURE_TYPES, isSupabaseConfigured } from '../js/config.js';
 import {
   SEED_LOANS,
   SEED_MINIATURES,
@@ -543,4 +543,25 @@ test('getDetailNavigationState restricts modal navigation to the current page it
   assert.equal(firstOnPage2.prev, null);
   assert.equal(firstOnPage2.hasNext, true);
   assert.equal(firstOnPage2.next?.id, 'm-102');
+});
+
+test('CREATURE_TYPES separates Terrain and Other and filterMiniatures filters each independently', () => {
+  assert.equal(CREATURE_TYPES.includes('Terrain'), true);
+  assert.equal(CREATURE_TYPES.includes('Other'), true);
+  assert.equal(CREATURE_TYPES.includes('Terrain / Other'), false);
+
+  const terrainAndOtherSet = [
+    { id: 't1', name: 'Stone Ruin', owner: 'Mavis', creature_type: 'Terrain', tags: [] },
+    { id: 'o1', name: 'Treasure Chest', owner: 'Mavis', creature_type: 'Other', tags: [] },
+    { id: 'h1', name: 'Goblin', owner: 'Mavis', creature_type: 'Humanoid', tags: [] },
+  ];
+
+  assert.deepEqual(
+    filterMiniatures(terrainAndOtherSet, { creatureType: 'Terrain' }).map((m) => m.id),
+    ['t1']
+  );
+  assert.deepEqual(
+    filterMiniatures(terrainAndOtherSet, { creatureType: 'Other' }).map((m) => m.id),
+    ['o1']
+  );
 });

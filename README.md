@@ -8,7 +8,7 @@ A collaborative D&D tabletop miniature compendium hosted on **GitHub Pages** wit
   - Instant search across names, owners, creature types, sizes, tags, and notes.
   - Multi-select **Owner** filter chips with counts.
   - Multi-select **Tag** filter chips with **Match ALL (AND)** / **Match ANY (OR)** toggle and a tag search box.
-  - Dropdown filters for **Creature Type**, **Size**, and **Sort Order**.
+  - Dropdown filters for **Type**, **Size**, and **Sort Order**.
 - **Self Sign-Up with Admin Approval (No GitHub Required for Friends):**
   - Friends can request an account with a simple username + password right from the **Contributor Access** modal.
   - Uploads, edits, and deletes are enforced by Supabase Row Level Security until an admin approves the contributor in the **Users** management modal.

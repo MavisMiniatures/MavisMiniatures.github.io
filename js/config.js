@@ -23,7 +23,8 @@ export const CREATURE_TYPES = [
   'Ooze',
   'Plant',
   'Undead',
-  'Terrain / Other',
+  'Terrain',
+  'Other',
 ];
 
 export const SIZES = [
