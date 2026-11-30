@@ -1,17 +1,21 @@
 import { CREATURE_TYPES, SIZES, SUGGESTED_TAGS } from './config.js?v=20261129-8';
 import {
+  buildModalSearch,
+  buildShareUrl,
   canContribute,
   canEditMiniature,
   categorizeLoansForUser,
   collectFacets,
   displayNameFromUser,
   filterMiniatures,
+  getDetailNavigationState,
   getMiniatureAvailability,
   isAdmin,
   normalizeTag,
+  parseModalRoute,
   sortProfilesForAdmin,
   sortRoadmapItems,
-} from './filters.js?v=20261129-8';
+} from './filters.js?v=20261130-2';
 import { createStore } from './store.js?v=20261129-8';
 
 const FALLBACK_SVG_URL =
@@ -80,7 +84,10 @@ const state = {
   },
   tagSearch: '',
   tagSectionOpen: false,
+  visibleMiniatures: [],
   selectedMiniature: null,
+  dataLoaded: false,
+  pendingModalRoute: null,
   editorTags: [],
   editorFile: null,
   editorExistingImagePath: null,
@@ -126,7 +133,12 @@ const els = {
   detailModal: document.getElementById('detailModal'),
   detailName: document.getElementById('detailName'),
   detailSubtitle: document.getElementById('detailSubtitle'),
+  detailShareBtn: document.getElementById('detailShareBtn'),
   detailCloseBtn: document.getElementById('detailCloseBtn'),
+  detailNavBar: document.getElementById('detailNavBar'),
+  detailPrevBtn: document.getElementById('detailPrevBtn'),
+  detailNextBtn: document.getElementById('detailNextBtn'),
+  detailNavCounter: document.getElementById('detailNavCounter'),
   detailImg: document.getElementById('detailImg'),
   detailOwner: document.getElementById('detailOwner'),
   detailType: document.getElementById('detailType'),
@@ -199,6 +211,7 @@ const els = {
   editorSubmitBtn: document.getElementById('editorSubmitBtn'),
   roadmapOpenBtn: document.getElementById('roadmapOpenBtn'),
   roadmapModal: document.getElementById('roadmapModal'),
+  roadmapShareBtn: document.getElementById('roadmapShareBtn'),
   roadmapCloseBtn: document.getElementById('roadmapCloseBtn'),
   roadmapSetupNotice: document.getElementById('roadmapSetupNotice'),
   roadmapError: document.getElementById('roadmapError'),
@@ -219,6 +232,7 @@ const els = {
   cameraVideo: document.getElementById('cameraVideo'),
   cameraError: document.getElementById('cameraError'),
   loansModal: document.getElementById('loansModal'),
+  loansShareBtn: document.getElementById('loansShareBtn'),
   loansRefreshBtn: document.getElementById('loansRefreshBtn'),
   loansCloseBtn: document.getElementById('loansCloseBtn'),
   loansSetupNotice: document.getElementById('loansSetupNotice'),
@@ -227,6 +241,12 @@ const els = {
   tabLoansMine: document.getElementById('tabLoansMine'),
   loansError: document.getElementById('loansError'),
   loansList: document.getElementById('loansList'),
+  imageLightbox: document.getElementById('imageLightbox'),
+  lightboxImg: document.getElementById('lightboxImg'),
+  lightboxCaption: document.getElementById('lightboxCaption'),
+  lightboxCloseBtn: document.getElementById('lightboxCloseBtn'),
+  lightboxPrevBtn: document.getElementById('lightboxPrevBtn'),
+  lightboxNextBtn: document.getElementById('lightboxNextBtn'),
   toastContainer: document.getElementById('toastContainer'),
 };
 
@@ -238,6 +258,72 @@ function showToast(message, isError = false) {
   setTimeout(() => {
     toast.remove();
   }, 3600);
+}
+
+function isEditableTarget(target) {
+  if (!(target instanceof HTMLElement)) return false;
+  if (['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return true;
+  if (target.isContentEditable) return true;
+  return Boolean(
+    target.closest('input, textarea, select, [contenteditable="true"]')
+  );
+}
+
+function syncModalUrl(route, mode = 'replace') {
+  if (typeof window === 'undefined' || !window.history) return;
+  const nextSearch = buildModalSearch(window.location.search, route);
+  const nextUrl = `${window.location.pathname}${nextSearch}${window.location.hash}`;
+  const currentUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+  if (nextUrl === currentUrl) return;
+
+  if (mode === 'push') {
+    window.history.pushState({ modalRoute: route }, '', nextUrl);
+  } else {
+    window.history.replaceState({ modalRoute: route }, '', nextUrl);
+  }
+}
+
+async function copyShareUrl(route, label) {
+  const url = buildShareUrl(
+    window.location.origin,
+    window.location.pathname,
+    route
+  );
+  let copied = false;
+
+  if (navigator.clipboard?.writeText) {
+    try {
+      await navigator.clipboard.writeText(url);
+      copied = true;
+    } catch {
+      copied = false;
+    }
+  }
+
+  if (!copied) {
+    const textarea = document.createElement('textarea');
+    textarea.value = url;
+    textarea.setAttribute('readonly', '');
+    textarea.style.position = 'fixed';
+    textarea.style.top = '-9999px';
+    textarea.style.left = '-9999px';
+    document.body.appendChild(textarea);
+    textarea.select();
+    try {
+      copied = document.execCommand('copy');
+    } catch {
+      copied = false;
+    } finally {
+      textarea.remove();
+    }
+  }
+
+  if (!copied) {
+    window.prompt('Copy this link:', url);
+    return;
+  }
+
+  showToast(`${label} link copied to clipboard!`);
 }
 
 function populateSelectOptions(selectEl, values, placeholder) {
@@ -660,6 +746,7 @@ function render() {
   renderFacets(facets);
 
   const visible = filterMiniatures(state.miniatures, state.filters, state.loans);
+  state.visibleMiniatures = visible;
   els.resultsSummary.textContent = `Showing ${visible.length} of ${state.miniatures.length} miniatures`;
   els.clearFiltersBtn.classList.toggle('hidden', !hasActiveFilters());
 
@@ -671,6 +758,10 @@ function render() {
     for (const mini of visible) {
       els.galleryGrid.appendChild(buildMiniatureCard(mini));
     }
+  }
+
+  if (state.selectedMiniature && !els.detailModal.classList.contains('hidden')) {
+    updateDetailNavigation();
   }
 }
 
@@ -770,7 +861,35 @@ function renderDetailLoanSection(mini) {
   }
 }
 
-function openDetailModal(mini) {
+function updateDetailNavigation() {
+  const nav = getDetailNavigationState(
+    state.visibleMiniatures,
+    state.selectedMiniature?.id
+  );
+  const showNav = nav.index >= 0 && nav.total > 1;
+
+  els.detailNavBar.classList.toggle('hidden', !showNav);
+  els.detailNavCounter.textContent = showNav
+    ? `${nav.index + 1} / ${nav.total}`
+    : '';
+  els.detailPrevBtn.disabled = !nav.hasPrev;
+  els.detailNextBtn.disabled = !nav.hasNext;
+
+  els.lightboxPrevBtn.classList.toggle('hidden', !showNav);
+  els.lightboxNextBtn.classList.toggle('hidden', !showNav);
+  els.lightboxPrevBtn.disabled = !nav.hasPrev;
+  els.lightboxNextBtn.disabled = !nav.hasNext;
+
+  if (!els.imageLightbox.classList.contains('hidden') && state.selectedMiniature) {
+    els.lightboxCaption.textContent = showNav
+      ? `${state.selectedMiniature.name} (${nav.index + 1} / ${nav.total})`
+      : state.selectedMiniature.name || '';
+  }
+
+  return nav;
+}
+
+function openDetailModal(mini, { historyMode = 'push' } = {}) {
   state.selectedMiniature = mini;
   closeDetailBorrowForm();
   els.detailName.textContent = mini.name;
@@ -819,13 +938,22 @@ function openDetailModal(mini) {
     'hidden',
     !canEditMiniature(mini, state.profile)
   );
+  updateDetailNavigation();
   els.detailModal.classList.remove('hidden');
+
+  if (historyMode !== 'none') {
+    syncModalUrl({ type: 'mini', id: mini.id }, historyMode);
+  }
 }
 
-function closeDetailModal() {
+function closeDetailModal({ syncUrl = true } = {}) {
+  closeImageLightbox();
   closeDetailBorrowForm();
   state.selectedMiniature = null;
   els.detailModal.classList.add('hidden');
+  if (syncUrl) {
+    syncModalUrl(null, 'replace');
+  }
 }
 
 function setAuthMode(mode) {
@@ -859,6 +987,10 @@ function openLoginModal() {
 
 function closeLoginModal() {
   els.loginModal.classList.add('hidden');
+  if (!state.user && state.pendingModalRoute) {
+    state.pendingModalRoute = null;
+    syncModalUrl(null, 'replace');
+  }
 }
 
 async function loadAndRenderUsers() {
@@ -966,14 +1098,20 @@ async function loadAndRenderUsers() {
   }
 }
 
-async function openUsersModal() {
+async function openUsersModal({ historyMode = 'push' } = {}) {
   if (!isAdmin(state.profile)) return;
   els.usersModal.classList.remove('hidden');
+  if (historyMode !== 'none') {
+    syncModalUrl({ type: 'users' }, historyMode);
+  }
   await loadAndRenderUsers();
 }
 
-function closeUsersModal() {
+function closeUsersModal({ syncUrl = true } = {}) {
   els.usersModal.classList.add('hidden');
+  if (syncUrl) {
+    syncModalUrl(null, 'replace');
+  }
 }
 
 function renderEditorTags() {
@@ -1410,15 +1548,21 @@ async function loadAndRenderRoadmap() {
   }
 }
 
-function openRoadmapModal() {
+function openRoadmapModal({ historyMode = 'push' } = {}) {
   closeRoadmapForm();
   els.roadmapModal.classList.remove('hidden');
+  if (historyMode !== 'none') {
+    syncModalUrl({ type: 'roadmap' }, historyMode);
+  }
   loadAndRenderRoadmap();
 }
 
-function closeRoadmapModal() {
+function closeRoadmapModal({ syncUrl = true } = {}) {
   closeRoadmapForm();
   els.roadmapModal.classList.add('hidden');
+  if (syncUrl) {
+    syncModalUrl(null, 'replace');
+  }
 }
 
 function renderLoansModal() {
@@ -1483,7 +1627,7 @@ function renderLoansModal() {
       miniBtn.textContent =
         loan.quantity > 1 ? `${mini.name} ×${loan.quantity}` : mini.name;
       miniBtn.addEventListener('click', () => {
-        closeLoansModal();
+        closeLoansModal({ syncUrl: false });
         openDetailModal(mini);
       });
       nameLine.appendChild(miniBtn);
@@ -1597,31 +1741,142 @@ function renderLoansModal() {
   }
 }
 
-async function openLoansModal() {
+async function openLoansModal({ tab = null, historyMode = 'push' } = {}) {
   if (!canContribute(state.profile)) return;
   const { incoming } = categorizeLoansForUser(
     state.loans,
     getMiniaturesMap(),
     state.profile
   );
-  state.loansTab = incoming.length > 0 ? 'incoming' : state.loansTab || 'incoming';
+  if (tab && ['incoming', 'lent', 'mine'].includes(tab)) {
+    state.loansTab = tab;
+  } else {
+    state.loansTab = incoming.length > 0 ? 'incoming' : state.loansTab || 'incoming';
+  }
   els.loansModal.classList.remove('hidden');
   renderLoansModal();
+  if (historyMode !== 'none') {
+    syncModalUrl({ type: 'loans', tab: state.loansTab }, historyMode);
+  }
   await refreshLoans();
 }
 
-function closeLoansModal() {
+function closeLoansModal({ syncUrl = true } = {}) {
   els.loansModal.classList.add('hidden');
+  if (syncUrl) {
+    syncModalUrl(null, 'replace');
+  }
 }
 
-function closeAllModals() {
+function syncLightboxToMiniature(mini) {
+  if (!mini) return;
+  els.lightboxImg.src = resolveImageUrl(mini.image_url);
+  els.lightboxImg.alt = mini.name || 'Miniature full-size photo';
+  els.lightboxImg.onerror = () => {
+    if (els.lightboxImg.src !== FALLBACK_SVG_URL) {
+      els.lightboxImg.src = FALLBACK_SVG_URL;
+    }
+  };
+  const nav = updateDetailNavigation();
+  els.lightboxCaption.textContent =
+    nav.index >= 0 && nav.total > 1
+      ? `${mini.name} (${nav.index + 1} / ${nav.total})`
+      : mini.name || '';
+}
+
+function openImageLightbox(mini) {
+  if (!mini) return;
+  els.imageLightbox.classList.remove('hidden');
+  syncLightboxToMiniature(mini);
+}
+
+function closeImageLightbox() {
+  els.imageLightbox.classList.add('hidden');
+  els.lightboxImg.onerror = null;
+  els.lightboxImg.removeAttribute('src');
+  els.lightboxCaption.textContent = '';
+  els.lightboxPrevBtn.classList.add('hidden');
+  els.lightboxNextBtn.classList.add('hidden');
+}
+
+function navigateDetail(direction) {
+  if (!state.selectedMiniature || els.detailModal.classList.contains('hidden')) {
+    return;
+  }
+  const nav = getDetailNavigationState(
+    state.visibleMiniatures,
+    state.selectedMiniature.id
+  );
+  const target = direction < 0 ? nav.prev : nav.next;
+  if (!target) return;
+
+  openDetailModal(target, { historyMode: 'replace' });
+  if (!els.imageLightbox.classList.contains('hidden')) {
+    syncLightboxToMiniature(target);
+  }
+}
+
+function closeAllModals({ syncUrl = true } = {}) {
+  closeImageLightbox();
   closeCameraModal();
-  closeDetailModal();
+  closeDetailModal({ syncUrl: false });
   closeLoginModal();
-  closeUsersModal();
-  closeLoansModal();
+  closeUsersModal({ syncUrl: false });
+  closeLoansModal({ syncUrl: false });
   closeEditorModal();
-  closeRoadmapModal();
+  closeRoadmapModal({ syncUrl: false });
+  if (syncUrl) {
+    syncModalUrl(null, 'replace');
+  }
+}
+
+function applyModalRoute(route, { fromPopstate = false } = {}) {
+  if (fromPopstate) {
+    closeAllModals({ syncUrl: false });
+  }
+  if (!route || route.type === 'none') return;
+
+  switch (route.type) {
+    case 'mini': {
+      const mini = state.miniatures.find((m) => m.id === route.id);
+      if (mini) {
+        openDetailModal(mini, { historyMode: 'none' });
+      } else {
+        syncModalUrl(null, 'replace');
+        showToast('That miniature link could not be found.', true);
+      }
+      break;
+    }
+    case 'roadmap':
+      openRoadmapModal({ historyMode: 'none' });
+      break;
+    case 'loans':
+      if (canContribute(state.profile)) {
+        openLoansModal({ tab: route.tab, historyMode: 'none' });
+      } else if (!state.user) {
+        state.pendingModalRoute = route;
+        showToast('Sign in to view the Lending Ledger.');
+        openLoginModal();
+      } else {
+        syncModalUrl(null, 'replace');
+        showToast('Approved contributor access is required to view Loans.', true);
+      }
+      break;
+    case 'users':
+      if (isAdmin(state.profile)) {
+        openUsersModal({ historyMode: 'none' });
+      } else if (!state.user) {
+        state.pendingModalRoute = route;
+        showToast('Sign in as an admin to manage contributors.');
+        openLoginModal();
+      } else {
+        syncModalUrl(null, 'replace');
+        showToast('Admin access is required to manage contributors.', true);
+      }
+      break;
+    default:
+      break;
+  }
 }
 
 function wireEvents() {
@@ -1769,31 +2024,37 @@ function wireEvents() {
   });
 
   // Admin Manage Contributors modal
-  els.manageUsersBtn.addEventListener('click', openUsersModal);
+  els.manageUsersBtn.addEventListener('click', () => openUsersModal());
   els.usersRefreshBtn.addEventListener('click', loadAndRenderUsers);
-  els.usersCloseBtn.addEventListener('click', closeUsersModal);
+  els.usersCloseBtn.addEventListener('click', () => closeUsersModal());
   els.usersModal.addEventListener('click', (e) => {
     if (e.target === els.usersModal) closeUsersModal();
   });
 
   // Lending Ledger (Loans) modal
-  els.loansOpenBtn.addEventListener('click', openLoansModal);
+  els.loansOpenBtn.addEventListener('click', () => openLoansModal());
+  els.loansShareBtn.addEventListener('click', () => {
+    copyShareUrl({ type: 'loans', tab: state.loansTab }, 'Loans');
+  });
   els.loansRefreshBtn.addEventListener('click', refreshLoans);
-  els.loansCloseBtn.addEventListener('click', closeLoansModal);
+  els.loansCloseBtn.addEventListener('click', () => closeLoansModal());
   els.loansModal.addEventListener('click', (e) => {
     if (e.target === els.loansModal) closeLoansModal();
   });
   els.tabLoansIncoming.addEventListener('click', () => {
     state.loansTab = 'incoming';
     renderLoansModal();
+    syncModalUrl({ type: 'loans', tab: state.loansTab }, 'replace');
   });
   els.tabLoansLent.addEventListener('click', () => {
     state.loansTab = 'lent';
     renderLoansModal();
+    syncModalUrl({ type: 'loans', tab: state.loansTab }, 'replace');
   });
   els.tabLoansMine.addEventListener('click', () => {
     state.loansTab = 'mine';
     renderLoansModal();
+    syncModalUrl({ type: 'loans', tab: state.loansTab }, 'replace');
   });
 
   // Detail modal borrow & hand-off forms
@@ -1858,14 +2119,56 @@ function wireEvents() {
   });
 
   // Detail modal
-  els.detailCloseBtn.addEventListener('click', closeDetailModal);
+  els.detailShareBtn.addEventListener('click', () => {
+    const mini = state.selectedMiniature;
+    if (mini) {
+      copyShareUrl({ type: 'mini', id: mini.id }, mini.name);
+    }
+  });
+  els.detailCloseBtn.addEventListener('click', () => closeDetailModal());
   els.detailModal.addEventListener('click', (e) => {
     if (e.target === els.detailModal) closeDetailModal();
   });
+  els.detailPrevBtn.addEventListener('click', () => navigateDetail(-1));
+  els.detailNextBtn.addEventListener('click', () => navigateDetail(1));
+  els.detailImg.addEventListener('click', () => {
+    const mini = state.selectedMiniature;
+    if (mini) {
+      openImageLightbox(mini);
+    }
+  });
+  els.detailImg.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      const mini = state.selectedMiniature;
+      if (mini) {
+        openImageLightbox(mini);
+      }
+    }
+  });
+
+  // Full-size image lightbox
+  els.lightboxCloseBtn.addEventListener('click', closeImageLightbox);
+  els.lightboxPrevBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    navigateDetail(-1);
+  });
+  els.lightboxNextBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    navigateDetail(1);
+  });
+  els.imageLightbox.addEventListener('click', (e) => {
+    if (e.target === els.imageLightbox || e.target === els.lightboxImg) {
+      closeImageLightbox();
+    }
+  });
 
   // Roadmap modal
-  els.roadmapOpenBtn.addEventListener('click', openRoadmapModal);
-  els.roadmapCloseBtn.addEventListener('click', closeRoadmapModal);
+  els.roadmapOpenBtn.addEventListener('click', () => openRoadmapModal());
+  els.roadmapShareBtn.addEventListener('click', () => {
+    copyShareUrl({ type: 'roadmap' }, 'Roadmap');
+  });
+  els.roadmapCloseBtn.addEventListener('click', () => closeRoadmapModal());
   els.roadmapModal.addEventListener('click', (e) => {
     if (e.target === els.roadmapModal) closeRoadmapModal();
   });
@@ -2087,12 +2390,43 @@ function wireEvents() {
 
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
-      if (!els.cameraModal.classList.contains('hidden')) {
+      if (!els.imageLightbox.classList.contains('hidden')) {
+        closeImageLightbox();
+      } else if (!els.cameraModal.classList.contains('hidden')) {
         closeCameraModal();
       } else {
         closeAllModals();
       }
+      return;
     }
+
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+      if (e.altKey || e.ctrlKey || e.metaKey || isEditableTarget(e.target)) {
+        return;
+      }
+      const detailOpen =
+        !els.detailModal.classList.contains('hidden') && state.selectedMiniature;
+      if (!detailOpen) return;
+
+      const blockedByOtherModal =
+        !els.editorModal.classList.contains('hidden') ||
+        !els.loginModal.classList.contains('hidden') ||
+        !els.usersModal.classList.contains('hidden') ||
+        !els.loansModal.classList.contains('hidden') ||
+        !els.roadmapModal.classList.contains('hidden') ||
+        !els.cameraModal.classList.contains('hidden');
+      if (blockedByOtherModal) return;
+
+      e.preventDefault();
+      navigateDetail(e.key === 'ArrowLeft' ? -1 : 1);
+    }
+  });
+
+  window.addEventListener('popstate', () => {
+    if (!state.dataLoaded) return;
+    applyModalRoute(parseModalRoute(window.location.search), {
+      fromPopstate: true,
+    });
   });
 }
 
@@ -2119,6 +2453,18 @@ async function init() {
       renderAuth();
       refreshPendingCount();
       refreshLoans();
+
+      if (state.dataLoaded && state.pendingModalRoute && state.user) {
+        const pending = state.pendingModalRoute;
+        state.pendingModalRoute = null;
+        applyModalRoute(pending);
+        if (
+          (pending.type === 'loans' && !els.loansModal.classList.contains('hidden')) ||
+          (pending.type === 'users' && !els.usersModal.classList.contains('hidden'))
+        ) {
+          syncModalUrl(pending, 'replace');
+        }
+      }
     });
     const [minis, loanResult] = await Promise.all([
       store.listMiniatures(),
@@ -2127,8 +2473,10 @@ async function init() {
     state.miniatures = minis;
     state.loans = loanResult.loans;
     state.loansTableMissing = Boolean(loanResult.tableMissing);
+    state.dataLoaded = true;
     renderAuth();
     render();
+    applyModalRoute(parseModalRoute(window.location.search));
   } catch (err) {
     els.resultsSummary.textContent = 'Could not load miniatures.';
     showToast(err?.message || 'Failed to initialize compendium.', true);

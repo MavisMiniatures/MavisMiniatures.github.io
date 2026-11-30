@@ -15,7 +15,7 @@
       href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Crimson+Pro:ital,wght@0,400;0,600;0,700;1,400&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="css/styles.css?v=20261129-8" />
+    <link rel="stylesheet" href="css/styles.css?v=20261130-3" />
   </head>
   <body>
     <header class="site-header">
@@ -239,8 +239,35 @@
             <polyline points="0,0 400,2.5 0,5"></polyline>
           </svg>
 
+          <div id="detailNavBar" class="detail-nav-bar hidden">
+            <button
+              id="detailPrevBtn"
+              type="button"
+              class="btn btn-secondary btn-sm"
+              aria-label="Previous miniature"
+            >
+              &lsaquo; Prev
+            </button>
+            <span id="detailNavCounter" class="detail-nav-counter"></span>
+            <button
+              id="detailNextBtn"
+              type="button"
+              class="btn btn-secondary btn-sm"
+              aria-label="Next miniature"
+            >
+              Next &rsaquo;
+            </button>
+          </div>
+
           <div class="detail-image-wrap">
-            <img id="detailImg" alt="" />
+            <img
+              id="detailImg"
+              class="detail-img-zoomable"
+              tabindex="0"
+              role="button"
+              title="Click to view full size"
+              alt=""
+            />
           </div>
 
           <p class="property-line">
@@ -330,13 +357,30 @@
 
           <div id="detailTags" class="mini-card-tags"></div>
 
-          <div id="detailAuthActions" class="modal-footer-actions hidden">
-            <button id="detailDeleteBtn" type="button" class="btn btn-danger">
-              Delete
+          <div class="modal-footer-actions detail-footer-actions">
+            <button
+              id="detailShareBtn"
+              type="button"
+              class="btn btn-secondary detail-share-btn"
+              aria-label="Share link to miniature"
+            >
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="18" cy="5" r="3"></circle>
+                <circle cx="6" cy="12" r="3"></circle>
+                <circle cx="18" cy="19" r="3"></circle>
+                <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line>
+                <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line>
+              </svg>
+              Share
             </button>
-            <button id="detailEditBtn" type="button" class="btn btn-primary">
-              Edit Miniature
-            </button>
+            <div id="detailAuthActions" class="detail-auth-actions hidden">
+              <button id="detailDeleteBtn" type="button" class="btn btn-danger">
+                Delete
+              </button>
+              <button id="detailEditBtn" type="button" class="btn btn-primary">
+                Edit Miniature
+              </button>
+            </div>
           </div>
         </div>
         <span class="orange-border"></span>
@@ -673,14 +717,24 @@
                 Planned improvements &amp; contributor feature requests
               </p>
             </div>
-            <button
-              id="roadmapCloseBtn"
-              type="button"
-              class="modal-close"
-              aria-label="Close roadmap dialog"
-            >
-              &times;
-            </button>
+            <div class="facet-tools">
+              <button
+                id="roadmapShareBtn"
+                type="button"
+                class="btn btn-secondary btn-sm"
+                aria-label="Copy link to roadmap"
+              >
+                Copy Link
+              </button>
+              <button
+                id="roadmapCloseBtn"
+                type="button"
+                class="modal-close"
+                aria-label="Close roadmap dialog"
+              >
+                &times;
+              </button>
+            </div>
           </div>
 
           <svg height="5" width="100%" class="tapered-rule" viewBox="0 0 400 5" preserveAspectRatio="none">
@@ -792,6 +846,14 @@
               </p>
             </div>
             <div class="facet-tools">
+              <button
+                id="loansShareBtn"
+                type="button"
+                class="btn btn-secondary btn-sm"
+                aria-label="Copy link to lending ledger"
+              >
+                Copy Link
+              </button>
               <button id="loansRefreshBtn" type="button" class="btn btn-secondary btn-sm">
                 Refresh
               </button>
@@ -830,8 +892,46 @@
       </div>
     </div>
 
+    <!-- Full-Size Image Lightbox -->
+    <div
+      id="imageLightbox"
+      class="modal-backdrop modal-top lightbox-backdrop hidden"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Full-size miniature image"
+    >
+      <button
+        id="lightboxCloseBtn"
+        type="button"
+        class="lightbox-close"
+        aria-label="Close full-size image"
+      >
+        &times;
+      </button>
+      <button
+        id="lightboxPrevBtn"
+        type="button"
+        class="lightbox-nav lightbox-prev hidden"
+        aria-label="Previous miniature"
+      >
+        &lsaquo;
+      </button>
+      <button
+        id="lightboxNextBtn"
+        type="button"
+        class="lightbox-nav lightbox-next hidden"
+        aria-label="Next miniature"
+      >
+        &rsaquo;
+      </button>
+      <div class="lightbox-content">
+        <img id="lightboxImg" class="lightbox-img" alt="" />
+        <p id="lightboxCaption" class="lightbox-caption"></p>
+      </div>
+    </div>
+
     <div id="toastContainer" class="toast-container" aria-live="polite"></div>
 
-    <script type="module" src="js/app.js?v=20261129-8"></script>
+    <script type="module" src="js/app.js?v=20261130-2"></script>
   </body>
 </html>

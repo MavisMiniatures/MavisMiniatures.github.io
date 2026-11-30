@@ -444,3 +444,105 @@ export function categorizeLoansForUser(loans, miniaturesById, profile) {
 
   return { incoming, lentOut, myBorrows };
 }
+
+const VALID_LOAN_TABS = new Set(['incoming', 'lent', 'mine']);
+
+/**
+ * Computes previous/next navigation state for a miniature within the current visible list.
+ * Stops at the ends (no wrap-around).
+ * @param {Array<object>} visibleMiniatures
+ * @param {string|null|undefined} currentId
+ * @returns {{ index: number, total: number, hasPrev: boolean, hasNext: boolean, prev: object|null, next: object|null }}
+ */
+export function getDetailNavigationState(visibleMiniatures, currentId) {
+  const list = Array.isArray(visibleMiniatures) ? visibleMiniatures : [];
+  const total = list.length;
+  if (!currentId || total === 0) {
+    return { index: -1, total, hasPrev: false, hasNext: false, prev: null, next: null };
+  }
+
+  const index = list.findIndex((m) => m && m.id === currentId);
+  if (index < 0) {
+    return { index: -1, total, hasPrev: false, hasNext: false, prev: null, next: null };
+  }
+
+  const hasPrev = index > 0;
+  const hasNext = index < total - 1;
+  return {
+    index,
+    total,
+    hasPrev,
+    hasNext,
+    prev: hasPrev ? list[index - 1] : null,
+    next: hasNext ? list[index + 1] : null,
+  };
+}
+
+/**
+ * Parses URL query parameters into a shareable modal route descriptor.
+ * @param {string} search
+ * @returns {{ type: 'mini', id: string } | { type: 'roadmap' } | { type: 'loans', tab: string|null } | { type: 'users' } | { type: 'none' }}
+ */
+export function parseModalRoute(search) {
+  const params = new URLSearchParams(String(search ?? ''));
+  const miniId = String(params.get('mini') ?? '').trim();
+  if (miniId) {
+    return { type: 'mini', id: miniId };
+  }
+
+  const modal = String(params.get('modal') ?? '').trim().toLowerCase();
+  if (modal === 'roadmap') {
+    return { type: 'roadmap' };
+  }
+  if (modal === 'loans') {
+    const rawTab = String(params.get('tab') ?? '').trim().toLowerCase();
+    const tab = VALID_LOAN_TABS.has(rawTab) ? rawTab : null;
+    return { type: 'loans', tab };
+  }
+  if (modal === 'users') {
+    return { type: 'users' };
+  }
+
+  return { type: 'none' };
+}
+
+/**
+ * Builds a query string preserving unrelated parameters while updating modal routing params.
+ * @param {string} currentSearch
+ * @param {object|null|undefined} route
+ * @returns {string}
+ */
+export function buildModalSearch(currentSearch, route) {
+  const params = new URLSearchParams(String(currentSearch ?? ''));
+  params.delete('mini');
+  params.delete('modal');
+  params.delete('tab');
+
+  if (route && route.type === 'mini' && route.id) {
+    params.set('mini', String(route.id));
+  } else if (route && route.type === 'roadmap') {
+    params.set('modal', 'roadmap');
+  } else if (route && route.type === 'loans') {
+    params.set('modal', 'loans');
+    const tab = String(route.tab ?? '').trim().toLowerCase();
+    if (VALID_LOAN_TABS.has(tab)) {
+      params.set('tab', tab);
+    }
+  } else if (route && route.type === 'users') {
+    params.set('modal', 'users');
+  }
+
+  const encoded = params.toString();
+  return encoded ? `?${encoded}` : '';
+}
+
+/**
+ * Builds a clean share URL (stripping unrelated query params) for a modal route.
+ * @param {string} origin
+ * @param {string} pathname
+ * @param {object|null|undefined} route
+ * @returns {string}
+ */
+export function buildShareUrl(origin, pathname, route) {
+  return `${String(origin ?? '')}${String(pathname ?? '')}${buildModalSearch('', route)}`;
+}

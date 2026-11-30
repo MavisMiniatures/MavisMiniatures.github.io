@@ -8,16 +8,20 @@ import {
   SEED_ROADMAP_ITEMS,
 } from '../js/seed-data.js';
 import {
+  buildModalSearch,
+  buildShareUrl,
   canContribute,
   canEditMiniature,
   categorizeLoansForUser,
   collectFacets,
   displayNameFromUser,
   filterMiniatures,
+  getDetailNavigationState,
   getMiniatureAvailability,
   isAdmin,
   normalizeTag,
   normalizeTags,
+  parseModalRoute,
   sortProfilesForAdmin,
   sortRoadmapItems,
   usernameToEmail,
@@ -335,4 +339,107 @@ test('categorizeLoansForUser separates incoming, lentOut, and myBorrows newest f
   assert.deepEqual(cat.incoming.map((l) => l.id), ['l1']);
   assert.deepEqual(cat.lentOut.map((l) => l.id), ['l2']);
   assert.deepEqual(cat.myBorrows.map((l) => l.id), ['l4', 'l3']);
+});
+
+test('getDetailNavigationState computes prev/next and stops at ends', () => {
+  const list = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
+
+  const first = getDetailNavigationState(list, 'a');
+  assert.equal(first.index, 0);
+  assert.equal(first.total, 3);
+  assert.equal(first.hasPrev, false);
+  assert.equal(first.hasNext, true);
+  assert.equal(first.prev, null);
+  assert.equal(first.next?.id, 'b');
+
+  const middle = getDetailNavigationState(list, 'b');
+  assert.equal(middle.index, 1);
+  assert.equal(middle.hasPrev, true);
+  assert.equal(middle.hasNext, true);
+  assert.equal(middle.prev?.id, 'a');
+  assert.equal(middle.next?.id, 'c');
+
+  const last = getDetailNavigationState(list, 'c');
+  assert.equal(last.index, 2);
+  assert.equal(last.hasPrev, true);
+  assert.equal(last.hasNext, false);
+  assert.equal(last.prev?.id, 'b');
+  assert.equal(last.next, null);
+
+  const single = getDetailNavigationState([{ id: 'only' }], 'only');
+  assert.deepEqual(single, {
+    index: 0,
+    total: 1,
+    hasPrev: false,
+    hasNext: false,
+    prev: null,
+    next: null,
+  });
+
+  const missing = getDetailNavigationState(list, 'nope');
+  assert.equal(missing.index, -1);
+  assert.equal(missing.hasPrev, false);
+  assert.equal(missing.hasNext, false);
+
+  const empty = getDetailNavigationState([], 'a');
+  assert.equal(empty.index, -1);
+  assert.equal(empty.total, 0);
+});
+
+test('parseModalRoute parses mini, roadmap, loans (with valid tabs), users, and none', () => {
+  assert.deepEqual(parseModalRoute('?mini=abc-123'), { type: 'mini', id: 'abc-123' });
+  assert.deepEqual(parseModalRoute('?mini=abc-123&modal=roadmap'), {
+    type: 'mini',
+    id: 'abc-123',
+  });
+  assert.deepEqual(parseModalRoute('?modal=roadmap'), { type: 'roadmap' });
+  assert.deepEqual(parseModalRoute('?modal=loans&tab=lent'), {
+    type: 'loans',
+    tab: 'lent',
+  });
+  assert.deepEqual(parseModalRoute('?modal=loans&tab=invalid'), {
+    type: 'loans',
+    tab: null,
+  });
+  assert.deepEqual(parseModalRoute('?modal=users'), { type: 'users' });
+  assert.deepEqual(parseModalRoute('?modal=unknown'), { type: 'none' });
+  assert.deepEqual(parseModalRoute(''), { type: 'none' });
+});
+
+test('buildModalSearch updates modal params while preserving unrelated query params', () => {
+  assert.equal(
+    buildModalSearch('?foo=bar&modal=roadmap', { type: 'mini', id: 'm1' }),
+    '?foo=bar&mini=m1'
+  );
+  assert.equal(
+    buildModalSearch('?foo=bar&mini=m1', { type: 'roadmap' }),
+    '?foo=bar&modal=roadmap'
+  );
+  assert.equal(
+    buildModalSearch('?foo=bar', { type: 'loans', tab: 'mine' }),
+    '?foo=bar&modal=loans&tab=mine'
+  );
+  assert.equal(
+    buildModalSearch('?foo=bar&modal=loans&tab=mine', null),
+    '?foo=bar'
+  );
+  assert.equal(buildModalSearch('?mini=m1', { type: 'none' }), '');
+});
+
+test('buildShareUrl produces clean canonical deep links without unrelated params', () => {
+  assert.equal(
+    buildShareUrl('https://mavis.example', '/compendium/', {
+      type: 'mini',
+      id: 'goblin-1',
+    }),
+    'https://mavis.example/compendium/?mini=goblin-1'
+  );
+  assert.equal(
+    buildShareUrl('https://mavis.example', '/', { type: 'roadmap' }),
+    'https://mavis.example/?modal=roadmap'
+  );
+  assert.equal(
+    buildShareUrl('https://mavis.example', '/', { type: 'loans', tab: 'lent' }),
+    'https://mavis.example/?modal=loans&tab=lent'
+  );
 });
