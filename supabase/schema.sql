@@ -1,5 +1,7 @@
 -- Mavis' Miniatures - Supabase Schema, Contributor Approval & Storage Setup (Idempotent)
--- Run this script in your Supabase Dashboard -> SQL Editor.
+-- Reference snapshot of the initial schema. Ongoing schema changes are tracked as
+-- timestamped migrations under `supabase/migrations/` and auto-deployed to Supabase
+-- by GitHub Actions on push to `master` (see `SETUP.md` Step 6).
 
 create extension if not exists pgcrypto;
 

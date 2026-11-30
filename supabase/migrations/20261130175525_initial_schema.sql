@@ -1,0 +1,458 @@
+-- Mavis' Miniatures - Supabase Schema, Contributor Approval & Storage Setup (Idempotent)
+-- Run this script in your Supabase Dashboard -> SQL Editor.
+
+create extension if not exists pgcrypto;
+
+-- 1. Contributor Profiles Table (Admin-Approved Access)
+create table if not exists public.profiles (
+  id uuid primary key references auth.users(id) on delete cascade,
+  username text not null,
+  email text,
+  approved boolean not null default false,
+  is_admin boolean not null default false,
+  created_at timestamptz not null default now()
+);
+
+-- Security-definer helpers prevent recursive RLS lookups on public.profiles
+create or replace function public.is_approved_user()
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select exists (
+    select 1
+    from public.profiles
+    where id = auth.uid()
+      and approved = true
+  );
+$$;
+
+create or replace function public.is_admin_user()
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select exists (
+    select 1
+    from public.profiles
+    where id = auth.uid()
+      and is_admin = true
+  );
+$$;
+
+create or replace function public.can_manage_miniature(mini_created_by uuid, mini_owner text)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select exists (
+    select 1
+    from public.profiles
+    where id = auth.uid()
+      and approved = true
+      and (
+        is_admin = true
+        or (mini_created_by is not null and mini_created_by = auth.uid())
+        or (
+          mini_owner is not null
+          and lower(trim(username)) = lower(trim(mini_owner))
+        )
+      )
+  );
+$$;
+
+-- Automatically create a profile row on sign-up.
+-- The very first user in public.profiles is promoted to approved admin automatically;
+-- all subsequent sign-ups start with approved = false until an admin grants access.
+create or replace function public.handle_new_user()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  derived_username text;
+  is_first_user boolean;
+begin
+  derived_username := coalesce(
+    nullif(trim(new.raw_user_meta_data ->> 'display_name'), ''),
+    nullif(split_part(coalesce(new.email, ''), '@', 1), ''),
+    'Adventurer'
+  );
+
+  select not exists (select 1 from public.profiles) into is_first_user;
+
+  insert into public.profiles (id, username, email, approved, is_admin)
+  values (new.id, derived_username, new.email, is_first_user, is_first_user)
+  on conflict (id) do nothing;
+
+  return new;
+end;
+$$;
+
+drop trigger if exists on_auth_user_created on auth.users;
+create trigger on_auth_user_created
+  after insert on auth.users
+  for each row
+  execute function public.handle_new_user();
+
+-- Backfill any existing auth.users rows created before this schema update
+insert into public.profiles (id, username, email, approved, is_admin)
+select
+  u.id,
+  coalesce(
+    nullif(trim(u.raw_user_meta_data ->> 'display_name'), ''),
+    nullif(split_part(coalesce(u.email, ''), '@', 1), ''),
+    'Adventurer'
+  ),
+  u.email,
+  false,
+  false
+from auth.users u
+on conflict (id) do nothing;
+
+-- Helper: to manually promote a user to approved admin in SQL Editor, run:
+-- update public.profiles set approved = true, is_admin = true where email = 'mavis@mavis.local';
+
+alter table public.profiles enable row level security;
+
+drop policy if exists "Users can view own profile or admins view all" on public.profiles;
+create policy "Users can view own profile or admins view all"
+  on public.profiles
+  for select
+  to authenticated
+  using ((select auth.uid()) = id or public.is_admin_user());
+
+drop policy if exists "Admins can update profiles" on public.profiles;
+create policy "Admins can update profiles"
+  on public.profiles
+  for update
+  to authenticated
+  using (public.is_admin_user())
+  with check (public.is_admin_user());
+
+-- 2. Miniatures Table
+create table if not exists public.miniatures (
+  id uuid primary key default gen_random_uuid(),
+  name text not null,
+  owner text not null,
+  creature_type text,
+  size text,
+  subtitle text,
+  quantity integer not null default 1 check (quantity >= 1),
+  lendable boolean not null default true,
+  tags text[] not null default '{}',
+  notes text,
+  image_url text not null,
+  image_path text,
+  created_by uuid references auth.users(id) on delete set null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+alter table public.miniatures
+  add column if not exists lendable boolean not null default true;
+
+create index if not exists idx_miniatures_owner on public.miniatures (owner);
+create index if not exists idx_miniatures_tags on public.miniatures using gin (tags);
+create index if not exists idx_miniatures_creature_type on public.miniatures (creature_type);
+
+-- Keep updated_at current on every update
+create or replace function public.set_updated_at()
+returns trigger
+language plpgsql
+as $$
+begin
+  new.updated_at = now();
+  return new;
+end;
+$$;
+
+drop trigger if exists trg_miniatures_updated_at on public.miniatures;
+create trigger trg_miniatures_updated_at
+  before update on public.miniatures
+  for each row
+  execute function public.set_updated_at();
+
+-- Row Level Security (RLS) on public.miniatures
+alter table public.miniatures enable row level security;
+
+drop policy if exists "Public can view miniatures" on public.miniatures;
+create policy "Public can view miniatures"
+  on public.miniatures
+  for select
+  using (true);
+
+drop policy if exists "Authenticated users can add miniatures" on public.miniatures;
+drop policy if exists "Approved users can add miniatures" on public.miniatures;
+create policy "Approved users can add miniatures"
+  on public.miniatures
+  for insert
+  to authenticated
+  with check (
+    public.is_approved_user()
+    and (public.is_admin_user() or created_by = auth.uid())
+  );
+
+drop policy if exists "Authenticated users can update miniatures" on public.miniatures;
+drop policy if exists "Approved users can update miniatures" on public.miniatures;
+create policy "Approved users can update miniatures"
+  on public.miniatures
+  for update
+  to authenticated
+  using (public.can_manage_miniature(created_by, owner))
+  with check (public.can_manage_miniature(created_by, owner));
+
+drop policy if exists "Authenticated users can delete miniatures" on public.miniatures;
+drop policy if exists "Approved users can delete miniatures" on public.miniatures;
+create policy "Approved users can delete miniatures"
+  on public.miniatures
+  for delete
+  to authenticated
+  using (public.can_manage_miniature(created_by, owner));
+
+-- 3. Public Storage Bucket for Uploaded Miniature Photos
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values (
+  'miniature-images',
+  'miniature-images',
+  true,
+  5242880,
+  array['image/webp', 'image/jpeg', 'image/png', 'image/gif']
+)
+on conflict (id) do nothing;
+
+drop policy if exists "Public can view miniature images" on storage.objects;
+create policy "Public can view miniature images"
+  on storage.objects
+  for select
+  using (bucket_id = 'miniature-images');
+
+drop policy if exists "Authenticated users can upload miniature images" on storage.objects;
+drop policy if exists "Approved users can upload miniature images" on storage.objects;
+create policy "Approved users can upload miniature images"
+  on storage.objects
+  for insert
+  to authenticated
+  with check (
+    bucket_id = 'miniature-images'
+    and public.is_approved_user()
+    and (
+      public.is_admin_user()
+      or (storage.foldername(name))[1] = auth.uid()::text
+    )
+  );
+
+drop policy if exists "Authenticated users can update miniature images" on storage.objects;
+drop policy if exists "Approved users can update miniature images" on storage.objects;
+create policy "Approved users can update miniature images"
+  on storage.objects
+  for update
+  to authenticated
+  using (
+    bucket_id = 'miniature-images'
+    and public.is_approved_user()
+    and (
+      public.is_admin_user()
+      or (storage.foldername(name))[1] = auth.uid()::text
+    )
+  );
+
+drop policy if exists "Authenticated users can delete miniature images" on storage.objects;
+drop policy if exists "Approved users can delete miniature images" on storage.objects;
+create policy "Approved users can delete miniature images"
+  on storage.objects
+  for delete
+  to authenticated
+  using (
+    bucket_id = 'miniature-images'
+    and public.is_approved_user()
+    and (
+      public.is_admin_user()
+      or (storage.foldername(name))[1] = auth.uid()::text
+    )
+  );
+
+-- 4. Roadmap / Planned Improvements Table (Public Read, Admin-Only Write)
+create table if not exists public.roadmap_items (
+  id uuid primary key default gen_random_uuid(),
+  title text not null,
+  description text not null default '',
+  done boolean not null default false,
+  sort_order integer not null default 0,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+drop trigger if exists trg_roadmap_items_updated_at on public.roadmap_items;
+create trigger trg_roadmap_items_updated_at
+  before update on public.roadmap_items
+  for each row
+  execute function public.set_updated_at();
+
+alter table public.roadmap_items enable row level security;
+
+drop policy if exists "Public can view roadmap items" on public.roadmap_items;
+create policy "Public can view roadmap items"
+  on public.roadmap_items
+  for select
+  using (true);
+
+drop policy if exists "Admins can add roadmap items" on public.roadmap_items;
+drop policy if exists "Approved contributors can add roadmap items" on public.roadmap_items;
+create policy "Approved contributors can add roadmap items"
+  on public.roadmap_items
+  for insert
+  to authenticated
+  with check (public.is_approved_user() and done = false);
+
+drop policy if exists "Admins can update roadmap items" on public.roadmap_items;
+create policy "Admins can update roadmap items"
+  on public.roadmap_items
+  for update
+  to authenticated
+  using (public.is_admin_user())
+  with check (public.is_admin_user());
+
+drop policy if exists "Admins can delete roadmap items" on public.roadmap_items;
+create policy "Admins can delete roadmap items"
+  on public.roadmap_items
+  for delete
+  to authenticated
+  using (public.is_admin_user());
+
+-- Seed initial roadmap items once if the table is empty
+insert into public.roadmap_items (title, description, done, sort_order)
+select v.title, v.description, v.done, v.sort_order
+from (
+  values
+    (
+      'Borrow Bag & Notifications',
+      'Multi-miniature DM borrow bag and optional Discord webhook notifications for loan requests.',
+      false,
+      1
+    ),
+    (
+      'AI Tag Suggestions',
+      'Add a lightweight vision LLM that analyzes uploaded miniature photos and automatically suggests matching tags.',
+      false,
+      2
+    )
+) as v(title, description, done, sort_order)
+where not exists (select 1 from public.roadmap_items);
+
+-- 5. Miniature Lending / Loans Table
+create table if not exists public.loans (
+  id uuid primary key default gen_random_uuid(),
+  miniature_id uuid not null references public.miniatures(id) on delete cascade,
+  borrower_id uuid references auth.users(id) on delete set null,
+  borrower_name text not null,
+  quantity integer not null default 1 check (quantity >= 1),
+  status text not null default 'pending' check (status in ('pending', 'active', 'returned', 'declined', 'cancelled')),
+  note text,
+  needed_by date,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  returned_at timestamptz
+);
+
+create index if not exists idx_loans_miniature_id on public.loans (miniature_id);
+create index if not exists idx_loans_borrower_id on public.loans (borrower_id);
+create index if not exists idx_loans_status on public.loans (status);
+
+drop trigger if exists trg_loans_updated_at on public.loans;
+create trigger trg_loans_updated_at
+  before update on public.loans
+  for each row
+  execute function public.set_updated_at();
+
+create or replace function public.can_manage_loan_miniature(target_miniature_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select exists (
+    select 1
+    from public.miniatures m
+    where m.id = target_miniature_id
+      and public.can_manage_miniature(m.created_by, m.owner)
+  );
+$$;
+
+alter table public.loans enable row level security;
+
+drop policy if exists "Public can view active loans; participants and owners view theirs" on public.loans;
+create policy "Public can view active loans; participants and owners view theirs"
+  on public.loans
+  for select
+  using (
+    status = 'active'
+    or (
+      auth.uid() is not null
+      and (
+        borrower_id = auth.uid()
+        or public.can_manage_loan_miniature(miniature_id)
+      )
+    )
+  );
+
+drop policy if exists "Approved users can request loans and owners can log handoffs" on public.loans;
+create policy "Approved users can request loans and owners can log handoffs"
+  on public.loans
+  for insert
+  to authenticated
+  with check (
+    (
+      public.is_approved_user()
+      and status = 'pending'
+      and borrower_id = auth.uid()
+    )
+    or (
+      public.can_manage_loan_miniature(miniature_id)
+      and status = 'active'
+    )
+  );
+
+drop policy if exists "Owners and admins can update loans" on public.loans;
+create policy "Owners and admins can update loans"
+  on public.loans
+  for update
+  to authenticated
+  using (public.can_manage_loan_miniature(miniature_id))
+  with check (public.can_manage_loan_miniature(miniature_id));
+
+drop policy if exists "Borrowers can cancel their pending loan requests" on public.loans;
+create policy "Borrowers can cancel their pending loan requests"
+  on public.loans
+  for update
+  to authenticated
+  using (borrower_id = auth.uid() and status = 'pending')
+  with check (borrower_id = auth.uid() and status = 'cancelled');
+
+drop policy if exists "Admins can delete loans" on public.loans;
+create policy "Admins can delete loans"
+  on public.loans
+  for delete
+  to authenticated
+  using (public.is_admin_user());
+
+-- 6. Explicit Role Grants & Schema Cache Reload
+grant usage on schema public to anon, authenticated;
+grant select, update on public.profiles to authenticated;
+grant select on public.miniatures to anon, authenticated;
+grant insert, update, delete on public.miniatures to authenticated;
+grant select on public.roadmap_items to anon, authenticated;
+grant insert, update, delete on public.roadmap_items to authenticated;
+grant select on public.loans to anon, authenticated;
+grant insert, update, delete on public.loans to authenticated;
+grant execute on function public.is_approved_user(), public.is_admin_user(), public.can_manage_miniature(uuid, text), public.can_manage_loan_miniature(uuid) to anon, authenticated;
+
+notify pgrst, 'reload schema';

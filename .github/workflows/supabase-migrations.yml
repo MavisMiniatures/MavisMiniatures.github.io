@@ -1,0 +1,59 @@
+name: Deploy Supabase Migrations
+
+on:
+  push:
+    branches:
+      - master
+    paths:
+      - 'supabase/migrations/**'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Preview pending migrations without applying them'
+        required: false
+        type: boolean
+        default: false
+
+concurrency:
+  group: supabase-migrations-production
+  cancel-in-progress: false
+
+jobs:
+  migrate:
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      SUPABASE_PROJECT_ID: ${{ secrets.SUPABASE_PROJECT_ID || 'quvznysxbtiwtaumkyko' }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate required secrets
+        run: |
+          missing=""
+          if [ -z "$SUPABASE_ACCESS_TOKEN" ]; then
+            missing="${missing} SUPABASE_ACCESS_TOKEN"
+          fi
+          if [ -z "$SUPABASE_DB_PASSWORD" ]; then
+            missing="${missing} SUPABASE_DB_PASSWORD"
+          fi
+          if [ -n "$missing" ]; then
+            echo "::error::Missing required GitHub Actions secret(s):${missing}. See SETUP.md (Step 6) to configure them."
+            exit 1
+          fi
+
+      - name: Setup Supabase CLI
+        uses: supabase/setup-cli@v3
+
+      - name: Link Supabase project
+        run: supabase link --project-ref "$SUPABASE_PROJECT_ID"
+
+      - name: Preview pending migrations (dry run)
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+        run: supabase db push --remote --dry-run
+
+      - name: Apply pending migrations
+        if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.dry_run) }}
+        run: supabase db push --remote --yes
