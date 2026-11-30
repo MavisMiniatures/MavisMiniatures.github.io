@@ -1,4 +1,4 @@
-import { CREATURE_TYPES, SIZES, SUGGESTED_TAGS } from './config.js?v=20261129-8';
+import { CONFIG, CREATURE_TYPES, SIZES, SUGGESTED_TAGS } from './config.js?v=20261130-1';
 import {
   buildModalSearch,
   buildShareUrl,
@@ -10,13 +10,15 @@ import {
   filterMiniatures,
   getDetailNavigationState,
   getMiniatureAvailability,
+  getPaginationRange,
   isAdmin,
   normalizeTag,
+  paginateItems,
   parseModalRoute,
   sortProfilesForAdmin,
   sortRoadmapItems,
-} from './filters.js?v=20261130-2';
-import { createStore } from './store.js?v=20261129-8';
+} from './filters.js?v=20261130-3';
+import { createStore } from './store.js?v=20261130-1';
 
 const FALLBACK_SVG_URL =
   'data:image/svg+xml;charset=UTF-8,' +
@@ -84,6 +86,8 @@ const state = {
   },
   tagSearch: '',
   tagSectionOpen: false,
+  currentPage: 1,
+  filteredMiniatures: [],
   visibleMiniatures: [],
   selectedMiniature: null,
   dataLoaded: false,
@@ -127,6 +131,8 @@ const els = {
   tagChips: document.getElementById('tagChips'),
   resultsSummary: document.getElementById('resultsSummary'),
   clearFiltersBtn: document.getElementById('clearFiltersBtn'),
+  paginationBarTop: document.getElementById('paginationBarTop'),
+  paginationBarBottom: document.getElementById('paginationBarBottom'),
   galleryGrid: document.getElementById('galleryGrid'),
   emptyState: document.getElementById('emptyState'),
   emptyClearBtn: document.getElementById('emptyClearBtn'),
@@ -362,6 +368,7 @@ function toggleOwnerFilter(owner) {
   } else {
     state.filters.owners.push(owner);
   }
+  state.currentPage = 1;
   render();
 }
 
@@ -374,6 +381,7 @@ function toggleTagFilter(tag) {
   } else {
     state.filters.tags.push(norm);
   }
+  state.currentPage = 1;
   render();
 }
 
@@ -385,6 +393,7 @@ function clearAllFilters() {
   state.filters.availability = '';
   state.filters.tags = [];
   state.tagSearch = '';
+  state.currentPage = 1;
   els.searchInput.value = '';
   els.typeSelect.value = '';
   els.sizeSelect.value = '';
@@ -741,24 +750,103 @@ function buildMiniatureCard(mini) {
   return card;
 }
 
+function goToPage(page, { scrollToTop = true } = {}) {
+  state.currentPage = page;
+  render();
+  if (
+    scrollToTop &&
+    els.resultsSummary &&
+    els.resultsSummary.getBoundingClientRect().top < 0
+  ) {
+    els.resultsSummary.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+}
+
+function renderPaginationBar(container, pageInfo) {
+  if (!container) return;
+  container.replaceChildren();
+  if (pageInfo.totalPages <= 1) {
+    container.classList.add('hidden');
+    return;
+  }
+
+  container.classList.remove('hidden');
+
+  const prevBtn = document.createElement('button');
+  prevBtn.type = 'button';
+  prevBtn.className = 'pagination-btn';
+  prevBtn.textContent = '‹ Prev';
+  prevBtn.disabled = !pageInfo.hasPrev;
+  prevBtn.setAttribute('aria-label', 'Previous page');
+  prevBtn.addEventListener('click', () => goToPage(pageInfo.currentPage - 1));
+  container.appendChild(prevBtn);
+
+  for (const entry of getPaginationRange(pageInfo.currentPage, pageInfo.totalPages)) {
+    if (entry === '...') {
+      const ellipsis = document.createElement('span');
+      ellipsis.className = 'pagination-ellipsis';
+      ellipsis.setAttribute('aria-hidden', 'true');
+      ellipsis.textContent = '…';
+      container.appendChild(ellipsis);
+      continue;
+    }
+
+    const pageBtn = document.createElement('button');
+    pageBtn.type = 'button';
+    pageBtn.className =
+      entry === pageInfo.currentPage ? 'pagination-btn active' : 'pagination-btn';
+    pageBtn.textContent = String(entry);
+    pageBtn.setAttribute('aria-label', `Page ${entry}`);
+    if (entry === pageInfo.currentPage) {
+      pageBtn.setAttribute('aria-current', 'page');
+    }
+    pageBtn.addEventListener('click', () => goToPage(entry));
+    container.appendChild(pageBtn);
+  }
+
+  const nextBtn = document.createElement('button');
+  nextBtn.type = 'button';
+  nextBtn.className = 'pagination-btn';
+  nextBtn.textContent = 'Next ›';
+  nextBtn.disabled = !pageInfo.hasNext;
+  nextBtn.setAttribute('aria-label', 'Next page');
+  nextBtn.addEventListener('click', () => goToPage(pageInfo.currentPage + 1));
+  container.appendChild(nextBtn);
+}
+
 function render() {
   const facets = collectFacets(state.miniatures);
   renderFacets(facets);
 
-  const visible = filterMiniatures(state.miniatures, state.filters, state.loans);
-  state.visibleMiniatures = visible;
-  els.resultsSummary.textContent = `Showing ${visible.length} of ${state.miniatures.length} miniatures`;
+  const filtered = filterMiniatures(state.miniatures, state.filters, state.loans);
+  const pageInfo = paginateItems(filtered, state.currentPage, CONFIG.PAGE_SIZE);
+  state.currentPage = pageInfo.currentPage;
+  state.filteredMiniatures = filtered;
+  state.visibleMiniatures = pageInfo.items;
+
+  if (pageInfo.totalPages > 1) {
+    if (filtered.length !== state.miniatures.length) {
+      els.resultsSummary.textContent = `Showing ${pageInfo.startItem}–${pageInfo.endItem} of ${filtered.length} matching miniatures (${state.miniatures.length} total) • Page ${pageInfo.currentPage} of ${pageInfo.totalPages}`;
+    } else {
+      els.resultsSummary.textContent = `Showing ${pageInfo.startItem}–${pageInfo.endItem} of ${state.miniatures.length} miniatures • Page ${pageInfo.currentPage} of ${pageInfo.totalPages}`;
+    }
+  } else {
+    els.resultsSummary.textContent = `Showing ${filtered.length} of ${state.miniatures.length} miniatures`;
+  }
   els.clearFiltersBtn.classList.toggle('hidden', !hasActiveFilters());
 
   els.galleryGrid.replaceChildren();
-  if (visible.length === 0) {
+  if (filtered.length === 0) {
     els.emptyState.classList.remove('hidden');
   } else {
     els.emptyState.classList.add('hidden');
-    for (const mini of visible) {
+    for (const mini of pageInfo.items) {
       els.galleryGrid.appendChild(buildMiniatureCard(mini));
     }
   }
+
+  renderPaginationBar(els.paginationBarTop, pageInfo);
+  renderPaginationBar(els.paginationBarBottom, pageInfo);
 
   if (state.selectedMiniature && !els.detailModal.classList.contains('hidden')) {
     updateDetailNavigation();
@@ -929,6 +1017,7 @@ function openDetailModal(mini, { historyMode = 'push' } = {}) {
       if (!state.filters.tags.includes(tag)) {
         state.filters.tags.push(tag);
       }
+      state.currentPage = 1;
       render();
     });
     els.detailTags.appendChild(pill);
@@ -1840,6 +1929,16 @@ function applyModalRoute(route, { fromPopstate = false } = {}) {
     case 'mini': {
       const mini = state.miniatures.find((m) => m.id === route.id);
       if (mini) {
+        const filteredIdx = state.filteredMiniatures.findIndex(
+          (m) => m.id === mini.id
+        );
+        if (filteredIdx >= 0) {
+          const targetPage = Math.floor(filteredIdx / CONFIG.PAGE_SIZE) + 1;
+          if (targetPage !== state.currentPage) {
+            state.currentPage = targetPage;
+            render();
+          }
+        }
         openDetailModal(mini, { historyMode: 'none' });
       } else {
         syncModalUrl(null, 'replace');
@@ -1882,26 +1981,31 @@ function applyModalRoute(route, { fromPopstate = false } = {}) {
 function wireEvents() {
   els.searchInput.addEventListener('input', (e) => {
     state.filters.query = e.target.value;
+    state.currentPage = 1;
     render();
   });
 
   els.typeSelect.addEventListener('change', (e) => {
     state.filters.creatureType = e.target.value;
+    state.currentPage = 1;
     render();
   });
 
   els.sizeSelect.addEventListener('change', (e) => {
     state.filters.size = e.target.value;
+    state.currentPage = 1;
     render();
   });
 
   els.availabilitySelect.addEventListener('change', (e) => {
     state.filters.availability = e.target.value;
+    state.currentPage = 1;
     render();
   });
 
   els.sortSelect.addEventListener('change', (e) => {
     state.filters.sortBy = e.target.value;
+    state.currentPage = 1;
     render();
   });
 
@@ -1912,11 +2016,13 @@ function wireEvents() {
 
   els.tagModeAnd.addEventListener('click', () => {
     state.filters.tagMode = 'and';
+    state.currentPage = 1;
     render();
   });
 
   els.tagModeOr.addEventListener('click', () => {
     state.filters.tagMode = 'or';
+    state.currentPage = 1;
     render();
   });
 

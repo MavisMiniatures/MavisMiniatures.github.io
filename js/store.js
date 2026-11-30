@@ -1,4 +1,4 @@
-import { CONFIG, isSupabaseConfigured } from './config.js?v=20261129-8';
+import { CONFIG, isSupabaseConfigured } from './config.js?v=20261130-1';
 import {
   SEED_LOANS,
   SEED_MINIATURES,
@@ -11,7 +11,7 @@ import {
   isAdmin,
   normalizeTags,
   usernameToEmail,
-} from './filters.js?v=20261129-8';
+} from './filters.js?v=20261130-3';
 import {
   blobToDataUrl,
   compressImage,

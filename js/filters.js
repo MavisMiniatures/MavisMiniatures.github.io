@@ -546,3 +546,78 @@ export function buildModalSearch(currentSearch, route) {
 export function buildShareUrl(origin, pathname, route) {
   return `${String(origin ?? '')}${String(pathname ?? '')}${buildModalSearch('', route)}`;
 }
+
+/**
+ * Slices an item list into a 1-indexed page without mutating the input array.
+ * @param {Array<any>} items
+ * @param {number} [page=1]
+ * @param {number} [pageSize=100]
+ * @returns {{ items: Array<any>, currentPage: number, totalPages: number, pageSize: number, totalItems: number, startItem: number, endItem: number, hasPrev: boolean, hasNext: boolean }}
+ */
+export function paginateItems(items, page = 1, pageSize = 100) {
+  const list = Array.isArray(items) ? items : [];
+  const rawSize = Math.floor(Number(pageSize));
+  const size = Number.isFinite(rawSize) && rawSize >= 1 ? rawSize : 100;
+  const totalItems = list.length;
+  const totalPages = Math.max(1, Math.ceil(totalItems / size));
+  const parsedPage = Number.parseInt(page, 10);
+  const currentPage = Math.min(
+    totalPages,
+    Math.max(1, Number.isFinite(parsedPage) ? parsedPage : 1)
+  );
+
+  const startIndex = (currentPage - 1) * size;
+  const endIndex = Math.min(totalItems, startIndex + size);
+
+  return {
+    items: list.slice(startIndex, endIndex),
+    currentPage,
+    totalPages,
+    pageSize: size,
+    totalItems,
+    startItem: totalItems === 0 ? 0 : startIndex + 1,
+    endItem: endIndex,
+    hasPrev: currentPage > 1,
+    hasNext: currentPage < totalPages,
+  };
+}
+
+/**
+ * Builds an ordered list of page numbers and '...' ellipsis markers for pagination controls.
+ * @param {number} currentPage
+ * @param {number} totalPages
+ * @returns {Array<number|string>}
+ */
+export function getPaginationRange(currentPage, totalPages) {
+  const total = Math.max(1, Math.floor(Number(totalPages)) || 1);
+  if (total <= 1) return [1];
+  if (total <= 7) {
+    return Array.from({ length: total }, (_, idx) => idx + 1);
+  }
+
+  const page = Math.min(total, Math.max(1, Math.floor(Number(currentPage)) || 1));
+
+  let start = Math.max(2, page - 1);
+  let end = Math.min(total - 1, page + 1);
+
+  if (page <= 3) {
+    start = 2;
+    end = 4;
+  } else if (page >= total - 2) {
+    start = total - 3;
+    end = total - 1;
+  }
+
+  const range = [1];
+  if (start > 2) {
+    range.push('...');
+  }
+  for (let p = start; p <= end; p++) {
+    range.push(p);
+  }
+  if (end < total - 1) {
+    range.push('...');
+  }
+  range.push(total);
+  return range;
+}

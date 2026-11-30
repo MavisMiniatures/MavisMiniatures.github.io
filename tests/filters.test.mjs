@@ -18,9 +18,11 @@ import {
   filterMiniatures,
   getDetailNavigationState,
   getMiniatureAvailability,
+  getPaginationRange,
   isAdmin,
   normalizeTag,
   normalizeTags,
+  paginateItems,
   parseModalRoute,
   sortProfilesForAdmin,
   sortRoadmapItems,
@@ -442,4 +444,103 @@ test('buildShareUrl produces clean canonical deep links without unrelated params
     buildShareUrl('https://mavis.example', '/', { type: 'loans', tab: 'lent' }),
     'https://mavis.example/?modal=loans&tab=lent'
   );
+});
+
+test('CONFIG.PAGE_SIZE defaults to 100 miniatures per page', () => {
+  assert.equal(CONFIG.PAGE_SIZE, 100);
+});
+
+test('paginateItems slices items, computes bounds, clamps pages, and preserves input', () => {
+  const empty = paginateItems([], 1, 100);
+  assert.deepEqual(empty, {
+    items: [],
+    currentPage: 1,
+    totalPages: 1,
+    pageSize: 100,
+    totalItems: 0,
+    startItem: 0,
+    endItem: 0,
+    hasPrev: false,
+    hasNext: false,
+  });
+
+  const makeItems = (n) => Array.from({ length: n }, (_, i) => ({ id: `m-${i + 1}` }));
+
+  const list65 = makeItems(65);
+  const p65 = paginateItems(list65, 1, 100);
+  assert.equal(p65.items.length, 65);
+  assert.equal(p65.totalPages, 1);
+  assert.equal(p65.startItem, 1);
+  assert.equal(p65.endItem, 65);
+  assert.equal(p65.hasPrev, false);
+  assert.equal(p65.hasNext, false);
+
+  const list100 = makeItems(100);
+  const p100 = paginateItems(list100, 1, 100);
+  assert.equal(p100.items.length, 100);
+  assert.equal(p100.totalPages, 1);
+  assert.equal(p100.hasNext, false);
+
+  const list101 = makeItems(101);
+  const p101Page1 = paginateItems(list101, 1, 100);
+  assert.equal(p101Page1.items.length, 100);
+  assert.equal(p101Page1.totalPages, 2);
+  assert.equal(p101Page1.startItem, 1);
+  assert.equal(p101Page1.endItem, 100);
+  assert.equal(p101Page1.hasPrev, false);
+  assert.equal(p101Page1.hasNext, true);
+
+  const p101Page2 = paginateItems(list101, 2, 100);
+  assert.equal(p101Page2.items.length, 1);
+  assert.equal(p101Page2.items[0].id, 'm-101');
+  assert.equal(p101Page2.startItem, 101);
+  assert.equal(p101Page2.endItem, 101);
+  assert.equal(p101Page2.hasPrev, true);
+  assert.equal(p101Page2.hasNext, false);
+
+  const list250 = makeItems(250);
+  const snapshot = list250.map((m) => m.id);
+  const p250Page3 = paginateItems(list250, 3, 100);
+  assert.equal(p250Page3.items.length, 50);
+  assert.equal(p250Page3.totalPages, 3);
+  assert.equal(p250Page3.startItem, 201);
+  assert.equal(p250Page3.endItem, 250);
+
+  // Page clamping for out-of-range or invalid page values
+  assert.equal(paginateItems(list250, 0, 100).currentPage, 1);
+  assert.equal(paginateItems(list250, -2, 100).currentPage, 1);
+  assert.equal(paginateItems(list250, 99, 100).currentPage, 3);
+  assert.equal(paginateItems(list250, 'bad', 100).currentPage, 1);
+  assert.deepEqual(list250.map((m) => m.id), snapshot);
+});
+
+test('getPaginationRange builds full ranges and ellipsis ranges cleanly', () => {
+  assert.deepEqual(getPaginationRange(1, 1), [1]);
+  assert.deepEqual(getPaginationRange(3, 5), [1, 2, 3, 4, 5]);
+  assert.deepEqual(getPaginationRange(4, 7), [1, 2, 3, 4, 5, 6, 7]);
+  assert.deepEqual(getPaginationRange(1, 12), [1, 2, 3, 4, '...', 12]);
+  assert.deepEqual(getPaginationRange(6, 12), [1, '...', 5, 6, 7, '...', 12]);
+  assert.deepEqual(getPaginationRange(12, 12), [1, '...', 9, 10, 11, 12]);
+});
+
+test('getDetailNavigationState restricts modal navigation to the current page items', () => {
+  const list150 = Array.from({ length: 150 }, (_, i) => ({ id: `m-${i + 1}` }));
+
+  const page1 = paginateItems(list150, 1, CONFIG.PAGE_SIZE);
+  const lastOnPage1 = getDetailNavigationState(page1.items, 'm-100');
+  assert.equal(lastOnPage1.index, 99);
+  assert.equal(lastOnPage1.total, 100);
+  assert.equal(lastOnPage1.hasPrev, true);
+  assert.equal(lastOnPage1.prev?.id, 'm-99');
+  assert.equal(lastOnPage1.hasNext, false);
+  assert.equal(lastOnPage1.next, null);
+
+  const page2 = paginateItems(list150, 2, CONFIG.PAGE_SIZE);
+  const firstOnPage2 = getDetailNavigationState(page2.items, 'm-101');
+  assert.equal(firstOnPage2.index, 0);
+  assert.equal(firstOnPage2.total, 50);
+  assert.equal(firstOnPage2.hasPrev, false);
+  assert.equal(firstOnPage2.prev, null);
+  assert.equal(firstOnPage2.hasNext, true);
+  assert.equal(firstOnPage2.next?.id, 'm-102');
 });

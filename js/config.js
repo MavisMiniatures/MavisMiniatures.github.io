@@ -5,6 +5,7 @@ export const CONFIG = {
   USERNAME_EMAIL_DOMAIN: 'mavis.local',
   IMAGE_MAX_DIMENSION: 1400,
   IMAGE_QUALITY: 0.82,
+  PAGE_SIZE: 100,
 };
 
 export const CREATURE_TYPES = [
