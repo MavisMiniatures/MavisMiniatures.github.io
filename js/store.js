@@ -5,13 +5,14 @@ import {
   SEED_ROADMAP_ITEMS,
 } from './seed-data.js?v=20261129-8';
 import {
+  buildBorrowedQuantityMap,
   canEditMiniature,
   displayNameFromUser,
   getMiniatureAvailability,
   isAdmin,
   normalizeTags,
   usernameToEmail,
-} from './filters.js?v=20261130-3';
+} from './filters.js?v=20261202-3';
 import {
   blobToDataUrl,
   compressImage,
@@ -126,6 +127,18 @@ function isMissingLoansTableError(error) {
     code === '42P01' ||
     code === 'PGRST205' ||
     (msg.includes('loans') &&
+      (msg.includes('does not exist') || msg.includes('schema cache')))
+  );
+}
+
+function isMissingAvailabilityTableError(error) {
+  if (!error) return false;
+  const code = String(error.code ?? '');
+  const msg = String(error.message ?? '').toLowerCase();
+  return (
+    code === '42P01' ||
+    code === 'PGRST205' ||
+    (msg.includes('miniature_availability') &&
       (msg.includes('does not exist') || msg.includes('schema cache')))
   );
 }
@@ -560,8 +573,29 @@ function createDemoStore() {
       saveRoadmapItems(list.filter((entry) => entry.id !== id));
     },
 
+    async listAvailability() {
+      return {
+        availability: buildBorrowedQuantityMap(loadLoans()),
+        tableMissing: false,
+      };
+    },
+
     async listLoans() {
-      return { loans: loadLoans(), tableMissing: false };
+      const user = getUser();
+      const profile = getProfile();
+      if (!user || !profile?.approved) {
+        return { loans: [], tableMissing: false };
+      }
+
+      const minisById = new Map(loadMiniatures().map((m) => [m.id, m]));
+      const visibleLoans = loadLoans().filter((loan) => {
+        const mini = minisById.get(loan.miniature_id);
+        return Boolean(
+          (mini && canEditMiniature(mini, profile)) ||
+            (loan.borrower_id && loan.borrower_id === user.id)
+        );
+      });
+      return { loans: visibleLoans, tableMissing: false };
     },
 
     async requestLoan({ miniature_id, quantity, note, needed_by }) {
@@ -1113,7 +1147,29 @@ function createSupabaseStore() {
       }
     },
 
+    async listAvailability() {
+      const supabase = await getClient();
+      const { data, error } = await supabase
+        .from('miniature_availability')
+        .select('miniature_id, borrowed_quantity');
+
+      if (error) {
+        if (isMissingAvailabilityTableError(error)) {
+          return { availability: null, tableMissing: true };
+        }
+        throw error;
+      }
+      return {
+        availability: buildBorrowedQuantityMap(data || []),
+        tableMissing: false,
+      };
+    },
+
     async listLoans() {
+      if (!currentUser) {
+        return { loans: [], tableMissing: false };
+      }
+
       const supabase = await getClient();
       const { data, error } = await supabase
         .from('loans')

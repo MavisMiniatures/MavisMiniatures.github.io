@@ -1,11 +1,13 @@
 import { CONFIG, CREATURE_TYPES, SIZES, SUGGESTED_TAGS } from './config.js?v=20261130-2';
 import {
+  buildBorrowedQuantityMap,
   buildModalSearch,
   buildShareUrl,
   canContribute,
   canEditMiniature,
   categorizeLoansForUser,
   collectFacets,
+  describeAvailability,
   displayNameFromUser,
   filterMiniatures,
   getDetailNavigationState,
@@ -17,8 +19,8 @@ import {
   parseModalRoute,
   sortProfilesForAdmin,
   sortRoadmapItems,
-} from './filters.js?v=20261130-3';
-import { createStore } from './store.js?v=20261130-2';
+} from './filters.js?v=20261202-3';
+import { createStore } from './store.js?v=20261202-3';
 
 const FALLBACK_SVG_URL =
   'data:image/svg+xml;charset=UTF-8,' +
@@ -71,6 +73,7 @@ const state = {
   authMode: 'signin',
   miniatures: [],
   loans: [],
+  availability: new Map(),
   loansTableMissing: false,
   loansTab: 'incoming',
   detailBorrowMode: 'request',
@@ -84,6 +87,8 @@ const state = {
     tagMode: 'and',
     sortBy: 'name-asc',
   },
+  ownerSearch: '',
+  ownerSectionOpen: false,
   tagSearch: '',
   tagSectionOpen: false,
   currentPage: 1,
@@ -119,6 +124,12 @@ const els = {
   sizeSelect: document.getElementById('sizeSelect'),
   availabilitySelect: document.getElementById('availabilitySelect'),
   sortSelect: document.getElementById('sortSelect'),
+  ownerSectionToggle: document.getElementById('ownerSectionToggle'),
+  ownerToggleChevron: document.getElementById('ownerToggleChevron'),
+  ownerActiveBadge: document.getElementById('ownerActiveBadge'),
+  ownerSectionBody: document.getElementById('ownerSectionBody'),
+  ownerTotalCount: document.getElementById('ownerTotalCount'),
+  ownerFilterSearch: document.getElementById('ownerFilterSearch'),
   ownerChips: document.getElementById('ownerChips'),
   tagSectionToggle: document.getElementById('tagSectionToggle'),
   tagToggleChevron: document.getElementById('tagToggleChevron'),
@@ -154,7 +165,6 @@ const els = {
   detailAvailBadge: document.getElementById('detailAvailBadge'),
   detailRequestBorrowBtn: document.getElementById('detailRequestBorrowBtn'),
   detailLogHandOffBtn: document.getElementById('detailLogHandOffBtn'),
-  detailActiveBorrowers: document.getElementById('detailActiveBorrowers'),
   detailBorrowForm: document.getElementById('detailBorrowForm'),
   detailHandOffBorrowerWrap: document.getElementById('detailHandOffBorrowerWrap'),
   detailBorrowName: document.getElementById('detailBorrowName'),
@@ -392,12 +402,14 @@ function clearAllFilters() {
   state.filters.size = '';
   state.filters.availability = '';
   state.filters.tags = [];
+  state.ownerSearch = '';
   state.tagSearch = '';
   state.currentPage = 1;
   els.searchInput.value = '';
   els.typeSelect.value = '';
   els.sizeSelect.value = '';
   els.availabilitySelect.value = '';
+  els.ownerFilterSearch.value = '';
   els.tagFilterSearch.value = '';
   render();
 }
@@ -432,9 +444,16 @@ function renderLoansButton() {
 
 async function refreshLoans() {
   try {
-    const { loans, tableMissing } = await store.listLoans();
-    state.loans = loans;
-    state.loansTableMissing = Boolean(tableMissing);
+    const [loanResult, availResult] = await Promise.all([
+      store.listLoans(),
+      store.listAvailability(),
+    ]);
+    state.loans = loanResult.loans;
+    state.loansTableMissing = Boolean(loanResult.tableMissing);
+    state.availability =
+      availResult.availability instanceof Map
+        ? availResult.availability
+        : buildBorrowedQuantityMap(loanResult.loans);
     renderLoansButton();
     render();
     if (state.selectedMiniature && !els.detailModal.classList.contains('hidden')) {
@@ -537,13 +556,20 @@ function renderAuth() {
 
 function renderFacets(facets) {
   els.ownerChips.replaceChildren();
-  if (facets.owners.length === 0) {
+  const ownerQuery = state.ownerSearch.trim().toLowerCase();
+  const visibleOwners = facets.owners.filter((item) =>
+    ownerQuery ? item.value.toLowerCase().includes(ownerQuery) : true
+  );
+
+  if (visibleOwners.length === 0) {
     const empty = document.createElement('span');
     empty.className = 'upload-hint';
-    empty.textContent = 'No owners yet.';
+    empty.textContent = facets.owners.length
+      ? 'No matching owners.'
+      : 'No owners yet.';
     els.ownerChips.appendChild(empty);
   } else {
-    for (const item of facets.owners) {
+    for (const item of visibleOwners) {
       const active = state.filters.owners.some(
         (o) => o.toLowerCase() === item.value.toLowerCase()
       );
@@ -552,6 +578,7 @@ function renderFacets(facets) {
       btn.className = active
         ? 'filter-chip owner-chip active'
         : 'filter-chip owner-chip';
+      btn.setAttribute('aria-pressed', String(active));
       btn.addEventListener('click', () => toggleOwnerFilter(item.value));
 
       const label = document.createElement('span');
@@ -565,6 +592,15 @@ function renderFacets(facets) {
       els.ownerChips.appendChild(btn);
     }
   }
+
+  els.ownerSectionToggle.setAttribute('aria-expanded', String(state.ownerSectionOpen));
+  els.ownerToggleChevron.textContent = state.ownerSectionOpen ? '▾' : '▸';
+  els.ownerSectionBody.classList.toggle('hidden', !state.ownerSectionOpen);
+  els.ownerTotalCount.textContent = `(${facets.owners.length})`;
+
+  const activeOwnerCount = state.filters.owners.length;
+  els.ownerActiveBadge.textContent = `${activeOwnerCount} active`;
+  els.ownerActiveBadge.classList.toggle('hidden', activeOwnerCount === 0);
 
   els.tagChips.replaceChildren();
   const tagQuery = state.tagSearch.trim().toLowerCase();
@@ -626,29 +662,6 @@ function createTaperedDivider() {
   poly.setAttribute('points', '0,0 400,2.5 0,5');
   svg.appendChild(poly);
   return svg;
-}
-
-function describeAvailability(avail) {
-  if (!avail.lendable) {
-    return { text: 'Display Only', cls: 'not-lendable' };
-  }
-  if (avail.status === 'borrowed') {
-    const label =
-      avail.activeLoans.length === 1
-        ? `Borrowed by ${avail.activeLoans[0].borrower_name}`
-        : 'All Lent Out';
-    return { text: label, cls: 'borrowed' };
-  }
-  if (avail.status === 'partial') {
-    return {
-      text: `${avail.availableQty}/${avail.total} Available`,
-      cls: 'partial',
-    };
-  }
-  return {
-    text: avail.total > 1 ? `${avail.total} Available` : 'Available',
-    cls: 'available',
-  };
 }
 
 function buildAvailabilityPill(avail) {
@@ -723,7 +736,7 @@ function buildMiniatureCard(mini) {
   ownerBadge.textContent = `Owner: ${mini.owner || 'Unknown'}`;
   ownerRow.appendChild(ownerBadge);
   ownerRow.appendChild(
-    buildAvailabilityPill(getMiniatureAvailability(mini, state.loans))
+    buildAvailabilityPill(getMiniatureAvailability(mini, state.availability))
   );
   body.appendChild(ownerRow);
 
@@ -818,7 +831,11 @@ function render() {
   const facets = collectFacets(state.miniatures);
   renderFacets(facets);
 
-  const filtered = filterMiniatures(state.miniatures, state.filters, state.loans);
+  const filtered = filterMiniatures(
+    state.miniatures,
+    state.filters,
+    state.availability
+  );
   const pageInfo = paginateItems(filtered, state.currentPage, CONFIG.PAGE_SIZE);
   state.currentPage = pageInfo.currentPage;
   state.filteredMiniatures = filtered;
@@ -863,7 +880,7 @@ function closeDetailBorrowForm() {
 function openDetailBorrowForm(mode) {
   const mini = state.selectedMiniature;
   if (!mini) return;
-  const avail = getMiniatureAvailability(mini, state.loans);
+  const avail = getMiniatureAvailability(mini, state.availability);
   if (avail.availableQty <= 0) {
     showToast('None available to borrow right now.', true);
     return;
@@ -892,7 +909,7 @@ function openDetailBorrowForm(mode) {
 }
 
 function renderDetailLoanSection(mini) {
-  const avail = getMiniatureAvailability(mini, state.loans);
+  const avail = getMiniatureAvailability(mini, state.availability);
   const info = describeAvailability(avail);
   els.detailAvailBadge.className = `avail-pill ${info.cls}`;
   els.detailAvailBadge.textContent = info.text;
@@ -908,45 +925,6 @@ function renderDetailLoanSection(mini) {
     'hidden',
     !(canManage && avail.availableQty > 0)
   );
-
-  els.detailActiveBorrowers.replaceChildren();
-  if (avail.activeLoans.length === 0) {
-    els.detailActiveBorrowers.classList.add('hidden');
-  } else {
-    els.detailActiveBorrowers.classList.remove('hidden');
-    for (const loan of avail.activeLoans) {
-      const row = document.createElement('div');
-      row.className = 'active-borrower-row';
-
-      const text = document.createElement('span');
-      const qtyPart = loan.quantity > 1 ? ` ×${loan.quantity}` : '';
-      const datePart = loan.needed_by ? ` (by ${loan.needed_by})` : '';
-      const notePart = loan.note ? ` — ${loan.note}` : '';
-      text.textContent = `With ${loan.borrower_name}${qtyPart}${datePart}${notePart}`;
-      row.appendChild(text);
-
-      if (canManage) {
-        const retBtn = document.createElement('button');
-        retBtn.type = 'button';
-        retBtn.className = 'btn btn-secondary btn-sm';
-        retBtn.textContent = 'Mark Returned';
-        retBtn.addEventListener('click', async () => {
-          retBtn.disabled = true;
-          try {
-            await store.updateLoanStatus(loan.id, 'returned');
-            showToast(`Marked returned from ${loan.borrower_name}.`);
-            await refreshLoans();
-          } catch (err) {
-            showToast(err?.message || 'Could not update loan.', true);
-            retBtn.disabled = false;
-          }
-        });
-        row.appendChild(retBtn);
-      }
-
-      els.detailActiveBorrowers.appendChild(row);
-    }
-  }
 }
 
 function updateDetailNavigation() {
@@ -2009,6 +1987,16 @@ function wireEvents() {
     render();
   });
 
+  els.ownerSectionToggle.addEventListener('click', () => {
+    state.ownerSectionOpen = !state.ownerSectionOpen;
+    render();
+  });
+
+  els.ownerFilterSearch.addEventListener('input', (e) => {
+    state.ownerSearch = e.target.value;
+    render();
+  });
+
   els.tagFilterSearch.addEventListener('input', (e) => {
     state.tagSearch = e.target.value;
     render();
@@ -2177,7 +2165,7 @@ function wireEvents() {
     if (!mini) return;
 
     els.detailBorrowError.classList.add('hidden');
-    const avail = getMiniatureAvailability(mini, state.loans);
+    const avail = getMiniatureAvailability(mini, state.availability);
     const qty = Number.parseInt(els.detailBorrowQty.value, 10) || 1;
     if (qty < 1 || qty > avail.availableQty) {
       els.detailBorrowError.textContent = `Please enter a quantity between 1 and ${avail.availableQty}.`;
@@ -2572,13 +2560,18 @@ async function init() {
         }
       }
     });
-    const [minis, loanResult] = await Promise.all([
+    const [minis, loanResult, availResult] = await Promise.all([
       store.listMiniatures(),
       store.listLoans(),
+      store.listAvailability(),
     ]);
     state.miniatures = minis;
     state.loans = loanResult.loans;
     state.loansTableMissing = Boolean(loanResult.tableMissing);
+    state.availability =
+      availResult.availability instanceof Map
+        ? availResult.availability
+        : buildBorrowedQuantityMap(loanResult.loans);
     state.dataLoaded = true;
     renderAuth();
     render();

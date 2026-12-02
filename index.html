@@ -15,7 +15,7 @@
       href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Crimson+Pro:ital,wght@0,400;0,600;0,700;1,400&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="css/styles.css?v=20261130-4" />
+    <link rel="stylesheet" href="css/styles.css?v=20261202-3" />
   </head>
   <body>
     <header class="site-header">
@@ -123,9 +123,31 @@
 
             <div class="facet-section">
               <div class="facet-header">
-                <span class="facet-title">Filter by Owner</span>
+                <button
+                  id="ownerSectionToggle"
+                  type="button"
+                  class="facet-toggle-btn"
+                  aria-expanded="false"
+                  aria-controls="ownerSectionBody"
+                >
+                  <span id="ownerToggleChevron" class="facet-chevron" aria-hidden="true">&#9656;</span>
+                  <span class="facet-title">Filter by Owner</span>
+                  <span id="ownerTotalCount" class="chip-count"></span>
+                  <span id="ownerActiveBadge" class="count-pill hidden"></span>
+                </button>
               </div>
-              <div id="ownerChips" class="chip-list"></div>
+              <div id="ownerSectionBody" class="tag-section-body hidden">
+                <div class="facet-tools tag-section-tools">
+                  <input
+                    id="ownerFilterSearch"
+                    class="tag-filter-search"
+                    type="search"
+                    placeholder="Find owner..."
+                    aria-label="Filter owner chips"
+                  />
+                </div>
+                <div id="ownerChips" class="chip-list"></div>
+              </div>
             </div>
 
             <div class="facet-section">
@@ -303,8 +325,6 @@
                 </button>
               </div>
             </div>
-
-            <div id="detailActiveBorrowers" class="active-borrowers-list hidden"></div>
 
             <form id="detailBorrowForm" class="form-stack loan-inline-form hidden">
               <div id="detailHandOffBorrowerWrap" class="field-group hidden">
@@ -936,6 +956,6 @@
 
     <div id="toastContainer" class="toast-container" aria-live="polite"></div>
 
-    <script type="module" src="js/app.js?v=20261130-4"></script>
+    <script type="module" src="js/app.js?v=20261202-3"></script>
   </body>
 </html>

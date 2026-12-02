@@ -1404,25 +1404,6 @@ a:hover {
   gap: 6px;
 }
 
-.active-borrowers-list {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin-top: 10px;
-  padding-top: 8px;
-  border-top: 1px solid rgba(122, 32, 13, 0.14);
-}
-
-.active-borrower-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  font-family: var(--font-ui);
-  font-size: 0.82rem;
-}
-
 .loan-inline-form {
   margin-top: 10px;
   padding-top: 10px;

@@ -119,26 +119,70 @@ export function collectFacets(miniatures) {
 }
 
 /**
- * Computes lending availability for a miniature given all loaded loans.
+ * Builds a map of miniature_id -> total actively borrowed quantity from
+ * either a Map, summary rows ({ miniature_id, borrowed_quantity }), or loan rows.
+ * @param {Map<string, number>|Array<object>|null|undefined} entries
+ * @returns {Map<string, number>}
+ */
+export function buildBorrowedQuantityMap(entries) {
+  const map = new Map();
+  if (!entries) return map;
+
+  if (entries instanceof Map) {
+    for (const [miniId, qty] of entries.entries()) {
+      if (!miniId) continue;
+      const parsed = Math.max(0, Number.parseInt(qty, 10) || 0);
+      if (parsed > 0) {
+        map.set(miniId, parsed);
+      }
+    }
+    return map;
+  }
+
+  for (const entry of entries) {
+    if (!entry || !entry.miniature_id) continue;
+    if (entry.borrowed_quantity !== undefined) {
+      const q = Math.max(0, Number.parseInt(entry.borrowed_quantity, 10) || 0);
+      if (q > 0) {
+        map.set(entry.miniature_id, (map.get(entry.miniature_id) || 0) + q);
+      }
+    } else if (entry.status === 'active') {
+      const q = Math.max(1, Number.parseInt(entry.quantity, 10) || 1);
+      map.set(entry.miniature_id, (map.get(entry.miniature_id) || 0) + q);
+    }
+  }
+
+  return map;
+}
+
+/**
+ * Computes lending availability for a miniature given either a borrowed-quantity Map,
+ * public availability summary rows, or loan records.
  * @param {object} mini
- * @param {Array<object>} [loans=[]]
+ * @param {Map<string, number>|Array<object>} [loanData=[]]
  * @returns {{ total: number, borrowedQty: number, availableQty: number, pendingCount: number, lendable: boolean, status: string, activeLoans: Array<object> }}
  */
-export function getMiniatureAvailability(mini, loans = []) {
+export function getMiniatureAvailability(mini, loanData = []) {
   const total = Math.max(1, Number.parseInt(mini?.quantity, 10) || 1);
   const lendable = mini?.lendable !== false;
   const activeLoans = [];
   let borrowedQty = 0;
   let pendingCount = 0;
 
-  for (const loan of loans || []) {
-    if (!loan || loan.miniature_id !== mini?.id) continue;
-    if (loan.status === 'active') {
-      const q = Math.max(1, Number.parseInt(loan.quantity, 10) || 1);
-      borrowedQty += q;
-      activeLoans.push(loan);
-    } else if (loan.status === 'pending') {
-      pendingCount += 1;
+  if (loanData instanceof Map) {
+    borrowedQty = Math.max(0, Number.parseInt(loanData.get(mini?.id), 10) || 0);
+  } else if (Array.isArray(loanData)) {
+    for (const entry of loanData) {
+      if (!entry || entry.miniature_id !== mini?.id) continue;
+      if (entry.borrowed_quantity !== undefined) {
+        borrowedQty += Math.max(0, Number.parseInt(entry.borrowed_quantity, 10) || 0);
+      } else if (entry.status === 'active') {
+        const q = Math.max(1, Number.parseInt(entry.quantity, 10) || 1);
+        borrowedQty += q;
+        activeLoans.push(entry);
+      } else if (entry.status === 'pending') {
+        pendingCount += 1;
+      }
     }
   }
 
@@ -165,10 +209,38 @@ export function getMiniatureAvailability(mini, loans = []) {
 }
 
 /**
+ * Formats an availability summary into a public pill label and CSS class
+ * without exposing any borrower identity.
+ * @param {{ lendable?: boolean, status?: string, total?: number, availableQty?: number }|null|undefined} avail
+ * @returns {{ text: string, cls: string }}
+ */
+export function describeAvailability(avail) {
+  if (!avail || !avail.lendable) {
+    return { text: 'Display Only', cls: 'not-lendable' };
+  }
+  if (avail.status === 'borrowed') {
+    return {
+      text: (avail.total || 1) > 1 ? 'All Lent Out' : 'Borrowed',
+      cls: 'borrowed',
+    };
+  }
+  if (avail.status === 'partial') {
+    return {
+      text: `${avail.availableQty}/${avail.total} Available`,
+      cls: 'partial',
+    };
+  }
+  return {
+    text: (avail.total || 1) > 1 ? `${avail.total} Available` : 'Available',
+    cls: 'available',
+  };
+}
+
+/**
  * Filters and sorts miniatures without mutating the input array.
  * @param {Array<object>} miniatures
  * @param {object} [state]
- * @param {Array<object>} [loans=[]]
+ * @param {Array<object>|Map<string, number>} [loans=[]]
  * @returns {Array<object>}
  */
 export function filterMiniatures(miniatures, state = {}, loans = []) {

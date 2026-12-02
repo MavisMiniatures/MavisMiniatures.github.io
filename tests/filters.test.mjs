@@ -8,12 +8,14 @@ import {
   SEED_ROADMAP_ITEMS,
 } from '../js/seed-data.js';
 import {
+  buildBorrowedQuantityMap,
   buildModalSearch,
   buildShareUrl,
   canContribute,
   canEditMiniature,
   categorizeLoansForUser,
   collectFacets,
+  describeAvailability,
   displayNameFromUser,
   filterMiniatures,
   getDetailNavigationState,
@@ -563,5 +565,112 @@ test('CREATURE_TYPES separates Terrain and Other and filterMiniatures filters ea
   assert.deepEqual(
     filterMiniatures(terrainAndOtherSet, { creatureType: 'Other' }).map((m) => m.id),
     ['o1']
+  );
+});
+
+test('buildBorrowedQuantityMap aggregates summary rows, active loans, and existing Maps', () => {
+  const fromSummary = buildBorrowedQuantityMap([
+    { miniature_id: 'm1', borrowed_quantity: 2 },
+    { miniature_id: 'm1', borrowed_quantity: 1 },
+    { miniature_id: 'm2', borrowed_quantity: 0 },
+  ]);
+  assert.equal(fromSummary.get('m1'), 3);
+  assert.equal(fromSummary.has('m2'), false);
+
+  const fromLoans = buildBorrowedQuantityMap([
+    { miniature_id: 'm1', status: 'active', quantity: 2 },
+    { miniature_id: 'm1', status: 'pending', quantity: 1 },
+    { miniature_id: 'm2', status: 'returned', quantity: 1 },
+    { miniature_id: 'm3', status: 'declined', quantity: 1 },
+    { miniature_id: 'm4', status: 'cancelled', quantity: 1 },
+    { miniature_id: 'm5', status: 'active', quantity: 1 },
+  ]);
+  assert.equal(fromLoans.get('m1'), 2);
+  assert.equal(fromLoans.has('m2'), false);
+  assert.equal(fromLoans.has('m3'), false);
+  assert.equal(fromLoans.has('m4'), false);
+  assert.equal(fromLoans.get('m5'), 1);
+
+  const cloned = buildBorrowedQuantityMap(fromLoans);
+  assert.equal(cloned.get('m1'), 2);
+  assert.equal(cloned.get('m5'), 1);
+  assert.notEqual(cloned, fromLoans);
+});
+
+test('getMiniatureAvailability and filterMiniatures work with Map and summary rows without borrower data', () => {
+  const minis = [
+    { id: 'm1', name: 'Goblin Squad', owner: 'Mavis', quantity: 4, lendable: true, tags: [] },
+    { id: 'm2', name: 'Red Dragon', owner: 'Mavis', quantity: 1, lendable: true, tags: [] },
+    { id: 'm3', name: 'Tiamat Statue', owner: 'Mavis', quantity: 1, lendable: false, tags: [] },
+  ];
+  const summaryRows = [
+    { miniature_id: 'm1', borrowed_quantity: 2 },
+    { miniature_id: 'm2', borrowed_quantity: 1 },
+  ];
+  const availMap = buildBorrowedQuantityMap(summaryRows);
+
+  for (const source of [availMap, summaryRows]) {
+    const a1 = getMiniatureAvailability(minis[0], source);
+    assert.equal(a1.status, 'partial');
+    assert.equal(a1.availableQty, 2);
+    assert.equal(a1.borrowedQty, 2);
+    assert.deepEqual(a1.activeLoans, []);
+
+    const a2 = getMiniatureAvailability(minis[1], source);
+    assert.equal(a2.status, 'borrowed');
+    assert.equal(a2.availableQty, 0);
+
+    assert.deepEqual(
+      filterMiniatures(minis, { availability: 'available' }, source).map((m) => m.id),
+      ['m1']
+    );
+    assert.deepEqual(
+      filterMiniatures(minis, { availability: 'borrowed' }, source).map((m) => m.id),
+      ['m1', 'm2']
+    );
+    assert.deepEqual(
+      filterMiniatures(minis, { availability: 'display-only' }, source).map((m) => m.id),
+      ['m3']
+    );
+  }
+});
+
+test('describeAvailability shows status labels without exposing borrower names', () => {
+  assert.deepEqual(describeAvailability({ lendable: false, status: 'not-lendable', total: 1 }), {
+    text: 'Display Only',
+    cls: 'not-lendable',
+  });
+
+  const singleBorrowed = describeAvailability({
+    lendable: true,
+    status: 'borrowed',
+    total: 1,
+    availableQty: 0,
+    activeLoans: [{ borrower_name: 'SecretBorrower' }],
+  });
+  assert.deepEqual(singleBorrowed, { text: 'Borrowed', cls: 'borrowed' });
+  assert.equal(singleBorrowed.text.includes('SecretBorrower'), false);
+
+  const multiBorrowed = describeAvailability({
+    lendable: true,
+    status: 'borrowed',
+    total: 3,
+    availableQty: 0,
+    activeLoans: [{ borrower_name: 'SecretBorrower' }],
+  });
+  assert.deepEqual(multiBorrowed, { text: 'All Lent Out', cls: 'borrowed' });
+  assert.equal(multiBorrowed.text.includes('SecretBorrower'), false);
+
+  assert.deepEqual(
+    describeAvailability({ lendable: true, status: 'partial', total: 4, availableQty: 2 }),
+    { text: '2/4 Available', cls: 'partial' }
+  );
+  assert.deepEqual(
+    describeAvailability({ lendable: true, status: 'available', total: 1, availableQty: 1 }),
+    { text: 'Available', cls: 'available' }
+  );
+  assert.deepEqual(
+    describeAvailability({ lendable: true, status: 'available', total: 4, availableQty: 4 }),
+    { text: '4 Available', cls: 'available' }
   );
 });
