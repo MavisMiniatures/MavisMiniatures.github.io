@@ -12,7 +12,9 @@ import {
   isAdmin,
   normalizeTags,
   usernameToEmail,
-} from './filters.js?v=20261204-1';
+  validateContactEmail,
+  validateUsername,
+} from './filters.js?v=20261204-2';
 import {
   blobToDataUrl,
   compressImage,
@@ -30,6 +32,7 @@ const DEFAULT_DEMO_PROFILES = [
     id: 'demo-mavis',
     username: 'Mavis',
     email: `mavis@${CONFIG.USERNAME_EMAIL_DOMAIN}`,
+    contact_email: null,
     approved: true,
     is_admin: true,
     created_at: '2024-01-01T10:00:00.000Z',
@@ -38,6 +41,7 @@ const DEFAULT_DEMO_PROFILES = [
     id: 'demo-alex',
     username: 'Alex',
     email: `alex@${CONFIG.USERNAME_EMAIL_DOMAIN}`,
+    contact_email: null,
     approved: false,
     is_admin: false,
     created_at: '2024-01-10T10:00:00.000Z',
@@ -70,6 +74,7 @@ function sanitizeProfileRecord(raw) {
     id: raw.id,
     username: String(raw.username ?? '').trim() || 'Adventurer',
     email: String(raw.email ?? '').trim(),
+    contact_email: String(raw.contact_email ?? '').trim() || null,
     approved: Boolean(raw.approved),
     is_admin: Boolean(raw.is_admin),
     created_at: raw.created_at || new Date().toISOString(),
@@ -149,6 +154,19 @@ function isMissingLendableColumnError(error) {
   const msg = String(error.message ?? '').toLowerCase();
   return (
     (code === '42703' || code === 'PGRST204') && msg.includes('lendable')
+  );
+}
+
+function isMissingAccountRpcError(error) {
+  if (!error) return false;
+  const code = String(error.code ?? '');
+  const msg = String(error.message ?? '').toLowerCase();
+  return (
+    code === '42883' ||
+    code === 'PGRST202' ||
+    ((msg.includes('update_own_username') ||
+      msg.includes('update_own_contact_email')) &&
+      (msg.includes('does not exist') || msg.includes('schema cache')))
   );
 }
 
@@ -315,7 +333,9 @@ function createDemoStore() {
       let profile = profiles.find(
         (p) =>
           p.email.toLowerCase() === email.toLowerCase() ||
-          p.username.toLowerCase() === cleanName.toLowerCase()
+          p.username.toLowerCase() === cleanName.toLowerCase() ||
+          (p.contact_email &&
+            p.contact_email.toLowerCase() === cleanName.toLowerCase())
       );
 
       if (!profile) {
@@ -324,6 +344,7 @@ function createDemoStore() {
           id: `demo-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
           username: formatDisplayUsername(cleanName),
           email,
+          contact_email: null,
           approved: isDefaultAdmin,
           is_admin: isDefaultAdmin,
           created_at: new Date().toISOString(),
@@ -724,6 +745,126 @@ function createDemoStore() {
       return updated;
     },
 
+    async updateUsername(newUsername) {
+      const user = getUser();
+      if (!user) {
+        throw new Error('You must be signed in to change your username.');
+      }
+      const check = validateUsername(newUsername);
+      if (!check.valid) {
+        throw new Error(check.error);
+      }
+
+      const profiles = loadProfiles();
+      const idx = profiles.findIndex((p) => p.id === user.id);
+      if (idx === -1) {
+        throw new Error('Profile not found.');
+      }
+
+      const oldUsername = profiles[idx].username;
+      const duplicate = profiles.some(
+        (p) =>
+          p.id !== user.id &&
+          p.username.trim().toLowerCase() === check.value.toLowerCase()
+      );
+      if (duplicate) {
+        throw new Error('That username is already taken.');
+      }
+
+      profiles[idx] = sanitizeProfileRecord({
+        ...profiles[idx],
+        username: check.value,
+      });
+      saveProfiles(profiles);
+
+      const updatedUser = buildDemoUser(profiles[idx]);
+      localStorage.setItem(DEMO_USER_KEY, JSON.stringify(updatedUser));
+
+      if (oldUsername.trim().toLowerCase() !== check.value.toLowerCase() || oldUsername !== check.value) {
+        const oldLower = oldUsername.trim().toLowerCase();
+        const now = new Date().toISOString();
+
+        const minis = loadMiniatures();
+        let minisChanged = false;
+        const nextMinis = minis.map((m) => {
+          if (String(m.owner ?? '').trim().toLowerCase() === oldLower) {
+            minisChanged = true;
+            return sanitizeMiniatureRecord({ ...m, owner: check.value, updated_at: now });
+          }
+          return m;
+        });
+        if (minisChanged) {
+          saveMiniatures(nextMinis);
+        }
+
+        const loans = loadLoans();
+        let loansChanged = false;
+        const nextLoans = loans.map((l) => {
+          const matchesId = l.borrower_id && l.borrower_id === user.id;
+          const matchesName =
+            !l.borrower_id &&
+            String(l.borrower_name ?? '').trim().toLowerCase() === oldLower;
+          if (matchesId || matchesName) {
+            loansChanged = true;
+            return sanitizeLoanRecord({
+              ...l,
+              borrower_name: check.value,
+              updated_at: now,
+            });
+          }
+          return l;
+        });
+        if (loansChanged) {
+          saveLoans(nextLoans);
+        }
+      }
+
+      notifyAuth();
+      return profiles[idx];
+    },
+
+    async updateContactEmail(newEmail) {
+      const user = getUser();
+      if (!user) {
+        throw new Error('You must be signed in to update your email address.');
+      }
+
+      const rawClean = String(newEmail ?? '').trim();
+      let nextEmail = null;
+      if (rawClean) {
+        const check = validateContactEmail(rawClean, CONFIG.USERNAME_EMAIL_DOMAIN);
+        if (!check.valid) {
+          throw new Error(check.error);
+        }
+        nextEmail = check.value;
+      }
+
+      const profiles = loadProfiles();
+      const idx = profiles.findIndex((p) => p.id === user.id);
+      if (idx === -1) {
+        throw new Error('Profile not found.');
+      }
+
+      profiles[idx] = sanitizeProfileRecord({
+        ...profiles[idx],
+        contact_email: nextEmail,
+      });
+      saveProfiles(profiles);
+      notifyAuth();
+      return profiles[idx];
+    },
+
+    async updatePassword(newPassword) {
+      const user = getUser();
+      if (!user) {
+        throw new Error('You must be signed in to change your password.');
+      }
+      if (String(newPassword ?? '').length < 6) {
+        throw new Error('Password must be at least 6 characters.');
+      }
+      return { ok: true };
+    },
+
     resetDemoData() {
       const seeded = SEED_MINIATURES.map(sanitizeMiniatureRecord);
       saveMiniatures(seeded);
@@ -849,10 +990,31 @@ function createSupabaseStore() {
 
     async signIn(username, password) {
       const supabase = await getClient();
-      const email = usernameToEmail(username, CONFIG.USERNAME_EMAIL_DOMAIN);
-      if (!email || !password) {
+      const cleanName = String(username ?? '').trim();
+      if (!cleanName || !password) {
         throw new Error('Please enter both a username and password.');
       }
+
+      let email = '';
+      if (cleanName.includes('@')) {
+        email = cleanName.toLowerCase();
+      } else {
+        try {
+          const { data: resolvedEmail } = await supabase.rpc(
+            'resolve_login_email',
+            { login_identifier: cleanName }
+          );
+          if (typeof resolvedEmail === 'string' && resolvedEmail.includes('@')) {
+            email = resolvedEmail.trim().toLowerCase();
+          }
+        } catch {
+          // Fall back to derived username email if RPC is not deployed yet
+        }
+        if (!email) {
+          email = usernameToEmail(cleanName, CONFIG.USERNAME_EMAIL_DOMAIN);
+        }
+      }
+
       const { data, error } = await supabase.auth.signInWithPassword({
         email,
         password,
@@ -1279,6 +1441,95 @@ function createSupabaseStore() {
         throw error;
       }
       return sanitizeLoanRecord(data);
+    },
+
+    async updateUsername(newUsername) {
+      const check = validateUsername(newUsername);
+      if (!check.valid) {
+        throw new Error(check.error);
+      }
+
+      const supabase = await getClient();
+      const user = currentUser || (await supabase.auth.getUser()).data?.user;
+      if (!user) {
+        throw new Error('You must be signed in to change your username.');
+      }
+
+      const { data, error } = await supabase.rpc('update_own_username', {
+        new_username: check.value,
+      });
+      if (error) {
+        if (isMissingAccountRpcError(error)) {
+          throw new Error(
+            'Please run the latest Supabase migration first to enable username updates.'
+          );
+        }
+        throw error;
+      }
+
+      try {
+        await supabase.auth.updateUser({
+          data: { display_name: check.value },
+        });
+      } catch {
+        // Non-fatal metadata sync
+      }
+
+      currentProfile = sanitizeProfileRecord(data);
+      emitAuth();
+      return currentProfile;
+    },
+
+    async updateContactEmail(newEmail) {
+      const rawClean = String(newEmail ?? '').trim();
+      let cleanOrNull = null;
+      if (rawClean) {
+        const check = validateContactEmail(rawClean, CONFIG.USERNAME_EMAIL_DOMAIN);
+        if (!check.valid) {
+          throw new Error(check.error);
+        }
+        cleanOrNull = check.value;
+      }
+
+      const supabase = await getClient();
+      const user = currentUser || (await supabase.auth.getUser()).data?.user;
+      if (!user) {
+        throw new Error('You must be signed in to update your email address.');
+      }
+
+      const { data, error } = await supabase.rpc('update_own_contact_email', {
+        new_email: cleanOrNull,
+      });
+      if (error) {
+        if (isMissingAccountRpcError(error)) {
+          throw new Error(
+            'Please run the latest Supabase migration first to enable email registration.'
+          );
+        }
+        throw error;
+      }
+
+      currentProfile = sanitizeProfileRecord(data);
+      emitAuth();
+      return currentProfile;
+    },
+
+    async updatePassword(newPassword) {
+      if (String(newPassword ?? '').length < 6) {
+        throw new Error('Password must be at least 6 characters.');
+      }
+
+      const supabase = await getClient();
+      const user = currentUser || (await supabase.auth.getUser()).data?.user;
+      if (!user) {
+        throw new Error('You must be signed in to change your password.');
+      }
+
+      const { error } = await supabase.auth.updateUser({
+        password: String(newPassword),
+      });
+      if (error) throw error;
+      return { ok: true };
     },
   };
 }

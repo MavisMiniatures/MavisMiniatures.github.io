@@ -14,14 +14,18 @@ import {
   getDetailNavigationState,
   getMiniatureAvailability,
   getPaginationRange,
+  getRegisteredEmail,
   isAdmin,
   normalizeTag,
   paginateItems,
   parseModalRoute,
   sortProfilesForAdmin,
   sortRoadmapItems,
-} from './filters.js?v=20261204-1';
-import { createStore } from './store.js?v=20261204-1';
+  validateContactEmail,
+  validatePasswordChange,
+  validateUsername,
+} from './filters.js?v=20261204-2';
+import { createStore } from './store.js?v=20261204-2';
 
 const FALLBACK_SVG_URL =
   'data:image/svg+xml;charset=UTF-8,' +
@@ -114,6 +118,7 @@ const els = {
   addMiniBtn: document.getElementById('addMiniBtn'),
   loginOpenBtn: document.getElementById('loginOpenBtn'),
   logoutBtn: document.getElementById('logoutBtn'),
+  accountOpenBtn: document.getElementById('accountOpenBtn'),
   demoBanner: document.getElementById('demoBanner'),
   resetDemoBtn: document.getElementById('resetDemoBtn'),
   dismissDemoBtn: document.getElementById('dismissDemoBtn'),
@@ -258,6 +263,24 @@ const els = {
   tabLoansMine: document.getElementById('tabLoansMine'),
   loansError: document.getElementById('loansError'),
   loansList: document.getElementById('loansList'),
+  accountModal: document.getElementById('accountModal'),
+  accountSubtitle: document.getElementById('accountSubtitle'),
+  accountCloseBtn: document.getElementById('accountCloseBtn'),
+  accountUsernameForm: document.getElementById('accountUsernameForm'),
+  accountUsernameInput: document.getElementById('accountUsernameInput'),
+  accountUsernameError: document.getElementById('accountUsernameError'),
+  accountUsernameSubmitBtn: document.getElementById('accountUsernameSubmitBtn'),
+  accountEmailForm: document.getElementById('accountEmailForm'),
+  accountEmailStatus: document.getElementById('accountEmailStatus'),
+  accountEmailInput: document.getElementById('accountEmailInput'),
+  accountEmailError: document.getElementById('accountEmailError'),
+  accountEmailRemoveBtn: document.getElementById('accountEmailRemoveBtn'),
+  accountEmailSubmitBtn: document.getElementById('accountEmailSubmitBtn'),
+  accountPasswordForm: document.getElementById('accountPasswordForm'),
+  accountNewPassword: document.getElementById('accountNewPassword'),
+  accountConfirmPassword: document.getElementById('accountConfirmPassword'),
+  accountPasswordError: document.getElementById('accountPasswordError'),
+  accountPasswordSubmitBtn: document.getElementById('accountPasswordSubmitBtn'),
   imageLightbox: document.getElementById('imageLightbox'),
   lightboxImg: document.getElementById('lightboxImg'),
   lightboxCaption: document.getElementById('lightboxCaption'),
@@ -513,6 +536,8 @@ function renderAuth() {
     els.loansOpenBtn.classList.toggle('hidden', !approved);
     els.manageUsersBtn.classList.toggle('hidden', !admin);
     els.logoutBtn.classList.remove('hidden');
+    els.accountOpenBtn.classList.remove('hidden');
+    els.accountOpenBtn.title = `Account settings (${displayName})`;
     els.loginOpenBtn.classList.add('hidden');
     els.pendingBanner.classList.toggle('hidden', approved);
 
@@ -532,14 +557,23 @@ function renderAuth() {
     if (admin) {
       renderManageUsersButton();
     }
+
+    if (!els.accountModal.classList.contains('hidden')) {
+      renderAccountModal();
+    }
   } else {
     els.userBadge.classList.add('hidden');
     els.loansOpenBtn.classList.add('hidden');
     els.addMiniBtn.classList.add('hidden');
     els.manageUsersBtn.classList.add('hidden');
     els.logoutBtn.classList.add('hidden');
+    els.accountOpenBtn.classList.add('hidden');
+    els.accountOpenBtn.title = 'Account settings';
     els.loginOpenBtn.classList.remove('hidden');
     els.pendingBanner.classList.add('hidden');
+    if (!els.accountModal.classList.contains('hidden')) {
+      closeAccountModal({ syncUrl: false });
+    }
   }
 
   if (state.selectedMiniature && !els.detailModal.classList.contains('hidden')) {
@@ -1116,7 +1150,10 @@ async function loadAndRenderUsers() {
 
       const sub = document.createElement('span');
       sub.className = 'user-sub';
-      sub.textContent = profile.email || profile.id;
+      sub.textContent =
+        getRegisteredEmail(profile, CONFIG.USERNAME_EMAIL_DOMAIN) ||
+        profile.email ||
+        profile.id;
       meta.appendChild(sub);
 
       row.appendChild(meta);
@@ -1833,6 +1870,67 @@ function closeLoansModal({ syncUrl = true } = {}) {
   }
 }
 
+function clearAccountErrors() {
+  els.accountUsernameError.classList.add('hidden');
+  els.accountUsernameError.textContent = '';
+  els.accountEmailError.classList.add('hidden');
+  els.accountEmailError.textContent = '';
+  els.accountPasswordError.classList.add('hidden');
+  els.accountPasswordError.textContent = '';
+}
+
+function renderAccountModal() {
+  const profile = state.profile;
+  const displayName =
+    profile?.username || displayNameFromUser(state.user) || 'Adventurer';
+  const roleLabel = isAdmin(profile)
+    ? 'Admin'
+    : canContribute(profile)
+      ? 'Approved Contributor'
+      : 'Pending Approval';
+  els.accountSubtitle.textContent = `${displayName} • ${roleLabel}`;
+  els.accountUsernameInput.value = profile?.username || displayName;
+
+  const registeredEmail = getRegisteredEmail(
+    profile,
+    CONFIG.USERNAME_EMAIL_DOMAIN
+  );
+  if (registeredEmail) {
+    els.accountEmailStatus.textContent = registeredEmail;
+    els.accountEmailStatus.classList.add('registered');
+    els.accountEmailInput.value = registeredEmail;
+    els.accountEmailRemoveBtn.classList.remove('hidden');
+    els.accountEmailSubmitBtn.textContent = 'Update Email';
+  } else {
+    els.accountEmailStatus.textContent = 'Not registered';
+    els.accountEmailStatus.classList.remove('registered');
+    els.accountEmailInput.value = '';
+    els.accountEmailRemoveBtn.classList.add('hidden');
+    els.accountEmailSubmitBtn.textContent = 'Register Email';
+  }
+}
+
+function openAccountModal({ historyMode = 'push' } = {}) {
+  if (!state.user) return;
+  clearAccountErrors();
+  els.accountPasswordForm.reset();
+  renderAccountModal();
+  els.accountModal.classList.remove('hidden');
+  if (historyMode !== 'none') {
+    syncModalUrl({ type: 'account' }, historyMode);
+  }
+  els.accountUsernameInput.focus();
+}
+
+function closeAccountModal({ syncUrl = true } = {}) {
+  els.accountModal.classList.add('hidden');
+  clearAccountErrors();
+  els.accountPasswordForm.reset();
+  if (syncUrl) {
+    syncModalUrl(null, 'replace');
+  }
+}
+
 function syncLightboxToMiniature(mini) {
   if (!mini) return;
   els.lightboxImg.src = resolveImageUrl(mini.image_url);
@@ -1888,6 +1986,7 @@ function closeAllModals({ syncUrl = true } = {}) {
   closeLoginModal();
   closeUsersModal({ syncUrl: false });
   closeLoansModal({ syncUrl: false });
+  closeAccountModal({ syncUrl: false });
   closeEditorModal();
   closeRoadmapModal({ syncUrl: false });
   if (syncUrl) {
@@ -1947,6 +2046,15 @@ function applyModalRoute(route, { fromPopstate = false } = {}) {
       } else {
         syncModalUrl(null, 'replace');
         showToast('Admin access is required to manage contributors.', true);
+      }
+      break;
+    case 'account':
+      if (state.user) {
+        openAccountModal({ historyMode: 'none' });
+      } else {
+        state.pendingModalRoute = route;
+        showToast('Sign in to manage your account settings.');
+        openLoginModal();
       }
       break;
     default:
@@ -2132,6 +2240,133 @@ function wireEvents() {
   els.loansCloseBtn.addEventListener('click', () => closeLoansModal());
   els.loansModal.addEventListener('click', (e) => {
     if (e.target === els.loansModal) closeLoansModal();
+  });
+
+  // Account Settings modal
+  els.accountOpenBtn.addEventListener('click', () => openAccountModal());
+  els.accountCloseBtn.addEventListener('click', () => closeAccountModal());
+  els.accountModal.addEventListener('click', (e) => {
+    if (e.target === els.accountModal) closeAccountModal();
+  });
+
+  els.accountUsernameForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    els.accountUsernameError.classList.add('hidden');
+    const check = validateUsername(els.accountUsernameInput.value);
+    if (!check.valid) {
+      els.accountUsernameError.textContent = check.error;
+      els.accountUsernameError.classList.remove('hidden');
+      return;
+    }
+
+    const oldUsername = state.profile?.username || '';
+    els.accountUsernameSubmitBtn.disabled = true;
+    els.accountUsernameSubmitBtn.textContent = 'Saving...';
+    try {
+      await store.updateUsername(check.value);
+      if (oldUsername) {
+        const oldLower = oldUsername.trim().toLowerCase();
+        state.filters.owners = state.filters.owners.map((owner) =>
+          String(owner).trim().toLowerCase() === oldLower ? check.value : owner
+        );
+      }
+      state.miniatures = await store.listMiniatures();
+      await refreshLoans();
+      render();
+      renderAccountModal();
+      showToast('Username updated!');
+    } catch (err) {
+      els.accountUsernameError.textContent =
+        err?.message || 'Could not update username.';
+      els.accountUsernameError.classList.remove('hidden');
+    } finally {
+      els.accountUsernameSubmitBtn.disabled = false;
+      els.accountUsernameSubmitBtn.textContent = 'Save Username';
+    }
+  });
+
+  els.accountEmailForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    els.accountEmailError.classList.add('hidden');
+    const check = validateContactEmail(
+      els.accountEmailInput.value,
+      CONFIG.USERNAME_EMAIL_DOMAIN
+    );
+    if (!check.valid) {
+      els.accountEmailError.textContent = check.error;
+      els.accountEmailError.classList.remove('hidden');
+      return;
+    }
+
+    const hadEmail = Boolean(
+      getRegisteredEmail(state.profile, CONFIG.USERNAME_EMAIL_DOMAIN)
+    );
+    els.accountEmailSubmitBtn.disabled = true;
+    els.accountEmailSubmitBtn.textContent = 'Saving...';
+    try {
+      await store.updateContactEmail(check.value);
+      renderAccountModal();
+      showToast(
+        hadEmail ? 'Email address updated!' : 'Email address registered!'
+      );
+    } catch (err) {
+      els.accountEmailError.textContent =
+        err?.message || 'Could not save email address.';
+      els.accountEmailError.classList.remove('hidden');
+    } finally {
+      els.accountEmailSubmitBtn.disabled = false;
+      const hasEmailNow = Boolean(
+        getRegisteredEmail(state.profile, CONFIG.USERNAME_EMAIL_DOMAIN)
+      );
+      els.accountEmailSubmitBtn.textContent = hasEmailNow
+        ? 'Update Email'
+        : 'Register Email';
+    }
+  });
+
+  els.accountEmailRemoveBtn.addEventListener('click', async () => {
+    els.accountEmailError.classList.add('hidden');
+    els.accountEmailRemoveBtn.disabled = true;
+    try {
+      await store.updateContactEmail(null);
+      renderAccountModal();
+      showToast('Email address removed.');
+    } catch (err) {
+      els.accountEmailError.textContent =
+        err?.message || 'Could not remove email address.';
+      els.accountEmailError.classList.remove('hidden');
+    } finally {
+      els.accountEmailRemoveBtn.disabled = false;
+    }
+  });
+
+  els.accountPasswordForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    els.accountPasswordError.classList.add('hidden');
+    const check = validatePasswordChange(
+      els.accountNewPassword.value,
+      els.accountConfirmPassword.value
+    );
+    if (!check.valid) {
+      els.accountPasswordError.textContent = check.error;
+      els.accountPasswordError.classList.remove('hidden');
+      return;
+    }
+
+    els.accountPasswordSubmitBtn.disabled = true;
+    els.accountPasswordSubmitBtn.textContent = 'Updating...';
+    try {
+      await store.updatePassword(els.accountNewPassword.value);
+      els.accountPasswordForm.reset();
+      showToast('Password updated!');
+    } catch (err) {
+      els.accountPasswordError.textContent =
+        err?.message || 'Could not update password.';
+      els.accountPasswordError.classList.remove('hidden');
+    } finally {
+      els.accountPasswordSubmitBtn.disabled = false;
+      els.accountPasswordSubmitBtn.textContent = 'Update Password';
+    }
   });
   els.tabLoansIncoming.addEventListener('click', () => {
     state.loansTab = 'incoming';
@@ -2505,6 +2740,7 @@ function wireEvents() {
         !els.loginModal.classList.contains('hidden') ||
         !els.usersModal.classList.contains('hidden') ||
         !els.loansModal.classList.contains('hidden') ||
+        !els.accountModal.classList.contains('hidden') ||
         !els.roadmapModal.classList.contains('hidden') ||
         !els.cameraModal.classList.contains('hidden');
       if (blockedByOtherModal) return;
@@ -2552,7 +2788,8 @@ async function init() {
         applyModalRoute(pending);
         if (
           (pending.type === 'loans' && !els.loansModal.classList.contains('hidden')) ||
-          (pending.type === 'users' && !els.usersModal.classList.contains('hidden'))
+          (pending.type === 'users' && !els.usersModal.classList.contains('hidden')) ||
+          (pending.type === 'account' && !els.accountModal.classList.contains('hidden'))
         ) {
           syncModalUrl(pending, 'replace');
         }

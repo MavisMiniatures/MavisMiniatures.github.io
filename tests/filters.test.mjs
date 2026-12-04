@@ -22,6 +22,7 @@ import {
   getDetailNavigationState,
   getMiniatureAvailability,
   getPaginationRange,
+  getRegisteredEmail,
   isAdmin,
   isMiniatureOwner,
   normalizeTag,
@@ -31,6 +32,9 @@ import {
   sortProfilesForAdmin,
   sortRoadmapItems,
   usernameToEmail,
+  validateContactEmail,
+  validatePasswordChange,
+  validateUsername,
 } from '../js/filters.js';
 
 test('isSupabaseConfigured returns true with clean base Supabase URL and key', () => {
@@ -753,4 +757,68 @@ test('categorizeLoansForUser keeps admin own borrows out of incoming and lentOut
   assert.deepEqual(cat.incoming.map((l) => l.id), ['l3']);
   assert.deepEqual(cat.lentOut.map((l) => l.id), ['l4']);
   assert.deepEqual(cat.myBorrows.map((l) => l.id), ['l2', 'l1']);
+});
+
+test('validateUsername trims valid names and rejects short, long, @, or control characters', () => {
+  assert.deepEqual(validateUsername('  Mavis  '), {
+    valid: true,
+    value: 'Mavis',
+    error: '',
+  });
+  assert.equal(validateUsername('A').valid, false);
+  assert.equal(validateUsername('x'.repeat(41)).valid, false);
+  assert.equal(validateUsername('mavis@home').valid, false);
+  assert.equal(validateUsername('bad\nname').valid, false);
+});
+
+test('validateContactEmail validates format and rejects synthetic mavis.local emails', () => {
+  assert.deepEqual(validateContactEmail('  Mavis@Example.COM  '), {
+    valid: true,
+    value: 'mavis@example.com',
+    error: '',
+  });
+  assert.equal(validateContactEmail('').valid, false);
+  assert.equal(validateContactEmail('not-an-email').valid, false);
+  assert.equal(validateContactEmail('mavis@mavis.local').valid, false);
+  assert.equal(validateContactEmail('mavis@MAVIS.LOCAL').valid, false);
+});
+
+test('validatePasswordChange enforces minimum length and matching confirmation', () => {
+  assert.deepEqual(validatePasswordChange('secret123', 'secret123'), {
+    valid: true,
+    error: '',
+  });
+  assert.equal(validatePasswordChange('12345', '12345').valid, false);
+  assert.equal(validatePasswordChange('secret123', 'secret124').valid, false);
+});
+
+test('getRegisteredEmail returns contact_email or real login email while ignoring synthetic domain', () => {
+  assert.equal(getRegisteredEmail(null), '');
+  assert.equal(
+    getRegisteredEmail({ email: 'mavis@mavis.local', contact_email: null }),
+    ''
+  );
+  assert.equal(
+    getRegisteredEmail({
+      email: 'mavis@mavis.local',
+      contact_email: 'mavis@example.com',
+    }),
+    'mavis@example.com'
+  );
+  assert.equal(
+    getRegisteredEmail({ email: 'friend@example.com', contact_email: null }),
+    'friend@example.com'
+  );
+});
+
+test('parseModalRoute, buildModalSearch, and buildShareUrl support account modal route', () => {
+  assert.deepEqual(parseModalRoute('?modal=account'), { type: 'account' });
+  assert.equal(
+    buildModalSearch('?foo=bar', { type: 'account' }),
+    '?foo=bar&modal=account'
+  );
+  assert.equal(
+    buildShareUrl('https://mavis.example', '/', { type: 'account' }),
+    'https://mavis.example/?modal=account'
+  );
 });

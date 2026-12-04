@@ -71,6 +71,98 @@ export function displayNameFromUser(user) {
   return 'Adventurer';
 }
 
+/**
+ * Validates a contributor username for account updates.
+ * @param {string} raw
+ * @returns {{ valid: boolean, value: string, error: string }}
+ */
+export function validateUsername(raw) {
+  const value = String(raw ?? '').trim();
+  if (value.length < 2 || value.length > 40) {
+    return {
+      valid: false,
+      value,
+      error: 'Username must be between 2 and 40 characters.',
+    };
+  }
+  if (value.includes('@')) {
+    return {
+      valid: false,
+      value,
+      error: 'Username cannot contain "@".',
+    };
+  }
+  if (/[\x00-\x1f\x7f]/.test(value)) {
+    return {
+      valid: false,
+      value,
+      error: 'Username contains invalid control characters.',
+    };
+  }
+  return { valid: true, value, error: '' };
+}
+
+/**
+ * Validates a real contact email address (rejecting empty, malformed, or synthetic local emails).
+ * @param {string} raw
+ * @param {string} [syntheticDomain='mavis.local']
+ * @returns {{ valid: boolean, value: string, error: string }}
+ */
+export function validateContactEmail(raw, syntheticDomain = 'mavis.local') {
+  const value = String(raw ?? '').trim().toLowerCase();
+  if (!value) {
+    return { valid: false, value, error: 'Please enter an email address.' };
+  }
+  if (value.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) {
+    return { valid: false, value, error: 'Please enter a valid email address.' };
+  }
+  const cleanDomain = String(syntheticDomain ?? '').trim().toLowerCase();
+  if (cleanDomain && value.endsWith(`@${cleanDomain}`)) {
+    return { valid: false, value, error: 'Please enter a real email address.' };
+  }
+  return { valid: true, value, error: '' };
+}
+
+/**
+ * Validates a password change submission.
+ * @param {string} newPassword
+ * @param {string} confirmPassword
+ * @returns {{ valid: boolean, error: string }}
+ */
+export function validatePasswordChange(newPassword, confirmPassword) {
+  const next = String(newPassword ?? '');
+  const confirm = String(confirmPassword ?? '');
+  if (next.length < 6) {
+    return { valid: false, error: 'Password must be at least 6 characters.' };
+  }
+  if (next !== confirm) {
+    return { valid: false, error: 'Passwords do not match.' };
+  }
+  return { valid: true, error: '' };
+}
+
+/**
+ * Returns the user's registered real email address, ignoring synthetic local login emails.
+ * @param {object|null|undefined} profile
+ * @param {string} [syntheticDomain='mavis.local']
+ * @returns {string}
+ */
+export function getRegisteredEmail(profile, syntheticDomain = 'mavis.local') {
+  if (!profile) return '';
+  const contact = String(profile.contact_email ?? '').trim();
+  if (contact) return contact;
+
+  const loginEmail = String(profile.email ?? '').trim();
+  const cleanDomain = String(syntheticDomain ?? '').trim().toLowerCase();
+  if (
+    loginEmail &&
+    (!cleanDomain || !loginEmail.toLowerCase().endsWith(`@${cleanDomain}`))
+  ) {
+    return loginEmail;
+  }
+  return '';
+}
+
 function sortFacetMap(map) {
   return Array.from(map.entries())
     .map(([value, count]) => ({ value, count }))
@@ -590,7 +682,7 @@ export function getDetailNavigationState(visibleMiniatures, currentId) {
 /**
  * Parses URL query parameters into a shareable modal route descriptor.
  * @param {string} search
- * @returns {{ type: 'mini', id: string } | { type: 'roadmap' } | { type: 'loans', tab: string|null } | { type: 'users' } | { type: 'none' }}
+ * @returns {{ type: 'mini', id: string } | { type: 'roadmap' } | { type: 'loans', tab: string|null } | { type: 'users' } | { type: 'account' } | { type: 'none' }}
  */
 export function parseModalRoute(search) {
   const params = new URLSearchParams(String(search ?? ''));
@@ -610,6 +702,9 @@ export function parseModalRoute(search) {
   }
   if (modal === 'users') {
     return { type: 'users' };
+  }
+  if (modal === 'account') {
+    return { type: 'account' };
   }
 
   return { type: 'none' };
@@ -639,6 +734,8 @@ export function buildModalSearch(currentSearch, route) {
     }
   } else if (route && route.type === 'users') {
     params.set('modal', 'users');
+  } else if (route && route.type === 'account') {
+    params.set('modal', 'account');
   }
 
   const encoded = params.toString();

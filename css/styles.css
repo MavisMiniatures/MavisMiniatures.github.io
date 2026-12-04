@@ -217,6 +217,17 @@ a:hover {
   font-size: 0.78rem;
 }
 
+.btn-icon {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  flex-shrink: 0;
+}
+
+.account-icon {
+  display: block;
+}
+
 .btn-link {
   background: transparent;
   border: none;
@@ -1424,6 +1435,47 @@ a:hover {
 
 .loan-mini-link:hover {
   text-decoration: underline;
+}
+
+/* Account Settings Modal */
+.account-sections {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.account-section {
+  padding: 12px 14px;
+  background: rgba(255, 255, 255, 0.55);
+  border: 1px solid var(--border-warm);
+  border-radius: 3px;
+}
+
+.account-section-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 10px;
+}
+
+.account-section-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 0.98rem;
+  font-weight: 700;
+  color: var(--crimson);
+}
+
+.account-email-status {
+  font-family: var(--font-ui);
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--ink-muted);
+}
+
+.account-email-status.registered {
+  color: #1f5c2e;
 }
 
 /* Toast */
