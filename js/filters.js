@@ -393,6 +393,42 @@ export function canEditMiniature(mini, profile) {
 }
 
 /**
+ * Returns true when the given profile is the owner of the miniature.
+ * For admins, a miniature uploaded on someone else's behalf (different owner name)
+ * is not treated as owned by the admin even if created_by matches their id.
+ * @param {object|null|undefined} mini
+ * @param {object|null|undefined} profile
+ * @returns {boolean}
+ */
+export function isMiniatureOwner(mini, profile) {
+  if (!mini || !profile) return false;
+
+  const miniOwner = String(mini.owner ?? '').trim().toLowerCase();
+  const profileName = String(profile.username ?? '').trim().toLowerCase();
+
+  if (miniOwner && profileName) {
+    if (miniOwner === profileName) return true;
+    if (isAdmin(profile)) return false;
+  }
+
+  return Boolean(mini.created_by && profile.id && mini.created_by === profile.id);
+}
+
+/**
+ * Returns true when an approved contributor (including admins) can request to borrow
+ * a miniature they do not own and that has available lendable quantity.
+ * @param {object|null|undefined} mini
+ * @param {object|null|undefined} profile
+ * @param {{ lendable?: boolean, availableQty?: number }|null|undefined} avail
+ * @returns {boolean}
+ */
+export function canRequestBorrow(mini, profile, avail) {
+  if (!mini || !canContribute(profile)) return false;
+  if (isMiniatureOwner(mini, profile)) return false;
+  return Boolean(avail && avail.lendable && avail.availableQty > 0);
+}
+
+/**
  * Sorts contributor profiles for the admin review panel:
  * 1. Pending users (!approved) first, newest created_at first
  * 2. Admins next, alphabetically by username
@@ -491,13 +527,6 @@ export function categorizeLoansForUser(loans, miniaturesById, profile) {
     const mini = getMini(loan.miniature_id);
     const canManage = mini ? canEditMiniature(mini, profile) : false;
 
-    if (canManage && loan.status === 'pending') {
-      incoming.push(loan);
-    }
-    if (canManage && loan.status === 'active') {
-      lentOut.push(loan);
-    }
-
     const isBorrowerById = Boolean(
       loan.borrower_id && profileId && loan.borrower_id === profileId
     );
@@ -505,9 +534,17 @@ export function categorizeLoansForUser(loans, miniaturesById, profile) {
     const isBorrowerByName = Boolean(
       !loan.borrower_id && profileUsername && loanBorrowerName === profileUsername
     );
+    const isBorrower = isBorrowerById || isBorrowerByName;
+
+    if (canManage && !isBorrower && loan.status === 'pending') {
+      incoming.push(loan);
+    }
+    if (canManage && !isBorrower && loan.status === 'active') {
+      lentOut.push(loan);
+    }
 
     if (
-      (isBorrowerById || isBorrowerByName) &&
+      isBorrower &&
       (loan.status === 'pending' || loan.status === 'active')
     ) {
       myBorrows.push(loan);

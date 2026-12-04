@@ -12,7 +12,7 @@ import {
   isAdmin,
   normalizeTags,
   usernameToEmail,
-} from './filters.js?v=20261202-3';
+} from './filters.js?v=20261204-1';
 import {
   blobToDataUrl,
   compressImage,

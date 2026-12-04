@@ -13,6 +13,7 @@ import {
   buildShareUrl,
   canContribute,
   canEditMiniature,
+  canRequestBorrow,
   categorizeLoansForUser,
   collectFacets,
   describeAvailability,
@@ -22,6 +23,7 @@ import {
   getMiniatureAvailability,
   getPaginationRange,
   isAdmin,
+  isMiniatureOwner,
   normalizeTag,
   normalizeTags,
   paginateItems,
@@ -673,4 +675,82 @@ test('describeAvailability shows status labels without exposing borrower names',
     describeAvailability({ lendable: true, status: 'available', total: 4, availableQty: 4 }),
     { text: '4 Available', cls: 'available' }
   );
+});
+
+test('isMiniatureOwner identifies owners and distinguishes admin-uploaded minis for other owners', () => {
+  const adminProfile = { id: 'uid-admin', username: 'Mavis', approved: true, is_admin: true };
+  const alexProfile = { id: 'uid-alex', username: 'Alex', approved: true, is_admin: false };
+
+  const adminOwnMini = { id: 'm1', owner: 'mavis', created_by: 'uid-admin' };
+  const alexMini = { id: 'm2', owner: 'Alex', created_by: 'uid-alex' };
+  const adminUploadedForAlex = { id: 'm3', owner: 'Alex', created_by: 'uid-admin' };
+  const blankOwnerAdminMini = { id: 'm4', owner: '', created_by: 'uid-admin' };
+  const alexCreatedWithDiffOwner = { id: 'm5', owner: 'Sarah', created_by: 'uid-alex' };
+
+  assert.equal(isMiniatureOwner(null, adminProfile), false);
+  assert.equal(isMiniatureOwner(adminOwnMini, null), false);
+
+  assert.equal(isMiniatureOwner(adminOwnMini, adminProfile), true);
+  assert.equal(isMiniatureOwner(alexMini, adminProfile), false);
+  assert.equal(isMiniatureOwner(adminUploadedForAlex, adminProfile), false);
+  assert.equal(isMiniatureOwner(blankOwnerAdminMini, adminProfile), true);
+
+  assert.equal(isMiniatureOwner(alexMini, alexProfile), true);
+  assert.equal(isMiniatureOwner(adminUploadedForAlex, alexProfile), true);
+  assert.equal(isMiniatureOwner(alexCreatedWithDiffOwner, alexProfile), true);
+  assert.equal(isMiniatureOwner(adminOwnMini, alexProfile), false);
+});
+
+test('canRequestBorrow allows approved admins on other owners lendable available minis', () => {
+  const adminProfile = { id: 'uid-admin', username: 'Mavis', approved: true, is_admin: true };
+  const unapprovedAdmin = { id: 'uid-admin', username: 'Mavis', approved: false, is_admin: true };
+  const alexProfile = { id: 'uid-alex', username: 'Alex', approved: true, is_admin: false };
+
+  const alexMini = { id: 'm1', owner: 'Alex', created_by: 'uid-alex', lendable: true, quantity: 2 };
+  const mavisMini = { id: 'm2', owner: 'Mavis', created_by: 'uid-admin', lendable: true, quantity: 2 };
+  const adminUploadedForAlex = { id: 'm3', owner: 'Alex', created_by: 'uid-admin', lendable: true, quantity: 1 };
+
+  const availAvailable = { lendable: true, availableQty: 1 };
+  const availNone = { lendable: true, availableQty: 0 };
+  const availDisplayOnly = { lendable: false, availableQty: 0 };
+
+  // Admin can both manage and request to borrow another owner's lendable available mini
+  assert.equal(canEditMiniature(alexMini, adminProfile), true);
+  assert.equal(canRequestBorrow(alexMini, adminProfile, availAvailable), true);
+  assert.equal(canRequestBorrow(adminUploadedForAlex, adminProfile, availAvailable), true);
+
+  // Admin cannot request to borrow their own mini, display-only, unavailable, unapproved, or signed out
+  assert.equal(canRequestBorrow(mavisMini, adminProfile, availAvailable), false);
+  assert.equal(canRequestBorrow(alexMini, adminProfile, availNone), false);
+  assert.equal(canRequestBorrow(alexMini, adminProfile, availDisplayOnly), false);
+  assert.equal(canRequestBorrow(alexMini, unapprovedAdmin, availAvailable), false);
+  assert.equal(canRequestBorrow(alexMini, null, availAvailable), false);
+
+  // Regular approved contributor behavior preserved
+  assert.equal(canRequestBorrow(mavisMini, alexProfile, availAvailable), true);
+  assert.equal(canRequestBorrow(alexMini, alexProfile, availAvailable), false);
+});
+
+test('categorizeLoansForUser keeps admin own borrows out of incoming and lentOut', () => {
+  const minis = new Map([
+    ['m1', { id: 'm1', name: 'Goblin', owner: 'Alex', created_by: 'uid-alex' }],
+    ['m2', { id: 'm2', name: 'Dragon', owner: 'Mavis', created_by: 'uid-admin' }],
+  ]);
+  const adminProfile = { id: 'uid-admin', username: 'Mavis', approved: true, is_admin: true };
+
+  const loans = [
+    // Admin's own pending request on Alex's mini -> myBorrows only
+    { id: 'l1', miniature_id: 'm1', borrower_id: 'uid-admin', borrower_name: 'Mavis', status: 'pending', created_at: '2025-01-01T00:00:00Z' },
+    // Admin's own active borrow by name (logged hand-off) on Alex's mini -> myBorrows only
+    { id: 'l2', miniature_id: 'm1', borrower_id: null, borrower_name: 'mavis', status: 'active', created_at: '2025-01-02T00:00:00Z' },
+    // Third-party pending request on Alex's mini -> admin incoming
+    { id: 'l3', miniature_id: 'm1', borrower_id: 'uid-sarah', borrower_name: 'Sarah', status: 'pending', created_at: '2025-01-03T00:00:00Z' },
+    // Third-party active loan on Mavis's mini -> admin lentOut
+    { id: 'l4', miniature_id: 'm2', borrower_id: 'uid-bob', borrower_name: 'Bob', status: 'active', created_at: '2025-01-04T00:00:00Z' },
+  ];
+
+  const cat = categorizeLoansForUser(loans, minis, adminProfile);
+  assert.deepEqual(cat.incoming.map((l) => l.id), ['l3']);
+  assert.deepEqual(cat.lentOut.map((l) => l.id), ['l4']);
+  assert.deepEqual(cat.myBorrows.map((l) => l.id), ['l2', 'l1']);
 });

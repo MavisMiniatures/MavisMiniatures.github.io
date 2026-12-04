@@ -5,6 +5,7 @@ import {
   buildShareUrl,
   canContribute,
   canEditMiniature,
+  canRequestBorrow,
   categorizeLoansForUser,
   collectFacets,
   describeAvailability,
@@ -19,8 +20,8 @@ import {
   parseModalRoute,
   sortProfilesForAdmin,
   sortRoadmapItems,
-} from './filters.js?v=20261202-3';
-import { createStore } from './store.js?v=20261202-3';
+} from './filters.js?v=20261204-1';
+import { createStore } from './store.js?v=20261204-1';
 
 const FALLBACK_SVG_URL =
   'data:image/svg+xml;charset=UTF-8,' +
@@ -914,13 +915,10 @@ function renderDetailLoanSection(mini) {
   els.detailAvailBadge.className = `avail-pill ${info.cls}`;
   els.detailAvailBadge.textContent = info.text;
 
-  const approved = canContribute(state.profile);
   const canManage = canEditMiniature(mini, state.profile);
+  const canBorrow = canRequestBorrow(mini, state.profile, avail);
 
-  els.detailRequestBorrowBtn.classList.toggle(
-    'hidden',
-    !(approved && !canManage && avail.lendable && avail.availableQty > 0)
-  );
+  els.detailRequestBorrowBtn.classList.toggle('hidden', !canBorrow);
   els.detailLogHandOffBtn.classList.toggle(
     'hidden',
     !(canManage && avail.availableQty > 0)
