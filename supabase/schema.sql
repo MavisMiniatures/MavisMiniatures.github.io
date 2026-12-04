@@ -1198,7 +1198,10 @@ create trigger trg_profiles_enqueue_admin_approval_request
 
 -- 7. Explicit Role Grants & Schema Cache Reload
 grant usage on schema public to anon, authenticated;
+grant usage on schema public to service_role;
 grant select, update on public.profiles to authenticated;
+grant select on public.profiles to service_role;
+grant select, insert, update, delete on public.notification_queue to service_role;
 grant select on public.miniatures to anon, authenticated;
 grant insert, update, delete on public.miniatures to authenticated;
 grant select on public.roadmap_items to anon, authenticated;
