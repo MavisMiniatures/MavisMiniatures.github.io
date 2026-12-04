@@ -1002,7 +1002,7 @@ test('getPasswordResetEligibilityMessage returns clear copy for unconfirmed and 
   );
 });
 
-test('renderNotificationEmail renders all 7 notification templates and fallback cleanly', () => {
+test('renderNotificationEmail renders all 6 notification templates and fallback cleanly', () => {
   const marc = { username: 'Marc' };
   const alex = { username: 'Alex' };
 
@@ -1074,19 +1074,6 @@ test('renderNotificationEmail renders all 7 notification templates and fallback 
   assert.equal(adminReq.subject, 'New contributor awaiting approval: Sam');
   assert.match(adminReq.text, /Sam \(sam@example\.com\) confirmed their email/);
   assert.match(adminReq.text, /\?modal=users/);
-
-  const siteUpdate = renderNotificationEmail(
-    {
-      event_type: 'site_update',
-      subject: 'New Terrain Pack Added',
-      body_text: 'Check out the new dungeon tiles!',
-      payload: {},
-    },
-    alex
-  );
-  assert.equal(siteUpdate.subject, 'New Terrain Pack Added');
-  assert.match(siteUpdate.text, /Hi Alex,/);
-  assert.match(siteUpdate.text, /Check out the new dungeon tiles!/);
 
   const fallback = renderNotificationEmail(
     { event_type: 'unknown_event', subject: 'Custom', body_text: 'Body' },

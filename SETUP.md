@@ -75,7 +75,7 @@ In your GitHub repo, go to **Settings -> Secrets and variables -> Actions** and 
 ---
 
 ## Step 7: Gmail SMTP & Email Notifications Setup
-Email confirmations, password resets, and borrow/update notifications all send from your Gmail address using a **Google App Password**—no extra server or paid email service required.
+Email confirmations, password resets, and borrow and account approval notifications all send from your Gmail address using a **Google App Password**—no extra server or paid email service required.
 
 ### 1. Create a Gmail App Password
 1. In your Google Account, enable **2-Step Verification** if it isn't already enabled.
@@ -93,12 +93,12 @@ Email confirmations, password resets, and borrow/update notifications all send f
    - **Password:** your 16-character Google App Password
 3. *(Optional)* Under **Authentication -> Rate Limits**, raise the email rate limit if multiple friends register together.
 
-### 3. Enable Automatic Borrow & Update Notifications (GitHub Actions)
+### 3. Enable Automatic Borrow & Account Approval Notifications (GitHub Actions)
 Database triggers automatically enqueue emails in `public.notification_queue` whenever:
 - Someone requests to borrow a miniature (sent to the owner)
 - A borrow request is approved, declined, or marked returned (sent to the borrower)
+- A new user confirms their email and awaits approval (sent to opted-in admins)
 - An admin approves a contributor account (sent to the user)
-- An admin calls `public.queue_site_update_notification(subject, body)` in SQL Editor (sent to opted-in confirmed users)
 
 To turn on delivery via [`.github/workflows/send-notifications.yml`](.github/workflows/send-notifications.yml) (runs every 30 minutes, and only installs `nodemailer` when queued emails exist):
 1. In your GitHub repo, go to **Settings -> Secrets and variables -> Actions**.

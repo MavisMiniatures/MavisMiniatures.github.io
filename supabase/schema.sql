@@ -31,7 +31,6 @@ create table if not exists public.profiles (
   email_confirmed_at timestamptz,
   pending_email text,
   notify_borrow_requests boolean not null default true,
-  notify_updates boolean not null default true,
   notify_admin_approvals boolean not null default true,
   approved boolean not null default false,
   is_admin boolean not null default false,
@@ -43,7 +42,6 @@ alter table public.profiles
   add column if not exists email_confirmed_at timestamptz,
   add column if not exists pending_email text,
   add column if not exists notify_borrow_requests boolean not null default true,
-  add column if not exists notify_updates boolean not null default true,
   add column if not exists notify_admin_approvals boolean not null default true;
 
 alter table public.profiles
@@ -476,11 +474,10 @@ begin
 end;
 $$;
 
-drop function if exists public.update_own_notification_preferences(boolean, boolean);
+drop function if exists public.update_own_notification_preferences(boolean, boolean, boolean);
 
 create or replace function public.update_own_notification_preferences(
   p_notify_borrow_requests boolean,
-  p_notify_updates boolean,
   p_notify_admin_approvals boolean default null
 )
 returns public.profiles
@@ -499,7 +496,6 @@ begin
   update public.profiles
   set
     notify_borrow_requests = coalesce(p_notify_borrow_requests, notify_borrow_requests),
-    notify_updates = coalesce(p_notify_updates, notify_updates),
     notify_admin_approvals = case
       when is_admin = true and p_notify_admin_approvals is not null then p_notify_admin_approvals
       else notify_admin_approvals
@@ -941,8 +937,7 @@ create table if not exists public.notification_queue (
       'borrow_declined',
       'borrow_returned',
       'account_approved',
-      'admin_approval_request',
-      'site_update'
+      'admin_approval_request'
     )
   ),
   subject text not null,
@@ -1125,7 +1120,6 @@ begin
     and new.approved = true
     and private.is_real_email(new.email)
     and new.email_confirmed_at is not null
-    and new.notify_updates = true
   then
     insert into public.notification_queue (recipient_id, event_type, subject, body_text, payload)
     values (
@@ -1202,43 +1196,6 @@ create trigger trg_profiles_enqueue_admin_approval_request
   for each row
   execute function private.enqueue_admin_approval_request();
 
-create or replace function public.queue_site_update_notification(p_subject text, p_body text)
-returns integer
-language plpgsql
-security definer
-set search_path = ''
-as $$
-declare
-  v_subject text := btrim(coalesce(p_subject, ''));
-  v_body text := btrim(coalesce(p_body, ''));
-  v_count integer := 0;
-begin
-  if not public.is_admin_user() then
-    raise exception 'Admin privileges required.' using errcode = '42501';
-  end if;
-
-  if v_subject = '' or v_body = '' then
-    raise exception 'Subject and message body are required.' using errcode = '22023';
-  end if;
-
-  insert into public.notification_queue (recipient_id, event_type, subject, body_text, payload)
-  select
-    p.id,
-    'site_update',
-    v_subject,
-    v_body,
-    jsonb_build_object('queued_by', auth.uid())
-  from public.profiles p
-  where p.approved = true
-    and private.is_real_email(p.email)
-    and p.email_confirmed_at is not null
-    and p.notify_updates = true;
-
-  get diagnostics v_count = row_count;
-  return v_count;
-end;
-$$;
-
 -- 7. Explicit Role Grants & Schema Cache Reload
 grant usage on schema public to anon, authenticated;
 grant select, update on public.profiles to authenticated;
@@ -1261,9 +1218,7 @@ revoke all on function public.resolve_login_email(text) from public, anon, authe
 grant execute on function public.resolve_login_email(text) to anon, authenticated;
 revoke all on function public.resolve_password_reset_email(text) from public, anon, authenticated;
 grant execute on function public.resolve_password_reset_email(text) to anon, authenticated;
-revoke all on function public.update_own_notification_preferences(boolean, boolean, boolean) from public, anon, authenticated;
-grant execute on function public.update_own_notification_preferences(boolean, boolean, boolean) to authenticated;
-revoke all on function public.queue_site_update_notification(text, text) from public, anon, authenticated;
-grant execute on function public.queue_site_update_notification(text, text) to authenticated;
+revoke all on function public.update_own_notification_preferences(boolean, boolean) from public, anon, authenticated;
+grant execute on function public.update_own_notification_preferences(boolean, boolean) to authenticated;
 
 notify pgrst, 'reload schema';

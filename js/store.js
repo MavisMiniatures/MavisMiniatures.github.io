@@ -18,7 +18,7 @@ import {
   usernameToEmail,
   validateContactEmail,
   validateUsername,
-} from './filters.js?v=20261204-5';
+} from './filters.js?v=20261204-6';
 import {
   blobToDataUrl,
   compressImage,
@@ -40,7 +40,6 @@ const DEFAULT_DEMO_PROFILES = [
     email_confirmed_at: '2024-01-01T10:00:00.000Z',
     pending_email: null,
     notify_borrow_requests: true,
-    notify_updates: true,
     notify_admin_approvals: true,
     approved: true,
     is_admin: true,
@@ -54,7 +53,6 @@ const DEFAULT_DEMO_PROFILES = [
     email_confirmed_at: null,
     pending_email: null,
     notify_borrow_requests: true,
-    notify_updates: true,
     notify_admin_approvals: true,
     approved: false,
     is_admin: false,
@@ -92,7 +90,6 @@ function sanitizeProfileRecord(raw) {
     email_confirmed_at: raw.email_confirmed_at || null,
     pending_email: String(raw.pending_email ?? '').trim() || null,
     notify_borrow_requests: raw.notify_borrow_requests !== false,
-    notify_updates: raw.notify_updates !== false,
     notify_admin_approvals: raw.notify_admin_approvals !== false,
     approved: Boolean(raw.approved),
     is_admin: Boolean(raw.is_admin),
@@ -438,7 +435,7 @@ function createDemoStore() {
         email_confirmed_at: new Date().toISOString(),
         pending_email: null,
         notify_borrow_requests: true,
-        notify_updates: true,
+        notify_admin_approvals: true,
         approved: false,
         is_admin: false,
         created_at: new Date().toISOString(),
@@ -967,7 +964,6 @@ function createDemoStore() {
 
     async updateNotificationPreferences({
       notify_borrow_requests,
-      notify_updates,
       notify_admin_approvals,
     }) {
       const user = getUser();
@@ -989,7 +985,6 @@ function createDemoStore() {
       profiles[idx] = sanitizeProfileRecord({
         ...profiles[idx],
         notify_borrow_requests: Boolean(notify_borrow_requests),
-        notify_updates: Boolean(notify_updates),
         notify_admin_approvals: nextAdminApprovals,
       });
       saveProfiles(profiles);
@@ -1798,7 +1793,6 @@ function createSupabaseStore() {
 
     async updateNotificationPreferences({
       notify_borrow_requests,
-      notify_updates,
       notify_admin_approvals,
     }) {
       const supabase = await getClient();
@@ -1811,7 +1805,6 @@ function createSupabaseStore() {
         'update_own_notification_preferences',
         {
           p_notify_borrow_requests: Boolean(notify_borrow_requests),
-          p_notify_updates: Boolean(notify_updates),
           p_notify_admin_approvals:
             typeof notify_admin_approvals === 'boolean'
               ? notify_admin_approvals

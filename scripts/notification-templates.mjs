@@ -114,24 +114,6 @@ export const NOTIFICATION_TEMPLATES = {
       ].join('\n'),
     };
   },
-
-  site_update({ item, recipientProfile }) {
-    const subject =
-      String(item?.subject ?? '').trim() || "Mavis' Miniatures Update";
-    const body = String(item?.body_text ?? '').trim();
-
-    return {
-      subject,
-      text: [
-        greeting(recipientProfile),
-        '',
-        body,
-        '',
-        'Open the compendium:',
-        `${SITE_URL}/`,
-      ].join('\n'),
-    };
-  },
 };
 
 export function renderNotificationEmail(item, recipientProfile) {

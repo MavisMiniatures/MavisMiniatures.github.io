@@ -83,9 +83,6 @@ function shouldSendToProfile(profile, eventType) {
     }
     return { ok: true, reason: '' };
   }
-  if (profile.notify_updates === false) {
-    return { ok: false, reason: 'Recipient opted out of update notifications.' };
-  }
   return { ok: true, reason: '' };
 }
 
@@ -149,7 +146,7 @@ async function runSend() {
       ? await supabaseRest(
           baseUrl,
           serviceKey,
-          `profiles?id=in.(${recipientIds.join(',')})&select=id,username,email,email_confirmed_at,is_admin,notify_borrow_requests,notify_updates,notify_admin_approvals`
+          `profiles?id=in.(${recipientIds.join(',')})&select=id,username,email,email_confirmed_at,is_admin,notify_borrow_requests,notify_admin_approvals`
         )
       : [];
 
