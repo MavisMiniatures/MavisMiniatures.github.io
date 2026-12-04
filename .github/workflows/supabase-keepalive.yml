@@ -19,9 +19,12 @@ jobs:
             exit 0
           fi
 
+          base_url="${SUPABASE_URL%/}"
+          base_url="${base_url%/rest/v1}"
+
           status=$(curl -s -o /dev/null -w "%{http_code}" \
             -H "apikey: $SUPABASE_ANON_KEY" \
-            "${SUPABASE_URL%/}/rest/v1/miniatures?select=id&limit=1")
+            "${base_url}/rest/v1/miniatures?select=id&limit=1")
 
           echo "Supabase keep-alive response status: $status"
           if [ "$status" -ge 400 ]; then

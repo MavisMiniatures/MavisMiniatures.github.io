@@ -4,6 +4,10 @@ import assert from 'node:assert/strict';
 import { CONFIG, CREATURE_TYPES, isSupabaseConfigured } from '../js/config.js';
 import { renderNotificationEmail } from '../scripts/notification-templates.mjs';
 import {
+  buildSupabaseRestHeaders,
+  buildSupabaseRestUrl,
+} from '../scripts/send-notifications.mjs';
+import {
   SEED_LOANS,
   SEED_MINIATURES,
   SEED_ROADMAP_ITEMS,
@@ -1080,4 +1084,36 @@ test('renderNotificationEmail renders all 6 notification templates and fallback 
     alex
   );
   assert.deepEqual(fallback, { subject: 'Custom', text: 'Body' });
+});
+
+test('buildSupabaseRestUrl normalizes base URLs with or without /rest/v1', () => {
+  assert.equal(
+    buildSupabaseRestUrl('https://abc.supabase.co', 'notification_queue?limit=1'),
+    'https://abc.supabase.co/rest/v1/notification_queue?limit=1'
+  );
+  assert.equal(
+    buildSupabaseRestUrl('https://abc.supabase.co/', '/notification_queue?limit=1'),
+    'https://abc.supabase.co/rest/v1/notification_queue?limit=1'
+  );
+  assert.equal(
+    buildSupabaseRestUrl('https://abc.supabase.co/rest/v1', 'notification_queue?limit=1'),
+    'https://abc.supabase.co/rest/v1/notification_queue?limit=1'
+  );
+  assert.equal(
+    buildSupabaseRestUrl('https://abc.supabase.co/rest/v1/', 'notification_queue?limit=1'),
+    'https://abc.supabase.co/rest/v1/notification_queue?limit=1'
+  );
+});
+
+test('buildSupabaseRestHeaders supports both sb_secret_ keys and legacy JWT service_role keys', () => {
+  const secretHeaders = buildSupabaseRestHeaders('sb_secret_abc123');
+  assert.equal(secretHeaders.apikey, 'sb_secret_abc123');
+  assert.equal('Authorization' in secretHeaders, false);
+
+  const jwtHeaders = buildSupabaseRestHeaders('eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.test');
+  assert.equal(jwtHeaders.apikey, 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.test');
+  assert.equal(
+    jwtHeaders.Authorization,
+    'Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.test'
+  );
 });

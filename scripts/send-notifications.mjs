@@ -1,5 +1,7 @@
 import { appendFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { renderNotificationEmail } from './notification-templates.mjs';
 
 const MAX_BATCH = 25;
@@ -37,16 +39,33 @@ function isRealEmail(email) {
   );
 }
 
+export function buildSupabaseRestUrl(baseUrl, path) {
+  const cleanBase = String(baseUrl ?? '')
+    .trim()
+    .replace(/\/+$/, '')
+    .replace(/\/rest\/v1$/i, '');
+  const cleanPath = String(path ?? '').replace(/^\/+/, '');
+  return `${cleanBase}/rest/v1/${cleanPath}`;
+}
+
+export function buildSupabaseRestHeaders(serviceKey, extraHeaders = {}) {
+  const key = String(serviceKey ?? '').trim();
+  const headers = {
+    apikey: key,
+    'Content-Type': 'application/json',
+    ...(extraHeaders || {}),
+  };
+  if (!key.startsWith('sb_secret_')) {
+    headers.Authorization = `Bearer ${key}`;
+  }
+  return headers;
+}
+
 async function supabaseRest(baseUrl, serviceKey, path, options = {}) {
-  const url = `${baseUrl.replace(/\/+$/, '')}/rest/v1/${path}`;
+  const url = buildSupabaseRestUrl(baseUrl, path);
   const res = await fetch(url, {
     method: options.method || 'GET',
-    headers: {
-      apikey: serviceKey,
-      Authorization: `Bearer ${serviceKey}`,
-      'Content-Type': 'application/json',
-      ...(options.headers || {}),
-    },
+    headers: buildSupabaseRestHeaders(serviceKey, options.headers),
     body: options.body ? JSON.stringify(options.body) : undefined,
   });
 
@@ -240,8 +259,19 @@ async function runSend() {
   }
 }
 
-const isCheckMode = process.argv.includes('--check');
-Promise.resolve(isCheckMode ? runCheck() : runSend()).catch((err) => {
-  console.error('Notification worker error:', err?.message || err);
-  process.exitCode = 1;
-});
+function isDirectExecution() {
+  if (!process.argv[1]) return false;
+  const entry = resolve(process.argv[1]);
+  const self = resolve(fileURLToPath(import.meta.url));
+  return process.platform === 'win32'
+    ? entry.toLowerCase() === self.toLowerCase()
+    : entry === self;
+}
+
+if (isDirectExecution()) {
+  const isCheckMode = process.argv.includes('--check');
+  Promise.resolve(isCheckMode ? runCheck() : runSend()).catch((err) => {
+    console.error('Notification worker error:', err?.message || err);
+    process.exitCode = 1;
+  });
+}
