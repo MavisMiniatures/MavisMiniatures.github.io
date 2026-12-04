@@ -32,6 +32,7 @@ create table if not exists public.profiles (
   pending_email text,
   notify_borrow_requests boolean not null default true,
   notify_updates boolean not null default true,
+  notify_admin_approvals boolean not null default true,
   approved boolean not null default false,
   is_admin boolean not null default false,
   created_at timestamptz not null default now()
@@ -42,7 +43,8 @@ alter table public.profiles
   add column if not exists email_confirmed_at timestamptz,
   add column if not exists pending_email text,
   add column if not exists notify_borrow_requests boolean not null default true,
-  add column if not exists notify_updates boolean not null default true;
+  add column if not exists notify_updates boolean not null default true,
+  add column if not exists notify_admin_approvals boolean not null default true;
 
 alter table public.profiles
   drop constraint if exists profiles_contact_email_format;
@@ -474,9 +476,12 @@ begin
 end;
 $$;
 
+drop function if exists public.update_own_notification_preferences(boolean, boolean);
+
 create or replace function public.update_own_notification_preferences(
   p_notify_borrow_requests boolean,
-  p_notify_updates boolean
+  p_notify_updates boolean,
+  p_notify_admin_approvals boolean default null
 )
 returns public.profiles
 language plpgsql
@@ -494,7 +499,11 @@ begin
   update public.profiles
   set
     notify_borrow_requests = coalesce(p_notify_borrow_requests, notify_borrow_requests),
-    notify_updates = coalesce(p_notify_updates, notify_updates)
+    notify_updates = coalesce(p_notify_updates, notify_updates),
+    notify_admin_approvals = case
+      when is_admin = true and p_notify_admin_approvals is not null then p_notify_admin_approvals
+      else notify_admin_approvals
+    end
   where id = v_uid
   returning * into v_profile;
 
@@ -932,6 +941,7 @@ create table if not exists public.notification_queue (
       'borrow_declined',
       'borrow_returned',
       'account_approved',
+      'admin_approval_request',
       'site_update'
     )
   ),
@@ -1014,8 +1024,11 @@ begin
           'loan_id', new.id,
           'miniature_id', new.miniature_id,
           'miniature_name', v_mini.name,
+          'owner_name', v_mini.owner,
           'borrower_name', new.borrower_name,
-          'quantity', new.quantity
+          'quantity', new.quantity,
+          'needed_by', new.needed_by,
+          'note', nullif(btrim(coalesce(new.note, '')), '')
         )
       );
     end if;
@@ -1079,8 +1092,11 @@ begin
           'loan_id', new.id,
           'miniature_id', new.miniature_id,
           'miniature_name', v_mini.name,
+          'owner_name', v_mini.owner,
           'status', new.status,
-          'quantity', new.quantity
+          'quantity', new.quantity,
+          'needed_by', new.needed_by,
+          'note', nullif(btrim(coalesce(new.note, '')), '')
         )
       );
     end if;
@@ -1135,6 +1151,56 @@ create trigger trg_profiles_enqueue_approval
   after update of approved on public.profiles
   for each row
   execute function private.enqueue_profile_approval_notification();
+
+create or replace function private.enqueue_admin_approval_request()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if new.approved = false
+    and new.is_admin = false
+    and private.is_real_email(new.email)
+    and new.email_confirmed_at is not null
+    and (tg_op = 'INSERT' or old.email_confirmed_at is null)
+  then
+    insert into public.notification_queue (recipient_id, event_type, subject, body_text, payload)
+    select
+      p.id,
+      'admin_approval_request',
+      format('New contributor awaiting approval: %s', new.username),
+      format(
+        E'Hi %s,\n\n%s (%s) confirmed their email and is waiting for contributor approval.\n\nReview contributors:\nhttps://mavisminiatures.github.io/?modal=users\n',
+        p.username,
+        new.username,
+        lower(btrim(new.email))
+      ),
+      jsonb_build_object(
+        'applicant_id', new.id,
+        'applicant_name', new.username,
+        'applicant_email', lower(btrim(new.email))
+      )
+    from public.profiles p
+    where p.is_admin = true
+      and p.approved = true
+      and p.id <> new.id
+      and private.is_real_email(p.email)
+      and p.email_confirmed_at is not null
+      and p.notify_admin_approvals = true;
+  end if;
+
+  return new;
+end;
+$$;
+
+revoke execute on function private.enqueue_admin_approval_request() from public, anon, authenticated;
+
+drop trigger if exists trg_profiles_enqueue_admin_approval_request on public.profiles;
+create trigger trg_profiles_enqueue_admin_approval_request
+  after insert or update of email_confirmed_at on public.profiles
+  for each row
+  execute function private.enqueue_admin_approval_request();
 
 create or replace function public.queue_site_update_notification(p_subject text, p_body text)
 returns integer
@@ -1195,8 +1261,8 @@ revoke all on function public.resolve_login_email(text) from public, anon, authe
 grant execute on function public.resolve_login_email(text) to anon, authenticated;
 revoke all on function public.resolve_password_reset_email(text) from public, anon, authenticated;
 grant execute on function public.resolve_password_reset_email(text) to anon, authenticated;
-revoke all on function public.update_own_notification_preferences(boolean, boolean) from public, anon, authenticated;
-grant execute on function public.update_own_notification_preferences(boolean, boolean) to authenticated;
+revoke all on function public.update_own_notification_preferences(boolean, boolean, boolean) from public, anon, authenticated;
+grant execute on function public.update_own_notification_preferences(boolean, boolean, boolean) to authenticated;
 revoke all on function public.queue_site_update_notification(text, text) from public, anon, authenticated;
 grant execute on function public.queue_site_update_notification(text, text) to authenticated;
 

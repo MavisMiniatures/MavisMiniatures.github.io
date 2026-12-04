@@ -26,8 +26,8 @@ import {
   validateContactEmail,
   validatePasswordChange,
   validateUsername,
-} from './filters.js?v=20261204-4';
-import { createStore } from './store.js?v=20261204-4';
+} from './filters.js?v=20261204-5';
+import { createStore } from './store.js?v=20261204-5';
 
 const FALLBACK_SVG_URL =
   'data:image/svg+xml;charset=UTF-8,' +
@@ -300,6 +300,8 @@ const els = {
   accountNotificationsHint: document.getElementById('accountNotificationsHint'),
   notifyBorrowRequests: document.getElementById('notifyBorrowRequests'),
   notifyUpdates: document.getElementById('notifyUpdates'),
+  notifyAdminApprovalsWrap: document.getElementById('notifyAdminApprovalsWrap'),
+  notifyAdminApprovals: document.getElementById('notifyAdminApprovals'),
   accountNotificationsError: document.getElementById('accountNotificationsError'),
   accountNotificationsSubmitBtn: document.getElementById('accountNotificationsSubmitBtn'),
   accountPasswordForm: document.getElementById('accountPasswordForm'),
@@ -2031,10 +2033,15 @@ function renderAccountModal() {
     els.accountEmailSubmitBtn.textContent = 'Send Confirmation Link';
   }
 
+  const admin = isAdmin(profile);
   els.notifyBorrowRequests.checked = profile?.notify_borrow_requests !== false;
   els.notifyUpdates.checked = profile?.notify_updates !== false;
+  els.notifyAdminApprovals.checked = profile?.notify_admin_approvals !== false;
+  els.notifyAdminApprovalsWrap.classList.toggle('hidden', !admin);
   els.notifyBorrowRequests.disabled = !emailState.canReceiveNotifications;
   els.notifyUpdates.disabled = !emailState.canReceiveNotifications;
+  els.notifyAdminApprovals.disabled =
+    !admin || !emailState.canReceiveNotifications;
   els.accountNotificationsSubmitBtn.disabled = !emailState.canReceiveNotifications;
   els.accountNotificationsHint.classList.toggle(
     'hidden',
@@ -2602,6 +2609,9 @@ function wireEvents() {
       await store.updateNotificationPreferences({
         notify_borrow_requests: els.notifyBorrowRequests.checked,
         notify_updates: els.notifyUpdates.checked,
+        notify_admin_approvals: isAdmin(state.profile)
+          ? els.notifyAdminApprovals.checked
+          : null,
       });
       renderAccountModal();
       showToast('Notification preferences saved!');

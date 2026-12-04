@@ -1,5 +1,6 @@
 import { appendFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { renderNotificationEmail } from './notification-templates.mjs';
 
 const MAX_BATCH = 25;
 const MAX_ATTEMPTS = 3;
@@ -64,6 +65,18 @@ function shouldSendToProfile(profile, eventType) {
   if (!isRealEmail(profile.email) || !profile.email_confirmed_at) {
     return { ok: false, reason: 'Recipient email is not confirmed.' };
   }
+  if (eventType === 'admin_approval_request') {
+    if (profile.is_admin !== true) {
+      return { ok: false, reason: 'Recipient is not an admin.' };
+    }
+    if (profile.notify_admin_approvals === false) {
+      return {
+        ok: false,
+        reason: 'Recipient opted out of admin approval notifications.',
+      };
+    }
+    return { ok: true, reason: '' };
+  }
   if (BORROW_EVENTS.has(eventType)) {
     if (profile.notify_borrow_requests === false) {
       return { ok: false, reason: 'Recipient opted out of borrow notifications.' };
@@ -120,7 +133,7 @@ async function runSend() {
   const queue = await supabaseRest(
     baseUrl,
     serviceKey,
-    `notification_queue?status=eq.pending&attempts=lt.${MAX_ATTEMPTS}&order=created_at.asc&limit=${MAX_BATCH}&select=id,recipient_id,event_type,subject,body_text,attempts`
+    `notification_queue?status=eq.pending&attempts=lt.${MAX_ATTEMPTS}&order=created_at.asc&limit=${MAX_BATCH}&select=id,recipient_id,event_type,subject,body_text,payload,attempts`
   );
 
   if (!Array.isArray(queue) || queue.length === 0) {
@@ -136,7 +149,7 @@ async function runSend() {
       ? await supabaseRest(
           baseUrl,
           serviceKey,
-          `profiles?id=in.(${recipientIds.join(',')})&select=id,username,email,email_confirmed_at,notify_borrow_requests,notify_updates`
+          `profiles?id=in.(${recipientIds.join(',')})&select=id,username,email,email_confirmed_at,is_admin,notify_borrow_requests,notify_updates,notify_admin_approvals`
         )
       : [];
 
@@ -180,11 +193,12 @@ async function runSend() {
     }
 
     try {
+      const rendered = renderNotificationEmail(item, profile);
       await transporter.sendMail({
         from: `"Mavis' Miniatures" <${gmailUser}>`,
         to: profile.email,
-        subject: item.subject,
-        text: item.body_text,
+        subject: rendered.subject,
+        text: rendered.text,
       });
 
       await supabaseRest(

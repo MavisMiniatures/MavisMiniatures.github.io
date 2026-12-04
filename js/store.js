@@ -18,7 +18,7 @@ import {
   usernameToEmail,
   validateContactEmail,
   validateUsername,
-} from './filters.js?v=20261204-4';
+} from './filters.js?v=20261204-5';
 import {
   blobToDataUrl,
   compressImage,
@@ -41,6 +41,7 @@ const DEFAULT_DEMO_PROFILES = [
     pending_email: null,
     notify_borrow_requests: true,
     notify_updates: true,
+    notify_admin_approvals: true,
     approved: true,
     is_admin: true,
     created_at: '2024-01-01T10:00:00.000Z',
@@ -54,6 +55,7 @@ const DEFAULT_DEMO_PROFILES = [
     pending_email: null,
     notify_borrow_requests: true,
     notify_updates: true,
+    notify_admin_approvals: true,
     approved: false,
     is_admin: false,
     created_at: '2024-01-10T10:00:00.000Z',
@@ -91,6 +93,7 @@ function sanitizeProfileRecord(raw) {
     pending_email: String(raw.pending_email ?? '').trim() || null,
     notify_borrow_requests: raw.notify_borrow_requests !== false,
     notify_updates: raw.notify_updates !== false,
+    notify_admin_approvals: raw.notify_admin_approvals !== false,
     approved: Boolean(raw.approved),
     is_admin: Boolean(raw.is_admin),
     created_at: raw.created_at || new Date().toISOString(),
@@ -962,7 +965,11 @@ function createDemoStore() {
       return { ok: true, email: check.value };
     },
 
-    async updateNotificationPreferences({ notify_borrow_requests, notify_updates }) {
+    async updateNotificationPreferences({
+      notify_borrow_requests,
+      notify_updates,
+      notify_admin_approvals,
+    }) {
       const user = getUser();
       if (!user) {
         throw new Error('You must be signed in to update notification preferences.');
@@ -974,10 +981,16 @@ function createDemoStore() {
         throw new Error('Profile not found.');
       }
 
+      const nextAdminApprovals =
+        profiles[idx].is_admin && typeof notify_admin_approvals === 'boolean'
+          ? notify_admin_approvals
+          : profiles[idx].notify_admin_approvals;
+
       profiles[idx] = sanitizeProfileRecord({
         ...profiles[idx],
         notify_borrow_requests: Boolean(notify_borrow_requests),
         notify_updates: Boolean(notify_updates),
+        notify_admin_approvals: nextAdminApprovals,
       });
       saveProfiles(profiles);
       notifyAuth('USER_UPDATED');
@@ -1783,7 +1796,11 @@ function createSupabaseStore() {
       return { ok: true, email: check.value };
     },
 
-    async updateNotificationPreferences({ notify_borrow_requests, notify_updates }) {
+    async updateNotificationPreferences({
+      notify_borrow_requests,
+      notify_updates,
+      notify_admin_approvals,
+    }) {
       const supabase = await getClient();
       const user = currentUser || (await supabase.auth.getUser()).data?.user;
       if (!user) {
@@ -1795,6 +1812,10 @@ function createSupabaseStore() {
         {
           p_notify_borrow_requests: Boolean(notify_borrow_requests),
           p_notify_updates: Boolean(notify_updates),
+          p_notify_admin_approvals:
+            typeof notify_admin_approvals === 'boolean'
+              ? notify_admin_approvals
+              : null,
         }
       );
       if (error) {
