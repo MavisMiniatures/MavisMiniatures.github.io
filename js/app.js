@@ -26,8 +26,8 @@ import {
   validateContactEmail,
   validatePasswordChange,
   validateUsername,
-} from './filters.js?v=20261204-3';
-import { createStore } from './store.js?v=20261204-3';
+} from './filters.js?v=20261204-4';
+import { createStore } from './store.js?v=20261204-4';
 
 const FALLBACK_SVG_URL =
   'data:image/svg+xml;charset=UTF-8,' +
@@ -2082,7 +2082,7 @@ function cleanAuthCallbackUrl() {
   if (typeof window === 'undefined' || !window.history || !window.location) return;
   const params = new URLSearchParams(window.location.search);
   let changed = false;
-  for (const key of ['auth', 'code', 'error', 'error_code', 'error_description']) {
+  for (const key of ['auth', 'code', 'message', 'error', 'error_code', 'error_description']) {
     if (params.has(key)) {
       params.delete(key);
       changed = true;
@@ -2094,6 +2094,7 @@ function cleanAuthCallbackUrl() {
     rawHash.includes('access_token=') ||
     rawHash.includes('refresh_token=') ||
     rawHash.includes('type=') ||
+    rawHash.includes('message=') ||
     rawHash.includes('error=');
   const nextHash = hasAuthHash ? '' : rawHash;
   if (hasAuthHash) changed = true;
@@ -2576,7 +2577,7 @@ function wireEvents() {
     els.accountEmailResendBtn.disabled = true;
     els.accountEmailResendBtn.textContent = 'Sending...';
     try {
-      if (emailState.confirmedEmail) {
+      if (emailState.isEmailChange) {
         await store.resendEmailChangeConfirmation(emailState.pendingEmail);
       } else {
         await store.resendSignupConfirmation(emailState.pendingEmail);
@@ -3105,6 +3106,9 @@ async function init() {
               'Authentication link is invalid or has expired.',
             true
           );
+        } else if (initialCallback.hasInfoMessage) {
+          cleanAuthCallbackUrl();
+          showToast(initialCallback.infoMessage);
         } else if (initialCallback.isRecovery && user) {
           cleanAuthCallbackUrl();
           openRecoveryModal();

@@ -164,7 +164,7 @@ export function isRealEmail(raw, syntheticDomain = 'mavis.local') {
  * and email notifications.
  * @param {object|null|undefined} profile
  * @param {string} [syntheticDomain='mavis.local']
- * @returns {{ status: 'confirmed'|'pending'|'unregistered', confirmedEmail: string, pendingEmail: string, draftEmail: string, canResetPassword: boolean, canReceiveNotifications: boolean }}
+ * @returns {{ status: 'confirmed'|'pending'|'unregistered', confirmedEmail: string, pendingEmail: string, draftEmail: string, isEmailChange: boolean, canResetPassword: boolean, canReceiveNotifications: boolean }}
  */
 export function getEmailConfirmationState(profile, syntheticDomain = 'mavis.local') {
   if (!profile) {
@@ -173,6 +173,7 @@ export function getEmailConfirmationState(profile, syntheticDomain = 'mavis.loca
       confirmedEmail: '',
       pendingEmail: '',
       draftEmail: '',
+      isEmailChange: false,
       canResetPassword: false,
       canReceiveNotifications: false,
     };
@@ -184,10 +185,10 @@ export function getEmailConfirmationState(profile, syntheticDomain = 'mavis.loca
     loginIsReal && Boolean(profile.email_confirmed_at) ? loginEmail : '';
 
   const rawPending = String(profile.pending_email ?? '').trim().toLowerCase();
-  let pendingEmail =
+  const isEmailChange = Boolean(
     isRealEmail(rawPending, syntheticDomain) && rawPending !== confirmedEmail
-      ? rawPending
-      : '';
+  );
+  let pendingEmail = isEmailChange ? rawPending : '';
 
   if (!confirmedEmail && loginIsReal && !pendingEmail) {
     pendingEmail = loginEmail;
@@ -210,6 +211,7 @@ export function getEmailConfirmationState(profile, syntheticDomain = 'mavis.loca
     confirmedEmail,
     pendingEmail,
     draftEmail: pendingEmail || confirmedEmail || legacyContact,
+    isEmailChange,
     canResetPassword: canUseEmail,
     canReceiveNotifications: canUseEmail,
   };
@@ -219,7 +221,7 @@ export function getEmailConfirmationState(profile, syntheticDomain = 'mavis.loca
  * Parses Supabase auth redirect query parameters and hash fragments.
  * @param {string} search
  * @param {string} hash
- * @returns {{ authAction: string, callbackType: string, isRecovery: boolean, isEmailConfirmation: boolean, hasError: boolean, errorCode: string, errorMessage: string, hasAuthParams: boolean }}
+ * @returns {{ authAction: string, callbackType: string, isRecovery: boolean, isEmailConfirmation: boolean, hasInfoMessage: boolean, infoMessage: string, hasError: boolean, errorCode: string, errorMessage: string, hasAuthParams: boolean }}
  */
 export function parseAuthCallbackParams(search = '', hash = '') {
   const searchParams = new URLSearchParams(String(search ?? ''));
@@ -230,6 +232,10 @@ export function parseAuthCallbackParams(search = '', hash = '') {
   const code = String(searchParams.get('code') ?? '').trim();
   const callbackType = String(hashParams.get('type') ?? '').trim().toLowerCase();
   const hasAccessToken = Boolean(hashParams.get('access_token'));
+  const infoMessage = String(
+    hashParams.get('message') || searchParams.get('message') || ''
+  ).trim();
+  const hasInfoMessage = Boolean(infoMessage);
 
   const errorCode = String(
     hashParams.get('error_code') ||
@@ -250,11 +256,12 @@ export function parseAuthCallbackParams(search = '', hash = '') {
     !hasError && (authAction === 'recovery' || callbackType === 'recovery');
   const isEmailConfirmation =
     !hasError &&
+    !hasInfoMessage &&
     (authAction === 'email-confirmed' ||
       callbackType === 'signup' ||
       callbackType === 'email_change');
   const hasAuthParams = Boolean(
-    authAction || code || callbackType || hasAccessToken || hasError
+    authAction || code || callbackType || hasAccessToken || hasError || hasInfoMessage
   );
 
   return {
@@ -262,6 +269,8 @@ export function parseAuthCallbackParams(search = '', hash = '') {
     callbackType,
     isRecovery,
     isEmailConfirmation,
+    hasInfoMessage,
+    infoMessage,
     hasError,
     errorCode,
     errorMessage,

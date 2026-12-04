@@ -18,7 +18,7 @@ import {
   usernameToEmail,
   validateContactEmail,
   validateUsername,
-} from './filters.js?v=20261204-3';
+} from './filters.js?v=20261204-4';
 import {
   blobToDataUrl,
   compressImage,
@@ -1775,13 +1775,10 @@ function createSupabaseStore() {
         throw new Error(check.error);
       }
       const supabase = await getClient();
-      const { error } = await supabase.auth.resend({
-        type: 'email_change',
-        email: check.value,
-        options: {
-          emailRedirectTo: getAuthRedirectUrl('email-confirmed'),
-        },
-      });
+      const { error } = await supabase.auth.updateUser(
+        { email: check.value },
+        { emailRedirectTo: getAuthRedirectUrl('email-confirmed') }
+      );
       if (error) throw error;
       return { ok: true, email: check.value };
     },

@@ -842,6 +842,7 @@ test('getEmailConfirmationState handles legacy, pending signup, confirmed, and p
     confirmedEmail: '',
     pendingEmail: '',
     draftEmail: '',
+    isEmailChange: false,
     canResetPassword: false,
     canReceiveNotifications: false,
   });
@@ -859,6 +860,26 @@ test('getEmailConfirmationState handles legacy, pending signup, confirmed, and p
       confirmedEmail: '',
       pendingEmail: '',
       draftEmail: 'alex@example.com',
+      isEmailChange: false,
+      canResetPassword: false,
+      canReceiveNotifications: false,
+    }
+  );
+
+  // Legacy @mavis.local user upgrading to a real email via pending_email
+  assert.deepEqual(
+    getEmailConfirmationState({
+      email: 'marc@mavis.local',
+      contact_email: null,
+      email_confirmed_at: null,
+      pending_email: 'marc@example.com',
+    }),
+    {
+      status: 'pending',
+      confirmedEmail: '',
+      pendingEmail: 'marc@example.com',
+      draftEmail: 'marc@example.com',
+      isEmailChange: true,
       canResetPassword: false,
       canReceiveNotifications: false,
     }
@@ -877,6 +898,7 @@ test('getEmailConfirmationState handles legacy, pending signup, confirmed, and p
       confirmedEmail: '',
       pendingEmail: 'newfriend@example.com',
       draftEmail: 'newfriend@example.com',
+      isEmailChange: false,
       canResetPassword: false,
       canReceiveNotifications: false,
     }
@@ -895,6 +917,7 @@ test('getEmailConfirmationState handles legacy, pending signup, confirmed, and p
       confirmedEmail: 'mavis@example.com',
       pendingEmail: '',
       draftEmail: 'mavis@example.com',
+      isEmailChange: false,
       canResetPassword: true,
       canReceiveNotifications: true,
     }
@@ -913,28 +936,43 @@ test('getEmailConfirmationState handles legacy, pending signup, confirmed, and p
       confirmedEmail: 'mavis@example.com',
       pendingEmail: 'newmavis@example.com',
       draftEmail: 'newmavis@example.com',
+      isEmailChange: true,
       canResetPassword: true,
       canReceiveNotifications: true,
     }
   );
 });
 
-test('parseAuthCallbackParams extracts recovery, confirmation, and error callbacks', () => {
+test('parseAuthCallbackParams extracts recovery, confirmation, info message, and error callbacks', () => {
   const recovery = parseAuthCallbackParams(
     '?auth=recovery&mini=123',
     '#access_token=abc&type=recovery'
   );
   assert.equal(recovery.isRecovery, true);
   assert.equal(recovery.isEmailConfirmation, false);
+  assert.equal(recovery.hasInfoMessage, false);
   assert.equal(recovery.hasError, false);
   assert.equal(recovery.hasAuthParams, true);
 
   const confirmed = parseAuthCallbackParams('?auth=email-confirmed', '#access_token=xyz&type=signup');
   assert.equal(confirmed.isEmailConfirmation, true);
   assert.equal(confirmed.isRecovery, false);
+  assert.equal(confirmed.hasInfoMessage, false);
 
   const emailChange = parseAuthCallbackParams('?code=abc', '#type=email_change');
   assert.equal(emailChange.isEmailConfirmation, true);
+
+  const partialConfirm = parseAuthCallbackParams(
+    '?auth=email-confirmed',
+    '#message=Confirmation+link+accepted.+Please+proceed+to+confirm+link+sent+to+the+other+email'
+  );
+  assert.equal(partialConfirm.hasInfoMessage, true);
+  assert.equal(
+    partialConfirm.infoMessage,
+    'Confirmation link accepted. Please proceed to confirm link sent to the other email'
+  );
+  assert.equal(partialConfirm.isEmailConfirmation, false);
+  assert.equal(partialConfirm.hasAuthParams, true);
 
   const errored = parseAuthCallbackParams(
     '?auth=recovery',
@@ -948,6 +986,7 @@ test('parseAuthCallbackParams extracts recovery, confirmation, and error callbac
   const clean = parseAuthCallbackParams('?mini=goblin-1', '');
   assert.equal(clean.hasAuthParams, false);
   assert.equal(clean.hasError, false);
+  assert.equal(clean.hasInfoMessage, false);
 });
 
 test('getPasswordResetEligibilityMessage returns clear copy for unconfirmed and missing accounts', () => {
