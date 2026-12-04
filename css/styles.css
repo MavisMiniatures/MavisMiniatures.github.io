@@ -934,6 +934,18 @@ a:hover {
   border: 1px solid #d59d3a;
 }
 
+.status-pill.unconfirmed {
+  background: rgba(134, 116, 83, 0.16);
+  color: var(--ink-muted);
+  border: 1px solid var(--border-warm);
+}
+
+.status-pill.email-pending {
+  background: #fff4d6;
+  color: #7a4b00;
+  border: 1px solid #e0b75e;
+}
+
 /* Detail Modal */
 .detail-nav-bar {
   display: flex;
@@ -1470,12 +1482,45 @@ a:hover {
 .account-email-status {
   font-family: var(--font-ui);
   font-size: 0.76rem;
-  font-weight: 600;
+  font-weight: 700;
   color: var(--ink-muted);
 }
 
 .account-email-status.registered {
   color: #1f5c2e;
+}
+
+.account-email-status.pending {
+  color: #8a5300;
+}
+
+.account-email-status.unconfirmed {
+  color: var(--ink-muted);
+}
+
+.account-pending-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+
+.login-password-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.forgot-link-btn {
+  padding: 0;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.login-notice-actions {
+  margin-top: 8px;
 }
 
 /* Toast */

@@ -1,0 +1,42 @@
+name: Send Email Notifications
+
+on:
+  schedule:
+    - cron: '*/30 * * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: send-email-notifications
+  cancel-in-progress: false
+
+jobs:
+  deliver:
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      GMAIL_ADDRESS_EMAIL_SENDER: ${{ secrets.GMAIL_ADDRESS_EMAIL_SENDER }}
+      GMAIL_PASSWORD_EMAIL_SENDER: ${{ secrets.GMAIL_PASSWORD_EMAIL_SENDER }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Check for pending email notifications
+        id: check
+        run: node scripts/send-notifications.mjs --check
+
+      - name: Install nodemailer
+        if: steps.check.outputs.has_pending == 'true'
+        run: npm install --prefix /tmp/mailer --no-save nodemailer@6.10.0
+
+      - name: Deliver pending notifications via Gmail
+        if: steps.check.outputs.has_pending == 'true'
+        env:
+          NODE_PATH: /tmp/mailer/node_modules
+        run: node scripts/send-notifications.mjs

@@ -8,13 +8,17 @@ import {
   buildBorrowedQuantityMap,
   canEditMiniature,
   displayNameFromUser,
+  getEmailConfirmationState,
   getMiniatureAvailability,
+  getPasswordResetEligibilityMessage,
   isAdmin,
+  isRealEmail,
   normalizeTags,
+  parseAuthCallbackParams,
   usernameToEmail,
   validateContactEmail,
   validateUsername,
-} from './filters.js?v=20261204-2';
+} from './filters.js?v=20261204-3';
 import {
   blobToDataUrl,
   compressImage,
@@ -31,8 +35,12 @@ const DEFAULT_DEMO_PROFILES = [
   {
     id: 'demo-mavis',
     username: 'Mavis',
-    email: `mavis@${CONFIG.USERNAME_EMAIL_DOMAIN}`,
-    contact_email: null,
+    email: 'mavis@example.com',
+    contact_email: 'mavis@example.com',
+    email_confirmed_at: '2024-01-01T10:00:00.000Z',
+    pending_email: null,
+    notify_borrow_requests: true,
+    notify_updates: true,
     approved: true,
     is_admin: true,
     created_at: '2024-01-01T10:00:00.000Z',
@@ -42,6 +50,10 @@ const DEFAULT_DEMO_PROFILES = [
     username: 'Alex',
     email: `alex@${CONFIG.USERNAME_EMAIL_DOMAIN}`,
     contact_email: null,
+    email_confirmed_at: null,
+    pending_email: null,
+    notify_borrow_requests: true,
+    notify_updates: true,
     approved: false,
     is_admin: false,
     created_at: '2024-01-10T10:00:00.000Z',
@@ -75,6 +87,10 @@ function sanitizeProfileRecord(raw) {
     username: String(raw.username ?? '').trim() || 'Adventurer',
     email: String(raw.email ?? '').trim(),
     contact_email: String(raw.contact_email ?? '').trim() || null,
+    email_confirmed_at: raw.email_confirmed_at || null,
+    pending_email: String(raw.pending_email ?? '').trim() || null,
+    notify_borrow_requests: raw.notify_borrow_requests !== false,
+    notify_updates: raw.notify_updates !== false,
     approved: Boolean(raw.approved),
     is_admin: Boolean(raw.is_admin),
     created_at: raw.created_at || new Date().toISOString(),
@@ -165,9 +181,22 @@ function isMissingAccountRpcError(error) {
     code === '42883' ||
     code === 'PGRST202' ||
     ((msg.includes('update_own_username') ||
-      msg.includes('update_own_contact_email')) &&
+      msg.includes('update_own_contact_email') ||
+      msg.includes('is_username_available') ||
+      msg.includes('resolve_password_reset_email') ||
+      msg.includes('update_own_notification_preferences')) &&
       (msg.includes('does not exist') || msg.includes('schema cache')))
   );
+}
+
+function getAuthRedirectUrl(authAction) {
+  if (typeof window !== 'undefined' && window.location) {
+    const base = `${window.location.origin}${window.location.pathname}`;
+    return authAction
+      ? `${base}?auth=${encodeURIComponent(authAction)}`
+      : base;
+  }
+  return 'https://mavisminiatures.github.io/';
 }
 
 function formatDisplayUsername(input) {
@@ -289,9 +318,14 @@ function createDemoStore() {
     return profiles.find((p) => p.id === user.id) || null;
   }
 
-  function notifyAuth() {
+  function notifyAuth(event = 'AUTH_SYNC', initialCallback = null) {
     if (typeof authCallback === 'function') {
-      authCallback({ user: getUser(), profile: getProfile() });
+      authCallback({
+        user: getUser(),
+        profile: getProfile(),
+        event,
+        initialCallback,
+      });
     }
   }
 
@@ -309,7 +343,11 @@ function createDemoStore() {
     async initAuth(cb) {
       authCallback = cb;
       loadProfiles();
-      notifyAuth();
+      const initialCallback =
+        typeof window !== 'undefined' && window.location
+          ? parseAuthCallbackParams(window.location.search, window.location.hash)
+          : null;
+      notifyAuth('INITIAL_SESSION', initialCallback);
     },
 
     getUser,
@@ -359,28 +397,45 @@ function createDemoStore() {
       return { user, profile };
     },
 
-    async signUp(username, password) {
-      const cleanName = String(username ?? '').trim();
+    async signUp(username, email, password) {
+      const userCheck = validateUsername(username);
+      if (!userCheck.valid) {
+        throw new Error(userCheck.error);
+      }
+      const emailCheck = validateContactEmail(email, CONFIG.USERNAME_EMAIL_DOMAIN);
+      if (!emailCheck.valid) {
+        throw new Error(emailCheck.error);
+      }
       const cleanPass = String(password ?? '');
-      if (!cleanName || cleanPass.length < 6) {
-        throw new Error('Username is required and password must be at least 6 characters.');
+      if (cleanPass.length < 6) {
+        throw new Error('Password must be at least 6 characters.');
       }
 
-      const email = usernameToEmail(cleanName, CONFIG.USERNAME_EMAIL_DOMAIN);
       const profiles = loadProfiles();
-      const duplicate = profiles.find(
-        (p) =>
-          p.email.toLowerCase() === email.toLowerCase() ||
-          p.username.toLowerCase() === cleanName.toLowerCase()
+      const duplicateUser = profiles.find(
+        (p) => p.username.toLowerCase() === userCheck.value.toLowerCase()
       );
-      if (duplicate) {
-        throw new Error('An account with that username already exists. Please sign in instead.');
+      if (duplicateUser) {
+        throw new Error('That username is already taken. Please sign in instead.');
+      }
+      const duplicateEmail = profiles.find(
+        (p) =>
+          p.email.toLowerCase() === emailCheck.value ||
+          (p.contact_email && p.contact_email.toLowerCase() === emailCheck.value)
+      );
+      if (duplicateEmail) {
+        throw new Error('An account with that email address already exists.');
       }
 
       const profile = sanitizeProfileRecord({
         id: `demo-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-        username: formatDisplayUsername(cleanName),
-        email,
+        username: userCheck.value,
+        email: emailCheck.value,
+        contact_email: emailCheck.value,
+        email_confirmed_at: new Date().toISOString(),
+        pending_email: null,
+        notify_borrow_requests: true,
+        notify_updates: true,
         approved: false,
         is_admin: false,
         created_at: new Date().toISOString(),
@@ -391,8 +446,50 @@ function createDemoStore() {
 
       const user = buildDemoUser(profile);
       localStorage.setItem(DEMO_USER_KEY, JSON.stringify(user));
-      notifyAuth();
-      return { user, profile, needsEmailConfirmation: false };
+      notifyAuth('SIGNED_IN');
+      return {
+        user,
+        profile,
+        needsEmailConfirmation: false,
+        email: emailCheck.value,
+      };
+    },
+
+    async resendSignupConfirmation(email) {
+      const check = validateContactEmail(email, CONFIG.USERNAME_EMAIL_DOMAIN);
+      if (!check.valid) {
+        throw new Error(check.error);
+      }
+      return { ok: true, email: check.value };
+    },
+
+    async requestPasswordReset(identifier) {
+      const clean = String(identifier ?? '').trim().toLowerCase();
+      if (!clean) {
+        throw new Error('Please enter your username or confirmed email address.');
+      }
+      const profiles = loadProfiles();
+      const profile = profiles.find(
+        (p) =>
+          p.username.trim().toLowerCase() === clean ||
+          (isRealEmail(p.email, CONFIG.USERNAME_EMAIL_DOMAIN) &&
+            p.email.trim().toLowerCase() === clean)
+      );
+      if (!profile) {
+        throw new Error(
+          getPasswordResetEligibilityMessage({ eligible: false, reason: 'not_found' })
+        );
+      }
+      const emailState = getEmailConfirmationState(
+        profile,
+        CONFIG.USERNAME_EMAIL_DOMAIN
+      );
+      if (!emailState.canResetPassword) {
+        throw new Error(
+          getPasswordResetEligibilityMessage({ eligible: false, reason: 'unconfirmed' })
+        );
+      }
+      return { ok: true, email: emailState.confirmedEmail };
     },
 
     async signOut() {
@@ -829,14 +926,9 @@ function createDemoStore() {
         throw new Error('You must be signed in to update your email address.');
       }
 
-      const rawClean = String(newEmail ?? '').trim();
-      let nextEmail = null;
-      if (rawClean) {
-        const check = validateContactEmail(rawClean, CONFIG.USERNAME_EMAIL_DOMAIN);
-        if (!check.valid) {
-          throw new Error(check.error);
-        }
-        nextEmail = check.value;
+      const check = validateContactEmail(newEmail, CONFIG.USERNAME_EMAIL_DOMAIN);
+      if (!check.valid) {
+        throw new Error(check.error);
       }
 
       const profiles = loadProfiles();
@@ -847,10 +939,48 @@ function createDemoStore() {
 
       profiles[idx] = sanitizeProfileRecord({
         ...profiles[idx],
-        contact_email: nextEmail,
+        email: check.value,
+        contact_email: check.value,
+        email_confirmed_at: new Date().toISOString(),
+        pending_email: null,
       });
       saveProfiles(profiles);
-      notifyAuth();
+      localStorage.setItem(DEMO_USER_KEY, JSON.stringify(buildDemoUser(profiles[idx])));
+      notifyAuth('USER_UPDATED');
+      return {
+        profile: profiles[idx],
+        pendingEmail: null,
+        needsConfirmation: false,
+      };
+    },
+
+    async resendEmailChangeConfirmation(email) {
+      const check = validateContactEmail(email, CONFIG.USERNAME_EMAIL_DOMAIN);
+      if (!check.valid) {
+        throw new Error(check.error);
+      }
+      return { ok: true, email: check.value };
+    },
+
+    async updateNotificationPreferences({ notify_borrow_requests, notify_updates }) {
+      const user = getUser();
+      if (!user) {
+        throw new Error('You must be signed in to update notification preferences.');
+      }
+
+      const profiles = loadProfiles();
+      const idx = profiles.findIndex((p) => p.id === user.id);
+      if (idx === -1) {
+        throw new Error('Profile not found.');
+      }
+
+      profiles[idx] = sanitizeProfileRecord({
+        ...profiles[idx],
+        notify_borrow_requests: Boolean(notify_borrow_requests),
+        notify_updates: Boolean(notify_updates),
+      });
+      saveProfiles(profiles);
+      notifyAuth('USER_UPDATED');
       return profiles[idx];
     },
 
@@ -934,19 +1064,29 @@ function createSupabaseStore() {
     return sanitizeProfileRecord(data);
   }
 
-  function emitAuth() {
+  function emitAuth(event = 'AUTH_SYNC', initialCallback = null) {
     if (typeof authCallback === 'function') {
-      authCallback({ user: currentUser, profile: currentProfile });
+      authCallback({
+        user: currentUser,
+        profile: currentProfile,
+        event,
+        initialCallback,
+      });
     }
   }
 
-  async function syncUserAndProfile(supabase, user) {
+  async function syncUserAndProfile(
+    supabase,
+    user,
+    event = 'AUTH_SYNC',
+    initialCallback = null
+  ) {
     const seq = ++authSyncSeq;
     currentUser = user ?? null;
     const profile = await fetchProfileForUser(supabase, currentUser);
     if (seq !== authSyncSeq) return currentProfile;
     currentProfile = profile;
-    emitAuth();
+    emitAuth(event, initialCallback);
     return currentProfile;
   }
 
@@ -955,12 +1095,13 @@ function createSupabaseStore() {
 
     async initAuth(cb) {
       authCallback = cb;
+      const initialCallback =
+        typeof window !== 'undefined' && window.location
+          ? parseAuthCallbackParams(window.location.search, window.location.hash)
+          : null;
       const supabase = await getClient();
-      const { data, error } = await supabase.auth.getSession();
-      if (error) throw error;
-      await syncUserAndProfile(supabase, data?.session?.user ?? null);
 
-      supabase.auth.onAuthStateChange((_event, session) => {
+      supabase.auth.onAuthStateChange((event, session) => {
         const nextUser = session?.user ?? null;
         const seq = ++authSyncSeq;
         setTimeout(async () => {
@@ -969,9 +1110,18 @@ function createSupabaseStore() {
           const profile = await fetchProfileForUser(supabase, nextUser);
           if (seq !== authSyncSeq) return;
           currentProfile = profile;
-          emitAuth();
+          emitAuth(event);
         }, 0);
       });
+
+      const { data, error } = await supabase.auth.getSession();
+      if (error) throw error;
+      await syncUserAndProfile(
+        supabase,
+        data?.session?.user ?? null,
+        'INITIAL_SESSION',
+        initialCallback
+      );
     },
 
     getUser() {
@@ -1019,37 +1169,134 @@ function createSupabaseStore() {
         email,
         password,
       });
-      if (error) throw error;
-      const profile = await syncUserAndProfile(supabase, data.user);
+      if (error) {
+        const msg = String(error.message ?? '').toLowerCase();
+        if (
+          msg.includes('email not confirmed') &&
+          isRealEmail(email, CONFIG.USERNAME_EMAIL_DOMAIN)
+        ) {
+          error.isEmailNotConfirmed = true;
+          error.unconfirmedEmail = email;
+        }
+        throw error;
+      }
+      const profile = await syncUserAndProfile(supabase, data.user, 'SIGNED_IN');
       return { user: currentUser, profile };
     },
 
-    async signUp(username, password) {
-      const supabase = await getClient();
-      const cleanName = String(username ?? '').trim();
-      const email = usernameToEmail(cleanName, CONFIG.USERNAME_EMAIL_DOMAIN);
-      if (!cleanName || String(password ?? '').length < 6) {
-        throw new Error('Username is required and password must be at least 6 characters.');
+    async signUp(username, email, password) {
+      const userCheck = validateUsername(username);
+      if (!userCheck.valid) {
+        throw new Error(userCheck.error);
+      }
+      const emailCheck = validateContactEmail(email, CONFIG.USERNAME_EMAIL_DOMAIN);
+      if (!emailCheck.valid) {
+        throw new Error(emailCheck.error);
+      }
+      if (String(password ?? '').length < 6) {
+        throw new Error('Password must be at least 6 characters.');
       }
 
-      const displayName = formatDisplayUsername(cleanName);
+      const supabase = await getClient();
+
+      try {
+        const { data: available, error: availErr } = await supabase.rpc(
+          'is_username_available',
+          { candidate_username: userCheck.value }
+        );
+        if (!availErr && available === false) {
+          throw new Error(
+            'That username is already taken. Please choose another or sign in.'
+          );
+        }
+      } catch (err) {
+        if (err && String(err.message ?? '').includes('already taken')) {
+          throw err;
+        }
+      }
+
       const { data, error } = await supabase.auth.signUp({
-        email,
-        password,
+        email: emailCheck.value,
+        password: String(password),
         options: {
-          data: { display_name: displayName },
+          data: { display_name: userCheck.value },
+          emailRedirectTo: getAuthRedirectUrl('email-confirmed'),
         },
       });
       if (error) throw error;
 
+      if (
+        data?.user &&
+        Array.isArray(data.user.identities) &&
+        data.user.identities.length === 0
+      ) {
+        throw new Error(
+          'An account with that email address already exists. Please sign in or reset your password.'
+        );
+      }
+
       const needsEmailConfirmation = !data.session;
-      const profile = await syncUserAndProfile(supabase, data.session?.user ?? null);
+      const profile = await syncUserAndProfile(
+        supabase,
+        data.session?.user ?? null,
+        data.session ? 'SIGNED_IN' : 'SIGNED_UP'
+      );
 
       return {
         user: currentUser,
         profile,
         needsEmailConfirmation,
+        email: emailCheck.value,
       };
+    },
+
+    async resendSignupConfirmation(email) {
+      const check = validateContactEmail(email, CONFIG.USERNAME_EMAIL_DOMAIN);
+      if (!check.valid) {
+        throw new Error(check.error);
+      }
+      const supabase = await getClient();
+      const { error } = await supabase.auth.resend({
+        type: 'signup',
+        email: check.value,
+        options: {
+          emailRedirectTo: getAuthRedirectUrl('email-confirmed'),
+        },
+      });
+      if (error) throw error;
+      return { ok: true, email: check.value };
+    },
+
+    async requestPasswordReset(identifier) {
+      const cleanInput = String(identifier ?? '').trim();
+      if (!cleanInput) {
+        throw new Error('Please enter your username or confirmed email address.');
+      }
+
+      const supabase = await getClient();
+      const { data: eligibility, error: rpcError } = await supabase.rpc(
+        'resolve_password_reset_email',
+        { login_identifier: cleanInput }
+      );
+      if (rpcError) {
+        if (isMissingAccountRpcError(rpcError)) {
+          throw new Error(
+            'Please run the latest Supabase migration first to enable password recovery.'
+          );
+        }
+        throw rpcError;
+      }
+
+      if (!eligibility || !eligibility.eligible || !eligibility.email) {
+        throw new Error(getPasswordResetEligibilityMessage(eligibility));
+      }
+
+      const { error } = await supabase.auth.resetPasswordForEmail(
+        eligibility.email,
+        { redirectTo: getAuthRedirectUrl('recovery') }
+      );
+      if (error) throw error;
+      return { ok: true };
     },
 
     async signOut() {
@@ -1481,14 +1728,9 @@ function createSupabaseStore() {
     },
 
     async updateContactEmail(newEmail) {
-      const rawClean = String(newEmail ?? '').trim();
-      let cleanOrNull = null;
-      if (rawClean) {
-        const check = validateContactEmail(rawClean, CONFIG.USERNAME_EMAIL_DOMAIN);
-        if (!check.valid) {
-          throw new Error(check.error);
-        }
-        cleanOrNull = check.value;
+      const check = validateContactEmail(newEmail, CONFIG.USERNAME_EMAIL_DOMAIN);
+      if (!check.valid) {
+        throw new Error(check.error);
       }
 
       const supabase = await getClient();
@@ -1497,20 +1739,78 @@ function createSupabaseStore() {
         throw new Error('You must be signed in to update your email address.');
       }
 
-      const { data, error } = await supabase.rpc('update_own_contact_email', {
-        new_email: cleanOrNull,
+      const { data, error } = await supabase.auth.updateUser(
+        { email: check.value },
+        { emailRedirectTo: getAuthRedirectUrl('email-confirmed') }
+      );
+      if (error) throw error;
+
+      const refreshedUser = data?.user ?? user;
+      let profile = await fetchProfileForUser(supabase, refreshedUser);
+      const isAlreadyConfirmedNew =
+        profile &&
+        profile.email?.toLowerCase() === check.value &&
+        Boolean(profile.email_confirmed_at);
+
+      if (profile && !isAlreadyConfirmedNew && !profile.pending_email) {
+        profile = sanitizeProfileRecord({
+          ...profile,
+          pending_email: check.value,
+        });
+      }
+
+      currentUser = refreshedUser;
+      currentProfile = profile;
+      emitAuth('USER_UPDATED');
+      return {
+        profile: currentProfile,
+        pendingEmail: isAlreadyConfirmedNew ? null : check.value,
+        needsConfirmation: !isAlreadyConfirmedNew,
+      };
+    },
+
+    async resendEmailChangeConfirmation(email) {
+      const check = validateContactEmail(email, CONFIG.USERNAME_EMAIL_DOMAIN);
+      if (!check.valid) {
+        throw new Error(check.error);
+      }
+      const supabase = await getClient();
+      const { error } = await supabase.auth.resend({
+        type: 'email_change',
+        email: check.value,
+        options: {
+          emailRedirectTo: getAuthRedirectUrl('email-confirmed'),
+        },
       });
+      if (error) throw error;
+      return { ok: true, email: check.value };
+    },
+
+    async updateNotificationPreferences({ notify_borrow_requests, notify_updates }) {
+      const supabase = await getClient();
+      const user = currentUser || (await supabase.auth.getUser()).data?.user;
+      if (!user) {
+        throw new Error('You must be signed in to update notification preferences.');
+      }
+
+      const { data, error } = await supabase.rpc(
+        'update_own_notification_preferences',
+        {
+          p_notify_borrow_requests: Boolean(notify_borrow_requests),
+          p_notify_updates: Boolean(notify_updates),
+        }
+      );
       if (error) {
         if (isMissingAccountRpcError(error)) {
           throw new Error(
-            'Please run the latest Supabase migration first to enable email registration.'
+            'Please run the latest Supabase migration first to enable notification preferences.'
           );
         }
         throw error;
       }
 
       currentProfile = sanitizeProfileRecord(data);
-      emitAuth();
+      emitAuth('USER_UPDATED');
       return currentProfile;
     },
 

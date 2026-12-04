@@ -15,7 +15,7 @@
       href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Crimson+Pro:ital,wght@0,400;0,600;0,700;1,400&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="css/styles.css?v=20261204-2" />
+    <link rel="stylesheet" href="css/styles.css?v=20261204-3" />
   </head>
   <body>
     <header class="site-header">
@@ -453,7 +453,7 @@
             </button>
           </div>
 
-          <div class="modal-tabs" role="tablist" aria-label="Authentication mode">
+          <div id="loginTabs" class="modal-tabs" role="tablist" aria-label="Authentication mode">
             <button
               id="tabSignInBtn"
               type="button"
@@ -481,24 +481,50 @@
             </div>
 
             <div id="signUpNote" class="info-box hidden">
-              Create a username and password. An admin must approve your account before
-              you can upload or edit miniatures.
+              Create a username, confirm your email address, and wait for an admin to
+              approve your account.
+            </div>
+
+            <div id="forgotNote" class="info-box hidden">
+              Enter your username or confirmed email. Password reset is available once
+              your email is confirmed.
             </div>
 
             <div class="field-group">
-              <label class="field-label" for="loginUsername">Username</label>
+              <label id="loginUsernameLabel" class="field-label" for="loginUsername">Username or Email</label>
               <input
                 id="loginUsername"
                 class="input"
                 type="text"
                 autocomplete="username"
-                placeholder="e.g. mavis"
+                placeholder="e.g. mavis or you@example.com"
                 required
               />
             </div>
 
-            <div class="field-group">
-              <label class="field-label" for="loginPassword">Password</label>
+            <div id="loginEmailWrap" class="field-group hidden">
+              <label class="field-label" for="loginEmail">Email Address</label>
+              <input
+                id="loginEmail"
+                class="input"
+                type="email"
+                maxlength="254"
+                autocomplete="email"
+                placeholder="you@example.com"
+              />
+            </div>
+
+            <div id="loginPasswordWrap" class="field-group">
+              <div class="login-password-label-row">
+                <label class="field-label" for="loginPassword">Password</label>
+                <button
+                  id="forgotPasswordBtn"
+                  type="button"
+                  class="btn-link forgot-link-btn"
+                >
+                  Forgot password?
+                </button>
+              </div>
               <input
                 id="loginPassword"
                 class="input"
@@ -520,9 +546,21 @@
               />
             </div>
 
+            <div id="loginNotice" class="info-box hidden">
+              <span id="loginNoticeText"></span>
+              <div id="loginNoticeActions" class="login-notice-actions hidden">
+                <button id="loginResendBtn" type="button" class="btn btn-secondary btn-sm">
+                  Resend Confirmation Email
+                </button>
+              </div>
+            </div>
+
             <div id="loginError" class="form-error hidden"></div>
 
             <div class="modal-footer-actions">
+              <button id="forgotBackBtn" type="button" class="btn btn-secondary hidden">
+                Back to Sign In
+              </button>
               <button id="loginCancelBtn" type="button" class="btn btn-secondary">
                 Cancel
               </button>
@@ -1002,10 +1040,10 @@
             <form id="accountEmailForm" class="account-section form-stack">
               <div class="account-section-header">
                 <h3 class="account-section-title">Email Address</h3>
-                <span id="accountEmailStatus" class="account-email-status">Not registered</span>
+                <span id="accountEmailStatus" class="account-email-status">Not Confirmed</span>
               </div>
               <div class="field-group">
-                <label class="field-label" for="accountEmailInput">Contact Email</label>
+                <label class="field-label" for="accountEmailInput">Email Address</label>
                 <input
                   id="accountEmailInput"
                   class="input"
@@ -1013,19 +1051,49 @@
                   maxlength="254"
                   autocomplete="email"
                   placeholder="you@example.com"
+                  required
                 />
+                <p id="accountEmailHint" class="upload-hint">
+                  Confirm a real email address to unlock password reset and email notifications.
+                </p>
+              </div>
+              <div id="accountEmailPendingBox" class="info-box account-pending-row hidden">
+                <span id="accountEmailPendingText"></span>
+                <button
+                  id="accountEmailResendBtn"
+                  type="button"
+                  class="btn btn-secondary btn-sm"
+                >
+                  Resend Confirmation
+                </button>
               </div>
               <div id="accountEmailError" class="form-error hidden"></div>
               <div class="modal-footer-actions">
-                <button
-                  id="accountEmailRemoveBtn"
-                  type="button"
-                  class="btn btn-secondary btn-sm hidden"
-                >
-                  Remove
-                </button>
                 <button id="accountEmailSubmitBtn" type="submit" class="btn btn-primary btn-sm">
-                  Register Email
+                  Send Confirmation Link
+                </button>
+              </div>
+            </form>
+
+            <form id="accountNotificationsForm" class="account-section form-stack">
+              <div class="account-section-header">
+                <h3 class="account-section-title">Email Notifications</h3>
+              </div>
+              <p id="accountNotificationsHint" class="upload-hint hidden">
+                Confirm your email address above to enable email notifications.
+              </p>
+              <label class="checkbox-row" for="notifyBorrowRequests">
+                <input id="notifyBorrowRequests" type="checkbox" checked />
+                <span>Borrow requests &amp; loan status updates</span>
+              </label>
+              <label class="checkbox-row" for="notifyUpdates">
+                <input id="notifyUpdates" type="checkbox" checked />
+                <span>Compendium updates &amp; account approval notices</span>
+              </label>
+              <div id="accountNotificationsError" class="form-error hidden"></div>
+              <div class="modal-footer-actions">
+                <button id="accountNotificationsSubmitBtn" type="submit" class="btn btn-primary btn-sm">
+                  Save Preferences
                 </button>
               </div>
             </form>
@@ -1071,6 +1139,72 @@
       </div>
     </div>
 
+    <!-- Password Recovery Modal -->
+    <div
+      id="recoveryModal"
+      class="modal-backdrop modal-top hidden"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="recoveryModalTitle"
+    >
+      <div class="modal-card modal-sm">
+        <span class="orange-border"></span>
+        <div class="modal-inner">
+          <div class="modal-header">
+            <h2 id="recoveryModalTitle" class="mini-card-title" style="font-size: 1.35rem">
+              Set New Password
+            </h2>
+            <button
+              id="recoveryCloseBtn"
+              type="button"
+              class="modal-close"
+              aria-label="Close password reset dialog"
+            >
+              &times;
+            </button>
+          </div>
+
+          <form id="recoveryForm" class="form-stack">
+            <div class="info-box">
+              Choose a new password for your Mavis' Miniatures account.
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="recoveryNewPassword">New Password</label>
+              <input
+                id="recoveryNewPassword"
+                class="input"
+                type="password"
+                autocomplete="new-password"
+                minlength="6"
+                required
+              />
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="recoveryConfirmPassword">Confirm Password</label>
+              <input
+                id="recoveryConfirmPassword"
+                class="input"
+                type="password"
+                autocomplete="new-password"
+                minlength="6"
+                required
+              />
+            </div>
+            <div id="recoveryError" class="form-error hidden"></div>
+            <div class="modal-footer-actions">
+              <button id="recoveryCancelBtn" type="button" class="btn btn-secondary">
+                Cancel
+              </button>
+              <button id="recoverySubmitBtn" type="submit" class="btn btn-primary">
+                Save New Password
+              </button>
+            </div>
+          </form>
+        </div>
+        <span class="orange-border"></span>
+      </div>
+    </div>
+
     <!-- Full-Size Image Lightbox -->
     <div
       id="imageLightbox"
@@ -1111,6 +1245,6 @@
 
     <div id="toastContainer" class="toast-container" aria-live="polite"></div>
 
-    <script type="module" src="js/app.js?v=20261204-2"></script>
+    <script type="module" src="js/app.js?v=20261204-3"></script>
   </body>
 </html>

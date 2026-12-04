@@ -12,20 +12,22 @@ import {
   displayNameFromUser,
   filterMiniatures,
   getDetailNavigationState,
+  getEmailConfirmationState,
   getMiniatureAvailability,
   getPaginationRange,
   getRegisteredEmail,
   isAdmin,
   normalizeTag,
   paginateItems,
+  parseAuthCallbackParams,
   parseModalRoute,
   sortProfilesForAdmin,
   sortRoadmapItems,
   validateContactEmail,
   validatePasswordChange,
   validateUsername,
-} from './filters.js?v=20261204-2';
-import { createStore } from './store.js?v=20261204-2';
+} from './filters.js?v=20261204-3';
+import { createStore } from './store.js?v=20261204-3';
 
 const FALLBACK_SVG_URL =
   'data:image/svg+xml;charset=UTF-8,' +
@@ -76,6 +78,8 @@ const state = {
   profile: null,
   pendingCount: 0,
   authMode: 'signin',
+  pendingConfirmEmail: '',
+  initialCallbackHandled: false,
   miniatures: [],
   loans: [],
   availability: new Map(),
@@ -185,17 +189,30 @@ const els = {
   detailDeleteBtn: document.getElementById('detailDeleteBtn'),
   detailEditBtn: document.getElementById('detailEditBtn'),
   loginModal: document.getElementById('loginModal'),
+  loginModalTitle: document.getElementById('loginModalTitle'),
   loginCloseBtn: document.getElementById('loginCloseBtn'),
   loginCancelBtn: document.getElementById('loginCancelBtn'),
+  forgotBackBtn: document.getElementById('forgotBackBtn'),
+  loginTabs: document.getElementById('loginTabs'),
   tabSignInBtn: document.getElementById('tabSignInBtn'),
   tabSignUpBtn: document.getElementById('tabSignUpBtn'),
   loginForm: document.getElementById('loginForm'),
   loginDemoHint: document.getElementById('loginDemoHint'),
   signUpNote: document.getElementById('signUpNote'),
+  forgotNote: document.getElementById('forgotNote'),
+  loginUsernameLabel: document.getElementById('loginUsernameLabel'),
   loginUsername: document.getElementById('loginUsername'),
+  loginEmailWrap: document.getElementById('loginEmailWrap'),
+  loginEmail: document.getElementById('loginEmail'),
+  loginPasswordWrap: document.getElementById('loginPasswordWrap'),
   loginPassword: document.getElementById('loginPassword'),
+  forgotPasswordBtn: document.getElementById('forgotPasswordBtn'),
   loginPasswordConfirmWrap: document.getElementById('loginPasswordConfirmWrap'),
   loginPasswordConfirm: document.getElementById('loginPasswordConfirm'),
+  loginNotice: document.getElementById('loginNotice'),
+  loginNoticeText: document.getElementById('loginNoticeText'),
+  loginNoticeActions: document.getElementById('loginNoticeActions'),
+  loginResendBtn: document.getElementById('loginResendBtn'),
   loginError: document.getElementById('loginError'),
   loginSubmitBtn: document.getElementById('loginSubmitBtn'),
   usersModal: document.getElementById('usersModal'),
@@ -273,14 +290,31 @@ const els = {
   accountEmailForm: document.getElementById('accountEmailForm'),
   accountEmailStatus: document.getElementById('accountEmailStatus'),
   accountEmailInput: document.getElementById('accountEmailInput'),
+  accountEmailHint: document.getElementById('accountEmailHint'),
+  accountEmailPendingBox: document.getElementById('accountEmailPendingBox'),
+  accountEmailPendingText: document.getElementById('accountEmailPendingText'),
+  accountEmailResendBtn: document.getElementById('accountEmailResendBtn'),
   accountEmailError: document.getElementById('accountEmailError'),
-  accountEmailRemoveBtn: document.getElementById('accountEmailRemoveBtn'),
   accountEmailSubmitBtn: document.getElementById('accountEmailSubmitBtn'),
+  accountNotificationsForm: document.getElementById('accountNotificationsForm'),
+  accountNotificationsHint: document.getElementById('accountNotificationsHint'),
+  notifyBorrowRequests: document.getElementById('notifyBorrowRequests'),
+  notifyUpdates: document.getElementById('notifyUpdates'),
+  accountNotificationsError: document.getElementById('accountNotificationsError'),
+  accountNotificationsSubmitBtn: document.getElementById('accountNotificationsSubmitBtn'),
   accountPasswordForm: document.getElementById('accountPasswordForm'),
   accountNewPassword: document.getElementById('accountNewPassword'),
   accountConfirmPassword: document.getElementById('accountConfirmPassword'),
   accountPasswordError: document.getElementById('accountPasswordError'),
   accountPasswordSubmitBtn: document.getElementById('accountPasswordSubmitBtn'),
+  recoveryModal: document.getElementById('recoveryModal'),
+  recoveryCloseBtn: document.getElementById('recoveryCloseBtn'),
+  recoveryCancelBtn: document.getElementById('recoveryCancelBtn'),
+  recoveryForm: document.getElementById('recoveryForm'),
+  recoveryNewPassword: document.getElementById('recoveryNewPassword'),
+  recoveryConfirmPassword: document.getElementById('recoveryConfirmPassword'),
+  recoveryError: document.getElementById('recoveryError'),
+  recoverySubmitBtn: document.getElementById('recoverySubmitBtn'),
   imageLightbox: document.getElementById('imageLightbox'),
   lightboxImg: document.getElementById('lightboxImg'),
   lightboxCaption: document.getElementById('lightboxCaption'),
@@ -1055,26 +1089,74 @@ function closeDetailModal({ syncUrl = true } = {}) {
   }
 }
 
-function setAuthMode(mode) {
-  state.authMode = mode === 'signup' ? 'signup' : 'signin';
-  const isSignUp = state.authMode === 'signup';
+function showLoginNotice(message, resendEmail = '') {
+  state.pendingConfirmEmail = resendEmail || '';
+  els.loginNoticeText.textContent = message;
+  els.loginNoticeActions.classList.toggle('hidden', !state.pendingConfirmEmail);
+  els.loginNotice.classList.remove('hidden');
+}
 
-  els.tabSignInBtn.classList.toggle('active', !isSignUp);
-  els.tabSignInBtn.setAttribute('aria-selected', String(!isSignUp));
+function hideLoginNotice() {
+  state.pendingConfirmEmail = '';
+  els.loginNoticeText.textContent = '';
+  els.loginNoticeActions.classList.add('hidden');
+  els.loginNotice.classList.add('hidden');
+}
+
+function setAuthMode(mode, { keepNotice = false } = {}) {
+  state.authMode =
+    mode === 'signup' ? 'signup' : mode === 'forgot' ? 'forgot' : 'signin';
+  const isSignUp = state.authMode === 'signup';
+  const isForgot = state.authMode === 'forgot';
+  const isSignIn = state.authMode === 'signin';
+
+  els.loginModalTitle.textContent = isForgot
+    ? 'Reset Password'
+    : 'Contributor Access';
+  els.loginTabs.classList.toggle('hidden', isForgot);
+  els.tabSignInBtn.classList.toggle('active', isSignIn);
+  els.tabSignInBtn.setAttribute('aria-selected', String(isSignIn));
   els.tabSignUpBtn.classList.toggle('active', isSignUp);
   els.tabSignUpBtn.setAttribute('aria-selected', String(isSignUp));
 
+  els.loginUsernameLabel.textContent = isSignUp
+    ? 'Username'
+    : 'Username or Email';
+  els.loginUsername.placeholder = isSignUp
+    ? 'e.g. alex'
+    : 'e.g. mavis or you@example.com';
+
+  els.loginEmailWrap.classList.toggle('hidden', !isSignUp);
+  els.loginEmail.required = isSignUp;
+
+  els.loginPasswordWrap.classList.toggle('hidden', isForgot);
+  els.loginPassword.required = !isForgot;
+  els.loginPassword.autocomplete = isSignUp ? 'new-password' : 'current-password';
+  els.forgotPasswordBtn.classList.toggle('hidden', !isSignIn);
+
   els.loginPasswordConfirmWrap.classList.toggle('hidden', !isSignUp);
   els.loginPasswordConfirm.required = isSignUp;
-  els.loginPassword.autocomplete = isSignUp ? 'new-password' : 'current-password';
+
   els.signUpNote.classList.toggle('hidden', !isSignUp);
+  els.forgotNote.classList.toggle('hidden', !isForgot);
   els.loginDemoHint.classList.toggle(
     'hidden',
-    isSignUp || store.mode !== 'demo'
+    !isSignIn || store.mode !== 'demo'
   );
-  els.loginSubmitBtn.textContent = isSignUp ? 'Create Account' : 'Sign In';
+
+  els.forgotBackBtn.classList.toggle('hidden', !isForgot);
+  els.loginCancelBtn.classList.toggle('hidden', isForgot);
+  els.loginSubmitBtn.textContent = isForgot
+    ? 'Send Reset Link'
+    : isSignUp
+      ? 'Create Account'
+      : 'Sign In';
+
   els.loginError.classList.add('hidden');
   els.loginError.textContent = '';
+  if (!keepNotice) {
+    hideLoginNotice();
+  }
 }
 
 function openLoginModal() {
@@ -1085,6 +1167,7 @@ function openLoginModal() {
 }
 
 function closeLoginModal() {
+  hideLoginNotice();
   els.loginModal.classList.add('hidden');
   if (!state.user && state.pendingModalRoute) {
     state.pendingModalRoute = null;
@@ -1146,11 +1229,30 @@ async function loadAndRenderUsers() {
       statusPill.textContent = profile.approved ? 'Approved' : 'Pending';
       nameLine.appendChild(statusPill);
 
+      const emailState = getEmailConfirmationState(
+        profile,
+        CONFIG.USERNAME_EMAIL_DOMAIN
+      );
+      const emailPill = document.createElement('span');
+      if (emailState.confirmedEmail) {
+        emailPill.className = 'status-pill approved';
+        emailPill.textContent = 'Email Confirmed';
+      } else if (emailState.pendingEmail) {
+        emailPill.className = 'status-pill email-pending';
+        emailPill.textContent = 'Email Pending';
+      } else {
+        emailPill.className = 'status-pill unconfirmed';
+        emailPill.textContent = 'No Confirmed Email';
+      }
+      nameLine.appendChild(emailPill);
+
       meta.appendChild(nameLine);
 
       const sub = document.createElement('span');
       sub.className = 'user-sub';
       sub.textContent =
+        emailState.confirmedEmail ||
+        emailState.pendingEmail ||
         getRegisteredEmail(profile, CONFIG.USERNAME_EMAIL_DOMAIN) ||
         profile.email ||
         profile.id;
@@ -1875,6 +1977,8 @@ function clearAccountErrors() {
   els.accountUsernameError.textContent = '';
   els.accountEmailError.classList.add('hidden');
   els.accountEmailError.textContent = '';
+  els.accountNotificationsError.classList.add('hidden');
+  els.accountNotificationsError.textContent = '';
   els.accountPasswordError.classList.add('hidden');
   els.accountPasswordError.textContent = '';
 }
@@ -1891,23 +1995,51 @@ function renderAccountModal() {
   els.accountSubtitle.textContent = `${displayName} • ${roleLabel}`;
   els.accountUsernameInput.value = profile?.username || displayName;
 
-  const registeredEmail = getRegisteredEmail(
+  const emailState = getEmailConfirmationState(
     profile,
     CONFIG.USERNAME_EMAIL_DOMAIN
   );
-  if (registeredEmail) {
-    els.accountEmailStatus.textContent = registeredEmail;
+  els.accountEmailStatus.classList.remove('registered', 'pending', 'unconfirmed');
+
+  if (emailState.status === 'confirmed') {
+    els.accountEmailStatus.textContent = 'Confirmed';
     els.accountEmailStatus.classList.add('registered');
-    els.accountEmailInput.value = registeredEmail;
-    els.accountEmailRemoveBtn.classList.remove('hidden');
-    els.accountEmailSubmitBtn.textContent = 'Update Email';
+    els.accountEmailInput.value = emailState.confirmedEmail;
+    els.accountEmailHint.textContent =
+      'Password recovery and email notifications are active for this address.';
+    els.accountEmailPendingBox.classList.add('hidden');
+    els.accountEmailPendingText.textContent = '';
+    els.accountEmailSubmitBtn.textContent = 'Change Email';
+  } else if (emailState.status === 'pending') {
+    els.accountEmailStatus.textContent = 'Pending Confirmation';
+    els.accountEmailStatus.classList.add('pending');
+    els.accountEmailInput.value = emailState.draftEmail;
+    els.accountEmailHint.textContent = emailState.confirmedEmail
+      ? `Current confirmed email (${emailState.confirmedEmail}) remains active until you confirm the new address.`
+      : 'Check your inbox and click the confirmation link to activate password recovery and notifications.';
+    els.accountEmailPendingText.textContent = `Awaiting confirmation for ${emailState.pendingEmail}.`;
+    els.accountEmailPendingBox.classList.remove('hidden');
+    els.accountEmailSubmitBtn.textContent = 'Update Pending Email';
   } else {
-    els.accountEmailStatus.textContent = 'Not registered';
-    els.accountEmailStatus.classList.remove('registered');
-    els.accountEmailInput.value = '';
-    els.accountEmailRemoveBtn.classList.add('hidden');
-    els.accountEmailSubmitBtn.textContent = 'Register Email';
+    els.accountEmailStatus.textContent = 'Not Confirmed';
+    els.accountEmailStatus.classList.add('unconfirmed');
+    els.accountEmailInput.value = emailState.draftEmail;
+    els.accountEmailHint.textContent =
+      'Confirm a real email address to unlock password reset and email notifications.';
+    els.accountEmailPendingBox.classList.add('hidden');
+    els.accountEmailPendingText.textContent = '';
+    els.accountEmailSubmitBtn.textContent = 'Send Confirmation Link';
   }
+
+  els.notifyBorrowRequests.checked = profile?.notify_borrow_requests !== false;
+  els.notifyUpdates.checked = profile?.notify_updates !== false;
+  els.notifyBorrowRequests.disabled = !emailState.canReceiveNotifications;
+  els.notifyUpdates.disabled = !emailState.canReceiveNotifications;
+  els.accountNotificationsSubmitBtn.disabled = !emailState.canReceiveNotifications;
+  els.accountNotificationsHint.classList.toggle(
+    'hidden',
+    emailState.canReceiveNotifications
+  );
 }
 
 function openAccountModal({ historyMode = 'push' } = {}) {
@@ -1929,6 +2061,47 @@ function closeAccountModal({ syncUrl = true } = {}) {
   if (syncUrl) {
     syncModalUrl(null, 'replace');
   }
+}
+
+function openRecoveryModal() {
+  els.recoveryForm.reset();
+  els.recoveryError.classList.add('hidden');
+  els.recoveryError.textContent = '';
+  els.recoveryModal.classList.remove('hidden');
+  els.recoveryNewPassword.focus();
+}
+
+function closeRecoveryModal() {
+  els.recoveryModal.classList.add('hidden');
+  els.recoveryForm.reset();
+  els.recoveryError.classList.add('hidden');
+  els.recoveryError.textContent = '';
+}
+
+function cleanAuthCallbackUrl() {
+  if (typeof window === 'undefined' || !window.history || !window.location) return;
+  const params = new URLSearchParams(window.location.search);
+  let changed = false;
+  for (const key of ['auth', 'code', 'error', 'error_code', 'error_description']) {
+    if (params.has(key)) {
+      params.delete(key);
+      changed = true;
+    }
+  }
+
+  const rawHash = window.location.hash || '';
+  const hasAuthHash =
+    rawHash.includes('access_token=') ||
+    rawHash.includes('refresh_token=') ||
+    rawHash.includes('type=') ||
+    rawHash.includes('error=');
+  const nextHash = hasAuthHash ? '' : rawHash;
+  if (hasAuthHash) changed = true;
+
+  if (!changed) return;
+  const search = params.toString();
+  const nextUrl = `${window.location.pathname}${search ? `?${search}` : ''}${nextHash}`;
+  window.history.replaceState(window.history.state, '', nextUrl);
 }
 
 function syncLightboxToMiniature(mini) {
@@ -1982,6 +2155,7 @@ function navigateDetail(direction) {
 function closeAllModals({ syncUrl = true } = {}) {
   closeImageLightbox();
   closeCameraModal();
+  closeRecoveryModal();
   closeDetailModal({ syncUrl: false });
   closeLoginModal();
   closeUsersModal({ syncUrl: false });
@@ -2165,6 +2339,31 @@ function wireEvents() {
   els.loginCancelBtn.addEventListener('click', closeLoginModal);
   els.tabSignInBtn.addEventListener('click', () => setAuthMode('signin'));
   els.tabSignUpBtn.addEventListener('click', () => setAuthMode('signup'));
+  els.forgotPasswordBtn.addEventListener('click', () => {
+    setAuthMode('forgot');
+    els.loginUsername.focus();
+  });
+  els.forgotBackBtn.addEventListener('click', () => {
+    setAuthMode('signin');
+    els.loginUsername.focus();
+  });
+
+  els.loginResendBtn.addEventListener('click', async () => {
+    if (!state.pendingConfirmEmail) return;
+    els.loginResendBtn.disabled = true;
+    els.loginResendBtn.textContent = 'Sending...';
+    try {
+      await store.resendSignupConfirmation(state.pendingConfirmEmail);
+      showToast(`Confirmation email resent to ${state.pendingConfirmEmail}.`);
+    } catch (err) {
+      els.loginError.textContent =
+        err?.message || 'Could not resend confirmation email.';
+      els.loginError.classList.remove('hidden');
+    } finally {
+      els.loginResendBtn.disabled = false;
+      els.loginResendBtn.textContent = 'Resend Confirmation Email';
+    }
+  });
 
   els.logoutBtn.addEventListener('click', async () => {
     await store.signOut();
@@ -2174,11 +2373,28 @@ function wireEvents() {
   els.loginForm.addEventListener('submit', async (e) => {
     e.preventDefault();
     els.loginError.classList.add('hidden');
-    const isSignUp = state.authMode === 'signup';
+    hideLoginNotice();
+
+    const mode = state.authMode;
+    const isSignUp = mode === 'signup';
+    const isForgot = mode === 'forgot';
     const username = els.loginUsername.value.trim();
+    const email = els.loginEmail.value.trim();
     const password = els.loginPassword.value;
 
     if (isSignUp) {
+      const userCheck = validateUsername(username);
+      if (!userCheck.valid) {
+        els.loginError.textContent = userCheck.error;
+        els.loginError.classList.remove('hidden');
+        return;
+      }
+      const emailCheck = validateContactEmail(email, CONFIG.USERNAME_EMAIL_DOMAIN);
+      if (!emailCheck.valid) {
+        els.loginError.textContent = emailCheck.error;
+        els.loginError.classList.remove('hidden');
+        return;
+      }
       if (password.length < 6) {
         els.loginError.textContent = 'Password must be at least 6 characters.';
         els.loginError.classList.remove('hidden');
@@ -2192,18 +2408,35 @@ function wireEvents() {
     }
 
     els.loginSubmitBtn.disabled = true;
-    els.loginSubmitBtn.textContent = isSignUp ? 'Creating...' : 'Signing in...';
+    els.loginSubmitBtn.textContent = isForgot
+      ? 'Sending...'
+      : isSignUp
+        ? 'Creating...'
+        : 'Signing in...';
 
     try {
-      if (isSignUp) {
-        const res = await store.signUp(username, password);
-        closeLoginModal();
+      if (isForgot) {
+        await store.requestPasswordReset(username);
+        showLoginNotice(
+          'Password reset link sent! Check your email inbox (and spam folder).'
+        );
+        showToast('Password reset link sent!');
+      } else if (isSignUp) {
+        const res = await store.signUp(username, email, password);
         if (res.needsEmailConfirmation) {
-          showToast('Account created! Confirm your email and wait for admin approval.');
-        } else if (canContribute(res.profile)) {
-          showToast('Admin account created and approved!');
+          setAuthMode('signin', { keepNotice: true });
+          showLoginNotice(
+            `Account created! We sent a confirmation link to ${res.email}. Confirm your email, then sign in while an admin approves your account.`,
+            res.email
+          );
+          showToast('Confirmation email sent!');
         } else {
-          showToast('Access requested! An admin can now approve your account.');
+          closeLoginModal();
+          if (canContribute(res.profile)) {
+            showToast('Admin account created and approved!');
+          } else {
+            showToast('Access requested! An admin can now approve your account.');
+          }
         }
       } else {
         const res = await store.signIn(username, password);
@@ -2215,11 +2448,26 @@ function wireEvents() {
         }
       }
     } catch (err) {
-      els.loginError.textContent = err?.message || 'Authentication failed.';
-      els.loginError.classList.remove('hidden');
+      if (err?.isEmailNotConfirmed && err?.unconfirmedEmail) {
+        els.loginError.textContent =
+          'Please confirm your email address before signing in.';
+        els.loginError.classList.remove('hidden');
+        showLoginNotice(
+          `Confirmation pending for ${err.unconfirmedEmail}.`,
+          err.unconfirmedEmail
+        );
+      } else {
+        els.loginError.textContent = err?.message || 'Authentication failed.';
+        els.loginError.classList.remove('hidden');
+      }
     } finally {
       els.loginSubmitBtn.disabled = false;
-      els.loginSubmitBtn.textContent = isSignUp ? 'Create Account' : 'Sign In';
+      els.loginSubmitBtn.textContent =
+        state.authMode === 'forgot'
+          ? 'Send Reset Link'
+          : state.authMode === 'signup'
+            ? 'Create Account'
+            : 'Sign In';
     }
   });
 
@@ -2298,45 +2546,107 @@ function wireEvents() {
       return;
     }
 
-    const hadEmail = Boolean(
-      getRegisteredEmail(state.profile, CONFIG.USERNAME_EMAIL_DOMAIN)
-    );
     els.accountEmailSubmitBtn.disabled = true;
-    els.accountEmailSubmitBtn.textContent = 'Saving...';
+    els.accountEmailSubmitBtn.textContent = 'Sending...';
     try {
-      await store.updateContactEmail(check.value);
+      const res = await store.updateContactEmail(check.value);
       renderAccountModal();
       showToast(
-        hadEmail ? 'Email address updated!' : 'Email address registered!'
+        res?.needsConfirmation
+          ? `Confirmation link sent to ${check.value}! Check your inbox to verify.`
+          : 'Email address confirmed!'
       );
     } catch (err) {
       els.accountEmailError.textContent =
-        err?.message || 'Could not save email address.';
+        err?.message || 'Could not update email address.';
       els.accountEmailError.classList.remove('hidden');
     } finally {
       els.accountEmailSubmitBtn.disabled = false;
-      const hasEmailNow = Boolean(
-        getRegisteredEmail(state.profile, CONFIG.USERNAME_EMAIL_DOMAIN)
-      );
-      els.accountEmailSubmitBtn.textContent = hasEmailNow
-        ? 'Update Email'
-        : 'Register Email';
+      renderAccountModal();
     }
   });
 
-  els.accountEmailRemoveBtn.addEventListener('click', async () => {
+  els.accountEmailResendBtn.addEventListener('click', async () => {
+    const emailState = getEmailConfirmationState(
+      state.profile,
+      CONFIG.USERNAME_EMAIL_DOMAIN
+    );
+    if (!emailState.pendingEmail) return;
     els.accountEmailError.classList.add('hidden');
-    els.accountEmailRemoveBtn.disabled = true;
+    els.accountEmailResendBtn.disabled = true;
+    els.accountEmailResendBtn.textContent = 'Sending...';
     try {
-      await store.updateContactEmail(null);
-      renderAccountModal();
-      showToast('Email address removed.');
+      if (emailState.confirmedEmail) {
+        await store.resendEmailChangeConfirmation(emailState.pendingEmail);
+      } else {
+        await store.resendSignupConfirmation(emailState.pendingEmail);
+      }
+      showToast(`Confirmation email resent to ${emailState.pendingEmail}.`);
     } catch (err) {
       els.accountEmailError.textContent =
-        err?.message || 'Could not remove email address.';
+        err?.message || 'Could not resend confirmation email.';
       els.accountEmailError.classList.remove('hidden');
     } finally {
-      els.accountEmailRemoveBtn.disabled = false;
+      els.accountEmailResendBtn.disabled = false;
+      els.accountEmailResendBtn.textContent = 'Resend Confirmation';
+    }
+  });
+
+  els.accountNotificationsForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    els.accountNotificationsError.classList.add('hidden');
+    els.accountNotificationsSubmitBtn.disabled = true;
+    els.accountNotificationsSubmitBtn.textContent = 'Saving...';
+    try {
+      await store.updateNotificationPreferences({
+        notify_borrow_requests: els.notifyBorrowRequests.checked,
+        notify_updates: els.notifyUpdates.checked,
+      });
+      renderAccountModal();
+      showToast('Notification preferences saved!');
+    } catch (err) {
+      els.accountNotificationsError.textContent =
+        err?.message || 'Could not save notification preferences.';
+      els.accountNotificationsError.classList.remove('hidden');
+    } finally {
+      els.accountNotificationsSubmitBtn.disabled = false;
+      els.accountNotificationsSubmitBtn.textContent = 'Save Preferences';
+    }
+  });
+
+  // Password Recovery modal
+  els.recoveryCloseBtn.addEventListener('click', closeRecoveryModal);
+  els.recoveryCancelBtn.addEventListener('click', closeRecoveryModal);
+  els.recoveryModal.addEventListener('click', (e) => {
+    if (e.target === els.recoveryModal) closeRecoveryModal();
+  });
+  els.recoveryForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    els.recoveryError.classList.add('hidden');
+    const check = validatePasswordChange(
+      els.recoveryNewPassword.value,
+      els.recoveryConfirmPassword.value
+    );
+    if (!check.valid) {
+      els.recoveryError.textContent = check.error;
+      els.recoveryError.classList.remove('hidden');
+      return;
+    }
+
+    els.recoverySubmitBtn.disabled = true;
+    els.recoverySubmitBtn.textContent = 'Saving...';
+    try {
+      await store.updatePassword(els.recoveryNewPassword.value);
+      closeRecoveryModal();
+      cleanAuthCallbackUrl();
+      showToast('Password updated! You are now signed in.');
+    } catch (err) {
+      els.recoveryError.textContent =
+        err?.message || 'Could not update password.';
+      els.recoveryError.classList.remove('hidden');
+    } finally {
+      els.recoverySubmitBtn.disabled = false;
+      els.recoverySubmitBtn.textContent = 'Save New Password';
     }
   });
 
@@ -2741,6 +3051,7 @@ function wireEvents() {
         !els.usersModal.classList.contains('hidden') ||
         !els.loansModal.classList.contains('hidden') ||
         !els.accountModal.classList.contains('hidden') ||
+        !els.recoveryModal.classList.contains('hidden') ||
         !els.roadmapModal.classList.contains('hidden') ||
         !els.cameraModal.classList.contains('hidden');
       if (blockedByOtherModal) return;
@@ -2775,12 +3086,37 @@ async function init() {
   wireEvents();
 
   try {
-    await store.initAuth(({ user, profile }) => {
+    await store.initAuth(({ user, profile, event, initialCallback }) => {
       state.user = user;
       state.profile = profile;
       renderAuth();
       refreshPendingCount();
       refreshLoans();
+
+      if (event === 'PASSWORD_RECOVERY') {
+        cleanAuthCallbackUrl();
+        openRecoveryModal();
+      } else if (!state.initialCallbackHandled && initialCallback?.hasAuthParams) {
+        state.initialCallbackHandled = true;
+        if (initialCallback.hasError) {
+          cleanAuthCallbackUrl();
+          showToast(
+            initialCallback.errorMessage ||
+              'Authentication link is invalid or has expired.',
+            true
+          );
+        } else if (initialCallback.isRecovery && user) {
+          cleanAuthCallbackUrl();
+          openRecoveryModal();
+        } else if (initialCallback.isEmailConfirmation) {
+          cleanAuthCallbackUrl();
+          showToast(
+            user
+              ? 'Email address confirmed!'
+              : 'Email confirmed! You can now sign in.'
+          );
+        }
+      }
 
       if (state.dataLoaded && state.pendingModalRoute && state.user) {
         const pending = state.pendingModalRoute;

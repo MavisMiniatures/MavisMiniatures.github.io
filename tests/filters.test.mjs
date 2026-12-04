@@ -20,14 +20,18 @@ import {
   displayNameFromUser,
   filterMiniatures,
   getDetailNavigationState,
+  getEmailConfirmationState,
   getMiniatureAvailability,
   getPaginationRange,
+  getPasswordResetEligibilityMessage,
   getRegisteredEmail,
   isAdmin,
   isMiniatureOwner,
+  isRealEmail,
   normalizeTag,
   normalizeTags,
   paginateItems,
+  parseAuthCallbackParams,
   parseModalRoute,
   sortProfilesForAdmin,
   sortRoadmapItems,
@@ -820,5 +824,140 @@ test('parseModalRoute, buildModalSearch, and buildShareUrl support account modal
   assert.equal(
     buildShareUrl('https://mavis.example', '/', { type: 'account' }),
     'https://mavis.example/?modal=account'
+  );
+});
+
+test('isRealEmail validates email syntax and rejects synthetic local domain', () => {
+  assert.equal(isRealEmail('mavis@example.com'), true);
+  assert.equal(isRealEmail('  Friend@Gmail.COM  '), true);
+  assert.equal(isRealEmail('alex@mavis.local'), false);
+  assert.equal(isRealEmail('alex@MAVIS.LOCAL'), false);
+  assert.equal(isRealEmail('not-an-email'), false);
+  assert.equal(isRealEmail(''), false);
+});
+
+test('getEmailConfirmationState handles legacy, pending signup, confirmed, and pending email change', () => {
+  assert.deepEqual(getEmailConfirmationState(null), {
+    status: 'unregistered',
+    confirmedEmail: '',
+    pendingEmail: '',
+    draftEmail: '',
+    canResetPassword: false,
+    canReceiveNotifications: false,
+  });
+
+  // Legacy @mavis.local user with unconfirmed contact_email draft
+  assert.deepEqual(
+    getEmailConfirmationState({
+      email: 'alex@mavis.local',
+      contact_email: 'alex@example.com',
+      email_confirmed_at: '2026-01-01T00:00:00Z',
+      pending_email: null,
+    }),
+    {
+      status: 'unregistered',
+      confirmedEmail: '',
+      pendingEmail: '',
+      draftEmail: 'alex@example.com',
+      canResetPassword: false,
+      canReceiveNotifications: false,
+    }
+  );
+
+  // New signup with real email awaiting confirmation
+  assert.deepEqual(
+    getEmailConfirmationState({
+      email: 'newfriend@example.com',
+      contact_email: null,
+      email_confirmed_at: null,
+      pending_email: null,
+    }),
+    {
+      status: 'pending',
+      confirmedEmail: '',
+      pendingEmail: 'newfriend@example.com',
+      draftEmail: 'newfriend@example.com',
+      canResetPassword: false,
+      canReceiveNotifications: false,
+    }
+  );
+
+  // Confirmed user with no pending change
+  assert.deepEqual(
+    getEmailConfirmationState({
+      email: 'mavis@example.com',
+      contact_email: 'mavis@example.com',
+      email_confirmed_at: '2026-12-04T12:00:00Z',
+      pending_email: null,
+    }),
+    {
+      status: 'confirmed',
+      confirmedEmail: 'mavis@example.com',
+      pendingEmail: '',
+      draftEmail: 'mavis@example.com',
+      canResetPassword: true,
+      canReceiveNotifications: true,
+    }
+  );
+
+  // Confirmed user with pending email change stays eligible on old email until confirmed
+  assert.deepEqual(
+    getEmailConfirmationState({
+      email: 'mavis@example.com',
+      contact_email: 'mavis@example.com',
+      email_confirmed_at: '2026-12-04T12:00:00Z',
+      pending_email: 'newmavis@example.com',
+    }),
+    {
+      status: 'pending',
+      confirmedEmail: 'mavis@example.com',
+      pendingEmail: 'newmavis@example.com',
+      draftEmail: 'newmavis@example.com',
+      canResetPassword: true,
+      canReceiveNotifications: true,
+    }
+  );
+});
+
+test('parseAuthCallbackParams extracts recovery, confirmation, and error callbacks', () => {
+  const recovery = parseAuthCallbackParams(
+    '?auth=recovery&mini=123',
+    '#access_token=abc&type=recovery'
+  );
+  assert.equal(recovery.isRecovery, true);
+  assert.equal(recovery.isEmailConfirmation, false);
+  assert.equal(recovery.hasError, false);
+  assert.equal(recovery.hasAuthParams, true);
+
+  const confirmed = parseAuthCallbackParams('?auth=email-confirmed', '#access_token=xyz&type=signup');
+  assert.equal(confirmed.isEmailConfirmation, true);
+  assert.equal(confirmed.isRecovery, false);
+
+  const emailChange = parseAuthCallbackParams('?code=abc', '#type=email_change');
+  assert.equal(emailChange.isEmailConfirmation, true);
+
+  const errored = parseAuthCallbackParams(
+    '?auth=recovery',
+    '#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired'
+  );
+  assert.equal(errored.hasError, true);
+  assert.equal(errored.isRecovery, false);
+  assert.equal(errored.errorCode, 'otp_expired');
+  assert.equal(errored.errorMessage, 'Email link is invalid or has expired');
+
+  const clean = parseAuthCallbackParams('?mini=goblin-1', '');
+  assert.equal(clean.hasAuthParams, false);
+  assert.equal(clean.hasError, false);
+});
+
+test('getPasswordResetEligibilityMessage returns clear copy for unconfirmed and missing accounts', () => {
+  assert.equal(getPasswordResetEligibilityMessage({ eligible: true, reason: 'ok' }), '');
+  assert.match(
+    getPasswordResetEligibilityMessage({ eligible: false, reason: 'unconfirmed' }),
+    /confirm your email address/i
+  );
+  assert.match(
+    getPasswordResetEligibilityMessage({ eligible: false, reason: 'not_found' }),
+    /no account was found/i
   );
 });

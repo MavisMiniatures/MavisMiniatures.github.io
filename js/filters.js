@@ -142,6 +142,147 @@ export function validatePasswordChange(newPassword, confirmPassword) {
 }
 
 /**
+ * Returns true when an email string looks valid and is not on the synthetic local domain.
+ * @param {string|null|undefined} raw
+ * @param {string} [syntheticDomain='mavis.local']
+ * @returns {boolean}
+ */
+export function isRealEmail(raw, syntheticDomain = 'mavis.local') {
+  const value = String(raw ?? '').trim().toLowerCase();
+  if (!value || value.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) {
+    return false;
+  }
+  const cleanDomain = String(syntheticDomain ?? '').trim().toLowerCase();
+  if (cleanDomain && value.endsWith(`@${cleanDomain}`)) {
+    return false;
+  }
+  return true;
+}
+
+/**
+ * Computes the user's email confirmation state for Account Settings, password recovery,
+ * and email notifications.
+ * @param {object|null|undefined} profile
+ * @param {string} [syntheticDomain='mavis.local']
+ * @returns {{ status: 'confirmed'|'pending'|'unregistered', confirmedEmail: string, pendingEmail: string, draftEmail: string, canResetPassword: boolean, canReceiveNotifications: boolean }}
+ */
+export function getEmailConfirmationState(profile, syntheticDomain = 'mavis.local') {
+  if (!profile) {
+    return {
+      status: 'unregistered',
+      confirmedEmail: '',
+      pendingEmail: '',
+      draftEmail: '',
+      canResetPassword: false,
+      canReceiveNotifications: false,
+    };
+  }
+
+  const loginEmail = String(profile.email ?? '').trim().toLowerCase();
+  const loginIsReal = isRealEmail(loginEmail, syntheticDomain);
+  const confirmedEmail =
+    loginIsReal && Boolean(profile.email_confirmed_at) ? loginEmail : '';
+
+  const rawPending = String(profile.pending_email ?? '').trim().toLowerCase();
+  let pendingEmail =
+    isRealEmail(rawPending, syntheticDomain) && rawPending !== confirmedEmail
+      ? rawPending
+      : '';
+
+  if (!confirmedEmail && loginIsReal && !pendingEmail) {
+    pendingEmail = loginEmail;
+  }
+
+  const legacyContact = isRealEmail(profile.contact_email, syntheticDomain)
+    ? String(profile.contact_email ?? '').trim().toLowerCase()
+    : '';
+
+  let status = 'unregistered';
+  if (pendingEmail) {
+    status = 'pending';
+  } else if (confirmedEmail) {
+    status = 'confirmed';
+  }
+
+  const canUseEmail = Boolean(confirmedEmail);
+  return {
+    status,
+    confirmedEmail,
+    pendingEmail,
+    draftEmail: pendingEmail || confirmedEmail || legacyContact,
+    canResetPassword: canUseEmail,
+    canReceiveNotifications: canUseEmail,
+  };
+}
+
+/**
+ * Parses Supabase auth redirect query parameters and hash fragments.
+ * @param {string} search
+ * @param {string} hash
+ * @returns {{ authAction: string, callbackType: string, isRecovery: boolean, isEmailConfirmation: boolean, hasError: boolean, errorCode: string, errorMessage: string, hasAuthParams: boolean }}
+ */
+export function parseAuthCallbackParams(search = '', hash = '') {
+  const searchParams = new URLSearchParams(String(search ?? ''));
+  const cleanHash = String(hash ?? '').replace(/^#/, '');
+  const hashParams = new URLSearchParams(cleanHash);
+
+  const authAction = String(searchParams.get('auth') ?? '').trim().toLowerCase();
+  const code = String(searchParams.get('code') ?? '').trim();
+  const callbackType = String(hashParams.get('type') ?? '').trim().toLowerCase();
+  const hasAccessToken = Boolean(hashParams.get('access_token'));
+
+  const errorCode = String(
+    hashParams.get('error_code') ||
+      searchParams.get('error_code') ||
+      hashParams.get('error') ||
+      searchParams.get('error') ||
+      ''
+  ).trim();
+  const errorDescription = String(
+    hashParams.get('error_description') ||
+      searchParams.get('error_description') ||
+      ''
+  ).trim();
+
+  const hasError = Boolean(errorCode || errorDescription);
+  const errorMessage = errorDescription || errorCode;
+  const isRecovery =
+    !hasError && (authAction === 'recovery' || callbackType === 'recovery');
+  const isEmailConfirmation =
+    !hasError &&
+    (authAction === 'email-confirmed' ||
+      callbackType === 'signup' ||
+      callbackType === 'email_change');
+  const hasAuthParams = Boolean(
+    authAction || code || callbackType || hasAccessToken || hasError
+  );
+
+  return {
+    authAction,
+    callbackType,
+    isRecovery,
+    isEmailConfirmation,
+    hasError,
+    errorCode,
+    errorMessage,
+    hasAuthParams,
+  };
+}
+
+/**
+ * Returns a clear message explaining why a password reset request is ineligible.
+ * @param {{ eligible?: boolean, reason?: string }|null|undefined} result
+ * @returns {string}
+ */
+export function getPasswordResetEligibilityMessage(result) {
+  if (result && result.eligible) return '';
+  if (result && result.reason === 'unconfirmed') {
+    return 'Password reset is only available after you confirm your email address. Sign in with your current password and confirm your email in Account Settings, or ask an admin for help.';
+  }
+  return 'No account was found with that username or confirmed email.';
+}
+
+/**
  * Returns the user's registered real email address, ignoring synthetic local login emails.
  * @param {object|null|undefined} profile
  * @param {string} [syntheticDomain='mavis.local']
@@ -149,15 +290,14 @@ export function validatePasswordChange(newPassword, confirmPassword) {
  */
 export function getRegisteredEmail(profile, syntheticDomain = 'mavis.local') {
   if (!profile) return '';
+  const state = getEmailConfirmationState(profile, syntheticDomain);
+  if (state.confirmedEmail) return state.confirmedEmail;
+
   const contact = String(profile.contact_email ?? '').trim();
-  if (contact) return contact;
+  if (contact && isRealEmail(contact, syntheticDomain)) return contact;
 
   const loginEmail = String(profile.email ?? '').trim();
-  const cleanDomain = String(syntheticDomain ?? '').trim().toLowerCase();
-  if (
-    loginEmail &&
-    (!cleanDomain || !loginEmail.toLowerCase().endsWith(`@${cleanDomain}`))
-  ) {
+  if (loginEmail && isRealEmail(loginEmail, syntheticDomain)) {
     return loginEmail;
   }
   return '';

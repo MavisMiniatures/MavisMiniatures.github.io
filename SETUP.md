@@ -16,18 +16,24 @@ Until you add your Supabase credentials, the site runs in **Local Demo Mode** (s
 
 > **Note:** Ongoing schema changes are managed as versioned SQL migrations in [`supabase/migrations/`](supabase/migrations/) and deployed automatically via GitHub Actions (see Step 6 below).
 
-## Step 3: Enable Self Sign-Up with Admin Approval
-Friends can request access themselves on the website, and nothing can be uploaded, edited, or deleted until you approve them:
+## Step 3: Enable Email Confirmation & Admin Approval
+Friends can sign up with a username, email address, and password. New accounts require both **email confirmation** and **admin approval** before they can upload, edit, or borrow:
 1. In Supabase, go to **Authentication -> Sign In / Providers -> Email**:
    - Keep **Allow new users to sign up** **enabled**.
-   - **Disable "Confirm email"** so friends can sign up with a simple username (like `alex`) and password without needing a real email address (the app converts `alex` to `alex@mavis.local`).
-2. **Create your own account first** on the website (**Contributor Login -> Request Access**):
+   - **Enable "Confirm email"**.
+   - **Disable "Secure email change" (Double confirm email changes)** so existing `@mavis.local` accounts can upgrade to a real email address in **Account Settings** without Supabase trying to mail `@mavis.local`.
+2. Go to **Authentication -> URL Configuration**:
+   - Set **Site URL** to `https://mavisminiatures.github.io` (or your custom domain).
+   - Add **Redirect URLs**:
+     - `https://mavisminiatures.github.io/**`
+     - `http://localhost:**` *(for local testing)*
+3. **Create your own account first** on the website (**Contributor Login -> Request Access**):
    - The very first user created in `public.profiles` is automatically marked `approved = true` and `is_admin = true`.
-3. **Approve friends anytime:**
-   - Friends click **Contributor Login -> Request Access** on the website. They see a *"Pending Approval"* banner and cannot upload yet.
+4. **Approve friends anytime:**
+   - Friends click **Contributor Login -> Request Access** on the website, confirm their email via the link sent to their inbox, and wait for approval.
    - When you sign in as admin, a **Users** button (with a pending badge) appears in the header—click **Users -> Approve** (or **Revoke** later). You can also toggle `approved` directly in Supabase **Table Editor -> `profiles`**.
 
-> *(If you created a user in Supabase before running `schema.sql`, promote yourself in SQL Editor with:* `update public.profiles set approved = true, is_admin = true where email = 'yourname@mavis.local';`*)*
+> *(Legacy `@mavis.local` accounts created earlier keep working with their username and password; once they confirm a real email in **Account Settings**, password reset and email notifications unlock automatically.)*
 
 ## Step 4: Connect the Frontend
 1. In Supabase, go to **Project Settings -> API** (or **Data API** / **API Keys**).
@@ -65,3 +71,39 @@ In your GitHub repo, go to **Settings -> Secrets and variables -> Actions** and 
 2. **Never edit a migration file that has already been applied** — always add a new migration file for subsequent changes.
 3. Commit and push to `master`. The **Deploy Supabase Migrations** workflow triggers automatically and applies any pending migrations to Supabase.
 4. *(Optional)* To preview pending migrations without modifying the remote database, go to **Actions -> Deploy Supabase Migrations -> Run workflow** and check **Preview pending migrations without applying them (`dry_run`)**.
+
+---
+
+## Step 7: Gmail SMTP & Email Notifications Setup
+Email confirmations, password resets, and borrow/update notifications all send from your Gmail address using a **Google App Password**—no extra server or paid email service required.
+
+### 1. Create a Gmail App Password
+1. In your Google Account, enable **2-Step Verification** if it isn't already enabled.
+2. Go to **Google Account -> Security -> App passwords** (or search *"App passwords"* in your Google Account).
+3. Create an app password named `Mavis Miniatures` and copy the 16-character password.
+
+### 2. Configure Supabase Custom SMTP (Sign-Up Confirmation & Forgot Password)
+1. In Supabase, go to **Project Settings -> Authentication -> SMTP Settings** and turn **Enable Custom SMTP** **ON**.
+2. Fill in:
+   - **Sender email:** your Gmail address (e.g. `you@gmail.com`)
+   - **Sender name:** `Mavis' Miniatures`
+   - **Host:** `smtp.gmail.com`
+   - **Port:** `465` *(with SSL/TLS)*
+   - **Username:** your Gmail address
+   - **Password:** your 16-character Google App Password
+3. *(Optional)* Under **Authentication -> Rate Limits**, raise the email rate limit if multiple friends register together.
+
+### 3. Enable Automatic Borrow & Update Notifications (GitHub Actions)
+Database triggers automatically enqueue emails in `public.notification_queue` whenever:
+- Someone requests to borrow a miniature (sent to the owner)
+- A borrow request is approved, declined, or marked returned (sent to the borrower)
+- An admin approves a contributor account (sent to the user)
+- An admin calls `public.queue_site_update_notification(subject, body)` in SQL Editor (sent to opted-in confirmed users)
+
+To turn on delivery via [`.github/workflows/send-notifications.yml`](.github/workflows/send-notifications.yml) (runs every 30 minutes, and only installs `nodemailer` when queued emails exist):
+1. In your GitHub repo, go to **Settings -> Secrets and variables -> Actions**.
+2. Ensure `SUPABASE_URL` is set, and add:
+   - `SUPABASE_SERVICE_ROLE_KEY`: Found in Supabase under **Project Settings -> API -> `service_role` / secret key** *(never put this in frontend files!)*.
+   - `GMAIL_ADDRESS_EMAIL_SENDER`: your Gmail address.
+   - `GMAIL_PASSWORD_EMAIL_SENDER`: your 16-character Google App Password.
+3. You can also test delivery immediately from **Actions -> Send Email Notifications -> Run workflow**.
