@@ -15,7 +15,7 @@
       href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Crimson+Pro:ital,wght@0,400;0,600;0,700;1,400&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="css/styles.css?v=20261226-2" />
+    <link rel="stylesheet" href="css/styles.css?v=20261226-3" />
   </head>
   <body>
     <header class="site-header">
@@ -688,10 +688,15 @@
                     <span>Auto-fill on photo select</span>
                   </label>
                 </div>
+                <p class="ai-panel-hint">
+                  Tip: Fill in <strong>Name</strong> first and AI will use it together with your photo for better suggestions.
+                </p>
                 <div id="editorAiInfoBox" class="ai-info-box hidden" role="note">
-                  Uses Google Gemini's free tier to suggest fields from your photo. It can make
-                  mistakes—please review and adjust the name, type, size, quantity, and tags
-                  before saving. (Free-tier inputs may be used by Google to improve its models.)
+                  Uses Google Gemini's free tier to suggest fields from your photo. If you enter a
+                  <strong>Name</strong> first, the AI takes it into consideration when suggesting the
+                  type, size, subtitle, tags, and notes. It can still make mistakes—please review and
+                  adjust all fields before saving. (Free-tier inputs may be used by Google to improve
+                  its models.)
                 </div>
                 <div id="editorAiStatus" class="ai-status hidden" aria-live="polite">
                   <span class="ai-status-main">
@@ -1293,6 +1298,6 @@
 
     <div id="toastContainer" class="toast-container" aria-live="polite"></div>
 
-    <script type="module" src="js/app.js?v=20261226-2"></script>
+    <script type="module" src="js/app.js?v=20261226-3"></script>
   </body>
 </html>

@@ -164,15 +164,32 @@ function collectExistingTags(rows: Array<{ tags?: unknown }>): string[] {
     .map(([tag]) => tag);
 }
 
-function buildPrompt(existingTags: string[]): string {
+function sanitizeNameHint(raw: unknown): string {
+  return String(raw ?? "")
+    .replace(/[\x00-\x1F\x7F]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 80);
+}
+
+function buildPrompt(existingTags: string[], nameHint = ""): string {
   const tagList =
     existingTags.length > 0 ? existingTags.join(", ") : "(none yet)";
+  const nameSection = nameHint
+    ? [
+        `Contributor-provided Name: "${nameHint}"`,
+        "- Treat this contributor-provided Name as authoritative context for identifying the miniature (such as a specific D&D creature, character, or custom name).",
+        "- Keep this Name as the `name` value and tailor `creature_type`, `size`, `subtitle`, `quantity`, `tags`, and `notes` to match both the photo and this Name.",
+      ]
+    : [
+        "- name: Concise D&D name (plural if multiple miniatures of the same type are in the photo, e.g. 'Hyenas', 'Scarecrows').",
+      ];
   return [
     "You are cataloging tabletop D&D 5e miniatures for a shared compendium.",
     "Inspect the photo carefully and propose accurate metadata for the form.",
     "",
     "Rules:",
-    "- name: Concise D&D name (plural if multiple miniatures of the same type are in the photo, e.g. 'Hyenas', 'Scarecrows').",
+    ...nameSection,
     `- creature_type: MUST be exactly one of: ${CREATURE_TYPES.join(", ")}.`,
     `- size: MUST be exactly one of: ${SIZES.join(", ")}.`,
     "- subtitle: D&D 5e stat-block subtitle (e.g. 'Medium humanoid (elf)', 'Large dragon', 'Tiny beast (familiar)').",
@@ -320,6 +337,7 @@ Deno.serve(async (req: Request) => {
         : "";
     const rawImageUrl =
       typeof body.image_url === "string" ? body.image_url.trim() : "";
+    const nameHint = sanitizeNameHint(body.name_hint);
 
     if (rawBase64) {
       const dataUrlMatch = rawBase64.match(
@@ -424,7 +442,7 @@ Deno.serve(async (req: Request) => {
       contents: [
         {
           parts: [
-            { text: buildPrompt(existingTags) },
+            { text: buildPrompt(existingTags, nameHint) },
             {
               inline_data: {
                 mime_type: mimeType,
@@ -555,6 +573,7 @@ Deno.serve(async (req: Request) => {
           suggestion: sanitizeSuggestion(parsed),
           model,
           existing_tag_count: existingTags.length,
+          used_name_hint: Boolean(nameHint),
         },
         200,
         corsHeaders

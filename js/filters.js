@@ -1007,6 +1007,20 @@ export function collectDistinctTags(
 }
 
 /**
+ * Cleans an optional contributor-provided miniature name hint before sending to AI.
+ * Collapses control characters and whitespace, trims, and caps length at 80 chars.
+ * @param {unknown} raw
+ * @returns {string}
+ */
+export function sanitizeAiNameHint(raw) {
+  return String(raw ?? '')
+    .replace(/[\x00-\x1F\x7F]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 80);
+}
+
+/**
  * Sanitizes an AI-proposed miniature metadata object against allowed types,
  * sizes, quantity bounds, and forbidden tags.
  * @param {Record<string, unknown>} raw

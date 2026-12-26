@@ -21,13 +21,14 @@ import {
   paginateItems,
   parseAuthCallbackParams,
   parseModalRoute,
+  sanitizeAiNameHint,
   sortProfilesForAdmin,
   sortRoadmapItems,
   validateContactEmail,
   validatePasswordChange,
   validateUsername,
-} from './filters.js?v=20261226-1';
-import { createStore } from './store.js?v=20261226-1';
+} from './filters.js?v=20261226-3';
+import { createStore } from './store.js?v=20261226-3';
 
 const FALLBACK_SVG_URL =
   'data:image/svg+xml;charset=UTF-8,' +
@@ -1497,22 +1498,29 @@ async function runAiAutofill() {
     return;
   }
 
+  const nameHint = sanitizeAiNameHint(els.editorName.value);
   state.aiUndoSnapshot = captureEditorSnapshot();
   state.aiAnalyzing = true;
   updateAiAutofillButtonState();
-  setAiStatus('Analyzing photo with AI...', {
-    variant: 'info',
-    showUndo: false,
-    loading: true,
-  });
+  setAiStatus(
+    nameHint
+      ? `Analyzing photo with AI (using name "${nameHint}")...`
+      : 'Analyzing photo with AI...',
+    {
+      variant: 'info',
+      showUndo: false,
+      loading: true,
+    }
+  );
 
   try {
     const result = await store.analyzeMiniatureImage({
       file: state.editorFile,
       imageUrl: currentImageUrl,
+      nameHint,
     });
     const s = result.suggestion;
-    if (s.name) els.editorName.value = s.name;
+    if (!nameHint && s.name) els.editorName.value = s.name;
     if (s.creature_type) els.editorType.value = s.creature_type;
     if (s.size) els.editorSize.value = s.size;
     if (s.subtitle) els.editorSubtitle.value = s.subtitle;
@@ -1524,7 +1532,11 @@ async function runAiAutofill() {
     }
 
     const msg = result.demo
-      ? 'Demo proposal applied — connect Supabase + GEMINI_API_KEY for real photo analysis.'
+      ? nameHint
+        ? `Demo proposal applied using "${nameHint}" — connect Supabase + GEMINI_API_KEY for real photo analysis.`
+        : 'Demo proposal applied — connect Supabase + GEMINI_API_KEY for real photo analysis.'
+      : nameHint
+      ? `AI proposal applied using "${nameHint}" — review and edit any fields before saving.`
       : 'AI proposal applied — review and edit any fields before saving.';
     setAiStatus(msg, { variant: 'success', showUndo: true });
   } catch (err) {

@@ -21,11 +21,12 @@ import {
   isRealEmail,
   normalizeTags,
   parseAuthCallbackParams,
+  sanitizeAiNameHint,
   sanitizeAiSuggestion,
   usernameToEmail,
   validateContactEmail,
   validateUsername,
-} from './filters.js?v=20261226-1';
+} from './filters.js?v=20261226-3';
 import {
   blobToDataUrl,
   compressImage,
@@ -1010,15 +1011,16 @@ function createDemoStore() {
       return { ok: true };
     },
 
-    async analyzeMiniatureImage({ file, imageUrl } = {}) {
+    async analyzeMiniatureImage({ file, imageUrl, nameHint } = {}) {
       if (!file && !String(imageUrl ?? '').trim()) {
         throw new Error('Choose or upload a photo file first to use AI Auto-Fill.');
       }
+      const cleanNameHint = sanitizeAiNameHint(nameHint);
       await new Promise((resolve) => setTimeout(resolve, 250));
       return {
         suggestion: sanitizeAiSuggestion(
           {
-            name: 'Demo Miniature',
+            name: cleanNameHint || 'Demo Miniature',
             creature_type: 'Humanoid',
             size: 'Medium',
             subtitle: 'Medium humanoid (demo)',
@@ -1033,6 +1035,7 @@ function createDemoStore() {
         ),
         model: 'demo',
         existingTagCount: 0,
+        usedNameHint: Boolean(cleanNameHint),
         demo: true,
       };
     },
@@ -1877,13 +1880,14 @@ function createSupabaseStore() {
       return { ok: true };
     },
 
-    async analyzeMiniatureImage({ file, imageUrl } = {}) {
+    async analyzeMiniatureImage({ file, imageUrl, nameHint } = {}) {
       const supabase = await getClient();
       const user = currentUser || (await supabase.auth.getUser()).data?.user;
       if (!user) {
         throw new Error('You must be signed in to use AI Auto-Fill.');
       }
 
+      const cleanNameHint = sanitizeAiNameHint(nameHint);
       let body;
       const trimmedUrl = String(imageUrl ?? '').trim();
       const allowedStoragePrefix = `${CONFIG.SUPABASE_URL.replace(/\/+$/, '')}/storage/v1/object/public/${CONFIG.STORAGE_BUCKET}/`;
@@ -1915,6 +1919,10 @@ function createSupabaseStore() {
         throw new Error(
           'Choose or upload a photo file first to use AI Auto-Fill.'
         );
+      }
+
+      if (cleanNameHint) {
+        body.name_hint = cleanNameHint;
       }
 
       const { data, error } = await supabase.functions.invoke(
@@ -1952,6 +1960,7 @@ function createSupabaseStore() {
         ),
         model: String(data?.model ?? ''),
         existingTagCount: Number(data?.existing_tag_count ?? 0),
+        usedNameHint: Boolean(data?.used_name_hint ?? cleanNameHint),
         demo: false,
       };
     },

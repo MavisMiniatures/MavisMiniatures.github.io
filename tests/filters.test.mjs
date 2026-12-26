@@ -45,6 +45,7 @@ import {
   paginateItems,
   parseAuthCallbackParams,
   parseModalRoute,
+  sanitizeAiNameHint,
   sanitizeAiSuggestion,
   sortProfilesForAdmin,
   sortRoadmapItems,
@@ -1190,4 +1191,11 @@ test('sanitizeAiSuggestion enforces canonical types/sizes, quantity bounds, and 
   assert.equal(fallback.size, '');
   assert.equal(fallback.quantity, 1);
   assert.deepEqual(fallback.tags, ['dungeon', 'slimy']);
+});
+
+test('sanitizeAiNameHint collapses control chars/whitespace, trims, and caps at 80 chars', () => {
+  assert.equal(sanitizeAiNameHint('  Wizard\n\tCat\x00  '), 'Wizard Cat');
+  assert.equal(sanitizeAiNameHint(null), '');
+  assert.equal(sanitizeAiNameHint('   '), '');
+  assert.equal(sanitizeAiNameHint('A'.repeat(100)).length, 80);
 });
