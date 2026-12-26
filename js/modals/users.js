@@ -1,11 +1,11 @@
-import { CONFIG } from '../config.js?v=20261226-1';
+import { CONFIG } from '../config.js';
 import {
   getEmailConfirmationState,
   getRegisteredEmail,
   isAdmin,
   sortProfilesForAdmin,
-} from '../filters.js?v=20261226-3';
-import { els, showToast, state, store, syncModalUrl } from '../state.js?v=20261226-4';
+} from '../filters.js';
+import { els, showToast, state, store, syncModalUrl } from '../state.js';
 
 export function renderManageUsersButton() {
   els.manageUsersBtn.replaceChildren();

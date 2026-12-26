@@ -1,5 +1,5 @@
-import { buildModalSearch, buildShareUrl } from './filters.js?v=20261226-3';
-import { createStore } from './store.js?v=20261226-4';
+import { buildModalSearch, buildShareUrl } from './filters.js';
+import { createStore } from './store.js';
 
 export const FALLBACK_SVG_URL =
   'data:image/svg+xml;charset=UTF-8,' +

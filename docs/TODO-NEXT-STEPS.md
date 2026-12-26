@@ -16,7 +16,7 @@ Actionable checklist for improving code health, release automation, UX polish, a
   - Action:
     - [x] Split `js/app.js` into focused modules (e.g., `js/state.js`, `js/gallery.js`, `js/modals/detail.js`, `js/modals/editor.js`, `js/modals/loans.js`, `js/modals/account.js`, `js/modals/users.js`, `js/modals/roadmap.js`, `js/camera.js`).
     - [x] Split `js/store.js` into `js/stores/demo-store.js`, `js/stores/supabase-store.js`, and a small factory in `js/store.js`.
-- [ ] **Adopt a minimal Vite build (keep vanilla JS)**
+- [x] **Adopt a minimal Vite build (keep vanilla JS)**
   - Current state: Cache-busting query strings (`?v=20261226-3`) are bumped manually across `index.html`, `js/app.js`, and `js/store.js`, and `@supabase/supabase-js@2/+esm` is loaded unpinned from jsDelivr.
   - Action: Add a lightweight Vite build deployed via GitHub Actions for automatic hashed filenames, minified JS/CSS, and a pinned `@supabase/supabase-js` dependency.
 

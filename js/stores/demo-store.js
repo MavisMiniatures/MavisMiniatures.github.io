@@ -1,5 +1,5 @@
-import { AI_FORBIDDEN_TAGS, CONFIG, CREATURE_TYPES, SIZES } from '../config.js?v=20261226-1';
-import { SEED_LOANS, SEED_MINIATURES, SEED_ROADMAP_ITEMS } from '../seed-data.js?v=20261129-8';
+import { AI_FORBIDDEN_TAGS, CONFIG, CREATURE_TYPES, SIZES } from '../config.js';
+import { SEED_LOANS, SEED_MINIATURES, SEED_ROADMAP_ITEMS } from '../seed-data.js';
 import {
   buildBorrowedQuantityMap,
   canEditMiniature,
@@ -15,15 +15,15 @@ import {
   usernameToEmail,
   validateContactEmail,
   validateUsername,
-} from '../filters.js?v=20261226-3';
-import { blobToDataUrl, compressImage } from '../image-utils.js?v=20261129-8';
+} from '../filters.js';
+import { blobToDataUrl, compressImage } from '../image-utils.js';
 import {
   formatDisplayUsername,
   sanitizeLoanRecord,
   sanitizeMiniatureRecord,
   sanitizeProfileRecord,
   sanitizeRoadmapItem,
-} from './shared.js?v=20261226-4';
+} from './shared.js';
 
 const DEMO_MINIATURES_KEY = 'mavis_demo_miniatures_v1';
 const DEMO_USER_KEY = 'mavis_demo_user_v1';

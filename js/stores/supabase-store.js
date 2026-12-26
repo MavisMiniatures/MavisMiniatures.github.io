@@ -1,5 +1,5 @@
-import { AI_FORBIDDEN_TAGS, CONFIG, CREATURE_TYPES, SIZES } from '../config.js?v=20261226-1';
-import { SEED_ROADMAP_ITEMS } from '../seed-data.js?v=20261129-8';
+import { AI_FORBIDDEN_TAGS, CONFIG, CREATURE_TYPES, SIZES } from '../config.js';
+import { SEED_ROADMAP_ITEMS } from '../seed-data.js';
 import {
   buildBorrowedQuantityMap,
   displayNameFromUser,
@@ -13,8 +13,8 @@ import {
   usernameToEmail,
   validateContactEmail,
   validateUsername,
-} from '../filters.js?v=20261226-3';
-import { blobToDataUrl, compressImage, slugifyFilename } from '../image-utils.js?v=20261129-8';
+} from '../filters.js';
+import { blobToDataUrl, compressImage, slugifyFilename } from '../image-utils.js';
 import {
   getAuthRedirectUrl,
   isMissingAccountRpcError,
@@ -26,7 +26,7 @@ import {
   sanitizeMiniatureRecord,
   sanitizeProfileRecord,
   sanitizeRoadmapItem,
-} from './shared.js?v=20261226-4';
+} from './shared.js';
 
 export function createSupabaseStore() {
   let clientPromise = null;
@@ -37,8 +37,8 @@ export function createSupabaseStore() {
 
   async function getClient() {
     if (!clientPromise) {
-      clientPromise = import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm').then(
-        ({ createClient }) => createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY)
+      clientPromise = import('@supabase/supabase-js').then(({ createClient }) =>
+        createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY)
       );
     }
     return clientPromise;

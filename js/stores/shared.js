@@ -1,4 +1,4 @@
-import { normalizeTags } from '../filters.js?v=20261226-3';
+import { normalizeTags } from '../filters.js';
 
 export function sanitizeMiniatureRecord(raw) {
   return {

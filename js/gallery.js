@@ -1,4 +1,4 @@
-import { CONFIG } from './config.js?v=20261226-1';
+import { CONFIG } from './config.js';
 import {
   collectFacets,
   describeAvailability,
@@ -7,15 +7,8 @@ import {
   getPaginationRange,
   normalizeTag,
   paginateItems,
-} from './filters.js?v=20261226-3';
-import {
-  FALLBACK_SVG_URL,
-  els,
-  resolveImageUrl,
-  showToast,
-  state,
-  store,
-} from './state.js?v=20261226-4';
+} from './filters.js';
+import { FALLBACK_SVG_URL, els, resolveImageUrl, showToast, state, store } from './state.js';
 
 let onSelectMiniCb = () => {};
 let onUpdateDetailNavCb = () => {};

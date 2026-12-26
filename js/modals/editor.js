@@ -1,4 +1,4 @@
-import { SUGGESTED_TAGS } from '../config.js?v=20261226-1';
+import { SUGGESTED_TAGS } from '../config.js';
 import {
   canContribute,
   canEditMiniature,
@@ -6,8 +6,8 @@ import {
   isAdmin,
   normalizeTag,
   sanitizeAiNameHint,
-} from '../filters.js?v=20261226-3';
-import { els, isSafeImageUrl, showToast, state, store } from '../state.js?v=20261226-4';
+} from '../filters.js';
+import { els, isSafeImageUrl, showToast, state, store } from '../state.js';
 
 const AI_AUTO_PREF_KEY = 'mavis_ai_autofill_auto';
 

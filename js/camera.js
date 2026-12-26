@@ -1,4 +1,4 @@
-import { els, showToast, state } from './state.js?v=20261226-4';
+import { els, showToast, state } from './state.js';
 
 let onPhotoCapturedCb = () => {};
 

@@ -4,7 +4,7 @@ import eslintConfigPrettier from 'eslint-config-prettier';
 
 export default [
   {
-    ignores: ['node_modules/**', 'supabase/**'],
+    ignores: ['node_modules/**', 'supabase/**', 'dist/**'],
   },
   js.configs.recommended,
   {
@@ -18,7 +18,7 @@ export default [
     },
   },
   {
-    files: ['scripts/**/*.mjs', 'tests/**/*.mjs', 'eslint.config.mjs'],
+    files: ['scripts/**/*.mjs', 'tests/**/*.mjs', 'eslint.config.mjs', 'vite.config.js'],
     languageOptions: {
       ecmaVersion: 2024,
       sourceType: 'module',

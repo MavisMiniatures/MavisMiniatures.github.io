@@ -4,7 +4,7 @@ import {
   describeAvailability,
   getDetailNavigationState,
   getMiniatureAvailability,
-} from '../filters.js?v=20261226-3';
+} from '../filters.js';
 import {
   FALLBACK_SVG_URL,
   copyShareUrl,
@@ -14,7 +14,7 @@ import {
   state,
   store,
   syncModalUrl,
-} from '../state.js?v=20261226-4';
+} from '../state.js';
 
 let onRenderCb = () => {};
 let onEditCb = () => {};

@@ -1,8 +1,4 @@
-import {
-  buildBorrowedQuantityMap,
-  canContribute,
-  categorizeLoansForUser,
-} from '../filters.js?v=20261226-3';
+import { buildBorrowedQuantityMap, canContribute, categorizeLoansForUser } from '../filters.js';
 import {
   copyShareUrl,
   els,
@@ -11,7 +7,7 @@ import {
   state,
   store,
   syncModalUrl,
-} from '../state.js?v=20261226-4';
+} from '../state.js';
 
 let onRenderCb = () => {};
 let onDetailRefreshCb = () => {};

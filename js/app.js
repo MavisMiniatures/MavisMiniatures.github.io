@@ -1,4 +1,4 @@
-import { CONFIG, CREATURE_TYPES, SIZES } from './config.js?v=20261226-1';
+import { CONFIG, CREATURE_TYPES, SIZES } from './config.js';
 import {
   buildBorrowedQuantityMap,
   canContribute,
@@ -6,7 +6,7 @@ import {
   displayNameFromUser,
   isAdmin,
   parseModalRoute,
-} from './filters.js?v=20261226-3';
+} from './filters.js';
 import {
   cleanAuthCallbackUrl,
   els,
@@ -16,14 +16,14 @@ import {
   state,
   store,
   syncModalUrl,
-} from './state.js?v=20261226-4';
-import { render, wireGalleryEvents } from './gallery.js?v=20261226-4';
+} from './state.js';
+import { render, wireGalleryEvents } from './gallery.js';
 import {
   closeCameraModal,
   isMobileCameraSupported,
   openCameraModal,
   wireCameraEvents,
-} from './camera.js?v=20261226-4';
+} from './camera.js';
 import {
   closeDetailModal,
   closeImageLightbox,
@@ -32,20 +32,20 @@ import {
   renderDetailLoanSection,
   updateDetailNavigation,
   wireDetailEvents,
-} from './modals/detail.js?v=20261226-4';
+} from './modals/detail.js';
 import {
   closeEditorModal,
   handleSelectedFile,
   openEditorModal,
   wireEditorEvents,
-} from './modals/editor.js?v=20261226-4';
+} from './modals/editor.js';
 import {
   closeLoansModal,
   openLoansModal,
   refreshLoans,
   renderLoansButton,
   wireLoansEvents,
-} from './modals/loans.js?v=20261226-4';
+} from './modals/loans.js';
 import {
   closeAccountModal,
   closeLoginModal,
@@ -55,20 +55,20 @@ import {
   openRecoveryModal,
   renderAccountModal,
   wireAccountEvents,
-} from './modals/account.js?v=20261226-4';
+} from './modals/account.js';
 import {
   closeUsersModal,
   openUsersModal,
   refreshPendingCount,
   renderManageUsersButton,
   wireUsersEvents,
-} from './modals/users.js?v=20261226-4';
+} from './modals/users.js';
 import {
   closeRoadmapModal,
   openRoadmapModal,
   renderRoadmapItems,
   wireRoadmapEvents,
-} from './modals/roadmap.js?v=20261226-4';
+} from './modals/roadmap.js';
 
 function renderAuth() {
   const approved = canContribute(state.profile);

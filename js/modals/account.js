@@ -1,4 +1,4 @@
-import { CONFIG } from '../config.js?v=20261226-1';
+import { CONFIG } from '../config.js';
 import {
   canContribute,
   displayNameFromUser,
@@ -7,16 +7,9 @@ import {
   validateContactEmail,
   validatePasswordChange,
   validateUsername,
-} from '../filters.js?v=20261226-3';
-import {
-  cleanAuthCallbackUrl,
-  els,
-  showToast,
-  state,
-  store,
-  syncModalUrl,
-} from '../state.js?v=20261226-4';
-import { refreshLoans } from './loans.js?v=20261226-4';
+} from '../filters.js';
+import { cleanAuthCallbackUrl, els, showToast, state, store, syncModalUrl } from '../state.js';
+import { refreshLoans } from './loans.js';
 
 function showLoginNotice(message, resendEmail = '') {
   state.pendingConfirmEmail = resendEmail || '';

@@ -1,5 +1,5 @@
-import { canContribute, isAdmin, sortRoadmapItems } from '../filters.js?v=20261226-3';
-import { copyShareUrl, els, showToast, state, store, syncModalUrl } from '../state.js?v=20261226-4';
+import { canContribute, isAdmin, sortRoadmapItems } from '../filters.js';
+import { copyShareUrl, els, showToast, state, store, syncModalUrl } from '../state.js';
 
 export function renderRoadmapItems() {
   const admin = isAdmin(state.profile);
