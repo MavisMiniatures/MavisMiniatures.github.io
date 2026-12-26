@@ -823,6 +823,156 @@ export function categorizeLoansForUser(loans, miniaturesById, profile) {
   return { incoming, lentOut, myBorrows };
 }
 
+const VALID_AVAILABILITY_FILTERS = new Set(['available', 'borrowed', 'display-only']);
+const VALID_SORT_OPTIONS = new Set(['name-asc', 'name-desc', 'newest', 'owner']);
+
+function collectMultiParamValues(params, key) {
+  const values = [];
+  for (const raw of params.getAll(key)) {
+    for (const part of String(raw ?? '').split(',')) {
+      const clean = part.trim();
+      if (clean) values.push(clean);
+    }
+  }
+  return values;
+}
+
+/**
+ * Parses URL query parameters into gallery filter state and page number.
+ * @param {string} [search='']
+ * @returns {{ filters: { query: string, owners: string[], creatureType: string, size: string, availability: string, tags: string[], tagMode: 'and'|'or', sortBy: string }, page: number }}
+ */
+export function parseFilterParams(search = '') {
+  const params = new URLSearchParams(String(search ?? ''));
+
+  const query = String(params.get('q') ?? '');
+
+  const seenOwners = new Set();
+  const owners = [];
+  for (const owner of collectMultiParamValues(params, 'owners')) {
+    const key = owner.toLowerCase();
+    if (!seenOwners.has(key)) {
+      seenOwners.add(key);
+      owners.push(owner);
+    }
+  }
+
+  const creatureType = String(params.get('type') ?? '').trim();
+  const size = String(params.get('size') ?? '').trim();
+
+  const rawAvail = String(params.get('avail') ?? '')
+    .trim()
+    .toLowerCase();
+  const availability = VALID_AVAILABILITY_FILTERS.has(rawAvail) ? rawAvail : '';
+
+  const tags = normalizeTags(collectMultiParamValues(params, 'tags'));
+
+  const rawTagMode = String(params.get('tagMode') ?? '')
+    .trim()
+    .toLowerCase();
+  const tagMode = rawTagMode === 'or' ? 'or' : 'and';
+
+  const rawSort = String(params.get('sort') ?? '')
+    .trim()
+    .toLowerCase();
+  const sortBy = VALID_SORT_OPTIONS.has(rawSort) ? rawSort : 'name-asc';
+
+  const rawPage = Number.parseInt(params.get('page') ?? '', 10);
+  const page = Number.isFinite(rawPage) && rawPage >= 1 ? rawPage : 1;
+
+  return {
+    filters: {
+      query,
+      owners,
+      creatureType,
+      size,
+      availability,
+      tags,
+      tagMode,
+      sortBy,
+    },
+    page,
+  };
+}
+
+/**
+ * Builds a query string preserving modal/unrelated params while updating gallery filter params.
+ * Default/empty filter values are omitted for clean shareable URLs.
+ * @param {string} [currentSearch='']
+ * @param {object} [filters={}]
+ * @param {number} [page=1]
+ * @returns {string}
+ */
+export function buildFilterSearch(currentSearch = '', filters = {}, page = 1) {
+  const params = new URLSearchParams(String(currentSearch ?? ''));
+  for (const key of ['q', 'owners', 'type', 'size', 'avail', 'tags', 'tagMode', 'sort', 'page']) {
+    params.delete(key);
+  }
+
+  const query = String(filters?.query ?? '').trim();
+  if (query) {
+    params.set('q', query);
+  }
+
+  const seenOwners = new Set();
+  const owners = [];
+  for (const owner of Array.isArray(filters?.owners) ? filters.owners : []) {
+    const clean = String(owner ?? '').trim();
+    const key = clean.toLowerCase();
+    if (clean && !seenOwners.has(key)) {
+      seenOwners.add(key);
+      owners.push(clean);
+    }
+  }
+  if (owners.length > 0) {
+    params.set('owners', owners.join(','));
+  }
+
+  const creatureType = String(filters?.creatureType ?? '').trim();
+  if (creatureType) {
+    params.set('type', creatureType);
+  }
+
+  const size = String(filters?.size ?? '').trim();
+  if (size) {
+    params.set('size', size);
+  }
+
+  const avail = String(filters?.availability ?? '')
+    .trim()
+    .toLowerCase();
+  if (VALID_AVAILABILITY_FILTERS.has(avail)) {
+    params.set('avail', avail);
+  }
+
+  const tags = normalizeTags(filters?.tags);
+  if (tags.length > 0) {
+    params.set('tags', tags.join(','));
+  }
+
+  const tagMode = String(filters?.tagMode ?? '')
+    .trim()
+    .toLowerCase();
+  if (tagMode === 'or') {
+    params.set('tagMode', 'or');
+  }
+
+  const sortBy = String(filters?.sortBy ?? '')
+    .trim()
+    .toLowerCase();
+  if (VALID_SORT_OPTIONS.has(sortBy) && sortBy !== 'name-asc') {
+    params.set('sort', sortBy);
+  }
+
+  const parsedPage = Number.parseInt(page, 10);
+  if (Number.isFinite(parsedPage) && parsedPage > 1) {
+    params.set('page', String(parsedPage));
+  }
+
+  const encoded = params.toString();
+  return encoded ? `?${encoded}` : '';
+}
+
 const VALID_LOAN_TABS = new Set(['incoming', 'lent', 'mine']);
 
 /**

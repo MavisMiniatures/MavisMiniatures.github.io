@@ -7,12 +7,122 @@ import {
   getPaginationRange,
   normalizeTag,
   paginateItems,
+  parseFilterParams,
 } from './filters.js';
-import { FALLBACK_SVG_URL, els, resolveImageUrl, showToast, state, store } from './state.js';
+import {
+  FALLBACK_SVG_URL,
+  els,
+  resolveImageUrl,
+  showToast,
+  state,
+  store,
+  syncFilterUrl,
+} from './state.js';
+
+const SEARCH_DEBOUNCE_MS = 180;
 
 let onSelectMiniCb = () => {};
 let onUpdateDetailNavCb = () => {};
 let onRefreshLoansCb = () => {};
+let searchDebounceTimer = null;
+let lastFacets = { owners: [], tags: [], creatureTypes: [], sizes: [] };
+
+function cancelPendingSearch() {
+  if (searchDebounceTimer !== null) {
+    clearTimeout(searchDebounceTimer);
+    searchDebounceTimer = null;
+  }
+}
+
+function buildSkeletonCard() {
+  const card = document.createElement('article');
+  card.className = 'mini-card skeleton-card';
+  card.setAttribute('aria-hidden', 'true');
+
+  const topBar = document.createElement('span');
+  topBar.className = 'orange-border';
+  card.appendChild(topBar);
+
+  const media = document.createElement('div');
+  media.className = 'mini-card-media skeleton-shimmer';
+  card.appendChild(media);
+
+  const body = document.createElement('div');
+  body.className = 'mini-card-body';
+
+  const title = document.createElement('div');
+  title.className = 'skeleton-shimmer skeleton-line skeleton-line-title';
+  body.appendChild(title);
+
+  const sub = document.createElement('div');
+  sub.className = 'skeleton-shimmer skeleton-line skeleton-line-sub';
+  body.appendChild(sub);
+
+  body.appendChild(createTaperedDivider());
+
+  const ownerRow = document.createElement('div');
+  ownerRow.className = 'skeleton-pill-row';
+  const ownerPill = document.createElement('div');
+  ownerPill.className = 'skeleton-shimmer skeleton-pill skeleton-pill-wide';
+  const availPill = document.createElement('div');
+  availPill.className = 'skeleton-shimmer skeleton-pill';
+  ownerRow.appendChild(ownerPill);
+  ownerRow.appendChild(availPill);
+  body.appendChild(ownerRow);
+
+  const tagRow = document.createElement('div');
+  tagRow.className = 'skeleton-pill-row';
+  for (let i = 0; i < 2; i++) {
+    const pill = document.createElement('div');
+    pill.className = 'skeleton-shimmer skeleton-pill';
+    tagRow.appendChild(pill);
+  }
+  body.appendChild(tagRow);
+
+  card.appendChild(body);
+
+  const bottomBar = document.createElement('span');
+  bottomBar.className = 'orange-border';
+  card.appendChild(bottomBar);
+
+  return card;
+}
+
+export function renderLoadingSkeletons(count = 8) {
+  els.emptyState.classList.add('hidden');
+  els.paginationBarTop?.classList.add('hidden');
+  els.paginationBarBottom?.classList.add('hidden');
+  els.galleryGrid.setAttribute('aria-busy', 'true');
+  els.galleryGrid.replaceChildren();
+  for (let i = 0; i < count; i++) {
+    els.galleryGrid.appendChild(buildSkeletonCard());
+  }
+}
+
+export function clearLoadingSkeletons() {
+  els.galleryGrid.removeAttribute('aria-busy');
+  els.galleryGrid.replaceChildren();
+}
+
+export function applyFiltersFromUrl(search = window.location.search) {
+  cancelPendingSearch();
+  const { filters, page } = parseFilterParams(search);
+  state.filters.query = filters.query;
+  state.filters.owners = filters.owners;
+  state.filters.creatureType = filters.creatureType;
+  state.filters.size = filters.size;
+  state.filters.availability = filters.availability;
+  state.filters.tags = filters.tags;
+  state.filters.tagMode = filters.tagMode;
+  state.filters.sortBy = filters.sortBy;
+  state.currentPage = page;
+
+  els.searchInput.value = filters.query;
+  els.typeSelect.value = filters.creatureType;
+  els.sizeSelect.value = filters.size;
+  els.availabilitySelect.value = filters.availability;
+  els.sortSelect.value = filters.sortBy;
+}
 
 function hasActiveFilters() {
   const f = state.filters;
@@ -51,12 +161,15 @@ function toggleTagFilter(tag) {
 }
 
 export function clearAllFilters() {
+  cancelPendingSearch();
   state.filters.query = '';
   state.filters.owners = [];
   state.filters.creatureType = '';
   state.filters.size = '';
   state.filters.availability = '';
   state.filters.tags = [];
+  state.filters.tagMode = 'and';
+  state.filters.sortBy = 'name-asc';
   state.ownerSearch = '';
   state.tagSearch = '';
   state.currentPage = 1;
@@ -64,12 +177,13 @@ export function clearAllFilters() {
   els.typeSelect.value = '';
   els.sizeSelect.value = '';
   els.availabilitySelect.value = '';
+  els.sortSelect.value = 'name-asc';
   els.ownerFilterSearch.value = '';
   els.tagFilterSearch.value = '';
   render();
 }
 
-function renderFacets(facets) {
+function renderOwnerFacet(facets) {
   els.ownerChips.replaceChildren();
   const ownerQuery = state.ownerSearch.trim().toLowerCase();
   const visibleOwners = facets.owners.filter((item) =>
@@ -110,7 +224,9 @@ function renderFacets(facets) {
   const activeOwnerCount = state.filters.owners.length;
   els.ownerActiveBadge.textContent = `${activeOwnerCount} active`;
   els.ownerActiveBadge.classList.toggle('hidden', activeOwnerCount === 0);
+}
 
+function renderTagFacet(facets) {
   els.tagChips.replaceChildren();
   const tagQuery = state.tagSearch.trim().toLowerCase();
   const visibleTags = facets.tags.filter((item) =>
@@ -153,6 +269,11 @@ function renderFacets(facets) {
 
   els.tagModeAnd.classList.toggle('active', state.filters.tagMode === 'and');
   els.tagModeOr.classList.toggle('active', state.filters.tagMode === 'or');
+}
+
+function renderFacets(facets) {
+  renderOwnerFacet(facets);
+  renderTagFacet(facets);
 
   els.ownerSuggestions.replaceChildren();
   for (const item of facets.owners) {
@@ -327,9 +448,10 @@ function renderPaginationBar(container, pageInfo) {
   container.appendChild(nextBtn);
 }
 
-export function render() {
-  const facets = collectFacets(state.miniatures);
-  renderFacets(facets);
+export function render({ syncUrl = true } = {}) {
+  els.galleryGrid.removeAttribute('aria-busy');
+  lastFacets = collectFacets(state.miniatures);
+  renderFacets(lastFacets);
 
   const filtered = filterMiniatures(state.miniatures, state.filters, state.availability);
   const pageInfo = paginateItems(filtered, state.currentPage, CONFIG.PAGE_SIZE);
@@ -364,6 +486,10 @@ export function render() {
   if (state.selectedMiniature && !els.detailModal.classList.contains('hidden')) {
     onUpdateDetailNavCb();
   }
+
+  if (syncUrl && state.dataLoaded) {
+    syncFilterUrl(state.filters, state.currentPage, 'replace');
+  }
 }
 
 export function wireGalleryEvents({
@@ -378,6 +504,21 @@ export function wireGalleryEvents({
   els.searchInput.addEventListener('input', (e) => {
     state.filters.query = e.target.value;
     state.currentPage = 1;
+    cancelPendingSearch();
+    if (!state.filters.query.trim()) {
+      render();
+      return;
+    }
+    searchDebounceTimer = setTimeout(() => {
+      searchDebounceTimer = null;
+      render();
+    }, SEARCH_DEBOUNCE_MS);
+  });
+
+  els.searchInput.addEventListener('search', (e) => {
+    state.filters.query = e.target.value;
+    state.currentPage = 1;
+    cancelPendingSearch();
     render();
   });
 
@@ -407,17 +548,17 @@ export function wireGalleryEvents({
 
   els.ownerSectionToggle.addEventListener('click', () => {
     state.ownerSectionOpen = !state.ownerSectionOpen;
-    render();
+    renderOwnerFacet(lastFacets);
   });
 
   els.ownerFilterSearch.addEventListener('input', (e) => {
     state.ownerSearch = e.target.value;
-    render();
+    renderOwnerFacet(lastFacets);
   });
 
   els.tagFilterSearch.addEventListener('input', (e) => {
     state.tagSearch = e.target.value;
-    render();
+    renderTagFacet(lastFacets);
   });
 
   els.tagModeAnd.addEventListener('click', () => {
@@ -434,7 +575,7 @@ export function wireGalleryEvents({
 
   els.tagSectionToggle.addEventListener('click', () => {
     state.tagSectionOpen = !state.tagSectionOpen;
-    render();
+    renderTagFacet(lastFacets);
   });
 
   els.clearFiltersBtn.addEventListener('click', clearAllFilters);

@@ -5,6 +5,8 @@ import {
   getDetailNavigationState,
   getMiniatureAvailability,
 } from '../filters.js';
+import { activateModal, deactivateModal } from '../modal-a11y.js';
+import { openConfirmDialog } from './confirm.js';
 import {
   FALLBACK_SVG_URL,
   copyShareUrl,
@@ -141,6 +143,7 @@ export function openDetailModal(mini, { historyMode = 'push' } = {}) {
   els.detailAuthActions.classList.toggle('hidden', !canEditMiniature(mini, state.profile));
   updateDetailNavigation();
   els.detailModal.classList.remove('hidden');
+  activateModal(els.detailModal);
 
   if (historyMode !== 'none') {
     syncModalUrl({ type: 'mini', id: mini.id }, historyMode);
@@ -151,7 +154,10 @@ export function closeDetailModal({ syncUrl = true } = {}) {
   closeImageLightbox();
   closeDetailBorrowForm();
   state.selectedMiniature = null;
-  els.detailModal.classList.add('hidden');
+  if (!els.detailModal.classList.contains('hidden')) {
+    els.detailModal.classList.add('hidden');
+    deactivateModal(els.detailModal);
+  }
   if (syncUrl) {
     syncModalUrl(null, 'replace');
   }
@@ -176,11 +182,15 @@ export function syncLightboxToMiniature(mini) {
 export function openImageLightbox(mini) {
   if (!mini) return;
   els.imageLightbox.classList.remove('hidden');
+  activateModal(els.imageLightbox, { initialFocusEl: els.lightboxCloseBtn });
   syncLightboxToMiniature(mini);
 }
 
 export function closeImageLightbox() {
-  els.imageLightbox.classList.add('hidden');
+  if (!els.imageLightbox.classList.contains('hidden')) {
+    els.imageLightbox.classList.add('hidden');
+    deactivateModal(els.imageLightbox);
+  }
   els.lightboxImg.onerror = null;
   els.lightboxImg.removeAttribute('src');
   els.lightboxCaption.textContent = '';
@@ -305,7 +315,14 @@ export function wireDetailEvents({
   els.detailDeleteBtn.addEventListener('click', async () => {
     const mini = state.selectedMiniature;
     if (!mini) return;
-    if (!window.confirm(`Delete "${mini.name}" from the compendium?`)) return;
+    const confirmed = await openConfirmDialog({
+      title: 'Delete Miniature',
+      message: `Delete "${mini.name}" from the compendium? This cannot be undone.`,
+      confirmLabel: 'Delete',
+      cancelLabel: 'Keep Miniature',
+      danger: true,
+    });
+    if (!confirmed) return;
 
     els.detailDeleteBtn.disabled = true;
     try {

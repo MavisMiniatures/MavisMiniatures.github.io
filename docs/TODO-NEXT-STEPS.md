@@ -24,22 +24,22 @@ Actionable checklist for improving code health, release automation, UX polish, a
 
 ## Priority 2: UX & Visual Finishing Touches
 
-- [ ] **Add loading skeletons & deduplicate startup fetches**
+- [x] **Add loading skeletons & deduplicate startup fetches**
   - Current state: Initial load shows plain `"Loading miniatures..."` text (`index.html`), and `init()` in `js/app.js` fetches loans and availability twice.
   - Action: Render parchment-themed skeleton cards during startup load and remove the duplicate `listLoans()`/`listAvailability()` call in `init()`.
-- [ ] **Debounce search inputs & decouple accordion chip re-renders**
+- [x] **Debounce search inputs & decouple accordion chip re-renders**
   - Action: Debounce `#searchInput` in `js/app.js` and avoid tearing down/rebuilding the gallery grid when only opening or searching inside the Owner/Tag filter drawers.
-- [ ] **Make active filters shareable via URL query params**
+- [x] **Make active filters shareable via URL query params**
   - Current state: Modal deep links work (`?modal=mini&id=...`), but filters reset on refresh.
   - Action: Sync active `query`, `owners`, `creatureType`, `size`, `availability`, `tags`, `tagMode`, `sortBy`, and `page` to URL parameters so DMs can bookmark and share filtered views.
-- [ ] **Add Open Graph metadata & PWA installability**
+- [x] **Add Open Graph metadata & PWA installability**
   - Action: Add `og:title`, `og:description`, and `og:image` meta tags in `index.html` for clean Discord/WhatsApp previews, plus a `manifest.json`, app icons, and Apple touch icon so friends can install it to their phone home screen.
-- [ ] **Polish modal accessibility & confirm dialogs**
+- [x] **Polish modal accessibility & confirm dialogs**
   - Action:
-    - [ ] Lock background body scrolling while a modal is open.
-    - [ ] Trap `Tab` focus inside open modals and restore focus to the triggering element on close.
-    - [ ] Replace native `window.confirm(...)` on delete (`js/app.js`) with a styled stat-block confirmation modal.
-- [ ] **Add branded HTML email templates**
+    - [x] Lock background body scrolling while a modal is open.
+    - [x] Trap `Tab` focus inside open modals and restore focus to the triggering element on close.
+    - [x] Replace native `window.confirm(...)` on delete (`js/app.js`) with a styled stat-block confirmation modal.
+- [x] **Add branded HTML email templates**
   - Current state: `scripts/notification-templates.mjs` and `scripts/send-notifications.mjs` send plain-text-only emails.
   - Action: Add parchment-styled HTML email templates with a clear action button alongside the existing plain-text fallback.
 

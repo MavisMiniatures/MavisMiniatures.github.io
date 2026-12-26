@@ -6,9 +6,35 @@
     <title>Mavis' Miniatures</title>
     <meta
       name="description"
-      content="A collaborative D&amp;D miniature compendium with owner badges, multi-tag filtering, and contributor uploads."
+      content="A collaborative D&amp;D miniature compendium with owner badges, multi-tag filtering, lending, and contributor uploads."
     />
+    <meta name="theme-color" content="#7a200d" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Mavis' Miniatures" />
+    <meta property="og:url" content="https://mavisminiatures.github.io/" />
+    <meta property="og:title" content="Mavis' Miniatures — D&amp;D Tabletop Compendium" />
+    <meta
+      property="og:description"
+      content="Browse, filter, and lend our shared D&amp;D miniature collection with owner badges, multi-tag search, and a Lending Ledger."
+    />
+    <meta property="og:image" content="https://mavisminiatures.github.io/og-preview.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="Mavis' Miniatures parchment stat-block preview banner"
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Mavis' Miniatures — D&amp;D Tabletop Compendium" />
+    <meta
+      name="twitter:description"
+      content="Browse, filter, and lend our shared D&amp;D miniature collection with owner badges, multi-tag search, and a Lending Ledger."
+    />
+    <meta name="twitter:image" content="https://mavisminiatures.github.io/og-preview.png" />
     <link rel="shortcut icon" href="/favicon.ico" type="image/x-icon" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.json" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -1253,6 +1279,54 @@
               </button>
             </div>
           </form>
+        </div>
+        <span class="orange-border"></span>
+      </div>
+    </div>
+
+    <!-- Confirm Stat-Block Dialog -->
+    <div
+      id="confirmModal"
+      class="modal-backdrop modal-confirm hidden"
+      role="alertdialog"
+      aria-modal="true"
+      aria-labelledby="confirmTitle"
+      aria-describedby="confirmMessage"
+    >
+      <div class="modal-card modal-sm">
+        <span class="orange-border"></span>
+        <div class="modal-inner">
+          <div class="modal-header">
+            <h2 id="confirmTitle" class="mini-card-title" style="font-size: 1.25rem">
+              Confirm Action
+            </h2>
+            <button
+              id="confirmCloseBtn"
+              type="button"
+              class="modal-close"
+              aria-label="Close confirmation dialog"
+            >
+              &times;
+            </button>
+          </div>
+          <svg
+            height="5"
+            width="100%"
+            class="tapered-rule"
+            viewBox="0 0 400 5"
+            preserveAspectRatio="none"
+          >
+            <polyline points="0,0 400,2.5 0,5"></polyline>
+          </svg>
+          <p id="confirmMessage" class="confirm-message"></p>
+          <div class="modal-footer-actions">
+            <button id="confirmCancelBtn" type="button" class="btn btn-secondary">
+              Cancel
+            </button>
+            <button id="confirmOkBtn" type="button" class="btn btn-danger">
+              Confirm
+            </button>
+          </div>
         </div>
         <span class="orange-border"></span>
       </div>

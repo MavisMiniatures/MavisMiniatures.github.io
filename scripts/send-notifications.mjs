@@ -209,6 +209,7 @@ async function runSend() {
         to: profile.email,
         subject: rendered.subject,
         text: rendered.text,
+        html: rendered.html,
       });
 
       await supabaseRest(

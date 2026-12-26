@@ -44,6 +44,10 @@ body {
   flex-direction: column;
 }
 
+body.modal-open {
+  overflow: hidden;
+}
+
 a {
   color: var(--crimson-bright);
   text-decoration: none;
@@ -602,6 +606,85 @@ a:hover {
   gap: 20px;
 }
 
+/* Loading Skeleton Cards */
+.skeleton-card {
+  cursor: default;
+  pointer-events: none;
+}
+
+.skeleton-card:hover,
+.skeleton-card:focus-visible {
+  transform: none;
+  box-shadow: 0 0 14px var(--shadow-warm);
+}
+
+.skeleton-shimmer {
+  position: relative;
+  overflow: hidden;
+  background: #e9dec7;
+}
+
+.skeleton-shimmer::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(253, 241, 220, 0.68),
+    transparent
+  );
+  animation: skeletonShimmer 1.35s ease-in-out infinite;
+}
+
+.skeleton-line {
+  height: 14px;
+  border-radius: 3px;
+  margin-bottom: 10px;
+}
+
+.skeleton-line-title {
+  width: 72%;
+  height: 20px;
+  margin-top: 2px;
+}
+
+.skeleton-line-sub {
+  width: 52%;
+  height: 13px;
+  margin-bottom: 12px;
+}
+
+.skeleton-pill-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.skeleton-pill {
+  height: 20px;
+  width: 62px;
+  border-radius: 999px;
+}
+
+.skeleton-pill-wide {
+  width: 96px;
+}
+
+@keyframes skeletonShimmer {
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton-shimmer::after {
+    animation: none;
+  }
+}
+
 /* Miniature Card (D&D Stat Block) */
 .mini-card {
   background: var(--bg-parchment);
@@ -785,6 +868,17 @@ a:hover {
 
 .modal-backdrop.modal-top {
   z-index: 1050;
+}
+
+.modal-backdrop.modal-confirm {
+  z-index: 1080;
+}
+
+.confirm-message {
+  margin: 12px 0 4px;
+  font-size: 1rem;
+  color: var(--ink);
+  line-height: 1.45;
 }
 
 .modal-card {

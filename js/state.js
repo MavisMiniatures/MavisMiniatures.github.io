@@ -1,4 +1,4 @@
-import { buildModalSearch, buildShareUrl } from './filters.js';
+import { buildFilterSearch, buildModalSearch, buildShareUrl } from './filters.js';
 import { createStore } from './store.js';
 
 export const FALLBACK_SVG_URL =
@@ -286,6 +286,12 @@ export const els = {
   lightboxCloseBtn: document.getElementById('lightboxCloseBtn'),
   lightboxPrevBtn: document.getElementById('lightboxPrevBtn'),
   lightboxNextBtn: document.getElementById('lightboxNextBtn'),
+  confirmModal: document.getElementById('confirmModal'),
+  confirmTitle: document.getElementById('confirmTitle'),
+  confirmMessage: document.getElementById('confirmMessage'),
+  confirmCloseBtn: document.getElementById('confirmCloseBtn'),
+  confirmCancelBtn: document.getElementById('confirmCancelBtn'),
+  confirmOkBtn: document.getElementById('confirmOkBtn'),
   toastContainer: document.getElementById('toastContainer'),
 };
 
@@ -317,6 +323,20 @@ export function syncModalUrl(route, mode = 'replace') {
     window.history.pushState({ modalRoute: route }, '', nextUrl);
   } else {
     window.history.replaceState({ modalRoute: route }, '', nextUrl);
+  }
+}
+
+export function syncFilterUrl(filters, page = 1, mode = 'replace') {
+  if (typeof window === 'undefined' || !window.history) return;
+  const nextSearch = buildFilterSearch(window.location.search, filters, page);
+  const nextUrl = `${window.location.pathname}${nextSearch}${window.location.hash}`;
+  const currentUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+  if (nextUrl === currentUrl) return;
+
+  if (mode === 'push') {
+    window.history.pushState(window.history.state, '', nextUrl);
+  } else {
+    window.history.replaceState(window.history.state, '', nextUrl);
   }
 }
 

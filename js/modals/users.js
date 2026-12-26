@@ -5,6 +5,7 @@ import {
   isAdmin,
   sortProfilesForAdmin,
 } from '../filters.js';
+import { activateModal, deactivateModal } from '../modal-a11y.js';
 import { els, showToast, state, store, syncModalUrl } from '../state.js';
 
 export function renderManageUsersButton() {
@@ -157,6 +158,7 @@ export async function loadAndRenderUsers() {
 export async function openUsersModal({ historyMode = 'push' } = {}) {
   if (!isAdmin(state.profile)) return;
   els.usersModal.classList.remove('hidden');
+  activateModal(els.usersModal);
   if (historyMode !== 'none') {
     syncModalUrl({ type: 'users' }, historyMode);
   }
@@ -164,7 +166,10 @@ export async function openUsersModal({ historyMode = 'push' } = {}) {
 }
 
 export function closeUsersModal({ syncUrl = true } = {}) {
-  els.usersModal.classList.add('hidden');
+  if (!els.usersModal.classList.contains('hidden')) {
+    els.usersModal.classList.add('hidden');
+    deactivateModal(els.usersModal);
+  }
   if (syncUrl) {
     syncModalUrl(null, 'replace');
   }

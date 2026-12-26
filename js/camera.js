@@ -1,3 +1,4 @@
+import { activateModal, deactivateModal } from './modal-a11y.js';
 import { els, showToast, state } from './state.js';
 
 let onPhotoCapturedCb = () => {};
@@ -91,12 +92,16 @@ export async function startCameraStream() {
 export function openCameraModal() {
   state.cameraFacing = 'environment';
   els.cameraModal.classList.remove('hidden');
+  activateModal(els.cameraModal, { initialFocusEl: els.cameraCloseBtn });
   startCameraStream();
 }
 
 export function closeCameraModal() {
   stopCameraStream();
-  els.cameraModal.classList.add('hidden');
+  if (!els.cameraModal.classList.contains('hidden')) {
+    els.cameraModal.classList.add('hidden');
+    deactivateModal(els.cameraModal);
+  }
 }
 
 export function captureCameraPhoto() {

@@ -17,7 +17,15 @@ import {
   store,
   syncModalUrl,
 } from './state.js';
-import { render, wireGalleryEvents } from './gallery.js';
+import {
+  applyFiltersFromUrl,
+  clearLoadingSkeletons,
+  render,
+  renderLoadingSkeletons,
+  wireGalleryEvents,
+} from './gallery.js';
+import { wireModalFocusTrap } from './modal-a11y.js';
+import { closeConfirmDialog, isConfirmDialogOpen, wireConfirmEvents } from './modals/confirm.js';
 import {
   closeCameraModal,
   isMobileCameraSupported,
@@ -140,6 +148,7 @@ function renderAuth() {
 }
 
 function closeAllModals({ syncUrl = true } = {}) {
+  closeConfirmDialog(false);
   closeImageLightbox();
   closeCameraModal();
   closeRecoveryModal();
@@ -222,6 +231,8 @@ function applyModalRoute(route, { fromPopstate = false } = {}) {
 }
 
 function wireEvents() {
+  wireModalFocusTrap();
+  wireConfirmEvents();
   wireGalleryEvents({
     onSelectMini: openDetailModal,
     onUpdateDetailNav: updateDetailNavigation,
@@ -249,7 +260,9 @@ function wireEvents() {
 
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
-      if (!els.imageLightbox.classList.contains('hidden')) {
+      if (isConfirmDialogOpen()) {
+        closeConfirmDialog(false);
+      } else if (!els.imageLightbox.classList.contains('hidden')) {
         closeImageLightbox();
       } else if (!els.cameraModal.classList.contains('hidden')) {
         closeCameraModal();
@@ -267,6 +280,7 @@ function wireEvents() {
       if (!detailOpen) return;
 
       const blockedByOtherModal =
+        isConfirmDialogOpen() ||
         !els.editorModal.classList.contains('hidden') ||
         !els.loginModal.classList.contains('hidden') ||
         !els.usersModal.classList.contains('hidden') ||
@@ -284,6 +298,8 @@ function wireEvents() {
 
   window.addEventListener('popstate', () => {
     if (!state.dataLoaded) return;
+    applyFiltersFromUrl(window.location.search);
+    render({ syncUrl: false });
     applyModalRoute(parseModalRoute(window.location.search), {
       fromPopstate: true,
     });
@@ -295,6 +311,7 @@ async function init() {
   populateSelectOptions(els.sizeSelect, SIZES, 'All Sizes');
   populateSelectOptions(els.editorType, CREATURE_TYPES, 'Select type...');
   populateSelectOptions(els.editorSize, SIZES, 'Select size...');
+  applyFiltersFromUrl(window.location.search);
 
   if (isMobileCameraSupported()) {
     els.mobileCameraWrap.classList.remove('hidden');
@@ -305,6 +322,7 @@ async function init() {
   }
 
   wireEvents();
+  renderLoadingSkeletons(8);
 
   try {
     await store.initAuth(({ user, profile, event, initialCallback }) => {
@@ -312,7 +330,9 @@ async function init() {
       state.profile = profile;
       renderAuth();
       refreshPendingCount();
-      refreshLoans();
+      if (state.dataLoaded) {
+        refreshLoans();
+      }
 
       if (event === 'PASSWORD_RECOVERY') {
         cleanAuthCallbackUrl();
@@ -367,6 +387,7 @@ async function init() {
     render();
     applyModalRoute(parseModalRoute(window.location.search));
   } catch (err) {
+    clearLoadingSkeletons();
     els.resultsSummary.textContent = 'Could not load miniatures.';
     showToast(err?.message || 'Failed to initialize compendium.', true);
   }

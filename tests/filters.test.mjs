@@ -13,6 +13,7 @@ import { buildSupabaseRestHeaders, buildSupabaseRestUrl } from '../scripts/send-
 import { SEED_LOANS, SEED_MINIATURES, SEED_ROADMAP_ITEMS } from '../js/seed-data.js';
 import {
   buildBorrowedQuantityMap,
+  buildFilterSearch,
   buildModalSearch,
   buildShareUrl,
   canContribute,
@@ -37,6 +38,7 @@ import {
   normalizeTags,
   paginateItems,
   parseAuthCallbackParams,
+  parseFilterParams,
   parseModalRoute,
   sanitizeAiNameHint,
   sanitizeAiSuggestion,
@@ -1205,7 +1207,109 @@ test('renderNotificationEmail renders all 6 notification templates and fallback 
     { event_type: 'unknown_event', subject: 'Custom', body_text: 'Body' },
     alex
   );
-  assert.deepEqual(fallback, { subject: 'Custom', text: 'Body' });
+  assert.equal(fallback.subject, 'Custom');
+  assert.equal(fallback.text, 'Body');
+  assert.match(fallback.html, /background:#fdf1dc/);
+  assert.match(fallback.html, /Open the Compendium/);
+
+  for (const rendered of [req, approved, declined, returned, acctApproved, adminReq, fallback]) {
+    assert.equal(typeof rendered.html, 'string');
+    assert.match(rendered.html, /<!DOCTYPE html>/);
+    assert.match(rendered.html, /background:#f6efe0/);
+    assert.match(rendered.html, /#7a0505/);
+  }
+  assert.match(req.html, /\?modal=loans&amp;tab=incoming/);
+  assert.match(approved.html, /\?modal=loans&amp;tab=mine/);
+  assert.match(adminReq.html, /\?modal=users/);
+});
+
+test('renderNotificationEmail escapes HTML in user-supplied fields', () => {
+  const rendered = renderNotificationEmail(
+    {
+      event_type: 'borrow_requested',
+      payload: {
+        miniature_name: 'Dragon <script>alert(1)</script>',
+        borrower_name: 'Sam & "Co"',
+        quantity: 1,
+        note: "Meet at 7 o'clock <b>sharp</b>",
+      },
+    },
+    { username: 'Marc <Admin>' }
+  );
+
+  assert.equal(rendered.html.includes('<script>'), false);
+  assert.equal(rendered.html.includes('<b>sharp</b>'), false);
+  assert.match(rendered.html, /&lt;script&gt;alert\(1\)&lt;\/script&gt;/);
+  assert.match(rendered.html, /Sam &amp; &quot;Co&quot;/);
+  assert.match(rendered.html, /Meet at 7 o&#39;clock &lt;b&gt;sharp&lt;\/b&gt;/);
+  assert.match(rendered.html, /Hi Marc &lt;Admin&gt;,/);
+});
+
+test('parseFilterParams parses defaults, multi-value owners/tags, and ignores invalid values', () => {
+  assert.deepEqual(parseFilterParams(''), {
+    filters: {
+      query: '',
+      owners: [],
+      creatureType: '',
+      size: '',
+      availability: '',
+      tags: [],
+      tagMode: 'and',
+      sortBy: 'name-asc',
+    },
+    page: 1,
+  });
+
+  const parsed = parseFilterParams(
+    '?q=dragon&owners=Mavis,alex&owners=MAVIS&type=Dragon&size=Large&avail=available&tags=boss,Flying&tags=painted&tagMode=or&sort=newest&page=3'
+  );
+  assert.deepEqual(parsed, {
+    filters: {
+      query: 'dragon',
+      owners: ['Mavis', 'alex'],
+      creatureType: 'Dragon',
+      size: 'Large',
+      availability: 'available',
+      tags: ['boss', 'flying', 'painted'],
+      tagMode: 'or',
+      sortBy: 'newest',
+    },
+    page: 3,
+  });
+
+  const invalid = parseFilterParams('?avail=invalid&tagMode=xor&sort=random&page=-2');
+  assert.equal(invalid.filters.availability, '');
+  assert.equal(invalid.filters.tagMode, 'and');
+  assert.equal(invalid.filters.sortBy, 'name-asc');
+  assert.equal(invalid.page, 1);
+});
+
+test('buildFilterSearch omits defaults and preserves modal and unrelated query params', () => {
+  assert.equal(
+    buildFilterSearch('?mini=m1&foo=bar', { tagMode: 'and', sortBy: 'name-asc' }, 1),
+    '?mini=m1&foo=bar'
+  );
+
+  const built = buildFilterSearch(
+    '?modal=roadmap&foo=bar&q=old&page=9',
+    {
+      query: 'goblin',
+      owners: ['Mavis', 'Alex', 'mavis'],
+      creatureType: 'Humanoid',
+      size: 'Small',
+      availability: 'available',
+      tags: ['Minion', 'painted', 'minion'],
+      tagMode: 'or',
+      sortBy: 'owner',
+    },
+    2
+  );
+  assert.equal(
+    built,
+    '?modal=roadmap&foo=bar&q=goblin&owners=Mavis%2CAlex&type=Humanoid&size=Small&avail=available&tags=minion%2Cpainted&tagMode=or&sort=owner&page=2'
+  );
+
+  assert.equal(buildFilterSearch('?q=goblin&owners=Mavis&page=2&mini=m1', {}, 1), '?mini=m1');
 });
 
 test('buildSupabaseRestUrl normalizes base URLs with or without /rest/v1', () => {

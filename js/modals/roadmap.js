@@ -1,4 +1,6 @@
 import { canContribute, isAdmin, sortRoadmapItems } from '../filters.js';
+import { activateModal, deactivateModal } from '../modal-a11y.js';
+import { openConfirmDialog } from './confirm.js';
 import { copyShareUrl, els, showToast, state, store, syncModalUrl } from '../state.js';
 
 export function renderRoadmapItems() {
@@ -79,7 +81,14 @@ export function renderRoadmapItems() {
       deleteBtn.className = 'btn btn-danger btn-sm';
       deleteBtn.textContent = 'Delete';
       deleteBtn.addEventListener('click', async () => {
-        if (!window.confirm(`Delete "${item.title}" from the roadmap?`)) return;
+        const confirmed = await openConfirmDialog({
+          title: 'Delete Roadmap Item',
+          message: `Delete "${item.title}" from the roadmap?`,
+          confirmLabel: 'Delete',
+          cancelLabel: 'Cancel',
+          danger: true,
+        });
+        if (!confirmed) return;
         deleteBtn.disabled = true;
         try {
           await store.deleteRoadmapItem(item.id);
@@ -169,6 +178,7 @@ export async function loadAndRenderRoadmap() {
 export function openRoadmapModal({ historyMode = 'push' } = {}) {
   closeRoadmapForm();
   els.roadmapModal.classList.remove('hidden');
+  activateModal(els.roadmapModal);
   if (historyMode !== 'none') {
     syncModalUrl({ type: 'roadmap' }, historyMode);
   }
@@ -177,7 +187,10 @@ export function openRoadmapModal({ historyMode = 'push' } = {}) {
 
 export function closeRoadmapModal({ syncUrl = true } = {}) {
   closeRoadmapForm();
-  els.roadmapModal.classList.add('hidden');
+  if (!els.roadmapModal.classList.contains('hidden')) {
+    els.roadmapModal.classList.add('hidden');
+    deactivateModal(els.roadmapModal);
+  }
   if (syncUrl) {
     syncModalUrl(null, 'replace');
   }

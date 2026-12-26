@@ -1,4 +1,5 @@
 import { buildBorrowedQuantityMap, canContribute, categorizeLoansForUser } from '../filters.js';
+import { activateModal, deactivateModal } from '../modal-a11y.js';
 import {
   copyShareUrl,
   els,
@@ -230,6 +231,7 @@ export async function openLoansModal({ tab = null, historyMode = 'push' } = {}) 
   }
   els.loansModal.classList.remove('hidden');
   renderLoansModal();
+  activateModal(els.loansModal);
   if (historyMode !== 'none') {
     syncModalUrl({ type: 'loans', tab: state.loansTab }, historyMode);
   }
@@ -237,7 +239,10 @@ export async function openLoansModal({ tab = null, historyMode = 'push' } = {}) 
 }
 
 export function closeLoansModal({ syncUrl = true } = {}) {
-  els.loansModal.classList.add('hidden');
+  if (!els.loansModal.classList.contains('hidden')) {
+    els.loansModal.classList.add('hidden');
+    deactivateModal(els.loansModal);
+  }
   if (syncUrl) {
     syncModalUrl(null, 'replace');
   }

@@ -7,6 +7,7 @@ import {
   normalizeTag,
   sanitizeAiNameHint,
 } from '../filters.js';
+import { activateModal, deactivateModal } from '../modal-a11y.js';
 import { els, isSafeImageUrl, showToast, state, store } from '../state.js';
 
 const AI_AUTO_PREF_KEY = 'mavis_ai_autofill_auto';
@@ -310,7 +311,7 @@ export function openEditorModal(mini = null) {
   renderEditorTags();
   updateAiAutofillButtonState();
   els.editorModal.classList.remove('hidden');
-  els.editorName.focus();
+  activateModal(els.editorModal, { initialFocusEl: els.editorName });
 }
 
 export function closeEditorModal() {
@@ -319,7 +320,10 @@ export function closeEditorModal() {
   setAiInfoOpen(false);
   setAiStatus('');
   updateAiAutofillButtonState();
-  els.editorModal.classList.add('hidden');
+  if (!els.editorModal.classList.contains('hidden')) {
+    els.editorModal.classList.add('hidden');
+    deactivateModal(els.editorModal);
+  }
 }
 
 export function wireEditorEvents({

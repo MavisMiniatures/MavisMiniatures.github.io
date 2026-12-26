@@ -8,6 +8,7 @@ import {
   validatePasswordChange,
   validateUsername,
 } from '../filters.js';
+import { activateModal, deactivateModal } from '../modal-a11y.js';
 import { cleanAuthCallbackUrl, els, showToast, state, store, syncModalUrl } from '../state.js';
 import { refreshLoans } from './loans.js';
 
@@ -75,12 +76,15 @@ export function openLoginModal() {
   els.loginForm.reset();
   setAuthMode('signin');
   els.loginModal.classList.remove('hidden');
-  els.loginUsername.focus();
+  activateModal(els.loginModal, { initialFocusEl: els.loginUsername });
 }
 
 export function closeLoginModal() {
   hideLoginNotice();
-  els.loginModal.classList.add('hidden');
+  if (!els.loginModal.classList.contains('hidden')) {
+    els.loginModal.classList.add('hidden');
+    deactivateModal(els.loginModal);
+  }
   if (!state.user && state.pendingModalRoute) {
     state.pendingModalRoute = null;
     syncModalUrl(null, 'replace');
@@ -158,14 +162,17 @@ export function openAccountModal({ historyMode = 'push' } = {}) {
   els.accountPasswordForm.reset();
   renderAccountModal();
   els.accountModal.classList.remove('hidden');
+  activateModal(els.accountModal, { initialFocusEl: els.accountUsernameInput });
   if (historyMode !== 'none') {
     syncModalUrl({ type: 'account' }, historyMode);
   }
-  els.accountUsernameInput.focus();
 }
 
 export function closeAccountModal({ syncUrl = true } = {}) {
-  els.accountModal.classList.add('hidden');
+  if (!els.accountModal.classList.contains('hidden')) {
+    els.accountModal.classList.add('hidden');
+    deactivateModal(els.accountModal);
+  }
   clearAccountErrors();
   els.accountPasswordForm.reset();
   if (syncUrl) {
@@ -178,11 +185,14 @@ export function openRecoveryModal() {
   els.recoveryError.classList.add('hidden');
   els.recoveryError.textContent = '';
   els.recoveryModal.classList.remove('hidden');
-  els.recoveryNewPassword.focus();
+  activateModal(els.recoveryModal, { initialFocusEl: els.recoveryNewPassword });
 }
 
 export function closeRecoveryModal() {
-  els.recoveryModal.classList.add('hidden');
+  if (!els.recoveryModal.classList.contains('hidden')) {
+    els.recoveryModal.classList.add('hidden');
+    deactivateModal(els.recoveryModal);
+  }
   els.recoveryForm.reset();
   els.recoveryError.classList.add('hidden');
   els.recoveryError.textContent = '';
