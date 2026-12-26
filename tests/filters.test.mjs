@@ -504,6 +504,10 @@ test('parseModalRoute parses mini, roadmap, loans (with valid tabs), users, and 
     type: 'loans',
     tab: 'lent',
   });
+  assert.deepEqual(parseModalRoute('?modal=loans&tab=bag'), {
+    type: 'loans',
+    tab: 'bag',
+  });
   assert.deepEqual(parseModalRoute('?modal=loans&tab=invalid'), {
     type: 'loans',
     tab: null,
@@ -523,6 +527,7 @@ test('buildModalSearch updates modal params while preserving unrelated query par
     buildModalSearch('?foo=bar', { type: 'loans', tab: 'mine' }),
     '?foo=bar&modal=loans&tab=mine'
   );
+  assert.equal(buildModalSearch('', { type: 'loans', tab: 'bag' }), '?modal=loans&tab=bag');
   assert.equal(buildModalSearch('?foo=bar&modal=loans&tab=mine', null), '?foo=bar');
   assert.equal(buildModalSearch('?mini=m1', { type: 'none' }), '');
 });

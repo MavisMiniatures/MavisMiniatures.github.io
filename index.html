@@ -54,9 +54,6 @@
         </div>
         <div class="header-actions">
           <span id="userBadge" class="user-badge hidden"></span>
-          <button id="borrowBagOpenBtn" type="button" class="btn btn-secondary hidden">
-            Borrow Bag
-          </button>
           <button id="loansOpenBtn" type="button" class="btn btn-secondary hidden">
             Loans
           </button>
@@ -1396,110 +1393,6 @@
       </div>
     </div>
 
-    <!-- Borrow Bag Modal -->
-    <div
-      id="borrowBagModal"
-      class="modal-backdrop hidden"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="borrowBagTitle"
-    >
-      <div class="modal-card">
-        <span class="orange-border"></span>
-        <div class="modal-inner">
-          <div class="modal-header">
-            <div>
-              <h2
-                id="borrowBagTitle"
-                class="mini-card-title"
-                style="font-size: 1.35rem"
-                data-i18n="borrowBag.title"
-              >
-                Borrow Bag
-              </h2>
-              <p id="borrowBagSubtitle" class="mini-card-subtitle" data-i18n="borrowBag.subtitle">
-                Queue multiple miniatures and send one grouped request per owner
-              </p>
-            </div>
-            <div class="facet-tools">
-              <button
-                id="borrowBagClearBtn"
-                type="button"
-                class="btn btn-secondary btn-sm hidden"
-                data-i18n="borrowBag.clearBag"
-              >
-                Clear Bag
-              </button>
-              <button
-                id="borrowBagCloseBtn"
-                type="button"
-                class="modal-close"
-                data-i18n-aria-label="borrowBag.closeAria"
-                aria-label="Close borrow bag"
-              >
-                &times;
-              </button>
-            </div>
-          </div>
-
-          <svg height="5" width="100%" class="tapered-rule" viewBox="0 0 400 5" preserveAspectRatio="none">
-            <polyline points="0,0 400,2.5 0,5"></polyline>
-          </svg>
-
-          <p id="borrowBagEmpty" class="upload-hint">
-            Your borrow bag is empty. Click <strong>+ Bag</strong> on any lendable miniature card
-            or inside its detail sheet to queue items.
-          </p>
-
-          <div id="borrowBagGroups" class="bag-groups"></div>
-
-          <form id="borrowBagForm" class="form-stack hidden">
-            <div class="form-grid-2">
-              <div class="field-group">
-                <label class="field-label" for="borrowBagDate" data-i18n="detail.neededByLabel">
-                  Needed By (optional)
-                </label>
-                <input id="borrowBagDate" class="input" type="date" />
-              </div>
-              <div class="field-group">
-                <label class="field-label" for="borrowBagNote" data-i18n="detail.noteLabel">
-                  Note (optional)
-                </label>
-                <input
-                  id="borrowBagNote"
-                  class="input"
-                  type="text"
-                  data-i18n-placeholder="detail.notePlaceholder"
-                  placeholder="e.g. For Friday dungeon, returning Sunday"
-                />
-              </div>
-            </div>
-            <div id="borrowBagSummaryHint" class="info-box"></div>
-            <div id="borrowBagError" class="form-error hidden"></div>
-            <div class="modal-footer-actions">
-              <button
-                id="borrowBagCancelBtn"
-                type="button"
-                class="btn btn-secondary"
-                data-i18n="common.close"
-              >
-                Close
-              </button>
-              <button
-                id="borrowBagSubmitBtn"
-                type="submit"
-                class="btn btn-primary"
-                data-i18n="borrowBag.sendRequests"
-              >
-                Send Borrow Requests
-              </button>
-            </div>
-          </form>
-        </div>
-        <span class="orange-border"></span>
-      </div>
-    </div>
-
     <!-- Lending Ledger (Loans) Modal -->
     <div id="loansModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
       <div class="modal-card">
@@ -1511,7 +1404,7 @@
                 Lending Ledger
               </h2>
               <p class="mini-card-subtitle" data-i18n="loans.subtitle">
-                Manage borrow requests, lent miniatures, and items you borrowed
+                Manage borrow requests, lent miniatures, active borrows, and your borrow bag
               </p>
             </div>
             <div class="facet-tools">
@@ -1551,7 +1444,7 @@
           </div>
 
           <div
-            class="modal-tabs modal-tabs-3"
+            class="modal-tabs modal-tabs-4"
             role="tablist"
             data-i18n-aria-label="loans.tabsAria"
             aria-label="Loan categories"
@@ -1586,10 +1479,78 @@
             >
               My Borrows
             </button>
+            <button
+              id="tabLoansBag"
+              type="button"
+              class="modal-tab"
+              role="tab"
+              aria-selected="false"
+              data-i18n="loans.tabBag"
+            >
+              Borrow Bag
+            </button>
           </div>
 
           <div id="loansError" class="form-error hidden"></div>
           <div id="loansList" class="users-list"></div>
+
+          <div id="loansBagPanel" class="hidden">
+            <div class="bag-panel-header">
+              <p id="borrowBagSubtitle" class="mini-card-subtitle" data-i18n="borrowBag.subtitle">
+                Queue multiple miniatures and send one grouped request per owner
+              </p>
+              <button
+                id="borrowBagClearBtn"
+                type="button"
+                class="btn btn-secondary btn-sm hidden"
+                data-i18n="borrowBag.clearBag"
+              >
+                Clear Bag
+              </button>
+            </div>
+
+            <p id="borrowBagEmpty" class="upload-hint">
+              Your borrow bag is empty. Click <strong>+ Bag</strong> on any lendable miniature card
+              or inside its detail sheet to queue items.
+            </p>
+
+            <div id="borrowBagGroups" class="bag-groups"></div>
+
+            <form id="borrowBagForm" class="form-stack hidden">
+              <div class="form-grid-2">
+                <div class="field-group">
+                  <label class="field-label" for="borrowBagDate" data-i18n="detail.neededByLabel">
+                    Needed By (optional)
+                  </label>
+                  <input id="borrowBagDate" class="input" type="date" />
+                </div>
+                <div class="field-group">
+                  <label class="field-label" for="borrowBagNote" data-i18n="detail.noteLabel">
+                    Note (optional)
+                  </label>
+                  <input
+                    id="borrowBagNote"
+                    class="input"
+                    type="text"
+                    data-i18n-placeholder="detail.notePlaceholder"
+                    placeholder="e.g. For Friday dungeon, returning Sunday"
+                  />
+                </div>
+              </div>
+              <div id="borrowBagSummaryHint" class="info-box"></div>
+              <div id="borrowBagError" class="form-error hidden"></div>
+              <div class="modal-footer-actions">
+                <button
+                  id="borrowBagSubmitBtn"
+                  type="submit"
+                  class="btn btn-primary"
+                  data-i18n="borrowBag.sendRequests"
+                >
+                  Send Borrow Requests
+                </button>
+              </div>
+            </form>
+          </div>
         </div>
         <span class="orange-border"></span>
       </div>

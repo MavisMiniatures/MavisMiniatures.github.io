@@ -3,10 +3,8 @@ import {
   canRequestBorrow,
   getMiniatureAvailability,
   groupBorrowBagByOwner,
-  summarizeBorrowBag,
 } from '../filters.js';
 import { t, tp } from '../i18n.js';
-import { activateModal, deactivateModal } from '../modal-a11y.js';
 import { openConfirmDialog } from './confirm.js';
 import {
   els,
@@ -22,8 +20,10 @@ import { captureError } from '../telemetry.js';
 const BORROW_BAG_KEY = 'mavis_borrow_bag_v1';
 
 let onRenderCb = () => {};
+let onBagChangedCb = () => {};
 let onLoansChangedCb = () => {};
 let onSelectMiniCb = () => {};
+let onCloseLoansCb = () => {};
 
 function saveBorrowBag() {
   try {
@@ -66,34 +66,14 @@ export function getBorrowBagQuantity(miniatureId) {
   return found ? found.quantity : 0;
 }
 
-export function renderBorrowBagButton() {
-  if (!els.borrowBagOpenBtn) return;
-  const approved = canContribute(state.profile);
-  els.borrowBagOpenBtn.classList.toggle('hidden', !approved);
-  if (!approved) return;
-
-  els.borrowBagOpenBtn.replaceChildren();
-  const label = document.createElement('span');
-  label.textContent = t('header.borrowBag');
-  els.borrowBagOpenBtn.appendChild(label);
-
-  const { itemCount } = summarizeBorrowBag(state.borrowBag);
-  if (itemCount > 0) {
-    const pill = document.createElement('span');
-    pill.className = 'count-pill';
-    pill.textContent = String(itemCount);
-    els.borrowBagOpenBtn.appendChild(pill);
-  }
-}
-
 export function reconcileBorrowBag({ notify = false } = {}) {
   if (!state.dataLoaded) {
-    renderBorrowBagButton();
+    onBagChangedCb();
     return 0;
   }
 
   if (!canContribute(state.profile)) {
-    renderBorrowBagButton();
+    onBagChangedCb();
     return 0;
   }
 
@@ -112,7 +92,7 @@ export function reconcileBorrowBag({ notify = false } = {}) {
       showToast(tp('borrowBag.removedUnavailable', grouped.removedCount));
     }
   }
-  renderBorrowBagButton();
+  onBagChangedCb();
   return grouped.removedCount;
 }
 
@@ -140,7 +120,7 @@ export function addToBorrowBag(mini, qty = 1) {
   }
 
   saveBorrowBag();
-  renderBorrowBagButton();
+  onBagChangedCb();
   return true;
 }
 
@@ -162,22 +142,22 @@ export function setBorrowBagQuantity(miniatureId, qty) {
     entry.miniature_id === miniatureId ? { miniature_id: miniatureId, quantity: clamped } : entry
   );
   saveBorrowBag();
-  renderBorrowBagButton();
+  onBagChangedCb();
 }
 
 export function removeFromBorrowBag(miniatureId) {
   state.borrowBag = state.borrowBag.filter((entry) => entry.miniature_id !== miniatureId);
   saveBorrowBag();
-  renderBorrowBagButton();
+  onBagChangedCb();
 }
 
 export function clearBorrowBag() {
   state.borrowBag = [];
   saveBorrowBag();
-  renderBorrowBagButton();
+  onBagChangedCb();
 }
 
-export function renderBorrowBagModal() {
+export function renderBorrowBagPanel() {
   const grouped = groupBorrowBagByOwner(
     state.borrowBag,
     getMiniaturesMap(),
@@ -244,7 +224,7 @@ export function renderBorrowBagModal() {
       titleBtn.className = 'loan-mini-link';
       titleBtn.textContent = mini.name;
       titleBtn.addEventListener('click', () => {
-        closeBorrowBagModal();
+        onCloseLoansCb({ syncUrl: false });
         onSelectMiniCb(mini);
       });
       meta.appendChild(titleBtn);
@@ -269,7 +249,7 @@ export function renderBorrowBagModal() {
       decBtn.disabled = entry.quantity <= 1;
       decBtn.addEventListener('click', () => {
         setBorrowBagQuantity(mini.id, entry.quantity - 1);
-        renderBorrowBagModal();
+        renderBorrowBagPanel();
         onRenderCb();
       });
 
@@ -285,7 +265,7 @@ export function renderBorrowBagModal() {
       incBtn.disabled = entry.quantity >= entry.availableQty;
       incBtn.addEventListener('click', () => {
         setBorrowBagQuantity(mini.id, entry.quantity + 1);
-        renderBorrowBagModal();
+        renderBorrowBagPanel();
         onRenderCb();
       });
 
@@ -301,7 +281,7 @@ export function renderBorrowBagModal() {
       removeBtn.textContent = t('common.remove');
       removeBtn.addEventListener('click', () => {
         removeFromBorrowBag(mini.id);
-        renderBorrowBagModal();
+        renderBorrowBagPanel();
         onRenderCb();
       });
       controls.appendChild(removeBtn);
@@ -314,39 +294,18 @@ export function renderBorrowBagModal() {
   }
 }
 
-export function openBorrowBagModal() {
-  if (!canContribute(state.profile)) {
-    showToast(t('borrowBag.approvedRequired'), true);
-    return;
-  }
-  reconcileBorrowBag({ notify: true });
-  renderBorrowBagModal();
-  els.borrowBagModal.classList.remove('hidden');
-  activateModal(els.borrowBagModal);
-}
-
-export function closeBorrowBagModal() {
-  if (!els.borrowBagModal.classList.contains('hidden')) {
-    els.borrowBagModal.classList.add('hidden');
-    deactivateModal(els.borrowBagModal);
-  }
-}
-
 export function wireBorrowBagEvents({
   onRender = () => {},
+  onBagChanged = () => {},
   onLoansChanged = () => {},
   onSelectMini = () => {},
+  onCloseLoans = () => {},
 } = {}) {
   onRenderCb = onRender;
+  onBagChangedCb = onBagChanged;
   onLoansChangedCb = onLoansChanged;
   onSelectMiniCb = onSelectMini;
-
-  els.borrowBagOpenBtn.addEventListener('click', openBorrowBagModal);
-  els.borrowBagCloseBtn.addEventListener('click', closeBorrowBagModal);
-  els.borrowBagCancelBtn.addEventListener('click', closeBorrowBagModal);
-  els.borrowBagModal.addEventListener('click', (e) => {
-    if (e.target === els.borrowBagModal) closeBorrowBagModal();
-  });
+  onCloseLoansCb = onCloseLoans;
 
   els.borrowBagClearBtn.addEventListener('click', async () => {
     if (state.borrowBag.length > 1) {
@@ -360,7 +319,7 @@ export function wireBorrowBagEvents({
       if (!confirmed) return;
     }
     clearBorrowBag();
-    renderBorrowBagModal();
+    renderBorrowBagPanel();
     onRenderCb();
     showToast(t('borrowBag.clearedToast'));
   });
@@ -377,7 +336,7 @@ export function wireBorrowBagEvents({
       state.profile
     );
     if (grouped.totalItems === 0) {
-      renderBorrowBagModal();
+      renderBorrowBagPanel();
       els.borrowBagError.textContent = t('borrowBag.noRemainingError');
       els.borrowBagError.classList.remove('hidden');
       return;
@@ -396,7 +355,7 @@ export function wireBorrowBagEvents({
       });
       clearBorrowBag();
       els.borrowBagForm.reset();
-      closeBorrowBagModal();
+      onCloseLoansCb();
       await onLoansChangedCb();
       const ownerCount = grouped.groups.length;
       showToast(
@@ -416,7 +375,7 @@ export function wireBorrowBagEvents({
       els.borrowBagError.classList.remove('hidden');
     } finally {
       els.borrowBagSubmitBtn.disabled = false;
-      renderBorrowBagModal();
+      renderBorrowBagPanel();
     }
   });
 }

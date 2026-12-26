@@ -3,10 +3,11 @@ import {
   buildLoansStateFingerprint,
   canContribute,
   categorizeLoansForUser,
+  summarizeBorrowBag,
 } from '../filters.js';
 import { t } from '../i18n.js';
 import { activateModal, deactivateModal } from '../modal-a11y.js';
-import { reconcileBorrowBag, renderBorrowBagModal } from './borrow-bag.js';
+import { reconcileBorrowBag, renderBorrowBagPanel } from './borrow-bag.js';
 import {
   copyShareUrl,
   els,
@@ -30,10 +31,12 @@ export function renderLoansButton() {
 
   if (!canContribute(state.profile)) return;
   const { incoming } = categorizeLoansForUser(state.loans, getMiniaturesMap(), state.profile);
-  if (incoming.length > 0) {
+  const { itemCount: bagCount } = summarizeBorrowBag(state.borrowBag);
+  const totalBadge = incoming.length + bagCount;
+  if (totalBadge > 0) {
     const pill = document.createElement('span');
     pill.className = 'count-pill';
-    pill.textContent = String(incoming.length);
+    pill.textContent = String(totalBadge);
     els.loansOpenBtn.appendChild(pill);
   }
 }
@@ -76,9 +79,6 @@ export async function refreshLoans({ silent = false, forceRender = true } = {}) 
       }
       if (!els.loansModal.classList.contains('hidden')) {
         renderLoansModal();
-      }
-      if (!els.borrowBagModal.classList.contains('hidden')) {
-        renderBorrowBagModal();
       }
     } catch {
       // Non-fatal if loans fail to load
@@ -223,12 +223,14 @@ export function renderLoansModal() {
 
   const minisById = getMiniaturesMap();
   const categorized = categorizeLoansForUser(state.loans, minisById, state.profile);
+  const { itemCount: bagCount } = summarizeBorrowBag(state.borrowBag);
 
   els.tabLoansIncoming.textContent = t('loans.tabIncomingCount', {
     count: categorized.incoming.length,
   });
   els.tabLoansLent.textContent = t('loans.tabLentCount', { count: categorized.lentOut.length });
   els.tabLoansMine.textContent = t('loans.tabMineCount', { count: categorized.myBorrows.length });
+  els.tabLoansBag.textContent = t('loans.tabBagCount', { count: bagCount });
 
   els.tabLoansIncoming.classList.toggle('active', state.loansTab === 'incoming');
   els.tabLoansIncoming.setAttribute('aria-selected', String(state.loansTab === 'incoming'));
@@ -236,6 +238,17 @@ export function renderLoansModal() {
   els.tabLoansLent.setAttribute('aria-selected', String(state.loansTab === 'lent'));
   els.tabLoansMine.classList.toggle('active', state.loansTab === 'mine');
   els.tabLoansMine.setAttribute('aria-selected', String(state.loansTab === 'mine'));
+  els.tabLoansBag.classList.toggle('active', state.loansTab === 'bag');
+  els.tabLoansBag.setAttribute('aria-selected', String(state.loansTab === 'bag'));
+
+  const isBagTab = state.loansTab === 'bag';
+  els.loansList.classList.toggle('hidden', isBagTab);
+  els.loansBagPanel.classList.toggle('hidden', !isBagTab);
+
+  if (isBagTab) {
+    renderBorrowBagPanel();
+    return;
+  }
 
   let activeList = categorized.incoming;
   let emptyText = t('loans.emptyIncoming');
@@ -385,11 +398,14 @@ export function renderLoansModal() {
 
 export async function openLoansModal({ tab = null, historyMode = 'push' } = {}) {
   if (!canContribute(state.profile)) return;
+  reconcileBorrowBag({ notify: tab === 'bag' });
   const { incoming } = categorizeLoansForUser(state.loans, getMiniaturesMap(), state.profile);
-  if (tab && ['incoming', 'lent', 'mine'].includes(tab)) {
+  const { itemCount: bagCount } = summarizeBorrowBag(state.borrowBag);
+  if (tab && ['incoming', 'lent', 'mine', 'bag'].includes(tab)) {
     state.loansTab = tab;
   } else {
-    state.loansTab = incoming.length > 0 ? 'incoming' : state.loansTab || 'incoming';
+    state.loansTab =
+      incoming.length > 0 ? 'incoming' : bagCount > 0 ? 'bag' : state.loansTab || 'incoming';
   }
   els.loansModal.classList.remove('hidden');
   renderLoansModal();
@@ -441,6 +457,12 @@ export function wireLoansEvents({
   });
   els.tabLoansMine.addEventListener('click', () => {
     state.loansTab = 'mine';
+    renderLoansModal();
+    syncModalUrl({ type: 'loans', tab: state.loansTab }, 'replace');
+  });
+  els.tabLoansBag.addEventListener('click', () => {
+    state.loansTab = 'bag';
+    reconcileBorrowBag({ notify: true });
     renderLoansModal();
     syncModalUrl({ type: 'loans', tab: state.loansTab }, 'replace');
   });

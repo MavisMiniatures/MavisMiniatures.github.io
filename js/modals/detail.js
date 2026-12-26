@@ -7,7 +7,7 @@ import {
 } from '../filters.js';
 import { t, translateCreatureType, translateSize } from '../i18n.js';
 import { activateModal, deactivateModal } from '../modal-a11y.js';
-import { addToBorrowBag, getBorrowBagQuantity, openBorrowBagModal } from './borrow-bag.js';
+import { addToBorrowBag, getBorrowBagQuantity } from './borrow-bag.js';
 import { openConfirmDialog } from './confirm.js';
 import {
   copyShareUrl,
@@ -23,6 +23,7 @@ import {
 let onRenderCb = () => {};
 let onEditCb = () => {};
 let onLoansChangedCb = () => {};
+let onOpenBorrowBagCb = () => {};
 
 export function closeDetailBorrowForm() {
   els.detailBorrowForm.reset();
@@ -256,10 +257,12 @@ export function wireDetailEvents({
   onRender = () => {},
   onEdit = () => {},
   onLoansChanged = () => {},
+  onOpenBorrowBag = () => {},
 } = {}) {
   onRenderCb = onRender;
   onEditCb = onEdit;
   onLoansChangedCb = onLoansChanged;
+  onOpenBorrowBagCb = onOpenBorrowBag;
 
   // Detail modal borrow & hand-off forms
   if (els.detailAddToBagBtn) {
@@ -268,7 +271,7 @@ export function wireDetailEvents({
       if (!mini) return;
       if (getBorrowBagQuantity(mini.id) > 0) {
         closeDetailModal({ syncUrl: false });
-        openBorrowBagModal();
+        onOpenBorrowBagCb();
         return;
       }
       if (addToBorrowBag(mini, 1)) {

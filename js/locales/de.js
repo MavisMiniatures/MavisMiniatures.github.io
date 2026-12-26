@@ -454,7 +454,8 @@ export const de = {
   },
   loans: {
     title: 'Ausleihbuch',
-    subtitle: 'Ausleihanfragen, verliehene Miniaturen und eigene Ausleihen verwalten',
+    subtitle:
+      'Ausleihanfragen, verliehene Miniaturen, eigene Ausleihen und deinen Leihbeutel verwalten',
     shareLabel: 'Ausleihen',
     copyLinkAria: 'Link zum Ausleihbuch kopieren',
     closeAria: 'Ausleihbuch schließen',
@@ -464,9 +465,11 @@ export const de = {
     tabIncoming: 'Eingehend',
     tabLent: 'Verliehen',
     tabMine: 'Meine Ausleihen',
+    tabBag: 'Leihbeutel',
     tabIncomingCount: 'Eingehend ({count})',
     tabLentCount: 'Verliehen ({count})',
     tabMineCount: 'Meine Ausleihen ({count})',
+    tabBagCount: 'Leihbeutel ({count})',
     emptyIncoming: 'Keine eingehenden Ausleihanfragen.',
     emptyLent: 'Derzeit ist keine deiner Miniaturen verliehen.',
     emptyMine: 'Du hast keine offenen Anfragen oder aktiven Ausleihen.',

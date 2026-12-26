@@ -9,6 +9,6 @@ export const LOCALES = {
 };
 
 export const SUPPORTED_LOCALES = [
-  { code: 'en', label: 'English' },
-  { code: 'de', label: 'Deutsch' },
+  { code: 'en', label: 'English', shortLabel: 'EN' },
+  { code: 'de', label: 'Deutsch', shortLabel: 'DE' },
 ];

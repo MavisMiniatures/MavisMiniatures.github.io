@@ -1006,7 +1006,7 @@ export function buildFilterSearch(currentSearch = '', filters = {}, page = 1) {
   return encoded ? `?${encoded}` : '';
 }
 
-const VALID_LOAN_TABS = new Set(['incoming', 'lent', 'mine']);
+const VALID_LOAN_TABS = new Set(['incoming', 'lent', 'mine', 'bag']);
 
 /**
  * Computes previous/next navigation state for a miniature within the current visible list.

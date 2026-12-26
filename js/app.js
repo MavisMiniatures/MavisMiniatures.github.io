@@ -38,13 +38,9 @@ import {
 import { wireModalFocusTrap } from './modal-a11y.js';
 import {
   addToBorrowBag,
-  closeBorrowBagModal,
   getBorrowBagQuantity,
   loadBorrowBag,
-  openBorrowBagModal,
   reconcileBorrowBag,
-  renderBorrowBagButton,
-  renderBorrowBagModal,
   wireBorrowBagEvents,
 } from './modals/borrow-bag.js';
 import { closeConfirmDialog, isConfirmDialogOpen, wireConfirmEvents } from './modals/confirm.js';
@@ -152,7 +148,7 @@ function populateLanguageSelect() {
   for (const locale of getSupportedLocales()) {
     const opt = document.createElement('option');
     opt.value = locale.code;
-    opt.textContent = locale.label;
+    opt.textContent = locale.shortLabel || locale.code.toUpperCase();
     els.langSelect.appendChild(opt);
   }
   els.langSelect.value = getLocale();
@@ -166,9 +162,6 @@ function applyLanguageUI() {
   populateLocalizedSelects();
   renderAuth();
   refreshDetailModalLanguage();
-  if (els.borrowBagModal && !els.borrowBagModal.classList.contains('hidden')) {
-    renderBorrowBagModal();
-  }
   if (els.loansModal && !els.loansModal.classList.contains('hidden')) {
     renderLoansModal();
   }
@@ -204,10 +197,8 @@ function renderAuth() {
     els.pendingBanner.classList.toggle('hidden', approved);
 
     if (approved) {
-      renderLoansButton();
       reconcileBorrowBag();
-    } else {
-      renderBorrowBagButton();
+      renderLoansButton();
     }
 
     if (!approved && els.pendingBannerText) {
@@ -231,7 +222,6 @@ function renderAuth() {
     }
   } else {
     els.userBadge.classList.add('hidden');
-    els.borrowBagOpenBtn?.classList.add('hidden');
     els.loansOpenBtn.classList.add('hidden');
     els.addMiniBtn.classList.add('hidden');
     els.manageUsersBtn.classList.add('hidden');
@@ -243,9 +233,6 @@ function renderAuth() {
     els.pendingBanner.classList.add('hidden');
     if (!els.accountModal.classList.contains('hidden')) {
       closeAccountModal({ syncUrl: false });
-    }
-    if (els.borrowBagModal && !els.borrowBagModal.classList.contains('hidden')) {
-      closeBorrowBagModal();
     }
   }
 
@@ -274,7 +261,6 @@ function closeAllModals({ syncUrl = true } = {}) {
   closeDetailModal({ syncUrl: false });
   closeLoginModal();
   closeUsersModal({ syncUrl: false });
-  closeBorrowBagModal();
   closeLoansModal({ syncUrl: false });
   closeAccountModal({ syncUrl: false });
   closeEditorModal();
@@ -359,7 +345,7 @@ function wireEvents() {
     onRefreshLoans: refreshLoans,
     onToggleBag: (mini) => {
       if (getBorrowBagQuantity(mini.id) > 0) {
-        openBorrowBagModal();
+        openLoansModal({ tab: 'bag' });
         return;
       }
       if (addToBorrowBag(mini, 1)) {
@@ -372,11 +358,19 @@ function wireEvents() {
     onRender: render,
     onEdit: openEditorModal,
     onLoansChanged: refreshLoans,
+    onOpenBorrowBag: () => openLoansModal({ tab: 'bag' }),
   });
   wireBorrowBagEvents({
     onRender: render,
+    onBagChanged: () => {
+      renderLoansButton();
+      if (!els.loansModal.classList.contains('hidden')) {
+        renderLoansModal();
+      }
+    },
     onLoansChanged: refreshLoans,
     onSelectMini: openDetailModal,
+    onCloseLoans: (opts) => closeLoansModal(opts),
   });
   wireEditorEvents({
     onSaved: render,
@@ -426,7 +420,6 @@ function wireEvents() {
         !els.editorModal.classList.contains('hidden') ||
         !els.loginModal.classList.contains('hidden') ||
         !els.usersModal.classList.contains('hidden') ||
-        !els.borrowBagModal.classList.contains('hidden') ||
         !els.loansModal.classList.contains('hidden') ||
         !els.accountModal.classList.contains('hidden') ||
         !els.recoveryModal.classList.contains('hidden') ||
