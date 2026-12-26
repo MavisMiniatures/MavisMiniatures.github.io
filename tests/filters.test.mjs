@@ -1319,7 +1319,18 @@ test('buildFilterSearch omits defaults and preserves modal and unrelated query p
 });
 
 test('SYSTEMS defines expected categories and collectFacets/filterMiniatures support system', () => {
-  assert.deepEqual(SYSTEMS, ['Dungeons and Dragons', 'Homebrew', 'Warhammer Age of Sigmar']);
+  assert.deepEqual(SYSTEMS, [
+    'BattleTech',
+    'Dungeons and Dragons',
+    'Middle-earth Strategy Battle Game',
+    'Pathfinder',
+    'Star Wars: Legion',
+    'Warhammer 40,000',
+    'Warhammer Age of Sigmar',
+    'Warhammer: The Old World',
+    'Homebrew',
+    'Other',
+  ]);
 
   const minis = [
     { id: 's1', name: 'Stormcast', owner: 'Tobias', system: 'Warhammer Age of Sigmar', tags: [] },

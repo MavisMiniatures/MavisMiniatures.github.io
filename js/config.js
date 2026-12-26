@@ -50,7 +50,18 @@ export const CREATURE_TYPES = [
 
 export const SIZES = ['Tiny', 'Small', 'Medium', 'Large', 'Huge', 'Gargantuan'];
 
-export const SYSTEMS = ['Dungeons and Dragons', 'Homebrew', 'Warhammer Age of Sigmar'];
+export const SYSTEMS = [
+  'BattleTech',
+  'Dungeons and Dragons',
+  'Middle-earth Strategy Battle Game',
+  'Pathfinder',
+  'Star Wars: Legion',
+  'Warhammer 40,000',
+  'Warhammer Age of Sigmar',
+  'Warhammer: The Old World',
+  'Homebrew',
+  'Other',
+];
 
 export const SUGGESTED_TAGS = [
   'painted',
