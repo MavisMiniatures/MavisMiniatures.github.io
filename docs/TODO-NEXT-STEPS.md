@@ -51,6 +51,13 @@ Actionable checklist for improving code health, release automation, UX polish, a
   - Action: Let a DM queue multiple miniatures and submit one grouped borrow request per owner (generating a single summary email instead of one per mini).
 - [ ] **Add "Save & Add Another" batch cataloging flow**
   - Action: Add a **"Save & Add Another"** button in the Add Miniature modal that keeps Owner (and optionally common tags) pre-filled to speed up cataloging boxes of minis.
+- [ ] **Add geographic location & lending discovery for borrowers**
+  - Current state: Borrowers who don't know each other have no way to tell where an owner's miniatures are located or how hand-offs work.
+  - Action:
+    - [ ] Store coarse location on user profiles (set once in Account Settings) rather than per miniature, with an optional per-miniature override only for exceptions (e.g., stored at a club).
+    - [ ] Phase 1: Add structured region/city label (country, region/canton/state, city or postal prefix), optional pickup hubs (e.g., LGS / local clubs), and exchange preferences (local pickup, willing to ship, known players only). Display coarse location on the detail sheet (and optionally cards) and add a **Location** filter in the Filters drawer.
+    - [ ] Keep exact meetup details private (exchanged in borrow-request notes / email after approval, matching the existing `miniature_availability` RLS privacy pattern).
+    - [ ] Phase 2 (optional at larger scale): Map postal codes to rounded lat/lng centroids (never street addresses) for *"Within X km"* filtering and *"Nearest"* sorting, or add an optional clustered/approximate map view.
 - [x] **Add "My Miniatures" quick filter / lightweight collection stats**
   - Action: Provide a one-click filter for a contributor's own miniatures and optional summary counts (total minis, painted/available breakdown, active loans).
 - [x] **Improve live data freshness**

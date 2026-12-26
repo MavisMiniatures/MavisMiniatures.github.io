@@ -21,6 +21,8 @@ export const de = {
     undo: 'Rückgängig',
     imageUnavailable: 'Bild nicht verfügbar',
     noneDash: '—',
+    emailSpamWarning:
+      "⚠️ E-Mails von Mavis' Miniatures landen höchstwahrscheinlich im Spam-Ordner. Bitte prüfe deinen Spam-Ordner und markiere sie als „Kein Spam“.",
   },
   types: {
     Aberration: 'Aberration',

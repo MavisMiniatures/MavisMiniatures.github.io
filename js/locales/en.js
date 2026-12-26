@@ -21,6 +21,8 @@ export const en = {
     undo: 'Undo',
     imageUnavailable: 'Image Unavailable',
     noneDash: '—',
+    emailSpamWarning:
+      '⚠️ Emails from Mavis\' Miniatures will most likely land in your spam folder. Please check your spam folder and mark them as "Not Spam".',
   },
   types: {
     Aberration: 'Aberration',
