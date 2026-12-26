@@ -19,7 +19,6 @@ import {
   isAdmin,
   normalizeTag,
   paginateItems,
-  parseAuthCallbackParams,
   parseModalRoute,
   sanitizeAiNameHint,
   sortProfilesForAdmin,
@@ -44,9 +43,7 @@ const FALLBACK_SVG_URL =
 function isSafeImageUrl(url) {
   const value = String(url ?? '').trim();
   return (
-    value.startsWith('https://') ||
-    value.startsWith('http://') ||
-    value.startsWith('data:image/')
+    value.startsWith('https://') || value.startsWith('http://') || value.startsWith('data:image/')
   );
 }
 
@@ -61,9 +58,7 @@ function isMobileCameraSupported() {
   if (!hasGetUserMedia) return false;
 
   const uaMobile = navigator.userAgentData?.mobile === true;
-  const uaRegex = /Android|iPhone|iPad|iPod|Mobile/i.test(
-    navigator.userAgent || ''
-  );
+  const uaRegex = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '');
   const coarsePointer =
     typeof window !== 'undefined' &&
     typeof window.matchMedia === 'function' &&
@@ -352,9 +347,7 @@ function isEditableTarget(target) {
   if (!(target instanceof HTMLElement)) return false;
   if (['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return true;
   if (target.isContentEditable) return true;
-  return Boolean(
-    target.closest('input, textarea, select, [contenteditable="true"]')
-  );
+  return Boolean(target.closest('input, textarea, select, [contenteditable="true"]'));
 }
 
 function syncModalUrl(route, mode = 'replace') {
@@ -372,11 +365,7 @@ function syncModalUrl(route, mode = 'replace') {
 }
 
 async function copyShareUrl(route, label) {
-  const url = buildShareUrl(
-    window.location.origin,
-    window.location.pathname,
-    route
-  );
+  const url = buildShareUrl(window.location.origin, window.location.pathname, route);
   let copied = false;
 
   if (navigator.clipboard?.writeText) {
@@ -433,18 +422,16 @@ function hasActiveFilters() {
   const f = state.filters;
   return Boolean(
     f.query.trim() ||
-      f.owners.length > 0 ||
-      f.creatureType ||
-      f.size ||
-      f.availability ||
-      f.tags.length > 0
+    f.owners.length > 0 ||
+    f.creatureType ||
+    f.size ||
+    f.availability ||
+    f.tags.length > 0
   );
 }
 
 function toggleOwnerFilter(owner) {
-  const idx = state.filters.owners.findIndex(
-    (o) => o.toLowerCase() === owner.toLowerCase()
-  );
+  const idx = state.filters.owners.findIndex((o) => o.toLowerCase() === owner.toLowerCase());
   if (idx >= 0) {
     state.filters.owners.splice(idx, 1);
   } else {
@@ -501,11 +488,7 @@ function renderLoansButton() {
   els.loansOpenBtn.appendChild(label);
 
   if (!canContribute(state.profile)) return;
-  const { incoming } = categorizeLoansForUser(
-    state.loans,
-    getMiniaturesMap(),
-    state.profile
-  );
+  const { incoming } = categorizeLoansForUser(state.loans, getMiniaturesMap(), state.profile);
   if (incoming.length > 0) {
     const pill = document.createElement('span');
     pill.className = 'count-pill';
@@ -572,8 +555,7 @@ function renderAuth() {
   const admin = isAdmin(state.profile);
 
   if (state.user) {
-    const displayName =
-      state.profile?.username || displayNameFromUser(state.user);
+    const displayName = state.profile?.username || displayNameFromUser(state.user);
     els.userBadge.textContent = approved
       ? `Signed in: ${displayName}`
       : `${displayName} (Pending Approval)`;
@@ -647,20 +629,14 @@ function renderFacets(facets) {
   if (visibleOwners.length === 0) {
     const empty = document.createElement('span');
     empty.className = 'upload-hint';
-    empty.textContent = facets.owners.length
-      ? 'No matching owners.'
-      : 'No owners yet.';
+    empty.textContent = facets.owners.length ? 'No matching owners.' : 'No owners yet.';
     els.ownerChips.appendChild(empty);
   } else {
     for (const item of visibleOwners) {
-      const active = state.filters.owners.some(
-        (o) => o.toLowerCase() === item.value.toLowerCase()
-      );
+      const active = state.filters.owners.some((o) => o.toLowerCase() === item.value.toLowerCase());
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = active
-        ? 'filter-chip owner-chip active'
-        : 'filter-chip owner-chip';
+      btn.className = active ? 'filter-chip owner-chip active' : 'filter-chip owner-chip';
       btn.setAttribute('aria-pressed', String(active));
       btn.addEventListener('click', () => toggleOwnerFilter(item.value));
 
@@ -802,9 +778,7 @@ function buildMiniatureCard(mini) {
   body.appendChild(title);
 
   const subtitleText =
-    mini.subtitle ||
-    [mini.size, mini.creature_type].filter(Boolean).join(' ') ||
-    'Miniature';
+    mini.subtitle || [mini.size, mini.creature_type].filter(Boolean).join(' ') || 'Miniature';
   const sub = document.createElement('p');
   sub.className = 'mini-card-subtitle';
   sub.textContent = subtitleText;
@@ -818,9 +792,7 @@ function buildMiniatureCard(mini) {
   ownerBadge.className = 'owner-badge';
   ownerBadge.textContent = `Owner: ${mini.owner || 'Unknown'}`;
   ownerRow.appendChild(ownerBadge);
-  ownerRow.appendChild(
-    buildAvailabilityPill(getMiniatureAvailability(mini, state.availability))
-  );
+  ownerRow.appendChild(buildAvailabilityPill(getMiniatureAvailability(mini, state.availability)));
   body.appendChild(ownerRow);
 
   const tagsWrap = document.createElement('div');
@@ -849,11 +821,7 @@ function buildMiniatureCard(mini) {
 function goToPage(page, { scrollToTop = true } = {}) {
   state.currentPage = page;
   render();
-  if (
-    scrollToTop &&
-    els.resultsSummary &&
-    els.resultsSummary.getBoundingClientRect().top < 0
-  ) {
+  if (scrollToTop && els.resultsSummary && els.resultsSummary.getBoundingClientRect().top < 0) {
     els.resultsSummary.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 }
@@ -889,8 +857,7 @@ function renderPaginationBar(container, pageInfo) {
 
     const pageBtn = document.createElement('button');
     pageBtn.type = 'button';
-    pageBtn.className =
-      entry === pageInfo.currentPage ? 'pagination-btn active' : 'pagination-btn';
+    pageBtn.className = entry === pageInfo.currentPage ? 'pagination-btn active' : 'pagination-btn';
     pageBtn.textContent = String(entry);
     pageBtn.setAttribute('aria-label', `Page ${entry}`);
     if (entry === pageInfo.currentPage) {
@@ -914,11 +881,7 @@ function render() {
   const facets = collectFacets(state.miniatures);
   renderFacets(facets);
 
-  const filtered = filterMiniatures(
-    state.miniatures,
-    state.filters,
-    state.availability
-  );
+  const filtered = filterMiniatures(state.miniatures, state.filters, state.availability);
   const pageInfo = paginateItems(filtered, state.currentPage, CONFIG.PAGE_SIZE);
   state.currentPage = pageInfo.currentPage;
   state.filteredMiniatures = filtered;
@@ -979,9 +942,7 @@ function openDetailBorrowForm(mode) {
   els.detailBorrowName.required = isHandOff;
   els.detailBorrowQty.max = String(avail.availableQty);
   els.detailBorrowQty.value = '1';
-  els.detailBorrowSubmitBtn.textContent = isHandOff
-    ? 'Log Hand-Off'
-    : 'Send Request';
+  els.detailBorrowSubmitBtn.textContent = isHandOff ? 'Log Hand-Off' : 'Send Request';
   els.detailBorrowForm.classList.remove('hidden');
 
   if (isHandOff) {
@@ -1001,23 +962,15 @@ function renderDetailLoanSection(mini) {
   const canBorrow = canRequestBorrow(mini, state.profile, avail);
 
   els.detailRequestBorrowBtn.classList.toggle('hidden', !canBorrow);
-  els.detailLogHandOffBtn.classList.toggle(
-    'hidden',
-    !(canManage && avail.availableQty > 0)
-  );
+  els.detailLogHandOffBtn.classList.toggle('hidden', !(canManage && avail.availableQty > 0));
 }
 
 function updateDetailNavigation() {
-  const nav = getDetailNavigationState(
-    state.visibleMiniatures,
-    state.selectedMiniature?.id
-  );
+  const nav = getDetailNavigationState(state.visibleMiniatures, state.selectedMiniature?.id);
   const showNav = nav.index >= 0 && nav.total > 1;
 
   els.detailNavBar.classList.toggle('hidden', !showNav);
-  els.detailNavCounter.textContent = showNav
-    ? `${nav.index + 1} / ${nav.total}`
-    : '';
+  els.detailNavCounter.textContent = showNav ? `${nav.index + 1} / ${nav.total}` : '';
   els.detailPrevBtn.disabled = !nav.hasPrev;
   els.detailNextBtn.disabled = !nav.hasNext;
 
@@ -1081,10 +1034,7 @@ function openDetailModal(mini, { historyMode = 'push' } = {}) {
     els.detailTags.appendChild(pill);
   }
 
-  els.detailAuthActions.classList.toggle(
-    'hidden',
-    !canEditMiniature(mini, state.profile)
-  );
+  els.detailAuthActions.classList.toggle('hidden', !canEditMiniature(mini, state.profile));
   updateDetailNavigation();
   els.detailModal.classList.remove('hidden');
 
@@ -1118,27 +1068,20 @@ function hideLoginNotice() {
 }
 
 function setAuthMode(mode, { keepNotice = false } = {}) {
-  state.authMode =
-    mode === 'signup' ? 'signup' : mode === 'forgot' ? 'forgot' : 'signin';
+  state.authMode = mode === 'signup' ? 'signup' : mode === 'forgot' ? 'forgot' : 'signin';
   const isSignUp = state.authMode === 'signup';
   const isForgot = state.authMode === 'forgot';
   const isSignIn = state.authMode === 'signin';
 
-  els.loginModalTitle.textContent = isForgot
-    ? 'Reset Password'
-    : 'Contributor Access';
+  els.loginModalTitle.textContent = isForgot ? 'Reset Password' : 'Contributor Access';
   els.loginTabs.classList.toggle('hidden', isForgot);
   els.tabSignInBtn.classList.toggle('active', isSignIn);
   els.tabSignInBtn.setAttribute('aria-selected', String(isSignIn));
   els.tabSignUpBtn.classList.toggle('active', isSignUp);
   els.tabSignUpBtn.setAttribute('aria-selected', String(isSignUp));
 
-  els.loginUsernameLabel.textContent = isSignUp
-    ? 'Username'
-    : 'Username or Email';
-  els.loginUsername.placeholder = isSignUp
-    ? 'e.g. alex'
-    : 'e.g. mavis or you@example.com';
+  els.loginUsernameLabel.textContent = isSignUp ? 'Username' : 'Username or Email';
+  els.loginUsername.placeholder = isSignUp ? 'e.g. alex' : 'e.g. mavis or you@example.com';
 
   els.loginEmailWrap.classList.toggle('hidden', !isSignUp);
   els.loginEmail.required = isSignUp;
@@ -1153,10 +1096,7 @@ function setAuthMode(mode, { keepNotice = false } = {}) {
 
   els.signUpNote.classList.toggle('hidden', !isSignUp);
   els.forgotNote.classList.toggle('hidden', !isForgot);
-  els.loginDemoHint.classList.toggle(
-    'hidden',
-    !isSignIn || store.mode !== 'demo'
-  );
+  els.loginDemoHint.classList.toggle('hidden', !isSignIn || store.mode !== 'demo');
 
   els.forgotBackBtn.classList.toggle('hidden', !isForgot);
   els.loginCancelBtn.classList.toggle('hidden', isForgot);
@@ -1237,16 +1177,11 @@ async function loadAndRenderUsers() {
       }
 
       const statusPill = document.createElement('span');
-      statusPill.className = profile.approved
-        ? 'status-pill approved'
-        : 'status-pill pending';
+      statusPill.className = profile.approved ? 'status-pill approved' : 'status-pill pending';
       statusPill.textContent = profile.approved ? 'Approved' : 'Pending';
       nameLine.appendChild(statusPill);
 
-      const emailState = getEmailConfirmationState(
-        profile,
-        CONFIG.USERNAME_EMAIL_DOMAIN
-      );
+      const emailState = getEmailConfirmationState(profile, CONFIG.USERNAME_EMAIL_DOMAIN);
       const emailPill = document.createElement('span');
       if (emailState.confirmedEmail) {
         emailPill.className = 'status-pill approved';
@@ -1283,9 +1218,7 @@ async function loadAndRenderUsers() {
       } else {
         const btn = document.createElement('button');
         btn.type = 'button';
-        btn.className = profile.approved
-          ? 'btn btn-danger btn-sm'
-          : 'btn btn-primary btn-sm';
+        btn.className = profile.approved ? 'btn btn-danger btn-sm' : 'btn btn-primary btn-sm';
         btn.textContent = profile.approved ? 'Revoke' : 'Approve';
         btn.addEventListener('click', async () => {
           btn.disabled = true;
@@ -1310,8 +1243,7 @@ async function loadAndRenderUsers() {
     }
   } catch (err) {
     els.usersList.replaceChildren();
-    els.usersError.textContent =
-      err?.message || 'Could not load contributor profiles.';
+    els.usersError.textContent = err?.message || 'Could not load contributor profiles.';
     els.usersError.classList.remove('hidden');
   }
 }
@@ -1434,9 +1366,7 @@ function updateAiAutofillButtonState() {
     els.editorAiBtnSpinner.classList.toggle('hidden', !state.aiAnalyzing);
   }
   if (els.editorAiBtnLabel) {
-    els.editorAiBtnLabel.textContent = state.aiAnalyzing
-      ? 'Analyzing...'
-      : '✨ Auto-Fill with AI';
+    els.editorAiBtnLabel.textContent = state.aiAnalyzing ? 'Analyzing...' : '✨ Auto-Fill with AI';
   }
 }
 
@@ -1536,15 +1466,15 @@ async function runAiAutofill() {
         ? `Demo proposal applied using "${nameHint}" — connect Supabase + GEMINI_API_KEY for real photo analysis.`
         : 'Demo proposal applied — connect Supabase + GEMINI_API_KEY for real photo analysis.'
       : nameHint
-      ? `AI proposal applied using "${nameHint}" — review and edit any fields before saving.`
-      : 'AI proposal applied — review and edit any fields before saving.';
+        ? `AI proposal applied using "${nameHint}" — review and edit any fields before saving.`
+        : 'AI proposal applied — review and edit any fields before saving.';
     setAiStatus(msg, { variant: 'success', showUndo: true });
   } catch (err) {
     state.aiUndoSnapshot = null;
-    setAiStatus(
-      err?.message || 'AI Auto-Fill failed. You can fill in the fields manually.',
-      { variant: 'error', showUndo: false }
-    );
+    setAiStatus(err?.message || 'AI Auto-Fill failed. You can fill in the fields manually.', {
+      variant: 'error',
+      showUndo: false,
+    });
   } finally {
     state.aiAnalyzing = false;
     updateAiAutofillButtonState();
@@ -1565,11 +1495,7 @@ function handleSelectedFile(file) {
   reader.onload = () => showEditorPreview(String(reader.result));
   reader.readAsDataURL(file);
 
-  if (
-    els.editorAiAutoToggle?.checked &&
-    !els.editorId.value &&
-    !els.editorName.value.trim()
-  ) {
+  if (els.editorAiAutoToggle?.checked && !els.editorId.value && !els.editorName.value.trim()) {
     runAiAutofill();
   }
 }
@@ -1590,9 +1516,7 @@ function openEditorModal(mini = null) {
 
   const admin = isAdmin(state.profile);
   els.editorOwner.readOnly = !admin;
-  els.editorOwner.title = admin
-    ? ''
-    : 'Owner is locked to your account name.';
+  els.editorOwner.title = admin ? '' : 'Owner is locked to your account name.';
 
   els.editorError.classList.add('hidden');
   els.editorError.textContent = '';
@@ -1626,8 +1550,7 @@ function openEditorModal(mini = null) {
     els.editorTitle.textContent = 'Add Miniature';
     els.editorForm.reset();
     els.editorId.value = '';
-    els.editorOwner.value =
-      state.profile?.username || displayNameFromUser(state.user);
+    els.editorOwner.value = state.profile?.username || displayNameFromUser(state.user);
     els.editorQuantity.value = '1';
     els.editorLendable.checked = true;
     state.editorExistingImagePath = null;
@@ -1714,8 +1637,7 @@ async function startCameraStream() {
     } else if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
       els.cameraError.textContent = 'No camera was detected on this device.';
     } else {
-      els.cameraError.textContent =
-        err?.message || 'Could not start the camera.';
+      els.cameraError.textContent = err?.message || 'Could not start the camera.';
     }
     els.cameraError.classList.remove('hidden');
   }
@@ -1774,10 +1696,7 @@ function renderRoadmapItems() {
   const admin = isAdmin(state.profile);
   const contributor = canContribute(state.profile);
   els.roadmapAdminWrap.classList.toggle('hidden', !contributor);
-  els.roadmapSetupNotice.classList.toggle(
-    'hidden',
-    !(admin && state.roadmapTableMissing)
-  );
+  els.roadmapSetupNotice.classList.toggle('hidden', !(admin && state.roadmapTableMissing));
 
   const sorted = sortRoadmapItems(state.roadmapItems);
   els.roadmapList.replaceChildren();
@@ -1832,9 +1751,7 @@ function renderRoadmapItems() {
           );
           renderRoadmapItems();
           showToast(
-            updated.done
-              ? `Marked "${updated.title}" as done.`
-              : `Reopened "${updated.title}".`
+            updated.done ? `Marked "${updated.title}" as done.` : `Reopened "${updated.title}".`
           );
         } catch (err) {
           showToast(err?.message || 'Could not update item.', true);
@@ -1857,9 +1774,7 @@ function renderRoadmapItems() {
         deleteBtn.disabled = true;
         try {
           await store.deleteRoadmapItem(item.id);
-          state.roadmapItems = state.roadmapItems.filter(
-            (entry) => entry.id !== item.id
-          );
+          state.roadmapItems = state.roadmapItems.filter((entry) => entry.id !== item.id);
           renderRoadmapItems();
           showToast(`Removed "${item.title}".`);
         } catch (err) {
@@ -1937,8 +1852,7 @@ async function loadAndRenderRoadmap() {
     renderRoadmapItems();
   } catch (err) {
     els.roadmapList.replaceChildren();
-    els.roadmapError.textContent =
-      err?.message || 'Could not load roadmap items.';
+    els.roadmapError.textContent = err?.message || 'Could not load roadmap items.';
     els.roadmapError.classList.remove('hidden');
   }
 }
@@ -1965,21 +1879,14 @@ function renderLoansModal() {
   els.loansError.classList.add('hidden');
 
   const minisById = getMiniaturesMap();
-  const categorized = categorizeLoansForUser(
-    state.loans,
-    minisById,
-    state.profile
-  );
+  const categorized = categorizeLoansForUser(state.loans, minisById, state.profile);
 
   els.tabLoansIncoming.textContent = `Incoming (${categorized.incoming.length})`;
   els.tabLoansLent.textContent = `Lent Out (${categorized.lentOut.length})`;
   els.tabLoansMine.textContent = `My Borrows (${categorized.myBorrows.length})`;
 
   els.tabLoansIncoming.classList.toggle('active', state.loansTab === 'incoming');
-  els.tabLoansIncoming.setAttribute(
-    'aria-selected',
-    String(state.loansTab === 'incoming')
-  );
+  els.tabLoansIncoming.setAttribute('aria-selected', String(state.loansTab === 'incoming'));
   els.tabLoansLent.classList.toggle('active', state.loansTab === 'lent');
   els.tabLoansLent.setAttribute('aria-selected', String(state.loansTab === 'lent'));
   els.tabLoansMine.classList.toggle('active', state.loansTab === 'mine');
@@ -2019,8 +1926,7 @@ function renderLoansModal() {
       const miniBtn = document.createElement('button');
       miniBtn.type = 'button';
       miniBtn.className = 'loan-mini-link';
-      miniBtn.textContent =
-        loan.quantity > 1 ? `${mini.name} ×${loan.quantity}` : mini.name;
+      miniBtn.textContent = loan.quantity > 1 ? `${mini.name} ×${loan.quantity}` : mini.name;
       miniBtn.addEventListener('click', () => {
         closeLoansModal({ syncUrl: false });
         openDetailModal(mini);
@@ -2034,9 +1940,7 @@ function renderLoansModal() {
 
     const statusPill = document.createElement('span');
     statusPill.className =
-      loan.status === 'active'
-        ? 'status-pill approved'
-        : 'status-pill pending';
+      loan.status === 'active' ? 'status-pill approved' : 'status-pill pending';
     statusPill.textContent = loan.status === 'active' ? 'Borrowed' : 'Pending';
     nameLine.appendChild(statusPill);
     meta.appendChild(nameLine);
@@ -2138,11 +2042,7 @@ function renderLoansModal() {
 
 async function openLoansModal({ tab = null, historyMode = 'push' } = {}) {
   if (!canContribute(state.profile)) return;
-  const { incoming } = categorizeLoansForUser(
-    state.loans,
-    getMiniaturesMap(),
-    state.profile
-  );
+  const { incoming } = categorizeLoansForUser(state.loans, getMiniaturesMap(), state.profile);
   if (tab && ['incoming', 'lent', 'mine'].includes(tab)) {
     state.loansTab = tab;
   } else {
@@ -2176,8 +2076,7 @@ function clearAccountErrors() {
 
 function renderAccountModal() {
   const profile = state.profile;
-  const displayName =
-    profile?.username || displayNameFromUser(state.user) || 'Adventurer';
+  const displayName = profile?.username || displayNameFromUser(state.user) || 'Adventurer';
   const roleLabel = isAdmin(profile)
     ? 'Admin'
     : canContribute(profile)
@@ -2186,10 +2085,7 @@ function renderAccountModal() {
   els.accountSubtitle.textContent = `${displayName} • ${roleLabel}`;
   els.accountUsernameInput.value = profile?.username || displayName;
 
-  const emailState = getEmailConfirmationState(
-    profile,
-    CONFIG.USERNAME_EMAIL_DOMAIN
-  );
+  const emailState = getEmailConfirmationState(profile, CONFIG.USERNAME_EMAIL_DOMAIN);
   els.accountEmailStatus.classList.remove('registered', 'pending', 'unconfirmed');
 
   if (emailState.status === 'confirmed') {
@@ -2227,13 +2123,9 @@ function renderAccountModal() {
   els.notifyAdminApprovals.checked = profile?.notify_admin_approvals !== false;
   els.notifyAdminApprovalsWrap.classList.toggle('hidden', !admin);
   els.notifyBorrowRequests.disabled = !emailState.canReceiveNotifications;
-  els.notifyAdminApprovals.disabled =
-    !admin || !emailState.canReceiveNotifications;
+  els.notifyAdminApprovals.disabled = !admin || !emailState.canReceiveNotifications;
   els.accountNotificationsSubmitBtn.disabled = !emailState.canReceiveNotifications;
-  els.accountNotificationsHint.classList.toggle(
-    'hidden',
-    emailState.canReceiveNotifications
-  );
+  els.accountNotificationsHint.classList.toggle('hidden', emailState.canReceiveNotifications);
 }
 
 function openAccountModal({ historyMode = 'push' } = {}) {
@@ -2334,10 +2226,7 @@ function navigateDetail(direction) {
   if (!state.selectedMiniature || els.detailModal.classList.contains('hidden')) {
     return;
   }
-  const nav = getDetailNavigationState(
-    state.visibleMiniatures,
-    state.selectedMiniature.id
-  );
+  const nav = getDetailNavigationState(state.visibleMiniatures, state.selectedMiniature.id);
   const target = direction < 0 ? nav.prev : nav.next;
   if (!target) return;
 
@@ -2373,9 +2262,7 @@ function applyModalRoute(route, { fromPopstate = false } = {}) {
     case 'mini': {
       const mini = state.miniatures.find((m) => m.id === route.id);
       if (mini) {
-        const filteredIdx = state.filteredMiniatures.findIndex(
-          (m) => m.id === mini.id
-        );
+        const filteredIdx = state.filteredMiniatures.findIndex((m) => m.id === mini.id);
         if (filteredIdx >= 0) {
           const targetPage = Math.floor(filteredIdx / CONFIG.PAGE_SIZE) + 1;
           if (targetPage !== state.currentPage) {
@@ -2551,8 +2438,7 @@ function wireEvents() {
       await store.resendSignupConfirmation(state.pendingConfirmEmail);
       showToast(`Confirmation email resent to ${state.pendingConfirmEmail}.`);
     } catch (err) {
-      els.loginError.textContent =
-        err?.message || 'Could not resend confirmation email.';
+      els.loginError.textContent = err?.message || 'Could not resend confirmation email.';
       els.loginError.classList.remove('hidden');
     } finally {
       els.loginResendBtn.disabled = false;
@@ -2612,9 +2498,7 @@ function wireEvents() {
     try {
       if (isForgot) {
         await store.requestPasswordReset(username);
-        showLoginNotice(
-          'Password reset link sent! Check your email inbox (and spam folder).'
-        );
+        showLoginNotice('Password reset link sent! Check your email inbox (and spam folder).');
         showToast('Password reset link sent!');
       } else if (isSignUp) {
         const res = await store.signUp(username, email, password);
@@ -2644,13 +2528,9 @@ function wireEvents() {
       }
     } catch (err) {
       if (err?.isEmailNotConfirmed && err?.unconfirmedEmail) {
-        els.loginError.textContent =
-          'Please confirm your email address before signing in.';
+        els.loginError.textContent = 'Please confirm your email address before signing in.';
         els.loginError.classList.remove('hidden');
-        showLoginNotice(
-          `Confirmation pending for ${err.unconfirmedEmail}.`,
-          err.unconfirmedEmail
-        );
+        showLoginNotice(`Confirmation pending for ${err.unconfirmedEmail}.`, err.unconfirmedEmail);
       } else {
         els.loginError.textContent = err?.message || 'Authentication failed.';
         els.loginError.classList.remove('hidden');
@@ -2719,8 +2599,7 @@ function wireEvents() {
       renderAccountModal();
       showToast('Username updated!');
     } catch (err) {
-      els.accountUsernameError.textContent =
-        err?.message || 'Could not update username.';
+      els.accountUsernameError.textContent = err?.message || 'Could not update username.';
       els.accountUsernameError.classList.remove('hidden');
     } finally {
       els.accountUsernameSubmitBtn.disabled = false;
@@ -2731,10 +2610,7 @@ function wireEvents() {
   els.accountEmailForm.addEventListener('submit', async (e) => {
     e.preventDefault();
     els.accountEmailError.classList.add('hidden');
-    const check = validateContactEmail(
-      els.accountEmailInput.value,
-      CONFIG.USERNAME_EMAIL_DOMAIN
-    );
+    const check = validateContactEmail(els.accountEmailInput.value, CONFIG.USERNAME_EMAIL_DOMAIN);
     if (!check.valid) {
       els.accountEmailError.textContent = check.error;
       els.accountEmailError.classList.remove('hidden');
@@ -2752,8 +2628,7 @@ function wireEvents() {
           : 'Email address confirmed!'
       );
     } catch (err) {
-      els.accountEmailError.textContent =
-        err?.message || 'Could not update email address.';
+      els.accountEmailError.textContent = err?.message || 'Could not update email address.';
       els.accountEmailError.classList.remove('hidden');
     } finally {
       els.accountEmailSubmitBtn.disabled = false;
@@ -2762,10 +2637,7 @@ function wireEvents() {
   });
 
   els.accountEmailResendBtn.addEventListener('click', async () => {
-    const emailState = getEmailConfirmationState(
-      state.profile,
-      CONFIG.USERNAME_EMAIL_DOMAIN
-    );
+    const emailState = getEmailConfirmationState(state.profile, CONFIG.USERNAME_EMAIL_DOMAIN);
     if (!emailState.pendingEmail) return;
     els.accountEmailError.classList.add('hidden');
     els.accountEmailResendBtn.disabled = true;
@@ -2778,8 +2650,7 @@ function wireEvents() {
       }
       showToast(`Confirmation email resent to ${emailState.pendingEmail}.`);
     } catch (err) {
-      els.accountEmailError.textContent =
-        err?.message || 'Could not resend confirmation email.';
+      els.accountEmailError.textContent = err?.message || 'Could not resend confirmation email.';
       els.accountEmailError.classList.remove('hidden');
     } finally {
       els.accountEmailResendBtn.disabled = false;
@@ -2795,9 +2666,7 @@ function wireEvents() {
     try {
       await store.updateNotificationPreferences({
         notify_borrow_requests: els.notifyBorrowRequests.checked,
-        notify_admin_approvals: isAdmin(state.profile)
-          ? els.notifyAdminApprovals.checked
-          : null,
+        notify_admin_approvals: isAdmin(state.profile) ? els.notifyAdminApprovals.checked : null,
       });
       renderAccountModal();
       showToast('Notification preferences saved!');
@@ -2838,8 +2707,7 @@ function wireEvents() {
       cleanAuthCallbackUrl();
       showToast('Password updated! You are now signed in.');
     } catch (err) {
-      els.recoveryError.textContent =
-        err?.message || 'Could not update password.';
+      els.recoveryError.textContent = err?.message || 'Could not update password.';
       els.recoveryError.classList.remove('hidden');
     } finally {
       els.recoverySubmitBtn.disabled = false;
@@ -2867,8 +2735,7 @@ function wireEvents() {
       els.accountPasswordForm.reset();
       showToast('Password updated!');
     } catch (err) {
-      els.accountPasswordError.textContent =
-        err?.message || 'Could not update password.';
+      els.accountPasswordError.textContent = err?.message || 'Could not update password.';
       els.accountPasswordError.classList.remove('hidden');
     } finally {
       els.accountPasswordSubmitBtn.disabled = false;
@@ -2892,12 +2759,8 @@ function wireEvents() {
   });
 
   // Detail modal borrow & hand-off forms
-  els.detailRequestBorrowBtn.addEventListener('click', () =>
-    openDetailBorrowForm('request')
-  );
-  els.detailLogHandOffBtn.addEventListener('click', () =>
-    openDetailBorrowForm('handoff')
-  );
+  els.detailRequestBorrowBtn.addEventListener('click', () => openDetailBorrowForm('request'));
+  els.detailLogHandOffBtn.addEventListener('click', () => openDetailBorrowForm('handoff'));
   els.detailBorrowCancelBtn.addEventListener('click', closeDetailBorrowForm);
   els.detailBorrowForm.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -2944,8 +2807,7 @@ function wireEvents() {
       closeDetailBorrowForm();
       await refreshLoans();
     } catch (err) {
-      els.detailBorrowError.textContent =
-        err?.message || 'Could not save loan.';
+      els.detailBorrowError.textContent = err?.message || 'Could not save loan.';
       els.detailBorrowError.classList.remove('hidden');
     } finally {
       els.detailBorrowSubmitBtn.disabled = false;
@@ -3019,9 +2881,7 @@ function wireEvents() {
     }
 
     const editId = els.roadmapItemId.value || null;
-    const existing = editId
-      ? state.roadmapItems.find((entry) => entry.id === editId)
-      : null;
+    const existing = editId ? state.roadmapItems.find((entry) => entry.id === editId) : null;
 
     els.roadmapSaveBtn.disabled = true;
     try {
@@ -3045,8 +2905,7 @@ function wireEvents() {
       closeRoadmapForm();
       renderRoadmapItems();
     } catch (err) {
-      els.roadmapError.textContent =
-        err?.message || 'Could not save roadmap item.';
+      els.roadmapError.textContent = err?.message || 'Could not save roadmap item.';
       els.roadmapError.classList.remove('hidden');
     } finally {
       els.roadmapSaveBtn.disabled = false;
@@ -3122,8 +2981,7 @@ function wireEvents() {
     if (e.target === els.cameraModal) closeCameraModal();
   });
   els.cameraFlipBtn.addEventListener('click', () => {
-    state.cameraFacing =
-      state.cameraFacing === 'environment' ? 'user' : 'environment';
+    state.cameraFacing = state.cameraFacing === 'environment' ? 'user' : 'environment';
     startCameraStream();
   });
   els.cameraCaptureBtn.addEventListener('click', captureCameraPhoto);
@@ -3186,24 +3044,19 @@ function wireEvents() {
     }
 
     const existingId = els.editorId.value || null;
-    const existingMini = existingId
-      ? state.miniatures.find((m) => m.id === existingId)
-      : null;
+    const existingMini = existingId ? state.miniatures.find((m) => m.id === existingId) : null;
 
     const imageUrlInput = els.editorImageUrl.value.trim();
-    const effectiveUrl =
-      imageUrlInput || (existingMini ? existingMini.image_url : '');
+    const effectiveUrl = imageUrlInput || (existingMini ? existingMini.image_url : '');
 
     if (!state.editorFile && !effectiveUrl) {
-      els.editorError.textContent =
-        'Please upload an image file or enter an image URL.';
+      els.editorError.textContent = 'Please upload an image file or enter an image URL.';
       els.editorError.classList.remove('hidden');
       return;
     }
 
     if (!state.editorFile && imageUrlInput && !isSafeImageUrl(imageUrlInput)) {
-      els.editorError.textContent =
-        'Image URL must start with https:// or http://.';
+      els.editorError.textContent = 'Image URL must start with https:// or http://.';
       els.editorError.classList.remove('hidden');
       return;
     }
@@ -3231,9 +3084,7 @@ function wireEvents() {
       );
 
       if (existingId) {
-        state.miniatures = state.miniatures.map((m) =>
-          m.id === saved.id ? saved : m
-        );
+        state.miniatures = state.miniatures.map((m) => (m.id === saved.id ? saved : m));
         showToast(`Updated "${saved.name}".`);
       } else {
         state.miniatures.push(saved);
@@ -3267,8 +3118,7 @@ function wireEvents() {
       if (e.altKey || e.ctrlKey || e.metaKey || isEditableTarget(e.target)) {
         return;
       }
-      const detailOpen =
-        !els.detailModal.classList.contains('hidden') && state.selectedMiniature;
+      const detailOpen = !els.detailModal.classList.contains('hidden') && state.selectedMiniature;
       if (!detailOpen) return;
 
       const blockedByOtherModal =
@@ -3327,8 +3177,7 @@ async function init() {
         if (initialCallback.hasError) {
           cleanAuthCallbackUrl();
           showToast(
-            initialCallback.errorMessage ||
-              'Authentication link is invalid or has expired.',
+            initialCallback.errorMessage || 'Authentication link is invalid or has expired.',
             true
           );
         } else if (initialCallback.hasInfoMessage) {
@@ -3339,11 +3188,7 @@ async function init() {
           openRecoveryModal();
         } else if (initialCallback.isEmailConfirmation) {
           cleanAuthCallbackUrl();
-          showToast(
-            user
-              ? 'Email address confirmed!'
-              : 'Email confirmed! You can now sign in.'
-          );
+          showToast(user ? 'Email address confirmed!' : 'Email confirmed! You can now sign in.');
         }
       }
 

@@ -98,9 +98,7 @@ export const NOTIFICATION_TEMPLATES = {
 
   admin_approval_request({ payload, recipientProfile }) {
     const applicantName = payload.applicant_name || 'A new user';
-    const applicantEmail = payload.applicant_email
-      ? ` (${payload.applicant_email})`
-      : '';
+    const applicantEmail = payload.applicant_email ? ` (${payload.applicant_email})` : '';
 
     return {
       subject: `New contributor awaiting approval: ${applicantName}`,
@@ -118,9 +116,7 @@ export const NOTIFICATION_TEMPLATES = {
 
 export function renderNotificationEmail(item, recipientProfile) {
   const payload =
-    item && typeof item.payload === 'object' && item.payload !== null
-      ? item.payload
-      : {};
+    item && typeof item.payload === 'object' && item.payload !== null ? item.payload : {};
   const templateFn = NOTIFICATION_TEMPLATES[item?.event_type];
 
   if (typeof templateFn === 'function') {

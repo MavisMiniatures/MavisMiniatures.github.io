@@ -9,15 +9,8 @@ import {
   isSupabaseConfigured,
 } from '../js/config.js';
 import { renderNotificationEmail } from '../scripts/notification-templates.mjs';
-import {
-  buildSupabaseRestHeaders,
-  buildSupabaseRestUrl,
-} from '../scripts/send-notifications.mjs';
-import {
-  SEED_LOANS,
-  SEED_MINIATURES,
-  SEED_ROADMAP_ITEMS,
-} from '../js/seed-data.js';
+import { buildSupabaseRestHeaders, buildSupabaseRestUrl } from '../scripts/send-notifications.mjs';
+import { SEED_LOANS, SEED_MINIATURES, SEED_ROADMAP_ITEMS } from '../js/seed-data.js';
 import {
   buildBorrowedQuantityMap,
   buildModalSearch,
@@ -69,14 +62,12 @@ test('normalizeTag cleans whitespace, casing, underscores, and special chars', (
 });
 
 test('normalizeTags handles arrays and comma-separated strings with deduplication and sorting', () => {
-  assert.deepEqual(
-    normalizeTags(['Rogue', 'rogue', ' Tabaxi ', 'support_unit']),
-    ['rogue', 'support-unit', 'tabaxi']
-  );
-  assert.deepEqual(
-    normalizeTags('minion, Boss, minion, flying'),
-    ['boss', 'flying', 'minion']
-  );
+  assert.deepEqual(normalizeTags(['Rogue', 'rogue', ' Tabaxi ', 'support_unit']), [
+    'rogue',
+    'support-unit',
+    'tabaxi',
+  ]);
+  assert.deepEqual(normalizeTags('minion, Boss, minion, flying'), ['boss', 'flying', 'minion']);
   assert.deepEqual(normalizeTags(undefined), []);
 });
 
@@ -89,10 +80,7 @@ test('usernameToEmail and displayNameFromUser convert simple usernames cleanly',
     displayNameFromUser({ user_metadata: { display_name: 'Alex' }, email: 'alex@mavis.local' }),
     'Alex'
   );
-  assert.equal(
-    displayNameFromUser({ email: 'sarah@mavis.local' }),
-    'Sarah'
-  );
+  assert.equal(displayNameFromUser({ email: 'sarah@mavis.local' }), 'Sarah');
   assert.equal(displayNameFromUser(null), 'Adventurer');
 });
 
@@ -154,39 +142,47 @@ test('collectFacets computes sorted counts for owners, tags, types, and sizes', 
 test('filterMiniatures filters by query, owners, type, size, and tags (AND vs OR)', () => {
   // Query matches notes and tags as well as name
   const boxMatches = filterMiniatures(SAMPLE_SET, { query: 'red box' });
-  assert.deepEqual(boxMatches.map((m) => m.name), ['Red Dragon Wyrmling']);
+  assert.deepEqual(
+    boxMatches.map((m) => m.name),
+    ['Red Dragon Wyrmling']
+  );
 
   // Multi-owner OR filter
   const multiOwner = filterMiniatures(SAMPLE_SET, { owners: ['alex', 'sarah'] });
-  assert.deepEqual(multiOwner.map((m) => m.name), [
-    'Red Dragon Wyrmling',
-    'Skeleton Warrior',
-  ]);
+  assert.deepEqual(
+    multiOwner.map((m) => m.name),
+    ['Red Dragon Wyrmling', 'Skeleton Warrior']
+  );
 
   // Creature type + size
   const smallHumanoids = filterMiniatures(SAMPLE_SET, {
     creatureType: 'Humanoid',
     size: 'Small',
   });
-  assert.deepEqual(smallHumanoids.map((m) => m.name), ['Goblin', 'Kobold']);
+  assert.deepEqual(
+    smallHumanoids.map((m) => m.name),
+    ['Goblin', 'Kobold']
+  );
 
   // Multi-tag AND mode
   const flyingAndPainted = filterMiniatures(SAMPLE_SET, {
     tags: ['flying', 'painted'],
     tagMode: 'and',
   });
-  assert.deepEqual(flyingAndPainted.map((m) => m.name), ['Red Dragon Wyrmling']);
+  assert.deepEqual(
+    flyingAndPainted.map((m) => m.name),
+    ['Red Dragon Wyrmling']
+  );
 
   // Multi-tag OR mode
   const flyingOrPainted = filterMiniatures(SAMPLE_SET, {
     tags: ['flying', 'painted'],
     tagMode: 'or',
   });
-  assert.deepEqual(flyingOrPainted.map((m) => m.name), [
-    'Banana Warriors',
-    'Red Dragon Wyrmling',
-    'Skeleton Warrior',
-  ]);
+  assert.deepEqual(
+    flyingOrPainted.map((m) => m.name),
+    ['Banana Warriors', 'Red Dragon Wyrmling', 'Skeleton Warrior']
+  );
 });
 
 test('filterMiniatures supports all 4 sort orders without mutating input', () => {
@@ -222,11 +218,41 @@ test('canContribute and isAdmin check approval and admin flags safely', () => {
 
 test('sortProfilesForAdmin places pending newest first, then admins, then approved alphabetically without mutating input', () => {
   const input = [
-    { id: '1', username: 'Zara', approved: true, is_admin: false, created_at: '2025-01-01T00:00:00Z' },
-    { id: '2', username: 'Alex', approved: false, is_admin: false, created_at: '2025-01-02T00:00:00Z' },
-    { id: '3', username: 'Mavis', approved: true, is_admin: true, created_at: '2025-01-01T00:00:00Z' },
-    { id: '4', username: 'Bella', approved: false, is_admin: false, created_at: '2025-01-05T00:00:00Z' },
-    { id: '5', username: 'Chris', approved: true, is_admin: false, created_at: '2025-01-03T00:00:00Z' },
+    {
+      id: '1',
+      username: 'Zara',
+      approved: true,
+      is_admin: false,
+      created_at: '2025-01-01T00:00:00Z',
+    },
+    {
+      id: '2',
+      username: 'Alex',
+      approved: false,
+      is_admin: false,
+      created_at: '2025-01-02T00:00:00Z',
+    },
+    {
+      id: '3',
+      username: 'Mavis',
+      approved: true,
+      is_admin: true,
+      created_at: '2025-01-01T00:00:00Z',
+    },
+    {
+      id: '4',
+      username: 'Bella',
+      approved: false,
+      is_admin: false,
+      created_at: '2025-01-05T00:00:00Z',
+    },
+    {
+      id: '5',
+      username: 'Chris',
+      approved: true,
+      is_admin: false,
+      created_at: '2025-01-03T00:00:00Z',
+    },
   ];
   const snapshot = input.map((p) => p.id);
 
@@ -356,17 +382,61 @@ test('categorizeLoansForUser separates incoming, lentOut, and myBorrows newest f
   const alexProfile = { id: 'uid-alex', username: 'Alex', approved: true, is_admin: false };
 
   const loans = [
-    { id: 'l1', miniature_id: 'm1', borrower_id: 'uid-sarah', borrower_name: 'Sarah', status: 'pending', created_at: '2025-01-01T00:00:00Z' },
-    { id: 'l2', miniature_id: 'm1', borrower_id: 'uid-bob', borrower_name: 'Bob', status: 'active', created_at: '2025-01-02T00:00:00Z' },
-    { id: 'l3', miniature_id: 'm2', borrower_id: 'uid-alex', borrower_name: 'Alex', status: 'pending', created_at: '2025-01-03T00:00:00Z' },
-    { id: 'l4', miniature_id: 'm2', borrower_id: null, borrower_name: 'alex', status: 'active', created_at: '2025-01-04T00:00:00Z' },
-    { id: 'l5', miniature_id: 'm2', borrower_id: 'uid-alex', borrower_name: 'Alex', status: 'returned', created_at: '2025-01-05T00:00:00Z' },
+    {
+      id: 'l1',
+      miniature_id: 'm1',
+      borrower_id: 'uid-sarah',
+      borrower_name: 'Sarah',
+      status: 'pending',
+      created_at: '2025-01-01T00:00:00Z',
+    },
+    {
+      id: 'l2',
+      miniature_id: 'm1',
+      borrower_id: 'uid-bob',
+      borrower_name: 'Bob',
+      status: 'active',
+      created_at: '2025-01-02T00:00:00Z',
+    },
+    {
+      id: 'l3',
+      miniature_id: 'm2',
+      borrower_id: 'uid-alex',
+      borrower_name: 'Alex',
+      status: 'pending',
+      created_at: '2025-01-03T00:00:00Z',
+    },
+    {
+      id: 'l4',
+      miniature_id: 'm2',
+      borrower_id: null,
+      borrower_name: 'alex',
+      status: 'active',
+      created_at: '2025-01-04T00:00:00Z',
+    },
+    {
+      id: 'l5',
+      miniature_id: 'm2',
+      borrower_id: 'uid-alex',
+      borrower_name: 'Alex',
+      status: 'returned',
+      created_at: '2025-01-05T00:00:00Z',
+    },
   ];
 
   const cat = categorizeLoansForUser(loans, minis, alexProfile);
-  assert.deepEqual(cat.incoming.map((l) => l.id), ['l1']);
-  assert.deepEqual(cat.lentOut.map((l) => l.id), ['l2']);
-  assert.deepEqual(cat.myBorrows.map((l) => l.id), ['l4', 'l3']);
+  assert.deepEqual(
+    cat.incoming.map((l) => l.id),
+    ['l1']
+  );
+  assert.deepEqual(
+    cat.lentOut.map((l) => l.id),
+    ['l2']
+  );
+  assert.deepEqual(
+    cat.myBorrows.map((l) => l.id),
+    ['l4', 'l3']
+  );
 });
 
 test('getDetailNavigationState computes prev/next and stops at ends', () => {
@@ -439,18 +509,12 @@ test('buildModalSearch updates modal params while preserving unrelated query par
     buildModalSearch('?foo=bar&modal=roadmap', { type: 'mini', id: 'm1' }),
     '?foo=bar&mini=m1'
   );
-  assert.equal(
-    buildModalSearch('?foo=bar&mini=m1', { type: 'roadmap' }),
-    '?foo=bar&modal=roadmap'
-  );
+  assert.equal(buildModalSearch('?foo=bar&mini=m1', { type: 'roadmap' }), '?foo=bar&modal=roadmap');
   assert.equal(
     buildModalSearch('?foo=bar', { type: 'loans', tab: 'mine' }),
     '?foo=bar&modal=loans&tab=mine'
   );
-  assert.equal(
-    buildModalSearch('?foo=bar&modal=loans&tab=mine', null),
-    '?foo=bar'
-  );
+  assert.equal(buildModalSearch('?foo=bar&modal=loans&tab=mine', null), '?foo=bar');
   assert.equal(buildModalSearch('?mini=m1', { type: 'none' }), '');
 });
 
@@ -537,7 +601,10 @@ test('paginateItems slices items, computes bounds, clamps pages, and preserves i
   assert.equal(paginateItems(list250, -2, 100).currentPage, 1);
   assert.equal(paginateItems(list250, 99, 100).currentPage, 3);
   assert.equal(paginateItems(list250, 'bad', 100).currentPage, 1);
-  assert.deepEqual(list250.map((m) => m.id), snapshot);
+  assert.deepEqual(
+    list250.map((m) => m.id),
+    snapshot
+  );
 });
 
 test('getPaginationRange builds full ranges and ellipsis ranges cleanly', () => {
@@ -729,8 +796,20 @@ test('canRequestBorrow allows approved admins on other owners lendable available
   const alexProfile = { id: 'uid-alex', username: 'Alex', approved: true, is_admin: false };
 
   const alexMini = { id: 'm1', owner: 'Alex', created_by: 'uid-alex', lendable: true, quantity: 2 };
-  const mavisMini = { id: 'm2', owner: 'Mavis', created_by: 'uid-admin', lendable: true, quantity: 2 };
-  const adminUploadedForAlex = { id: 'm3', owner: 'Alex', created_by: 'uid-admin', lendable: true, quantity: 1 };
+  const mavisMini = {
+    id: 'm2',
+    owner: 'Mavis',
+    created_by: 'uid-admin',
+    lendable: true,
+    quantity: 2,
+  };
+  const adminUploadedForAlex = {
+    id: 'm3',
+    owner: 'Alex',
+    created_by: 'uid-admin',
+    lendable: true,
+    quantity: 1,
+  };
 
   const availAvailable = { lendable: true, availableQty: 1 };
   const availNone = { lendable: true, availableQty: 0 };
@@ -762,19 +841,56 @@ test('categorizeLoansForUser keeps admin own borrows out of incoming and lentOut
 
   const loans = [
     // Admin's own pending request on Alex's mini -> myBorrows only
-    { id: 'l1', miniature_id: 'm1', borrower_id: 'uid-admin', borrower_name: 'Mavis', status: 'pending', created_at: '2025-01-01T00:00:00Z' },
+    {
+      id: 'l1',
+      miniature_id: 'm1',
+      borrower_id: 'uid-admin',
+      borrower_name: 'Mavis',
+      status: 'pending',
+      created_at: '2025-01-01T00:00:00Z',
+    },
     // Admin's own active borrow by name (logged hand-off) on Alex's mini -> myBorrows only
-    { id: 'l2', miniature_id: 'm1', borrower_id: null, borrower_name: 'mavis', status: 'active', created_at: '2025-01-02T00:00:00Z' },
+    {
+      id: 'l2',
+      miniature_id: 'm1',
+      borrower_id: null,
+      borrower_name: 'mavis',
+      status: 'active',
+      created_at: '2025-01-02T00:00:00Z',
+    },
     // Third-party pending request on Alex's mini -> admin incoming
-    { id: 'l3', miniature_id: 'm1', borrower_id: 'uid-sarah', borrower_name: 'Sarah', status: 'pending', created_at: '2025-01-03T00:00:00Z' },
+    {
+      id: 'l3',
+      miniature_id: 'm1',
+      borrower_id: 'uid-sarah',
+      borrower_name: 'Sarah',
+      status: 'pending',
+      created_at: '2025-01-03T00:00:00Z',
+    },
     // Third-party active loan on Mavis's mini -> admin lentOut
-    { id: 'l4', miniature_id: 'm2', borrower_id: 'uid-bob', borrower_name: 'Bob', status: 'active', created_at: '2025-01-04T00:00:00Z' },
+    {
+      id: 'l4',
+      miniature_id: 'm2',
+      borrower_id: 'uid-bob',
+      borrower_name: 'Bob',
+      status: 'active',
+      created_at: '2025-01-04T00:00:00Z',
+    },
   ];
 
   const cat = categorizeLoansForUser(loans, minis, adminProfile);
-  assert.deepEqual(cat.incoming.map((l) => l.id), ['l3']);
-  assert.deepEqual(cat.lentOut.map((l) => l.id), ['l4']);
-  assert.deepEqual(cat.myBorrows.map((l) => l.id), ['l2', 'l1']);
+  assert.deepEqual(
+    cat.incoming.map((l) => l.id),
+    ['l3']
+  );
+  assert.deepEqual(
+    cat.lentOut.map((l) => l.id),
+    ['l4']
+  );
+  assert.deepEqual(
+    cat.myBorrows.map((l) => l.id),
+    ['l2', 'l1']
+  );
 });
 
 test('validateUsername trims valid names and rejects short, long, @, or control characters', () => {
@@ -812,10 +928,7 @@ test('validatePasswordChange enforces minimum length and matching confirmation',
 
 test('getRegisteredEmail returns contact_email or real login email while ignoring synthetic domain', () => {
   assert.equal(getRegisteredEmail(null), '');
-  assert.equal(
-    getRegisteredEmail({ email: 'mavis@mavis.local', contact_email: null }),
-    ''
-  );
+  assert.equal(getRegisteredEmail({ email: 'mavis@mavis.local', contact_email: null }), '');
   assert.equal(
     getRegisteredEmail({
       email: 'mavis@mavis.local',
@@ -831,10 +944,7 @@ test('getRegisteredEmail returns contact_email or real login email while ignorin
 
 test('parseModalRoute, buildModalSearch, and buildShareUrl support account modal route', () => {
   assert.deepEqual(parseModalRoute('?modal=account'), { type: 'account' });
-  assert.equal(
-    buildModalSearch('?foo=bar', { type: 'account' }),
-    '?foo=bar&modal=account'
-  );
+  assert.equal(buildModalSearch('?foo=bar', { type: 'account' }), '?foo=bar&modal=account');
   assert.equal(
     buildShareUrl('https://mavis.example', '/', { type: 'account' }),
     'https://mavis.example/?modal=account'
@@ -968,7 +1078,10 @@ test('parseAuthCallbackParams extracts recovery, confirmation, info message, and
   assert.equal(recovery.hasError, false);
   assert.equal(recovery.hasAuthParams, true);
 
-  const confirmed = parseAuthCallbackParams('?auth=email-confirmed', '#access_token=xyz&type=signup');
+  const confirmed = parseAuthCallbackParams(
+    '?auth=email-confirmed',
+    '#access_token=xyz&type=signup'
+  );
   assert.equal(confirmed.isEmailConfirmation, true);
   assert.equal(confirmed.isRecovery, false);
   assert.equal(confirmed.hasInfoMessage, false);
@@ -1121,10 +1234,7 @@ test('buildSupabaseRestHeaders supports both sb_secret_ keys and legacy JWT serv
 
   const jwtHeaders = buildSupabaseRestHeaders('eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.test');
   assert.equal(jwtHeaders.apikey, 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.test');
-  assert.equal(
-    jwtHeaders.Authorization,
-    'Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.test'
-  );
+  assert.equal(jwtHeaders.Authorization, 'Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.test');
 });
 
 test('collectDistinctTags sorts by frequency, strips forbidden tags, and enforces maxCount', () => {
@@ -1142,10 +1252,7 @@ test('collectDistinctTags sorts by frequency, strips forbidden tags, and enforce
     'boss',
     'goblin',
   ]);
-  assert.deepEqual(collectDistinctTags(sample, AI_FORBIDDEN_TAGS, 2), [
-    'minion',
-    'dragon',
-  ]);
+  assert.deepEqual(collectDistinctTags(sample, AI_FORBIDDEN_TAGS, 2), ['minion', 'dragon']);
 });
 
 test('sanitizeAiSuggestion enforces canonical types/sizes, quantity bounds, and strips forbidden tags', () => {
@@ -1156,7 +1263,19 @@ test('sanitizeAiSuggestion enforces canonical types/sizes, quantity bounds, and 
       size: 'TINY',
       subtitle: '  Tiny beast (familiar)  ',
       quantity: 150,
-      tags: ['Cat', 'FDM', 'painted', 'resin', 'Wizard', 'cat', 'unpainted', 'primed', 'test', 'hard-plastic', 'familiar'],
+      tags: [
+        'Cat',
+        'FDM',
+        'painted',
+        'resin',
+        'Wizard',
+        'cat',
+        'unpainted',
+        'primed',
+        'test',
+        'hard-plastic',
+        'familiar',
+      ],
       notes: '  White cat wearing a blue wizard hat.  ',
     },
     CREATURE_TYPES,

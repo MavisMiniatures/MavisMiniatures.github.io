@@ -40,14 +40,7 @@ export const CREATURE_TYPES = [
   'Other',
 ];
 
-export const SIZES = [
-  'Tiny',
-  'Small',
-  'Medium',
-  'Large',
-  'Huge',
-  'Gargantuan',
-];
+export const SIZES = ['Tiny', 'Small', 'Medium', 'Large', 'Huge', 'Gargantuan'];
 
 export const SUGGESTED_TAGS = [
   'painted',

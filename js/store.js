@@ -5,11 +5,7 @@ import {
   SIZES,
   isSupabaseConfigured,
 } from './config.js?v=20261226-1';
-import {
-  SEED_LOANS,
-  SEED_MINIATURES,
-  SEED_ROADMAP_ITEMS,
-} from './seed-data.js?v=20261129-8';
+import { SEED_LOANS, SEED_MINIATURES, SEED_ROADMAP_ITEMS } from './seed-data.js?v=20261129-8';
 import {
   buildBorrowedQuantityMap,
   canEditMiniature,
@@ -27,11 +23,7 @@ import {
   validateContactEmail,
   validateUsername,
 } from './filters.js?v=20261226-3';
-import {
-  blobToDataUrl,
-  compressImage,
-  slugifyFilename,
-} from './image-utils.js?v=20261129-8';
+import { blobToDataUrl, compressImage, slugifyFilename } from './image-utils.js?v=20261129-8';
 
 const DEMO_MINIATURES_KEY = 'mavis_demo_miniatures_v1';
 const DEMO_USER_KEY = 'mavis_demo_user_v1';
@@ -112,9 +104,7 @@ function sanitizeRoadmapItem(raw) {
     title: String(raw.title ?? '').trim(),
     description: String(raw.description ?? '').trim(),
     done: Boolean(raw.done),
-    sort_order: Number.isFinite(Number(raw.sort_order))
-      ? Number(raw.sort_order)
-      : 0,
+    sort_order: Number.isFinite(Number(raw.sort_order)) ? Number(raw.sort_order) : 0,
     created_at: raw.created_at || new Date().toISOString(),
     updated_at: raw.updated_at || new Date().toISOString(),
   };
@@ -139,7 +129,9 @@ function sanitizeLoanRecord(raw) {
     borrower_id: raw.borrower_id || null,
     borrower_name: String(raw.borrower_name ?? '').trim() || 'Adventurer',
     quantity: Math.max(1, Number.parseInt(raw.quantity, 10) || 1),
-    status: String(raw.status ?? 'pending').trim().toLowerCase(),
+    status: String(raw.status ?? 'pending')
+      .trim()
+      .toLowerCase(),
     note: String(raw.note ?? '').trim(),
     needed_by: raw.needed_by || null,
     created_at: raw.created_at || new Date().toISOString(),
@@ -155,8 +147,7 @@ function isMissingLoansTableError(error) {
   return (
     code === '42P01' ||
     code === 'PGRST205' ||
-    (msg.includes('loans') &&
-      (msg.includes('does not exist') || msg.includes('schema cache')))
+    (msg.includes('loans') && (msg.includes('does not exist') || msg.includes('schema cache')))
   );
 }
 
@@ -176,9 +167,7 @@ function isMissingLendableColumnError(error) {
   if (!error) return false;
   const code = String(error.code ?? '');
   const msg = String(error.message ?? '').toLowerCase();
-  return (
-    (code === '42703' || code === 'PGRST204') && msg.includes('lendable')
-  );
+  return (code === '42703' || code === 'PGRST204') && msg.includes('lendable');
 }
 
 function isMissingAccountRpcError(error) {
@@ -200,9 +189,7 @@ function isMissingAccountRpcError(error) {
 function getAuthRedirectUrl(authAction) {
   if (typeof window !== 'undefined' && window.location) {
     const base = `${window.location.origin}${window.location.pathname}`;
-    return authAction
-      ? `${base}?auth=${encodeURIComponent(authAction)}`
-      : base;
+    return authAction ? `${base}?auth=${encodeURIComponent(authAction)}` : base;
   }
   return 'https://mavisminiatures.github.io/';
 }
@@ -240,7 +227,8 @@ function createDemoStore() {
     } catch (err) {
       if (err && err.name === 'QuotaExceededError') {
         throw new Error(
-          'Browser localStorage quota exceeded. Try smaller images, an external URL, or Reset Demo Data.'
+          'Browser localStorage quota exceeded. Try smaller images, an external URL, or Reset Demo Data.',
+          { cause: err }
         );
       }
       throw err;
@@ -380,8 +368,7 @@ function createDemoStore() {
         (p) =>
           p.email.toLowerCase() === email.toLowerCase() ||
           p.username.toLowerCase() === cleanName.toLowerCase() ||
-          (p.contact_email &&
-            p.contact_email.toLowerCase() === cleanName.toLowerCase())
+          (p.contact_email && p.contact_email.toLowerCase() === cleanName.toLowerCase())
       );
 
       if (!profile) {
@@ -472,7 +459,9 @@ function createDemoStore() {
     },
 
     async requestPasswordReset(identifier) {
-      const clean = String(identifier ?? '').trim().toLowerCase();
+      const clean = String(identifier ?? '')
+        .trim()
+        .toLowerCase();
       if (!clean) {
         throw new Error('Please enter your username or confirmed email address.');
       }
@@ -488,10 +477,7 @@ function createDemoStore() {
           getPasswordResetEligibilityMessage({ eligible: false, reason: 'not_found' })
         );
       }
-      const emailState = getEmailConfirmationState(
-        profile,
-        CONFIG.USERNAME_EMAIL_DOMAIN
-      );
+      const emailState = getEmailConfirmationState(profile, CONFIG.USERNAME_EMAIL_DOMAIN);
       if (!emailState.canResetPassword) {
         throw new Error(
           getPasswordResetEligibilityMessage({ eligible: false, reason: 'unconfirmed' })
@@ -672,10 +658,7 @@ function createDemoStore() {
         return updated;
       }
 
-      const maxOrder = list.reduce(
-        (max, entry) => Math.max(max, Number(entry.sort_order) || 0),
-        0
-      );
+      const maxOrder = list.reduce((max, entry) => Math.max(max, Number(entry.sort_order) || 0), 0);
       const created = sanitizeRoadmapItem({
         id: `demo-roadmap-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
         title,
@@ -718,7 +701,7 @@ function createDemoStore() {
         const mini = minisById.get(loan.miniature_id);
         return Boolean(
           (mini && canEditMiniature(mini, profile)) ||
-            (loan.borrower_id && loan.borrower_id === user.id)
+          (loan.borrower_id && loan.borrower_id === user.id)
         );
       });
       return { loans: visibleLoans, tableMissing: false };
@@ -868,9 +851,7 @@ function createDemoStore() {
 
       const oldUsername = profiles[idx].username;
       const duplicate = profiles.some(
-        (p) =>
-          p.id !== user.id &&
-          p.username.trim().toLowerCase() === check.value.toLowerCase()
+        (p) => p.id !== user.id && p.username.trim().toLowerCase() === check.value.toLowerCase()
       );
       if (duplicate) {
         throw new Error('That username is already taken.');
@@ -885,14 +866,21 @@ function createDemoStore() {
       const updatedUser = buildDemoUser(profiles[idx]);
       localStorage.setItem(DEMO_USER_KEY, JSON.stringify(updatedUser));
 
-      if (oldUsername.trim().toLowerCase() !== check.value.toLowerCase() || oldUsername !== check.value) {
+      if (
+        oldUsername.trim().toLowerCase() !== check.value.toLowerCase() ||
+        oldUsername !== check.value
+      ) {
         const oldLower = oldUsername.trim().toLowerCase();
         const now = new Date().toISOString();
 
         const minis = loadMiniatures();
         let minisChanged = false;
         const nextMinis = minis.map((m) => {
-          if (String(m.owner ?? '').trim().toLowerCase() === oldLower) {
+          if (
+            String(m.owner ?? '')
+              .trim()
+              .toLowerCase() === oldLower
+          ) {
             minisChanged = true;
             return sanitizeMiniatureRecord({ ...m, owner: check.value, updated_at: now });
           }
@@ -908,7 +896,9 @@ function createDemoStore() {
           const matchesId = l.borrower_id && l.borrower_id === user.id;
           const matchesName =
             !l.borrower_id &&
-            String(l.borrower_name ?? '').trim().toLowerCase() === oldLower;
+            String(l.borrower_name ?? '')
+              .trim()
+              .toLowerCase() === oldLower;
           if (matchesId || matchesName) {
             loansChanged = true;
             return sanitizeLoanRecord({
@@ -970,10 +960,7 @@ function createDemoStore() {
       return { ok: true, email: check.value };
     },
 
-    async updateNotificationPreferences({
-      notify_borrow_requests,
-      notify_admin_approvals,
-    }) {
+    async updateNotificationPreferences({ notify_borrow_requests, notify_admin_approvals }) {
       const user = getUser();
       if (!user) {
         throw new Error('You must be signed in to update notification preferences.');
@@ -1026,8 +1013,7 @@ function createDemoStore() {
             subtitle: 'Medium humanoid (demo)',
             quantity: 1,
             tags: ['hero', 'sword'],
-            notes:
-              'Demo AI proposal — connect Supabase + GEMINI_API_KEY for live image analysis.',
+            notes: 'Demo AI proposal — connect Supabase + GEMINI_API_KEY for live image analysis.',
           },
           CREATURE_TYPES,
           SIZES,
@@ -1063,10 +1049,8 @@ function createSupabaseStore() {
 
   async function getClient() {
     if (!clientPromise) {
-      clientPromise = import(
-        'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm'
-      ).then(({ createClient }) =>
-        createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY)
+      clientPromise = import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm').then(
+        ({ createClient }) => createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY)
       );
     }
     return clientPromise;
@@ -1120,12 +1104,7 @@ function createSupabaseStore() {
     }
   }
 
-  async function syncUserAndProfile(
-    supabase,
-    user,
-    event = 'AUTH_SYNC',
-    initialCallback = null
-  ) {
+  async function syncUserAndProfile(supabase, user, event = 'AUTH_SYNC', initialCallback = null) {
     const seq = ++authSyncSeq;
     currentUser = user ?? null;
     const profile = await fetchProfileForUser(supabase, currentUser);
@@ -1195,10 +1174,9 @@ function createSupabaseStore() {
         email = cleanName.toLowerCase();
       } else {
         try {
-          const { data: resolvedEmail } = await supabase.rpc(
-            'resolve_login_email',
-            { login_identifier: cleanName }
-          );
+          const { data: resolvedEmail } = await supabase.rpc('resolve_login_email', {
+            login_identifier: cleanName,
+          });
           if (typeof resolvedEmail === 'string' && resolvedEmail.includes('@')) {
             email = resolvedEmail.trim().toLowerCase();
           }
@@ -1245,14 +1223,11 @@ function createSupabaseStore() {
       const supabase = await getClient();
 
       try {
-        const { data: available, error: availErr } = await supabase.rpc(
-          'is_username_available',
-          { candidate_username: userCheck.value }
-        );
+        const { data: available, error: availErr } = await supabase.rpc('is_username_available', {
+          candidate_username: userCheck.value,
+        });
         if (!availErr && available === false) {
-          throw new Error(
-            'That username is already taken. Please choose another or sign in.'
-          );
+          throw new Error('That username is already taken. Please choose another or sign in.');
         }
       } catch (err) {
         if (err && String(err.message ?? '').includes('already taken')) {
@@ -1270,11 +1245,7 @@ function createSupabaseStore() {
       });
       if (error) throw error;
 
-      if (
-        data?.user &&
-        Array.isArray(data.user.identities) &&
-        data.user.identities.length === 0
-      ) {
+      if (data?.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
         throw new Error(
           'An account with that email address already exists. Please sign in or reset your password.'
         );
@@ -1336,10 +1307,9 @@ function createSupabaseStore() {
         throw new Error(getPasswordResetEligibilityMessage(eligibility));
       }
 
-      const { error } = await supabase.auth.resetPasswordForEmail(
-        eligibility.email,
-        { redirectTo: getAuthRedirectUrl('recovery') }
-      );
+      const { error } = await supabase.auth.resetPasswordForEmail(eligibility.email, {
+        redirectTo: getAuthRedirectUrl('recovery'),
+      });
       if (error) throw error;
       return { ok: true };
     },
@@ -1500,10 +1470,7 @@ function createSupabaseStore() {
 
     async deleteMiniature(mini) {
       const supabase = await getClient();
-      const { error } = await supabase
-        .from('miniatures')
-        .delete()
-        .eq('id', mini.id);
+      const { error } = await supabase.from('miniatures').delete().eq('id', mini.id);
       if (error) throw error;
 
       if (mini.image_path) {
@@ -1587,10 +1554,7 @@ function createSupabaseStore() {
 
     async deleteRoadmapItem(id) {
       const supabase = await getClient();
-      const { error } = await supabase
-        .from('roadmap_items')
-        .delete()
-        .eq('id', id);
+      const { error } = await supabase.from('roadmap_items').delete().eq('id', id);
       if (error) {
         if (isMissingRoadmapTableError(error)) {
           throw new Error(
@@ -1828,26 +1792,18 @@ function createSupabaseStore() {
       return { ok: true, email: check.value };
     },
 
-    async updateNotificationPreferences({
-      notify_borrow_requests,
-      notify_admin_approvals,
-    }) {
+    async updateNotificationPreferences({ notify_borrow_requests, notify_admin_approvals }) {
       const supabase = await getClient();
       const user = currentUser || (await supabase.auth.getUser()).data?.user;
       if (!user) {
         throw new Error('You must be signed in to update notification preferences.');
       }
 
-      const { data, error } = await supabase.rpc(
-        'update_own_notification_preferences',
-        {
-          p_notify_borrow_requests: Boolean(notify_borrow_requests),
-          p_notify_admin_approvals:
-            typeof notify_admin_approvals === 'boolean'
-              ? notify_admin_approvals
-              : null,
-        }
-      );
+      const { data, error } = await supabase.rpc('update_own_notification_preferences', {
+        p_notify_borrow_requests: Boolean(notify_borrow_requests),
+        p_notify_admin_approvals:
+          typeof notify_admin_approvals === 'boolean' ? notify_admin_approvals : null,
+      });
       if (error) {
         if (isMissingAccountRpcError(error)) {
           throw new Error(
@@ -1916,19 +1872,14 @@ function createSupabaseStore() {
       } else if (trimmedUrl.startsWith(allowedStoragePrefix)) {
         body = { image_url: trimmedUrl };
       } else {
-        throw new Error(
-          'Choose or upload a photo file first to use AI Auto-Fill.'
-        );
+        throw new Error('Choose or upload a photo file first to use AI Auto-Fill.');
       }
 
       if (cleanNameHint) {
         body.name_hint = cleanNameHint;
       }
 
-      const { data, error } = await supabase.functions.invoke(
-        CONFIG.AI_FUNCTION_NAME,
-        { body }
-      );
+      const { data, error } = await supabase.functions.invoke(CONFIG.AI_FUNCTION_NAME, { body });
 
       if (error) {
         let message = '';
@@ -1940,11 +1891,7 @@ function createSupabaseStore() {
             // Fall through to generic error message
           }
         }
-        throw new Error(
-          message ||
-            error.message ||
-            'AI Auto-Fill failed. Please try again.'
-        );
+        throw new Error(message || error.message || 'AI Auto-Fill failed. Please try again.');
       }
 
       if (data?.error) {

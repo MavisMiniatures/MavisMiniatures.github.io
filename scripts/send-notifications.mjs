@@ -30,7 +30,9 @@ function getMissingEnv() {
 }
 
 function isRealEmail(email) {
-  const clean = String(email ?? '').trim().toLowerCase();
+  const clean = String(email ?? '')
+    .trim()
+    .toLowerCase();
   return (
     clean.length > 0 &&
     clean.length <= 254 &&
@@ -108,9 +110,7 @@ function shouldSendToProfile(profile, eventType) {
 async function runCheck() {
   const missing = getMissingEnv();
   if (missing.length > 0) {
-    console.log(
-      `Notification worker skipped: missing env/secrets (${missing.join(', ')}).`
-    );
+    console.log(`Notification worker skipped: missing env/secrets (${missing.join(', ')}).`);
     writeGithubOutput('has_pending', 'false');
     return;
   }
@@ -125,9 +125,7 @@ async function runCheck() {
 
   const hasPending = Array.isArray(rows) && rows.length > 0;
   console.log(
-    hasPending
-      ? 'Pending email notifications found.'
-      : 'No pending email notifications.'
+    hasPending ? 'Pending email notifications found.' : 'No pending email notifications.'
   );
   writeGithubOutput('has_pending', hasPending ? 'true' : 'false');
 }
@@ -135,9 +133,7 @@ async function runCheck() {
 async function runSend() {
   const missing = getMissingEnv();
   if (missing.length > 0) {
-    console.log(
-      `Notification worker skipped: missing env/secrets (${missing.join(', ')}).`
-    );
+    console.log(`Notification worker skipped: missing env/secrets (${missing.join(', ')}).`);
     return;
   }
 
@@ -157,9 +153,7 @@ async function runSend() {
     return;
   }
 
-  const recipientIds = Array.from(
-    new Set(queue.map((item) => item.recipient_id).filter(Boolean))
-  );
+  const recipientIds = Array.from(new Set(queue.map((item) => item.recipient_id).filter(Boolean)));
   const profiles =
     recipientIds.length > 0
       ? await supabaseRest(
@@ -263,9 +257,7 @@ function isDirectExecution() {
   if (!process.argv[1]) return false;
   const entry = resolve(process.argv[1]);
   const self = resolve(fileURLToPath(import.meta.url));
-  return process.platform === 'win32'
-    ? entry.toLowerCase() === self.toLowerCase()
-    : entry === self;
+  return process.platform === 'win32' ? entry.toLowerCase() === self.toLowerCase() : entry === self;
 }
 
 if (isDirectExecution()) {

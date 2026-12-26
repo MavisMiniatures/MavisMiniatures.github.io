@@ -45,7 +45,9 @@ export function normalizeTags(input) {
  * @returns {string}
  */
 export function usernameToEmail(input, domain = 'mavis.local') {
-  const clean = String(input ?? '').trim().toLowerCase();
+  const clean = String(input ?? '')
+    .trim()
+    .toLowerCase();
   if (!clean) return '';
   if (clean.includes('@')) return clean;
   return `${clean}@${domain}`;
@@ -92,6 +94,7 @@ export function validateUsername(raw) {
       error: 'Username cannot contain "@".',
     };
   }
+  // eslint-disable-next-line no-control-regex
   if (/[\x00-\x1f\x7f]/.test(value)) {
     return {
       valid: false,
@@ -109,14 +112,18 @@ export function validateUsername(raw) {
  * @returns {{ valid: boolean, value: string, error: string }}
  */
 export function validateContactEmail(raw, syntheticDomain = 'mavis.local') {
-  const value = String(raw ?? '').trim().toLowerCase();
+  const value = String(raw ?? '')
+    .trim()
+    .toLowerCase();
   if (!value) {
     return { valid: false, value, error: 'Please enter an email address.' };
   }
   if (value.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) {
     return { valid: false, value, error: 'Please enter a valid email address.' };
   }
-  const cleanDomain = String(syntheticDomain ?? '').trim().toLowerCase();
+  const cleanDomain = String(syntheticDomain ?? '')
+    .trim()
+    .toLowerCase();
   if (cleanDomain && value.endsWith(`@${cleanDomain}`)) {
     return { valid: false, value, error: 'Please enter a real email address.' };
   }
@@ -148,11 +155,15 @@ export function validatePasswordChange(newPassword, confirmPassword) {
  * @returns {boolean}
  */
 export function isRealEmail(raw, syntheticDomain = 'mavis.local') {
-  const value = String(raw ?? '').trim().toLowerCase();
+  const value = String(raw ?? '')
+    .trim()
+    .toLowerCase();
   if (!value || value.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) {
     return false;
   }
-  const cleanDomain = String(syntheticDomain ?? '').trim().toLowerCase();
+  const cleanDomain = String(syntheticDomain ?? '')
+    .trim()
+    .toLowerCase();
   if (cleanDomain && value.endsWith(`@${cleanDomain}`)) {
     return false;
   }
@@ -179,12 +190,15 @@ export function getEmailConfirmationState(profile, syntheticDomain = 'mavis.loca
     };
   }
 
-  const loginEmail = String(profile.email ?? '').trim().toLowerCase();
+  const loginEmail = String(profile.email ?? '')
+    .trim()
+    .toLowerCase();
   const loginIsReal = isRealEmail(loginEmail, syntheticDomain);
-  const confirmedEmail =
-    loginIsReal && Boolean(profile.email_confirmed_at) ? loginEmail : '';
+  const confirmedEmail = loginIsReal && Boolean(profile.email_confirmed_at) ? loginEmail : '';
 
-  const rawPending = String(profile.pending_email ?? '').trim().toLowerCase();
+  const rawPending = String(profile.pending_email ?? '')
+    .trim()
+    .toLowerCase();
   const isEmailChange = Boolean(
     isRealEmail(rawPending, syntheticDomain) && rawPending !== confirmedEmail
   );
@@ -195,7 +209,9 @@ export function getEmailConfirmationState(profile, syntheticDomain = 'mavis.loca
   }
 
   const legacyContact = isRealEmail(profile.contact_email, syntheticDomain)
-    ? String(profile.contact_email ?? '').trim().toLowerCase()
+    ? String(profile.contact_email ?? '')
+        .trim()
+        .toLowerCase()
     : '';
 
   let status = 'unregistered';
@@ -228,13 +244,15 @@ export function parseAuthCallbackParams(search = '', hash = '') {
   const cleanHash = String(hash ?? '').replace(/^#/, '');
   const hashParams = new URLSearchParams(cleanHash);
 
-  const authAction = String(searchParams.get('auth') ?? '').trim().toLowerCase();
+  const authAction = String(searchParams.get('auth') ?? '')
+    .trim()
+    .toLowerCase();
   const code = String(searchParams.get('code') ?? '').trim();
-  const callbackType = String(hashParams.get('type') ?? '').trim().toLowerCase();
+  const callbackType = String(hashParams.get('type') ?? '')
+    .trim()
+    .toLowerCase();
   const hasAccessToken = Boolean(hashParams.get('access_token'));
-  const infoMessage = String(
-    hashParams.get('message') || searchParams.get('message') || ''
-  ).trim();
+  const infoMessage = String(hashParams.get('message') || searchParams.get('message') || '').trim();
   const hasInfoMessage = Boolean(infoMessage);
 
   const errorCode = String(
@@ -245,15 +263,12 @@ export function parseAuthCallbackParams(search = '', hash = '') {
       ''
   ).trim();
   const errorDescription = String(
-    hashParams.get('error_description') ||
-      searchParams.get('error_description') ||
-      ''
+    hashParams.get('error_description') || searchParams.get('error_description') || ''
   ).trim();
 
   const hasError = Boolean(errorCode || errorDescription);
   const errorMessage = errorDescription || errorCode;
-  const isRecovery =
-    !hasError && (authAction === 'recovery' || callbackType === 'recovery');
+  const isRecovery = !hasError && (authAction === 'recovery' || callbackType === 'recovery');
   const isEmailConfirmation =
     !hasError &&
     !hasInfoMessage &&
@@ -507,17 +522,23 @@ export function filterMiniatures(miniatures, state = {}, loans = []) {
 
   const filtered = (miniatures || []).filter((mini) => {
     if (selectedOwners.size > 0) {
-      const miniOwner = String(mini.owner ?? '').trim().toLowerCase();
+      const miniOwner = String(mini.owner ?? '')
+        .trim()
+        .toLowerCase();
       if (!selectedOwners.has(miniOwner)) return false;
     }
 
     if (selectedType) {
-      const miniType = String(mini.creature_type ?? '').trim().toLowerCase();
+      const miniType = String(mini.creature_type ?? '')
+        .trim()
+        .toLowerCase();
       if (miniType !== selectedType) return false;
     }
 
     if (selectedSize) {
-      const miniSize = String(mini.size ?? '').trim().toLowerCase();
+      const miniSize = String(mini.size ?? '')
+        .trim()
+        .toLowerCase();
       if (miniSize !== selectedSize) return false;
     }
 
@@ -624,8 +645,12 @@ export function canEditMiniature(mini, profile) {
     return true;
   }
 
-  const miniOwner = String(mini.owner ?? '').trim().toLowerCase();
-  const profileName = String(profile.username ?? '').trim().toLowerCase();
+  const miniOwner = String(mini.owner ?? '')
+    .trim()
+    .toLowerCase();
+  const profileName = String(profile.username ?? '')
+    .trim()
+    .toLowerCase();
   if (miniOwner && profileName && miniOwner === profileName) {
     return true;
   }
@@ -644,8 +669,12 @@ export function canEditMiniature(mini, profile) {
 export function isMiniatureOwner(mini, profile) {
   if (!mini || !profile) return false;
 
-  const miniOwner = String(mini.owner ?? '').trim().toLowerCase();
-  const profileName = String(profile.username ?? '').trim().toLowerCase();
+  const miniOwner = String(mini.owner ?? '')
+    .trim()
+    .toLowerCase();
+  const profileName = String(profile.username ?? '')
+    .trim()
+    .toLowerCase();
 
   if (miniOwner && profileName) {
     if (miniOwner === profileName) return true;
@@ -762,16 +791,18 @@ export function categorizeLoansForUser(loans, miniaturesById, profile) {
   });
 
   const profileId = profile.id || null;
-  const profileUsername = String(profile.username ?? '').trim().toLowerCase();
+  const profileUsername = String(profile.username ?? '')
+    .trim()
+    .toLowerCase();
 
   for (const loan of sorted) {
     const mini = getMini(loan.miniature_id);
     const canManage = mini ? canEditMiniature(mini, profile) : false;
 
-    const isBorrowerById = Boolean(
-      loan.borrower_id && profileId && loan.borrower_id === profileId
-    );
-    const loanBorrowerName = String(loan.borrower_name ?? '').trim().toLowerCase();
+    const isBorrowerById = Boolean(loan.borrower_id && profileId && loan.borrower_id === profileId);
+    const loanBorrowerName = String(loan.borrower_name ?? '')
+      .trim()
+      .toLowerCase();
     const isBorrowerByName = Boolean(
       !loan.borrower_id && profileUsername && loanBorrowerName === profileUsername
     );
@@ -784,10 +815,7 @@ export function categorizeLoansForUser(loans, miniaturesById, profile) {
       lentOut.push(loan);
     }
 
-    if (
-      isBorrower &&
-      (loan.status === 'pending' || loan.status === 'active')
-    ) {
+    if (isBorrower && (loan.status === 'pending' || loan.status === 'active')) {
       myBorrows.push(loan);
     }
   }
@@ -840,12 +868,16 @@ export function parseModalRoute(search) {
     return { type: 'mini', id: miniId };
   }
 
-  const modal = String(params.get('modal') ?? '').trim().toLowerCase();
+  const modal = String(params.get('modal') ?? '')
+    .trim()
+    .toLowerCase();
   if (modal === 'roadmap') {
     return { type: 'roadmap' };
   }
   if (modal === 'loans') {
-    const rawTab = String(params.get('tab') ?? '').trim().toLowerCase();
+    const rawTab = String(params.get('tab') ?? '')
+      .trim()
+      .toLowerCase();
     const tab = VALID_LOAN_TABS.has(rawTab) ? rawTab : null;
     return { type: 'loans', tab };
   }
@@ -877,7 +909,9 @@ export function buildModalSearch(currentSearch, route) {
     params.set('modal', 'roadmap');
   } else if (route && route.type === 'loans') {
     params.set('modal', 'loans');
-    const tab = String(route.tab ?? '').trim().toLowerCase();
+    const tab = String(route.tab ?? '')
+      .trim()
+      .toLowerCase();
     if (VALID_LOAN_TABS.has(tab)) {
       params.set('tab', tab);
     }
@@ -985,11 +1019,7 @@ export function getPaginationRange(currentPage, totalPages) {
  * @param {number} [maxCount]
  * @returns {string[]}
  */
-export function collectDistinctTags(
-  miniatures = [],
-  forbiddenTags = [],
-  maxCount = 150
-) {
+export function collectDistinctTags(miniatures = [], forbiddenTags = [], maxCount = 150) {
   const forbiddenSet = new Set(normalizeTags(forbiddenTags));
   const counts = new Map();
 
@@ -1013,11 +1043,14 @@ export function collectDistinctTags(
  * @returns {string}
  */
 export function sanitizeAiNameHint(raw) {
-  return String(raw ?? '')
-    .replace(/[\x00-\x1F\x7F]+/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, 80);
+  return (
+    String(raw ?? '')
+      // eslint-disable-next-line no-control-regex
+      .replace(/[\x00-\x1F\x7F]+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 80)
+  );
 }
 
 /**
@@ -1037,15 +1070,15 @@ export function sanitizeAiSuggestion(
 ) {
   const src = raw && typeof raw === 'object' ? raw : {};
   const matchAllowed = (value, list) => {
-    const needle = String(value ?? '').trim().toLowerCase();
+    const needle = String(value ?? '')
+      .trim()
+      .toLowerCase();
     if (!needle) return '';
     return list.find((item) => String(item).toLowerCase() === needle) || '';
   };
 
   const parsedQty = Number.parseInt(String(src.quantity ?? 1), 10);
-  const quantity = Number.isFinite(parsedQty)
-    ? Math.min(99, Math.max(1, parsedQty))
-    : 1;
+  const quantity = Number.isFinite(parsedQty) ? Math.min(99, Math.max(1, parsedQty)) : 1;
 
   const forbiddenSet = new Set(normalizeTags(forbiddenTags));
   const tags = normalizeTags(src.tags)
@@ -1053,12 +1086,18 @@ export function sanitizeAiSuggestion(
     .slice(0, 10);
 
   return {
-    name: String(src.name ?? '').trim().slice(0, 80),
+    name: String(src.name ?? '')
+      .trim()
+      .slice(0, 80),
     creature_type: matchAllowed(src.creature_type, allowedTypes),
     size: matchAllowed(src.size, allowedSizes),
-    subtitle: String(src.subtitle ?? '').trim().slice(0, 100),
+    subtitle: String(src.subtitle ?? '')
+      .trim()
+      .slice(0, 100),
     quantity,
     tags,
-    notes: String(src.notes ?? '').trim().slice(0, 280),
+    notes: String(src.notes ?? '')
+      .trim()
+      .slice(0, 280),
   };
 }
