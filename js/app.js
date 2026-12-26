@@ -1,4 +1,4 @@
-import { CONFIG, CREATURE_TYPES, SIZES, SUGGESTED_TAGS } from './config.js?v=20261130-2';
+import { CONFIG, CREATURE_TYPES, SIZES, SUGGESTED_TAGS } from './config.js?v=20261226-1';
 import {
   buildBorrowedQuantityMap,
   buildModalSearch,
@@ -26,8 +26,8 @@ import {
   validateContactEmail,
   validatePasswordChange,
   validateUsername,
-} from './filters.js?v=20261204-6';
-import { createStore } from './store.js?v=20261204-6';
+} from './filters.js?v=20261226-1';
+import { createStore } from './store.js?v=20261226-1';
 
 const FALLBACK_SVG_URL =
   'data:image/svg+xml;charset=UTF-8,' +
@@ -109,6 +109,8 @@ const state = {
   editorTags: [],
   editorFile: null,
   editorExistingImagePath: null,
+  aiAnalyzing: false,
+  aiUndoSnapshot: null,
   cameraStream: null,
   cameraFacing: 'environment',
   roadmapItems: [],
@@ -232,6 +234,11 @@ const els = {
   editorFileInput: document.getElementById('editorFileInput'),
   mobileCameraWrap: document.getElementById('mobileCameraWrap'),
   editorTakePhotoBtn: document.getElementById('editorTakePhotoBtn'),
+  editorAiFillBtn: document.getElementById('editorAiFillBtn'),
+  editorAiAutoToggle: document.getElementById('editorAiAutoToggle'),
+  editorAiStatus: document.getElementById('editorAiStatus'),
+  editorAiStatusText: document.getElementById('editorAiStatusText'),
+  editorAiUndoBtn: document.getElementById('editorAiUndoBtn'),
   editorImageUrl: document.getElementById('editorImageUrl'),
   editorName: document.getElementById('editorName'),
   editorOwner: document.getElementById('editorOwner'),
@@ -1384,6 +1391,128 @@ function showEditorPreview(src) {
     els.uploadPreview.removeAttribute('src');
     els.uploadPreview.classList.add('hidden');
   }
+  updateAiAutofillButtonState();
+}
+
+const AI_AUTO_PREF_KEY = 'mavis_ai_autofill_auto';
+
+function loadAiAutoPref() {
+  try {
+    return localStorage.getItem(AI_AUTO_PREF_KEY) === 'true';
+  } catch {
+    return false;
+  }
+}
+
+function saveAiAutoPref(enabled) {
+  try {
+    localStorage.setItem(AI_AUTO_PREF_KEY, enabled ? 'true' : 'false');
+  } catch {
+    // Ignore storage errors (e.g. private browsing)
+  }
+}
+
+function getEditorCurrentImageUrl() {
+  const inputUrl = els.editorImageUrl.value.trim();
+  if (inputUrl) return inputUrl;
+  const previewSrc = els.uploadPreview.getAttribute('src') || '';
+  return previewSrc.trim();
+}
+
+function updateAiAutofillButtonState() {
+  if (!els.editorAiFillBtn) return;
+  const hasImage = Boolean(state.editorFile || getEditorCurrentImageUrl());
+  els.editorAiFillBtn.disabled = state.aiAnalyzing || !hasImage;
+  els.editorAiFillBtn.textContent = state.aiAnalyzing
+    ? 'Analyzing...'
+    : '✨ Auto-Fill with AI';
+}
+
+function setAiStatus(text = '', { variant = 'info', showUndo = false } = {}) {
+  if (!els.editorAiStatus || !els.editorAiStatusText || !els.editorAiUndoBtn) {
+    return;
+  }
+  els.editorAiStatus.classList.remove('hidden', 'is-success', 'is-error');
+  if (!text) {
+    els.editorAiStatus.classList.add('hidden');
+    els.editorAiStatusText.textContent = '';
+    els.editorAiUndoBtn.classList.add('hidden');
+    return;
+  }
+  if (variant === 'success') els.editorAiStatus.classList.add('is-success');
+  if (variant === 'error') els.editorAiStatus.classList.add('is-error');
+  els.editorAiStatusText.textContent = text;
+  els.editorAiUndoBtn.classList.toggle('hidden', !showUndo);
+}
+
+function captureEditorSnapshot() {
+  return {
+    name: els.editorName.value,
+    creature_type: els.editorType.value,
+    size: els.editorSize.value,
+    subtitle: els.editorSubtitle.value,
+    quantity: els.editorQuantity.value,
+    tags: [...state.editorTags],
+    notes: els.editorNotes.value,
+  };
+}
+
+function restoreEditorSnapshot(snapshot) {
+  if (!snapshot) return;
+  els.editorName.value = snapshot.name;
+  els.editorType.value = snapshot.creature_type;
+  els.editorSize.value = snapshot.size;
+  els.editorSubtitle.value = snapshot.subtitle;
+  els.editorQuantity.value = snapshot.quantity;
+  els.editorNotes.value = snapshot.notes;
+  state.editorTags = [...snapshot.tags];
+  renderEditorTags();
+}
+
+async function runAiAutofill() {
+  if (state.aiAnalyzing) return;
+  const currentImageUrl = getEditorCurrentImageUrl();
+  if (!state.editorFile && !currentImageUrl) {
+    setAiStatus('Select or upload a miniature photo first.', { variant: 'error' });
+    return;
+  }
+
+  state.aiUndoSnapshot = captureEditorSnapshot();
+  state.aiAnalyzing = true;
+  updateAiAutofillButtonState();
+  setAiStatus('Analyzing photo with AI...', { variant: 'info', showUndo: false });
+
+  try {
+    const result = await store.analyzeMiniatureImage({
+      file: state.editorFile,
+      imageUrl: currentImageUrl,
+    });
+    const s = result.suggestion;
+    if (s.name) els.editorName.value = s.name;
+    if (s.creature_type) els.editorType.value = s.creature_type;
+    if (s.size) els.editorSize.value = s.size;
+    if (s.subtitle) els.editorSubtitle.value = s.subtitle;
+    if (s.quantity >= 1) els.editorQuantity.value = String(s.quantity);
+    if (s.notes) els.editorNotes.value = s.notes;
+    if (Array.isArray(s.tags) && s.tags.length > 0) {
+      state.editorTags = [...s.tags];
+      renderEditorTags();
+    }
+
+    const msg = result.demo
+      ? 'Demo proposal applied — connect Supabase + GEMINI_API_KEY for real photo analysis.'
+      : 'AI proposal applied — review and edit any fields before saving.';
+    setAiStatus(msg, { variant: 'success', showUndo: true });
+  } catch (err) {
+    state.aiUndoSnapshot = null;
+    setAiStatus(
+      err?.message || 'AI Auto-Fill failed. You can fill in the fields manually.',
+      { variant: 'error', showUndo: false }
+    );
+  } finally {
+    state.aiAnalyzing = false;
+    updateAiAutofillButtonState();
+  }
 }
 
 function handleSelectedFile(file) {
@@ -1392,9 +1521,21 @@ function handleSelectedFile(file) {
     return;
   }
   state.editorFile = file;
+  state.aiUndoSnapshot = null;
+  setAiStatus('');
+  updateAiAutofillButtonState();
+
   const reader = new FileReader();
   reader.onload = () => showEditorPreview(String(reader.result));
   reader.readAsDataURL(file);
+
+  if (
+    els.editorAiAutoToggle?.checked &&
+    !els.editorId.value &&
+    !els.editorName.value.trim()
+  ) {
+    runAiAutofill();
+  }
 }
 
 function openEditorModal(mini = null) {
@@ -1421,6 +1562,12 @@ function openEditorModal(mini = null) {
   els.editorError.textContent = '';
   els.editorFileInput.value = '';
   state.editorFile = null;
+  state.aiAnalyzing = false;
+  state.aiUndoSnapshot = null;
+  if (els.editorAiAutoToggle) {
+    els.editorAiAutoToggle.checked = loadAiAutoPref();
+  }
+  setAiStatus('');
 
   if (mini) {
     els.editorTitle.textContent = `Edit ${mini.name}`;
@@ -1452,11 +1599,16 @@ function openEditorModal(mini = null) {
   }
 
   renderEditorTags();
+  updateAiAutofillButtonState();
   els.editorModal.classList.remove('hidden');
   els.editorName.focus();
 }
 
 function closeEditorModal() {
+  state.aiAnalyzing = false;
+  state.aiUndoSnapshot = null;
+  setAiStatus('');
+  updateAiAutofillButtonState();
   els.editorModal.classList.add('hidden');
 }
 
@@ -2942,7 +3094,29 @@ function wireEvents() {
     if (!state.editorFile) {
       showEditorPreview(e.target.value.trim());
     }
+    updateAiAutofillButtonState();
   });
+
+  if (els.editorAiFillBtn) {
+    els.editorAiFillBtn.addEventListener('click', () => {
+      runAiAutofill();
+    });
+  }
+
+  if (els.editorAiUndoBtn) {
+    els.editorAiUndoBtn.addEventListener('click', () => {
+      if (!state.aiUndoSnapshot) return;
+      restoreEditorSnapshot(state.aiUndoSnapshot);
+      state.aiUndoSnapshot = null;
+      setAiStatus('Reverted AI proposal.', { variant: 'info', showUndo: false });
+    });
+  }
+
+  if (els.editorAiAutoToggle) {
+    els.editorAiAutoToggle.addEventListener('change', (e) => {
+      saveAiAutoPref(Boolean(e.target.checked));
+    });
+  }
 
   els.editorTagInput.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' || e.key === ',') {

@@ -976,3 +976,75 @@ export function getPaginationRange(currentPage, totalPages) {
   range.push(total);
   return range;
 }
+
+/**
+ * Aggregates tag frequencies across miniatures, removes forbidden tags,
+ * and returns up to maxCount tag strings ordered by usage then alphabetically.
+ * @param {Array<{ tags?: unknown }>} miniatures
+ * @param {string[]} [forbiddenTags]
+ * @param {number} [maxCount]
+ * @returns {string[]}
+ */
+export function collectDistinctTags(
+  miniatures = [],
+  forbiddenTags = [],
+  maxCount = 150
+) {
+  const forbiddenSet = new Set(normalizeTags(forbiddenTags));
+  const counts = new Map();
+
+  for (const mini of miniatures || []) {
+    for (const tag of normalizeTags(mini?.tags)) {
+      if (forbiddenSet.has(tag)) continue;
+      counts.set(tag, (counts.get(tag) || 0) + 1);
+    }
+  }
+
+  return [...counts.entries()]
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .slice(0, Math.max(0, maxCount))
+    .map(([tag]) => tag);
+}
+
+/**
+ * Sanitizes an AI-proposed miniature metadata object against allowed types,
+ * sizes, quantity bounds, and forbidden tags.
+ * @param {Record<string, unknown>} raw
+ * @param {string[]} [allowedTypes]
+ * @param {string[]} [allowedSizes]
+ * @param {string[]} [forbiddenTags]
+ * @returns {{ name: string, creature_type: string, size: string, subtitle: string, quantity: number, tags: string[], notes: string }}
+ */
+export function sanitizeAiSuggestion(
+  raw,
+  allowedTypes = [],
+  allowedSizes = [],
+  forbiddenTags = []
+) {
+  const src = raw && typeof raw === 'object' ? raw : {};
+  const matchAllowed = (value, list) => {
+    const needle = String(value ?? '').trim().toLowerCase();
+    if (!needle) return '';
+    return list.find((item) => String(item).toLowerCase() === needle) || '';
+  };
+
+  const parsedQty = Number.parseInt(String(src.quantity ?? 1), 10);
+  const quantity = Number.isFinite(parsedQty)
+    ? Math.min(99, Math.max(1, parsedQty))
+    : 1;
+
+  const forbiddenSet = new Set(normalizeTags(forbiddenTags));
+  const tags = normalizeTags(src.tags)
+    .filter((tag) => !forbiddenSet.has(tag))
+    .slice(0, 10);
+
+  return {
+    name: String(src.name ?? '').trim().slice(0, 80),
+    creature_type: matchAllowed(src.creature_type, allowedTypes),
+    size: matchAllowed(src.size, allowedSizes),
+    subtitle: String(src.subtitle ?? '').trim().slice(0, 100),
+    quantity,
+    tags,
+    notes: String(src.notes ?? '').trim().slice(0, 280),
+  };
+}

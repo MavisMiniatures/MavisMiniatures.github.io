@@ -1,7 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { CONFIG, CREATURE_TYPES, isSupabaseConfigured } from '../js/config.js';
+import {
+  AI_FORBIDDEN_TAGS,
+  CONFIG,
+  CREATURE_TYPES,
+  SIZES,
+  isSupabaseConfigured,
+} from '../js/config.js';
 import { renderNotificationEmail } from '../scripts/notification-templates.mjs';
 import {
   buildSupabaseRestHeaders,
@@ -20,6 +26,7 @@ import {
   canEditMiniature,
   canRequestBorrow,
   categorizeLoansForUser,
+  collectDistinctTags,
   collectFacets,
   describeAvailability,
   displayNameFromUser,
@@ -38,6 +45,7 @@ import {
   paginateItems,
   parseAuthCallbackParams,
   parseModalRoute,
+  sanitizeAiSuggestion,
   sortProfilesForAdmin,
   sortRoadmapItems,
   usernameToEmail,
@@ -1116,4 +1124,70 @@ test('buildSupabaseRestHeaders supports both sb_secret_ keys and legacy JWT serv
     jwtHeaders.Authorization,
     'Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.test'
   );
+});
+
+test('collectDistinctTags sorts by frequency, strips forbidden tags, and enforces maxCount', () => {
+  const sample = [
+    { tags: ['goblin', 'minion', 'FDM', 'painted'] },
+    { tags: ['minion', 'boss', 'resin', 'dragon'] },
+    { tags: ['minion', 'dragon', 'hard-plastic', 'unpainted'] },
+    { tags: ['primed', 'test', 'alpha'] },
+  ];
+
+  assert.deepEqual(collectDistinctTags(sample, AI_FORBIDDEN_TAGS), [
+    'minion',
+    'dragon',
+    'alpha',
+    'boss',
+    'goblin',
+  ]);
+  assert.deepEqual(collectDistinctTags(sample, AI_FORBIDDEN_TAGS, 2), [
+    'minion',
+    'dragon',
+  ]);
+});
+
+test('sanitizeAiSuggestion enforces canonical types/sizes, quantity bounds, and strips forbidden tags', () => {
+  const sanitized = sanitizeAiSuggestion(
+    {
+      name: '  Wizard Cat  ',
+      creature_type: 'beast',
+      size: 'TINY',
+      subtitle: '  Tiny beast (familiar)  ',
+      quantity: 150,
+      tags: ['Cat', 'FDM', 'painted', 'resin', 'Wizard', 'cat', 'unpainted', 'primed', 'test', 'hard-plastic', 'familiar'],
+      notes: '  White cat wearing a blue wizard hat.  ',
+    },
+    CREATURE_TYPES,
+    SIZES,
+    AI_FORBIDDEN_TAGS
+  );
+
+  assert.deepEqual(sanitized, {
+    name: 'Wizard Cat',
+    creature_type: 'Beast',
+    size: 'Tiny',
+    subtitle: 'Tiny beast (familiar)',
+    quantity: 99,
+    tags: ['cat', 'familiar', 'wizard'],
+    notes: 'White cat wearing a blue wizard hat.',
+  });
+
+  const fallback = sanitizeAiSuggestion(
+    {
+      name: 'Mystery Blob',
+      creature_type: 'NotAType',
+      size: 'Colossal',
+      quantity: 0,
+      tags: 'fdm, Painted, slimy, dungeon',
+    },
+    CREATURE_TYPES,
+    SIZES,
+    AI_FORBIDDEN_TAGS
+  );
+
+  assert.equal(fallback.creature_type, '');
+  assert.equal(fallback.size, '');
+  assert.equal(fallback.quantity, 1);
+  assert.deepEqual(fallback.tags, ['dungeon', 'slimy']);
 });

@@ -107,3 +107,22 @@ To turn on delivery via [`.github/workflows/send-notifications.yml`](.github/wor
    - `GMAIL_ADDRESS_EMAIL_SENDER`: your Gmail address.
    - `GMAIL_PASSWORD_EMAIL_SENDER`: your 16-character Google App Password.
 3. You can also test delivery immediately from **Actions -> Send Email Notifications -> Run workflow**.
+
+---
+
+## Step 8: Enable AI Auto-Fill (Free Gemini API)
+The **Add / Edit Miniature** form includes an **Auto-Fill with AI** button (plus an optional **Auto-fill on photo select** checkbox and 1-click **Undo**) powered by the Supabase Edge Function at [`supabase/functions/analyze-miniature/index.ts`](supabase/functions/analyze-miniature/index.ts).
+
+It checks that the caller is an **approved contributor**, sends the live compendium tags (excluding material/paint tags like `fdm`, `resin`, `hard-plastic`, `painted`, `unpainted`, `primed`, and `test`) so existing tags are reused consistently, and asks Google's **Gemini Flash** API to propose a D&D name, type, size, subtitle, quantity, tags, and short visual note.
+
+### 1. Get a Free Gemini API Key
+1. Go to [Google AI Studio API Keys](https://aistudio.google.com/apikey) and sign in with your Google account.
+2. Click **Create API key** (no credit card is required for the free tier) and copy the key.
+
+### 2. Save the Key in Supabase Edge Function Secrets
+1. In your Supabase project, open **Edge Functions -> Secrets** (or **Project Settings -> Edge Functions -> Secrets**).
+2. Add a secret named `GEMINI_API_KEY` with your copied API key.
+   - *(Optional)* Add `GEMINI_MODEL` if you want to pin a specific Gemini model ID (for example `gemini-3.5-flash-lite`); otherwise the function automatically tries the latest Flash / Flash-Lite models.
+3. Never paste `GEMINI_API_KEY` into any frontend file (`js/config.js`, `index.html`, etc.).
+
+> **Free-tier note:** Free Gemini API usage requires no billing setup and has generous daily limits for a friend group, though Google may use free-tier prompts and images to improve its models. If you ever want zero training usage and higher rate limits, link billing in Google AI Studio for Pay-As-You-Go.

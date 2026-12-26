@@ -1185,6 +1185,93 @@ a:hover {
   margin-top: 8px;
 }
 
+.ai-autofill-panel {
+  margin-top: 10px;
+  padding: 10px 12px;
+  background: rgba(201, 173, 106, 0.14);
+  border: 1px solid var(--border-warm);
+  border-radius: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ai-autofill-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.btn-ai {
+  background: linear-gradient(135deg, #9a6b19 0%, #c48d28 100%);
+  color: #fffaf0;
+  border: 1px solid #7d530e;
+  box-shadow: 0 1px 3px rgba(36, 28, 21, 0.2);
+}
+
+.btn-ai:hover:not(:disabled) {
+  background: linear-gradient(135deg, #835912 0%, #ad791e 100%);
+}
+
+.btn-ai:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+.ai-auto-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-ui);
+  font-size: 0.82rem;
+  color: var(--ink-muted);
+  cursor: pointer;
+  user-select: none;
+}
+
+.ai-auto-toggle input[type='checkbox'] {
+  accent-color: var(--crimson);
+  width: 15px;
+  height: 15px;
+  cursor: pointer;
+}
+
+.ai-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 3px;
+  font-family: var(--font-ui);
+  font-size: 0.8rem;
+  background: rgba(255, 255, 255, 0.65);
+  border: 1px solid var(--border-warm);
+  color: var(--ink);
+}
+
+.ai-status.is-success {
+  background: rgba(45, 114, 71, 0.1);
+  border-color: rgba(45, 114, 71, 0.35);
+  color: #1f5432;
+}
+
+.ai-status.is-error {
+  background: rgba(146, 38, 16, 0.08);
+  border-color: rgba(146, 38, 16, 0.35);
+  color: var(--crimson);
+}
+
+.ai-undo-btn {
+  font-size: 0.8rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
 .camera-viewfinder {
   background: #14100c;
   border: 1px solid var(--border-warm);

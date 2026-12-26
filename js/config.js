@@ -5,8 +5,21 @@ export const CONFIG = {
   USERNAME_EMAIL_DOMAIN: 'mavis.local',
   IMAGE_MAX_DIMENSION: 1400,
   IMAGE_QUALITY: 0.82,
+  AI_FUNCTION_NAME: 'analyze-miniature',
+  AI_IMAGE_MAX_DIMENSION: 1024,
+  AI_IMAGE_QUALITY: 0.78,
   PAGE_SIZE: 100,
 };
+
+export const AI_FORBIDDEN_TAGS = [
+  'fdm',
+  'resin',
+  'hard-plastic',
+  'painted',
+  'unpainted',
+  'primed',
+  'test',
+];
 
 export const CREATURE_TYPES = [
   'Aberration',

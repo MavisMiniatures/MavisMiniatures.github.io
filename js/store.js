@@ -1,4 +1,10 @@
-import { CONFIG, isSupabaseConfigured } from './config.js?v=20261130-2';
+import {
+  AI_FORBIDDEN_TAGS,
+  CONFIG,
+  CREATURE_TYPES,
+  SIZES,
+  isSupabaseConfigured,
+} from './config.js?v=20261226-1';
 import {
   SEED_LOANS,
   SEED_MINIATURES,
@@ -15,10 +21,11 @@ import {
   isRealEmail,
   normalizeTags,
   parseAuthCallbackParams,
+  sanitizeAiSuggestion,
   usernameToEmail,
   validateContactEmail,
   validateUsername,
-} from './filters.js?v=20261204-6';
+} from './filters.js?v=20261226-1';
 import {
   blobToDataUrl,
   compressImage,
@@ -1003,6 +1010,33 @@ function createDemoStore() {
       return { ok: true };
     },
 
+    async analyzeMiniatureImage({ file, imageUrl } = {}) {
+      if (!file && !String(imageUrl ?? '').trim()) {
+        throw new Error('Choose or upload a photo file first to use AI Auto-Fill.');
+      }
+      await new Promise((resolve) => setTimeout(resolve, 250));
+      return {
+        suggestion: sanitizeAiSuggestion(
+          {
+            name: 'Demo Miniature',
+            creature_type: 'Humanoid',
+            size: 'Medium',
+            subtitle: 'Medium humanoid (demo)',
+            quantity: 1,
+            tags: ['hero', 'sword'],
+            notes:
+              'Demo AI proposal — connect Supabase + GEMINI_API_KEY for live image analysis.',
+          },
+          CREATURE_TYPES,
+          SIZES,
+          AI_FORBIDDEN_TAGS
+        ),
+        model: 'demo',
+        existingTagCount: 0,
+        demo: true,
+      };
+    },
+
     resetDemoData() {
       const seeded = SEED_MINIATURES.map(sanitizeMiniatureRecord);
       saveMiniatures(seeded);
@@ -1841,6 +1875,85 @@ function createSupabaseStore() {
       });
       if (error) throw error;
       return { ok: true };
+    },
+
+    async analyzeMiniatureImage({ file, imageUrl } = {}) {
+      const supabase = await getClient();
+      const user = currentUser || (await supabase.auth.getUser()).data?.user;
+      if (!user) {
+        throw new Error('You must be signed in to use AI Auto-Fill.');
+      }
+
+      let body;
+      const trimmedUrl = String(imageUrl ?? '').trim();
+      const allowedStoragePrefix = `${CONFIG.SUPABASE_URL.replace(/\/+$/, '')}/storage/v1/object/public/${CONFIG.STORAGE_BUCKET}/`;
+
+      if (file) {
+        const compressed = await compressImage(file, {
+          maxDimension: CONFIG.AI_IMAGE_MAX_DIMENSION,
+          quality: CONFIG.AI_IMAGE_QUALITY,
+        });
+        const dataUrl = await blobToDataUrl(compressed.blob);
+        const commaIdx = dataUrl.indexOf(',');
+        const imageBase64 = commaIdx >= 0 ? dataUrl.slice(commaIdx + 1) : dataUrl;
+        body = {
+          image_base64: imageBase64,
+          mime_type: compressed.contentType,
+        };
+      } else if (trimmedUrl.startsWith('data:image/')) {
+        const match = trimmedUrl.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/s);
+        if (!match) {
+          throw new Error('Unsupported inline image format for AI Auto-Fill.');
+        }
+        body = {
+          image_base64: match[2],
+          mime_type: match[1].toLowerCase(),
+        };
+      } else if (trimmedUrl.startsWith(allowedStoragePrefix)) {
+        body = { image_url: trimmedUrl };
+      } else {
+        throw new Error(
+          'Choose or upload a photo file first to use AI Auto-Fill.'
+        );
+      }
+
+      const { data, error } = await supabase.functions.invoke(
+        CONFIG.AI_FUNCTION_NAME,
+        { body }
+      );
+
+      if (error) {
+        let message = '';
+        if (error.context && typeof error.context.json === 'function') {
+          try {
+            const payload = await error.context.json();
+            message = String(payload?.error ?? '').trim();
+          } catch {
+            // Fall through to generic error message
+          }
+        }
+        throw new Error(
+          message ||
+            error.message ||
+            'AI Auto-Fill failed. Please try again.'
+        );
+      }
+
+      if (data?.error) {
+        throw new Error(String(data.error));
+      }
+
+      return {
+        suggestion: sanitizeAiSuggestion(
+          data?.suggestion,
+          CREATURE_TYPES,
+          SIZES,
+          AI_FORBIDDEN_TAGS
+        ),
+        model: String(data?.model ?? ''),
+        existingTagCount: Number(data?.existing_tag_count ?? 0),
+        demo: false,
+      };
     },
   };
 }
