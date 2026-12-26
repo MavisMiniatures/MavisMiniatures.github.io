@@ -1,0 +1,484 @@
+import { SUGGESTED_TAGS } from '../config.js?v=20261226-1';
+import {
+  canContribute,
+  canEditMiniature,
+  displayNameFromUser,
+  isAdmin,
+  normalizeTag,
+  sanitizeAiNameHint,
+} from '../filters.js?v=20261226-3';
+import { els, isSafeImageUrl, showToast, state, store } from '../state.js?v=20261226-4';
+
+const AI_AUTO_PREF_KEY = 'mavis_ai_autofill_auto';
+
+let onSavedCb = () => {};
+let onOpenCameraCb = () => {};
+let onRequireLoginCb = () => {};
+
+function renderEditorTags() {
+  els.editorActiveTags.replaceChildren();
+  for (const tag of state.editorTags) {
+    const chip = document.createElement('span');
+    chip.className = 'active-tag-chip';
+    const text = document.createElement('span');
+    text.textContent = tag;
+    const removeBtn = document.createElement('button');
+    removeBtn.type = 'button';
+    removeBtn.setAttribute('aria-label', `Remove tag ${tag}`);
+    removeBtn.textContent = '×';
+    removeBtn.addEventListener('click', () => {
+      state.editorTags = state.editorTags.filter((t) => t !== tag);
+      renderEditorTags();
+    });
+    chip.appendChild(text);
+    chip.appendChild(removeBtn);
+    els.editorActiveTags.appendChild(chip);
+  }
+
+  const allSuggestions = new Set(SUGGESTED_TAGS);
+  for (const mini of state.miniatures) {
+    for (const tag of mini.tags) allSuggestions.add(tag);
+  }
+  const available = Array.from(allSuggestions)
+    .filter((tag) => !state.editorTags.includes(tag))
+    .sort((a, b) => a.localeCompare(b));
+
+  els.editorSuggestedTags.replaceChildren();
+  for (const tag of available) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'filter-chip';
+    btn.textContent = `+ ${tag}`;
+    btn.addEventListener('click', () => {
+      addEditorTag(tag);
+    });
+    els.editorSuggestedTags.appendChild(btn);
+  }
+}
+
+function addEditorTag(raw) {
+  const parts = String(raw ?? '').split(',');
+  let added = false;
+  for (const part of parts) {
+    const clean = normalizeTag(part);
+    if (clean && !state.editorTags.includes(clean)) {
+      state.editorTags.push(clean);
+      added = true;
+    }
+  }
+  if (added) {
+    state.editorTags.sort((a, b) => a.localeCompare(b));
+    renderEditorTags();
+  }
+}
+
+function showEditorPreview(src) {
+  if (src && isSafeImageUrl(src)) {
+    els.uploadPreview.src = src;
+    els.uploadPreview.classList.remove('hidden');
+  } else {
+    els.uploadPreview.removeAttribute('src');
+    els.uploadPreview.classList.add('hidden');
+  }
+  updateAiAutofillButtonState();
+}
+
+function loadAiAutoPref() {
+  try {
+    return localStorage.getItem(AI_AUTO_PREF_KEY) === 'true';
+  } catch {
+    return false;
+  }
+}
+
+function saveAiAutoPref(enabled) {
+  try {
+    localStorage.setItem(AI_AUTO_PREF_KEY, enabled ? 'true' : 'false');
+  } catch {
+    // Ignore storage errors (e.g. private browsing)
+  }
+}
+
+function getEditorCurrentImageUrl() {
+  const inputUrl = els.editorImageUrl.value.trim();
+  if (inputUrl) return inputUrl;
+  const previewSrc = els.uploadPreview.getAttribute('src') || '';
+  return previewSrc.trim();
+}
+
+function updateAiAutofillButtonState() {
+  if (!els.editorAiFillBtn) return;
+  const hasImage = Boolean(state.editorFile || getEditorCurrentImageUrl());
+  els.editorAiFillBtn.disabled = state.aiAnalyzing || !hasImage;
+  els.editorAiFillBtn.setAttribute('aria-busy', state.aiAnalyzing ? 'true' : 'false');
+  if (els.editorAiBtnSpinner) {
+    els.editorAiBtnSpinner.classList.toggle('hidden', !state.aiAnalyzing);
+  }
+  if (els.editorAiBtnLabel) {
+    els.editorAiBtnLabel.textContent = state.aiAnalyzing ? 'Analyzing...' : '✨ Auto-Fill with AI';
+  }
+}
+
+function setAiInfoOpen(open) {
+  if (!els.editorAiInfoBox || !els.editorAiInfoBtn) return;
+  els.editorAiInfoBox.classList.toggle('hidden', !open);
+  els.editorAiInfoBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+}
+
+function setAiStatus(text = '', { variant = 'info', showUndo = false, loading = false } = {}) {
+  if (!els.editorAiStatus || !els.editorAiStatusText || !els.editorAiUndoBtn) {
+    return;
+  }
+  els.editorAiStatus.classList.remove('hidden', 'is-success', 'is-error');
+  if (els.editorAiStatusSpinner) {
+    els.editorAiStatusSpinner.classList.toggle('hidden', !loading);
+  }
+  if (!text) {
+    els.editorAiStatus.classList.add('hidden');
+    els.editorAiStatusText.textContent = '';
+    els.editorAiUndoBtn.classList.add('hidden');
+    return;
+  }
+  if (variant === 'success') els.editorAiStatus.classList.add('is-success');
+  if (variant === 'error') els.editorAiStatus.classList.add('is-error');
+  els.editorAiStatusText.textContent = text;
+  els.editorAiUndoBtn.classList.toggle('hidden', !showUndo);
+}
+
+function captureEditorSnapshot() {
+  return {
+    name: els.editorName.value,
+    creature_type: els.editorType.value,
+    size: els.editorSize.value,
+    subtitle: els.editorSubtitle.value,
+    quantity: els.editorQuantity.value,
+    tags: [...state.editorTags],
+    notes: els.editorNotes.value,
+  };
+}
+
+function restoreEditorSnapshot(snapshot) {
+  if (!snapshot) return;
+  els.editorName.value = snapshot.name;
+  els.editorType.value = snapshot.creature_type;
+  els.editorSize.value = snapshot.size;
+  els.editorSubtitle.value = snapshot.subtitle;
+  els.editorQuantity.value = snapshot.quantity;
+  els.editorNotes.value = snapshot.notes;
+  state.editorTags = [...snapshot.tags];
+  renderEditorTags();
+}
+
+async function runAiAutofill() {
+  if (state.aiAnalyzing) return;
+  const currentImageUrl = getEditorCurrentImageUrl();
+  if (!state.editorFile && !currentImageUrl) {
+    setAiStatus('Select or upload a miniature photo first.', { variant: 'error' });
+    return;
+  }
+
+  const nameHint = sanitizeAiNameHint(els.editorName.value);
+  state.aiUndoSnapshot = captureEditorSnapshot();
+  state.aiAnalyzing = true;
+  updateAiAutofillButtonState();
+  setAiStatus(
+    nameHint
+      ? `Analyzing photo with AI (using name "${nameHint}")...`
+      : 'Analyzing photo with AI...',
+    {
+      variant: 'info',
+      showUndo: false,
+      loading: true,
+    }
+  );
+
+  try {
+    const result = await store.analyzeMiniatureImage({
+      file: state.editorFile,
+      imageUrl: currentImageUrl,
+      nameHint,
+    });
+    const s = result.suggestion;
+    if (!nameHint && s.name) els.editorName.value = s.name;
+    if (s.creature_type) els.editorType.value = s.creature_type;
+    if (s.size) els.editorSize.value = s.size;
+    if (s.subtitle) els.editorSubtitle.value = s.subtitle;
+    if (s.quantity >= 1) els.editorQuantity.value = String(s.quantity);
+    if (s.notes) els.editorNotes.value = s.notes;
+    if (Array.isArray(s.tags) && s.tags.length > 0) {
+      state.editorTags = [...s.tags];
+      renderEditorTags();
+    }
+
+    const msg = result.demo
+      ? nameHint
+        ? `Demo proposal applied using "${nameHint}" — connect Supabase + GEMINI_API_KEY for real photo analysis.`
+        : 'Demo proposal applied — connect Supabase + GEMINI_API_KEY for real photo analysis.'
+      : nameHint
+        ? `AI proposal applied using "${nameHint}" — review and edit any fields before saving.`
+        : 'AI proposal applied — review and edit any fields before saving.';
+    setAiStatus(msg, { variant: 'success', showUndo: true });
+  } catch (err) {
+    state.aiUndoSnapshot = null;
+    setAiStatus(err?.message || 'AI Auto-Fill failed. You can fill in the fields manually.', {
+      variant: 'error',
+      showUndo: false,
+    });
+  } finally {
+    state.aiAnalyzing = false;
+    updateAiAutofillButtonState();
+  }
+}
+
+export function handleSelectedFile(file) {
+  if (!file || !file.type.startsWith('image/')) {
+    showToast('Please choose an image file.', true);
+    return;
+  }
+  state.editorFile = file;
+  state.aiUndoSnapshot = null;
+  setAiStatus('');
+  updateAiAutofillButtonState();
+
+  const reader = new FileReader();
+  reader.onload = () => showEditorPreview(String(reader.result));
+  reader.readAsDataURL(file);
+
+  if (els.editorAiAutoToggle?.checked && !els.editorId.value && !els.editorName.value.trim()) {
+    runAiAutofill();
+  }
+}
+
+export function openEditorModal(mini = null) {
+  if (!state.user) {
+    onRequireLoginCb();
+    return;
+  }
+  if (!canContribute(state.profile)) {
+    showToast('Your account is still pending admin approval.', true);
+    return;
+  }
+  if (mini && !canEditMiniature(mini, state.profile)) {
+    showToast('You can only edit miniatures you own.', true);
+    return;
+  }
+
+  const admin = isAdmin(state.profile);
+  els.editorOwner.readOnly = !admin;
+  els.editorOwner.title = admin ? '' : 'Owner is locked to your account name.';
+
+  els.editorError.classList.add('hidden');
+  els.editorError.textContent = '';
+  els.editorFileInput.value = '';
+  state.editorFile = null;
+  state.aiAnalyzing = false;
+  state.aiUndoSnapshot = null;
+  if (els.editorAiAutoToggle) {
+    els.editorAiAutoToggle.checked = loadAiAutoPref();
+  }
+  setAiInfoOpen(false);
+  setAiStatus('');
+
+  if (mini) {
+    els.editorTitle.textContent = `Edit ${mini.name}`;
+    els.editorId.value = mini.id;
+    els.editorName.value = mini.name;
+    els.editorOwner.value = mini.owner || '';
+    els.editorType.value = mini.creature_type || '';
+    els.editorSize.value = mini.size || '';
+    els.editorSubtitle.value = mini.subtitle || '';
+    els.editorQuantity.value = String(mini.quantity || 1);
+    els.editorLendable.checked = mini.lendable !== false;
+    els.editorNotes.value = mini.notes || '';
+    els.editorImageUrl.value =
+      mini.image_url && !mini.image_url.startsWith('data:') ? mini.image_url : '';
+    state.editorExistingImagePath = mini.image_path || null;
+    state.editorTags = [...mini.tags];
+    showEditorPreview(mini.image_url);
+  } else {
+    els.editorTitle.textContent = 'Add Miniature';
+    els.editorForm.reset();
+    els.editorId.value = '';
+    els.editorOwner.value = state.profile?.username || displayNameFromUser(state.user);
+    els.editorQuantity.value = '1';
+    els.editorLendable.checked = true;
+    state.editorExistingImagePath = null;
+    state.editorTags = [];
+    showEditorPreview('');
+  }
+
+  renderEditorTags();
+  updateAiAutofillButtonState();
+  els.editorModal.classList.remove('hidden');
+  els.editorName.focus();
+}
+
+export function closeEditorModal() {
+  state.aiAnalyzing = false;
+  state.aiUndoSnapshot = null;
+  setAiInfoOpen(false);
+  setAiStatus('');
+  updateAiAutofillButtonState();
+  els.editorModal.classList.add('hidden');
+}
+
+export function wireEditorEvents({
+  onSaved = () => {},
+  onOpenCamera = () => {},
+  onRequireLogin = () => {},
+} = {}) {
+  onSavedCb = onSaved;
+  onOpenCameraCb = onOpenCamera;
+  onRequireLoginCb = onRequireLogin;
+
+  els.addMiniBtn.addEventListener('click', () => openEditorModal(null));
+  els.editorCloseBtn.addEventListener('click', closeEditorModal);
+  els.editorCancelBtn.addEventListener('click', closeEditorModal);
+  els.editorModal.addEventListener('click', (e) => {
+    if (e.target === els.editorModal) closeEditorModal();
+  });
+
+  els.uploadDropzone.addEventListener('click', () => els.editorFileInput.click());
+  els.uploadDropzone.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      els.editorFileInput.click();
+    }
+  });
+  els.uploadDropzone.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    els.uploadDropzone.classList.add('drag-over');
+  });
+  els.uploadDropzone.addEventListener('dragleave', () => {
+    els.uploadDropzone.classList.remove('drag-over');
+  });
+  els.uploadDropzone.addEventListener('drop', (e) => {
+    e.preventDefault();
+    els.uploadDropzone.classList.remove('drag-over');
+    const file = e.dataTransfer?.files?.[0];
+    if (file) handleSelectedFile(file);
+  });
+
+  els.editorFileInput.addEventListener('change', (e) => {
+    const file = e.target.files?.[0];
+    if (file) handleSelectedFile(file);
+  });
+
+  els.editorTakePhotoBtn.addEventListener('click', () => onOpenCameraCb());
+
+  els.editorImageUrl.addEventListener('input', (e) => {
+    if (!state.editorFile) {
+      showEditorPreview(e.target.value.trim());
+    }
+    updateAiAutofillButtonState();
+  });
+
+  if (els.editorAiFillBtn) {
+    els.editorAiFillBtn.addEventListener('click', () => {
+      runAiAutofill();
+    });
+  }
+
+  if (els.editorAiInfoBtn && els.editorAiInfoBox) {
+    els.editorAiInfoBtn.addEventListener('click', () => {
+      const isHidden = els.editorAiInfoBox.classList.contains('hidden');
+      setAiInfoOpen(isHidden);
+    });
+  }
+
+  if (els.editorAiUndoBtn) {
+    els.editorAiUndoBtn.addEventListener('click', () => {
+      if (!state.aiUndoSnapshot) return;
+      restoreEditorSnapshot(state.aiUndoSnapshot);
+      state.aiUndoSnapshot = null;
+      setAiStatus('Reverted AI proposal.', { variant: 'info', showUndo: false });
+    });
+  }
+
+  if (els.editorAiAutoToggle) {
+    els.editorAiAutoToggle.addEventListener('change', (e) => {
+      saveAiAutoPref(Boolean(e.target.checked));
+    });
+  }
+
+  els.editorTagInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ',') {
+      e.preventDefault();
+      addEditorTag(els.editorTagInput.value);
+      els.editorTagInput.value = '';
+    }
+  });
+
+  els.editorAddTagBtn.addEventListener('click', () => {
+    addEditorTag(els.editorTagInput.value);
+    els.editorTagInput.value = '';
+  });
+
+  els.editorForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    els.editorError.classList.add('hidden');
+
+    if (els.editorTagInput.value.trim()) {
+      addEditorTag(els.editorTagInput.value);
+      els.editorTagInput.value = '';
+    }
+
+    const existingId = els.editorId.value || null;
+    const existingMini = existingId ? state.miniatures.find((m) => m.id === existingId) : null;
+
+    const imageUrlInput = els.editorImageUrl.value.trim();
+    const effectiveUrl = imageUrlInput || (existingMini ? existingMini.image_url : '');
+
+    if (!state.editorFile && !effectiveUrl) {
+      els.editorError.textContent = 'Please upload an image file or enter an image URL.';
+      els.editorError.classList.remove('hidden');
+      return;
+    }
+
+    if (!state.editorFile && imageUrlInput && !isSafeImageUrl(imageUrlInput)) {
+      els.editorError.textContent = 'Image URL must start with https:// or http://.';
+      els.editorError.classList.remove('hidden');
+      return;
+    }
+
+    els.editorSubmitBtn.disabled = true;
+    els.editorSubmitBtn.textContent = 'Saving...';
+
+    try {
+      const saved = await store.saveMiniature(
+        {
+          id: existingId,
+          name: els.editorName.value.trim(),
+          owner: els.editorOwner.value.trim(),
+          creature_type: els.editorType.value,
+          size: els.editorSize.value,
+          subtitle: els.editorSubtitle.value.trim(),
+          quantity: els.editorQuantity.value,
+          lendable: els.editorLendable.checked,
+          tags: state.editorTags,
+          notes: els.editorNotes.value.trim(),
+          image_url: effectiveUrl,
+          image_path: state.editorExistingImagePath,
+        },
+        state.editorFile
+      );
+
+      if (existingId) {
+        state.miniatures = state.miniatures.map((m) => (m.id === saved.id ? saved : m));
+        showToast(`Updated "${saved.name}".`);
+      } else {
+        state.miniatures.push(saved);
+        showToast(`Added "${saved.name}" to the compendium!`);
+      }
+
+      closeEditorModal();
+      onSavedCb();
+    } catch (err) {
+      els.editorError.textContent = err?.message || 'Failed to save miniature.';
+      els.editorError.classList.remove('hidden');
+    } finally {
+      els.editorSubmitBtn.disabled = false;
+      els.editorSubmitBtn.textContent = 'Save Miniature';
+    }
+  });
+}

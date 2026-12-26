@@ -1,0 +1,339 @@
+import {
+  canEditMiniature,
+  canRequestBorrow,
+  describeAvailability,
+  getDetailNavigationState,
+  getMiniatureAvailability,
+} from '../filters.js?v=20261226-3';
+import {
+  FALLBACK_SVG_URL,
+  copyShareUrl,
+  els,
+  resolveImageUrl,
+  showToast,
+  state,
+  store,
+  syncModalUrl,
+} from '../state.js?v=20261226-4';
+
+let onRenderCb = () => {};
+let onEditCb = () => {};
+let onLoansChangedCb = () => {};
+
+export function closeDetailBorrowForm() {
+  els.detailBorrowForm.reset();
+  els.detailBorrowError.classList.add('hidden');
+  els.detailBorrowError.textContent = '';
+  els.detailBorrowForm.classList.add('hidden');
+}
+
+export function openDetailBorrowForm(mode) {
+  const mini = state.selectedMiniature;
+  if (!mini) return;
+  const avail = getMiniatureAvailability(mini, state.availability);
+  if (avail.availableQty <= 0) {
+    showToast('None available to borrow right now.', true);
+    return;
+  }
+
+  state.detailBorrowMode = mode === 'handoff' ? 'handoff' : 'request';
+  const isHandOff = state.detailBorrowMode === 'handoff';
+
+  els.detailBorrowForm.reset();
+  els.detailBorrowError.classList.add('hidden');
+  els.detailBorrowError.textContent = '';
+  els.detailHandOffBorrowerWrap.classList.toggle('hidden', !isHandOff);
+  els.detailBorrowName.required = isHandOff;
+  els.detailBorrowQty.max = String(avail.availableQty);
+  els.detailBorrowQty.value = '1';
+  els.detailBorrowSubmitBtn.textContent = isHandOff ? 'Log Hand-Off' : 'Send Request';
+  els.detailBorrowForm.classList.remove('hidden');
+
+  if (isHandOff) {
+    els.detailBorrowName.focus();
+  } else {
+    els.detailBorrowQty.focus();
+  }
+}
+
+export function renderDetailLoanSection(mini) {
+  const avail = getMiniatureAvailability(mini, state.availability);
+  const info = describeAvailability(avail);
+  els.detailAvailBadge.className = `avail-pill ${info.cls}`;
+  els.detailAvailBadge.textContent = info.text;
+
+  const canManage = canEditMiniature(mini, state.profile);
+  const canBorrow = canRequestBorrow(mini, state.profile, avail);
+
+  els.detailRequestBorrowBtn.classList.toggle('hidden', !canBorrow);
+  els.detailLogHandOffBtn.classList.toggle('hidden', !(canManage && avail.availableQty > 0));
+}
+
+export function updateDetailNavigation() {
+  const nav = getDetailNavigationState(state.visibleMiniatures, state.selectedMiniature?.id);
+  const showNav = nav.index >= 0 && nav.total > 1;
+
+  els.detailNavBar.classList.toggle('hidden', !showNav);
+  els.detailNavCounter.textContent = showNav ? `${nav.index + 1} / ${nav.total}` : '';
+  els.detailPrevBtn.disabled = !nav.hasPrev;
+  els.detailNextBtn.disabled = !nav.hasNext;
+
+  els.lightboxPrevBtn.classList.toggle('hidden', !showNav);
+  els.lightboxNextBtn.classList.toggle('hidden', !showNav);
+  els.lightboxPrevBtn.disabled = !nav.hasPrev;
+  els.lightboxNextBtn.disabled = !nav.hasNext;
+
+  if (!els.imageLightbox.classList.contains('hidden') && state.selectedMiniature) {
+    els.lightboxCaption.textContent = showNav
+      ? `${state.selectedMiniature.name} (${nav.index + 1} / ${nav.total})`
+      : state.selectedMiniature.name || '';
+  }
+
+  return nav;
+}
+
+export function openDetailModal(mini, { historyMode = 'push' } = {}) {
+  state.selectedMiniature = mini;
+  closeDetailBorrowForm();
+  els.detailName.textContent = mini.name;
+  els.detailSubtitle.textContent =
+    mini.subtitle || [mini.size, mini.creature_type].filter(Boolean).join(' ');
+  els.detailImg.src = resolveImageUrl(mini.image_url);
+  els.detailImg.alt = mini.name;
+  els.detailImg.onerror = () => {
+    if (els.detailImg.src !== FALLBACK_SVG_URL) {
+      els.detailImg.src = FALLBACK_SVG_URL;
+    }
+  };
+
+  els.detailOwner.textContent = mini.owner || 'Unknown';
+  els.detailType.textContent = mini.creature_type || '—';
+  els.detailSize.textContent = mini.size || '—';
+  els.detailQuantity.textContent = String(mini.quantity || 1);
+
+  if (mini.notes) {
+    els.detailNotesWrap.textContent = mini.notes;
+    els.detailNotesWrap.classList.remove('hidden');
+  } else {
+    els.detailNotesWrap.textContent = '';
+    els.detailNotesWrap.classList.add('hidden');
+  }
+
+  renderDetailLoanSection(mini);
+
+  els.detailTags.replaceChildren();
+  for (const tag of mini.tags) {
+    const pill = document.createElement('button');
+    pill.type = 'button';
+    pill.className = 'tag-pill';
+    pill.textContent = tag;
+    pill.addEventListener('click', () => {
+      closeDetailModal();
+      if (!state.filters.tags.includes(tag)) {
+        state.filters.tags.push(tag);
+      }
+      state.currentPage = 1;
+      onRenderCb();
+    });
+    els.detailTags.appendChild(pill);
+  }
+
+  els.detailAuthActions.classList.toggle('hidden', !canEditMiniature(mini, state.profile));
+  updateDetailNavigation();
+  els.detailModal.classList.remove('hidden');
+
+  if (historyMode !== 'none') {
+    syncModalUrl({ type: 'mini', id: mini.id }, historyMode);
+  }
+}
+
+export function closeDetailModal({ syncUrl = true } = {}) {
+  closeImageLightbox();
+  closeDetailBorrowForm();
+  state.selectedMiniature = null;
+  els.detailModal.classList.add('hidden');
+  if (syncUrl) {
+    syncModalUrl(null, 'replace');
+  }
+}
+
+export function syncLightboxToMiniature(mini) {
+  if (!mini) return;
+  els.lightboxImg.src = resolveImageUrl(mini.image_url);
+  els.lightboxImg.alt = mini.name || 'Miniature full-size photo';
+  els.lightboxImg.onerror = () => {
+    if (els.lightboxImg.src !== FALLBACK_SVG_URL) {
+      els.lightboxImg.src = FALLBACK_SVG_URL;
+    }
+  };
+  const nav = updateDetailNavigation();
+  els.lightboxCaption.textContent =
+    nav.index >= 0 && nav.total > 1
+      ? `${mini.name} (${nav.index + 1} / ${nav.total})`
+      : mini.name || '';
+}
+
+export function openImageLightbox(mini) {
+  if (!mini) return;
+  els.imageLightbox.classList.remove('hidden');
+  syncLightboxToMiniature(mini);
+}
+
+export function closeImageLightbox() {
+  els.imageLightbox.classList.add('hidden');
+  els.lightboxImg.onerror = null;
+  els.lightboxImg.removeAttribute('src');
+  els.lightboxCaption.textContent = '';
+  els.lightboxPrevBtn.classList.add('hidden');
+  els.lightboxNextBtn.classList.add('hidden');
+}
+
+export function navigateDetail(direction) {
+  if (!state.selectedMiniature || els.detailModal.classList.contains('hidden')) {
+    return;
+  }
+  const nav = getDetailNavigationState(state.visibleMiniatures, state.selectedMiniature.id);
+  const target = direction < 0 ? nav.prev : nav.next;
+  if (!target) return;
+
+  openDetailModal(target, { historyMode: 'replace' });
+  if (!els.imageLightbox.classList.contains('hidden')) {
+    syncLightboxToMiniature(target);
+  }
+}
+
+export function wireDetailEvents({
+  onRender = () => {},
+  onEdit = () => {},
+  onLoansChanged = () => {},
+} = {}) {
+  onRenderCb = onRender;
+  onEditCb = onEdit;
+  onLoansChangedCb = onLoansChanged;
+
+  // Detail modal borrow & hand-off forms
+  els.detailRequestBorrowBtn.addEventListener('click', () => openDetailBorrowForm('request'));
+  els.detailLogHandOffBtn.addEventListener('click', () => openDetailBorrowForm('handoff'));
+  els.detailBorrowCancelBtn.addEventListener('click', closeDetailBorrowForm);
+  els.detailBorrowForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const mini = state.selectedMiniature;
+    if (!mini) return;
+
+    els.detailBorrowError.classList.add('hidden');
+    const avail = getMiniatureAvailability(mini, state.availability);
+    const qty = Number.parseInt(els.detailBorrowQty.value, 10) || 1;
+    if (qty < 1 || qty > avail.availableQty) {
+      els.detailBorrowError.textContent = `Please enter a quantity between 1 and ${avail.availableQty}.`;
+      els.detailBorrowError.classList.remove('hidden');
+      return;
+    }
+
+    const isHandOff = state.detailBorrowMode === 'handoff';
+    const borrowerName = els.detailBorrowName.value.trim();
+    if (isHandOff && !borrowerName) {
+      els.detailBorrowError.textContent = 'Please enter the borrower name.';
+      els.detailBorrowError.classList.remove('hidden');
+      return;
+    }
+
+    els.detailBorrowSubmitBtn.disabled = true;
+    try {
+      if (isHandOff) {
+        await store.logHandOff({
+          miniature_id: mini.id,
+          borrower_name: borrowerName,
+          quantity: qty,
+          note: els.detailBorrowNote.value.trim(),
+          needed_by: els.detailBorrowDate.value || null,
+        });
+        showToast(`Logged hand-off to ${borrowerName}.`);
+      } else {
+        await store.requestLoan({
+          miniature_id: mini.id,
+          quantity: qty,
+          note: els.detailBorrowNote.value.trim(),
+          needed_by: els.detailBorrowDate.value || null,
+        });
+        showToast(`Borrow request sent to ${mini.owner}!`);
+      }
+      closeDetailBorrowForm();
+      await onLoansChangedCb();
+    } catch (err) {
+      els.detailBorrowError.textContent = err?.message || 'Could not save loan.';
+      els.detailBorrowError.classList.remove('hidden');
+    } finally {
+      els.detailBorrowSubmitBtn.disabled = false;
+    }
+  });
+
+  // Detail modal
+  els.detailShareBtn.addEventListener('click', () => {
+    const mini = state.selectedMiniature;
+    if (mini) {
+      copyShareUrl({ type: 'mini', id: mini.id }, mini.name);
+    }
+  });
+  els.detailCloseBtn.addEventListener('click', () => closeDetailModal());
+  els.detailModal.addEventListener('click', (e) => {
+    if (e.target === els.detailModal) closeDetailModal();
+  });
+  els.detailPrevBtn.addEventListener('click', () => navigateDetail(-1));
+  els.detailNextBtn.addEventListener('click', () => navigateDetail(1));
+  els.detailImg.addEventListener('click', () => {
+    const mini = state.selectedMiniature;
+    if (mini) {
+      openImageLightbox(mini);
+    }
+  });
+  els.detailImg.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      const mini = state.selectedMiniature;
+      if (mini) {
+        openImageLightbox(mini);
+      }
+    }
+  });
+
+  els.detailEditBtn.addEventListener('click', () => {
+    const mini = state.selectedMiniature;
+    closeDetailModal();
+    if (mini) onEditCb(mini);
+  });
+
+  els.detailDeleteBtn.addEventListener('click', async () => {
+    const mini = state.selectedMiniature;
+    if (!mini) return;
+    if (!window.confirm(`Delete "${mini.name}" from the compendium?`)) return;
+
+    els.detailDeleteBtn.disabled = true;
+    try {
+      await store.deleteMiniature(mini);
+      state.miniatures = state.miniatures.filter((m) => m.id !== mini.id);
+      closeDetailModal();
+      onRenderCb();
+      showToast(`Deleted "${mini.name}".`);
+    } catch (err) {
+      showToast(err?.message || 'Failed to delete miniature.', true);
+    } finally {
+      els.detailDeleteBtn.disabled = false;
+    }
+  });
+
+  // Full-size image lightbox
+  els.lightboxCloseBtn.addEventListener('click', closeImageLightbox);
+  els.lightboxPrevBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    navigateDetail(-1);
+  });
+  els.lightboxNextBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    navigateDetail(1);
+  });
+  els.imageLightbox.addEventListener('click', (e) => {
+    if (e.target === els.imageLightbox || e.target === els.lightboxImg) {
+      closeImageLightbox();
+    }
+  });
+}

@@ -1,0 +1,410 @@
+import { buildModalSearch, buildShareUrl } from './filters.js?v=20261226-3';
+import { createStore } from './store.js?v=20261226-4';
+
+export const FALLBACK_SVG_URL =
+  'data:image/svg+xml;charset=UTF-8,' +
+  encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300">' +
+      '<rect width="400" height="300" fill="#e9dec7"/>' +
+      '<path d="M160 215l22-72-18-12 10-38c4-14 14-23 26-23s22 9 26 23l10 38-18 12 22 72z" fill="#cbb799"/>' +
+      '<circle cx="200" cy="52" r="18" fill="#cbb799"/>' +
+      '<text x="200" y="255" text-anchor="middle" font-family="Georgia,serif" font-size="18" fill="#7a200d">Image Unavailable</text>' +
+      '</svg>'
+  );
+
+export function isSafeImageUrl(url) {
+  const value = String(url ?? '').trim();
+  return (
+    value.startsWith('https://') || value.startsWith('http://') || value.startsWith('data:image/')
+  );
+}
+
+export function resolveImageUrl(url) {
+  return isSafeImageUrl(url) ? url : FALLBACK_SVG_URL;
+}
+
+export const store = createStore();
+
+export const state = {
+  user: null,
+  profile: null,
+  pendingCount: 0,
+  authMode: 'signin',
+  pendingConfirmEmail: '',
+  initialCallbackHandled: false,
+  miniatures: [],
+  loans: [],
+  availability: new Map(),
+  loansTableMissing: false,
+  loansTab: 'incoming',
+  detailBorrowMode: 'request',
+  filters: {
+    query: '',
+    owners: [],
+    creatureType: '',
+    size: '',
+    availability: '',
+    tags: [],
+    tagMode: 'and',
+    sortBy: 'name-asc',
+  },
+  ownerSearch: '',
+  ownerSectionOpen: false,
+  tagSearch: '',
+  tagSectionOpen: false,
+  currentPage: 1,
+  filteredMiniatures: [],
+  visibleMiniatures: [],
+  selectedMiniature: null,
+  dataLoaded: false,
+  pendingModalRoute: null,
+  editorTags: [],
+  editorFile: null,
+  editorExistingImagePath: null,
+  aiAnalyzing: false,
+  aiUndoSnapshot: null,
+  cameraStream: null,
+  cameraFacing: 'environment',
+  roadmapItems: [],
+  roadmapTableMissing: false,
+};
+
+export const els = {
+  userBadge: document.getElementById('userBadge'),
+  loansOpenBtn: document.getElementById('loansOpenBtn'),
+  manageUsersBtn: document.getElementById('manageUsersBtn'),
+  addMiniBtn: document.getElementById('addMiniBtn'),
+  loginOpenBtn: document.getElementById('loginOpenBtn'),
+  logoutBtn: document.getElementById('logoutBtn'),
+  accountOpenBtn: document.getElementById('accountOpenBtn'),
+  demoBanner: document.getElementById('demoBanner'),
+  resetDemoBtn: document.getElementById('resetDemoBtn'),
+  dismissDemoBtn: document.getElementById('dismissDemoBtn'),
+  pendingBanner: document.getElementById('pendingBanner'),
+  pendingBannerText: document.getElementById('pendingBannerText'),
+  checkApprovalBtn: document.getElementById('checkApprovalBtn'),
+  searchInput: document.getElementById('searchInput'),
+  typeSelect: document.getElementById('typeSelect'),
+  sizeSelect: document.getElementById('sizeSelect'),
+  availabilitySelect: document.getElementById('availabilitySelect'),
+  sortSelect: document.getElementById('sortSelect'),
+  ownerSectionToggle: document.getElementById('ownerSectionToggle'),
+  ownerToggleChevron: document.getElementById('ownerToggleChevron'),
+  ownerActiveBadge: document.getElementById('ownerActiveBadge'),
+  ownerSectionBody: document.getElementById('ownerSectionBody'),
+  ownerTotalCount: document.getElementById('ownerTotalCount'),
+  ownerFilterSearch: document.getElementById('ownerFilterSearch'),
+  ownerChips: document.getElementById('ownerChips'),
+  tagSectionToggle: document.getElementById('tagSectionToggle'),
+  tagToggleChevron: document.getElementById('tagToggleChevron'),
+  tagTotalCount: document.getElementById('tagTotalCount'),
+  tagActiveBadge: document.getElementById('tagActiveBadge'),
+  tagSectionBody: document.getElementById('tagSectionBody'),
+  tagFilterSearch: document.getElementById('tagFilterSearch'),
+  tagModeAnd: document.getElementById('tagModeAnd'),
+  tagModeOr: document.getElementById('tagModeOr'),
+  tagChips: document.getElementById('tagChips'),
+  resultsSummary: document.getElementById('resultsSummary'),
+  clearFiltersBtn: document.getElementById('clearFiltersBtn'),
+  paginationBarTop: document.getElementById('paginationBarTop'),
+  paginationBarBottom: document.getElementById('paginationBarBottom'),
+  galleryGrid: document.getElementById('galleryGrid'),
+  emptyState: document.getElementById('emptyState'),
+  emptyClearBtn: document.getElementById('emptyClearBtn'),
+  detailModal: document.getElementById('detailModal'),
+  detailName: document.getElementById('detailName'),
+  detailSubtitle: document.getElementById('detailSubtitle'),
+  detailShareBtn: document.getElementById('detailShareBtn'),
+  detailCloseBtn: document.getElementById('detailCloseBtn'),
+  detailNavBar: document.getElementById('detailNavBar'),
+  detailPrevBtn: document.getElementById('detailPrevBtn'),
+  detailNextBtn: document.getElementById('detailNextBtn'),
+  detailNavCounter: document.getElementById('detailNavCounter'),
+  detailImg: document.getElementById('detailImg'),
+  detailOwner: document.getElementById('detailOwner'),
+  detailType: document.getElementById('detailType'),
+  detailSize: document.getElementById('detailSize'),
+  detailQuantity: document.getElementById('detailQuantity'),
+  detailNotesWrap: document.getElementById('detailNotesWrap'),
+  detailAvailBadge: document.getElementById('detailAvailBadge'),
+  detailRequestBorrowBtn: document.getElementById('detailRequestBorrowBtn'),
+  detailLogHandOffBtn: document.getElementById('detailLogHandOffBtn'),
+  detailBorrowForm: document.getElementById('detailBorrowForm'),
+  detailHandOffBorrowerWrap: document.getElementById('detailHandOffBorrowerWrap'),
+  detailBorrowName: document.getElementById('detailBorrowName'),
+  detailBorrowQty: document.getElementById('detailBorrowQty'),
+  detailBorrowDate: document.getElementById('detailBorrowDate'),
+  detailBorrowNote: document.getElementById('detailBorrowNote'),
+  detailBorrowError: document.getElementById('detailBorrowError'),
+  detailBorrowCancelBtn: document.getElementById('detailBorrowCancelBtn'),
+  detailBorrowSubmitBtn: document.getElementById('detailBorrowSubmitBtn'),
+  detailTags: document.getElementById('detailTags'),
+  detailAuthActions: document.getElementById('detailAuthActions'),
+  detailDeleteBtn: document.getElementById('detailDeleteBtn'),
+  detailEditBtn: document.getElementById('detailEditBtn'),
+  loginModal: document.getElementById('loginModal'),
+  loginModalTitle: document.getElementById('loginModalTitle'),
+  loginCloseBtn: document.getElementById('loginCloseBtn'),
+  loginCancelBtn: document.getElementById('loginCancelBtn'),
+  forgotBackBtn: document.getElementById('forgotBackBtn'),
+  loginTabs: document.getElementById('loginTabs'),
+  tabSignInBtn: document.getElementById('tabSignInBtn'),
+  tabSignUpBtn: document.getElementById('tabSignUpBtn'),
+  loginForm: document.getElementById('loginForm'),
+  loginDemoHint: document.getElementById('loginDemoHint'),
+  signUpNote: document.getElementById('signUpNote'),
+  forgotNote: document.getElementById('forgotNote'),
+  loginUsernameLabel: document.getElementById('loginUsernameLabel'),
+  loginUsername: document.getElementById('loginUsername'),
+  loginEmailWrap: document.getElementById('loginEmailWrap'),
+  loginEmail: document.getElementById('loginEmail'),
+  loginPasswordWrap: document.getElementById('loginPasswordWrap'),
+  loginPassword: document.getElementById('loginPassword'),
+  forgotPasswordBtn: document.getElementById('forgotPasswordBtn'),
+  loginPasswordConfirmWrap: document.getElementById('loginPasswordConfirmWrap'),
+  loginPasswordConfirm: document.getElementById('loginPasswordConfirm'),
+  loginNotice: document.getElementById('loginNotice'),
+  loginNoticeText: document.getElementById('loginNoticeText'),
+  loginNoticeActions: document.getElementById('loginNoticeActions'),
+  loginResendBtn: document.getElementById('loginResendBtn'),
+  loginError: document.getElementById('loginError'),
+  loginSubmitBtn: document.getElementById('loginSubmitBtn'),
+  usersModal: document.getElementById('usersModal'),
+  usersRefreshBtn: document.getElementById('usersRefreshBtn'),
+  usersCloseBtn: document.getElementById('usersCloseBtn'),
+  usersError: document.getElementById('usersError'),
+  usersList: document.getElementById('usersList'),
+  editorModal: document.getElementById('editorModal'),
+  editorTitle: document.getElementById('editorTitle'),
+  editorCloseBtn: document.getElementById('editorCloseBtn'),
+  editorCancelBtn: document.getElementById('editorCancelBtn'),
+  editorForm: document.getElementById('editorForm'),
+  editorId: document.getElementById('editorId'),
+  uploadDropzone: document.getElementById('uploadDropzone'),
+  uploadPreview: document.getElementById('uploadPreview'),
+  uploadPrompt: document.getElementById('uploadPrompt'),
+  editorFileInput: document.getElementById('editorFileInput'),
+  mobileCameraWrap: document.getElementById('mobileCameraWrap'),
+  editorTakePhotoBtn: document.getElementById('editorTakePhotoBtn'),
+  editorAiFillBtn: document.getElementById('editorAiFillBtn'),
+  editorAiBtnSpinner: document.getElementById('editorAiBtnSpinner'),
+  editorAiBtnLabel: document.getElementById('editorAiBtnLabel'),
+  editorAiInfoBtn: document.getElementById('editorAiInfoBtn'),
+  editorAiInfoBox: document.getElementById('editorAiInfoBox'),
+  editorAiAutoToggle: document.getElementById('editorAiAutoToggle'),
+  editorAiStatus: document.getElementById('editorAiStatus'),
+  editorAiStatusSpinner: document.getElementById('editorAiStatusSpinner'),
+  editorAiStatusText: document.getElementById('editorAiStatusText'),
+  editorAiUndoBtn: document.getElementById('editorAiUndoBtn'),
+  editorImageUrl: document.getElementById('editorImageUrl'),
+  editorName: document.getElementById('editorName'),
+  editorOwner: document.getElementById('editorOwner'),
+  ownerSuggestions: document.getElementById('ownerSuggestions'),
+  editorType: document.getElementById('editorType'),
+  editorSize: document.getElementById('editorSize'),
+  editorSubtitle: document.getElementById('editorSubtitle'),
+  editorQuantity: document.getElementById('editorQuantity'),
+  editorLendable: document.getElementById('editorLendable'),
+  editorActiveTags: document.getElementById('editorActiveTags'),
+  editorTagInput: document.getElementById('editorTagInput'),
+  editorAddTagBtn: document.getElementById('editorAddTagBtn'),
+  editorSuggestedTags: document.getElementById('editorSuggestedTags'),
+  editorNotes: document.getElementById('editorNotes'),
+  editorError: document.getElementById('editorError'),
+  editorSubmitBtn: document.getElementById('editorSubmitBtn'),
+  roadmapOpenBtn: document.getElementById('roadmapOpenBtn'),
+  roadmapModal: document.getElementById('roadmapModal'),
+  roadmapShareBtn: document.getElementById('roadmapShareBtn'),
+  roadmapCloseBtn: document.getElementById('roadmapCloseBtn'),
+  roadmapSetupNotice: document.getElementById('roadmapSetupNotice'),
+  roadmapError: document.getElementById('roadmapError'),
+  roadmapList: document.getElementById('roadmapList'),
+  roadmapAdminWrap: document.getElementById('roadmapAdminWrap'),
+  roadmapAddToggleBtn: document.getElementById('roadmapAddToggleBtn'),
+  roadmapForm: document.getElementById('roadmapForm'),
+  roadmapItemId: document.getElementById('roadmapItemId'),
+  roadmapTitleInput: document.getElementById('roadmapTitleInput'),
+  roadmapDescInput: document.getElementById('roadmapDescInput'),
+  roadmapCancelEditBtn: document.getElementById('roadmapCancelEditBtn'),
+  roadmapSaveBtn: document.getElementById('roadmapSaveBtn'),
+  cameraModal: document.getElementById('cameraModal'),
+  cameraCloseBtn: document.getElementById('cameraCloseBtn'),
+  cameraCancelBtn: document.getElementById('cameraCancelBtn'),
+  cameraFlipBtn: document.getElementById('cameraFlipBtn'),
+  cameraCaptureBtn: document.getElementById('cameraCaptureBtn'),
+  cameraVideo: document.getElementById('cameraVideo'),
+  cameraError: document.getElementById('cameraError'),
+  loansModal: document.getElementById('loansModal'),
+  loansShareBtn: document.getElementById('loansShareBtn'),
+  loansRefreshBtn: document.getElementById('loansRefreshBtn'),
+  loansCloseBtn: document.getElementById('loansCloseBtn'),
+  loansSetupNotice: document.getElementById('loansSetupNotice'),
+  tabLoansIncoming: document.getElementById('tabLoansIncoming'),
+  tabLoansLent: document.getElementById('tabLoansLent'),
+  tabLoansMine: document.getElementById('tabLoansMine'),
+  loansError: document.getElementById('loansError'),
+  loansList: document.getElementById('loansList'),
+  accountModal: document.getElementById('accountModal'),
+  accountSubtitle: document.getElementById('accountSubtitle'),
+  accountCloseBtn: document.getElementById('accountCloseBtn'),
+  accountUsernameForm: document.getElementById('accountUsernameForm'),
+  accountUsernameInput: document.getElementById('accountUsernameInput'),
+  accountUsernameError: document.getElementById('accountUsernameError'),
+  accountUsernameSubmitBtn: document.getElementById('accountUsernameSubmitBtn'),
+  accountEmailForm: document.getElementById('accountEmailForm'),
+  accountEmailStatus: document.getElementById('accountEmailStatus'),
+  accountEmailInput: document.getElementById('accountEmailInput'),
+  accountEmailHint: document.getElementById('accountEmailHint'),
+  accountEmailPendingBox: document.getElementById('accountEmailPendingBox'),
+  accountEmailPendingText: document.getElementById('accountEmailPendingText'),
+  accountEmailResendBtn: document.getElementById('accountEmailResendBtn'),
+  accountEmailError: document.getElementById('accountEmailError'),
+  accountEmailSubmitBtn: document.getElementById('accountEmailSubmitBtn'),
+  accountNotificationsForm: document.getElementById('accountNotificationsForm'),
+  accountNotificationsHint: document.getElementById('accountNotificationsHint'),
+  notifyBorrowRequests: document.getElementById('notifyBorrowRequests'),
+  notifyAdminApprovalsWrap: document.getElementById('notifyAdminApprovalsWrap'),
+  notifyAdminApprovals: document.getElementById('notifyAdminApprovals'),
+  accountNotificationsError: document.getElementById('accountNotificationsError'),
+  accountNotificationsSubmitBtn: document.getElementById('accountNotificationsSubmitBtn'),
+  accountPasswordForm: document.getElementById('accountPasswordForm'),
+  accountNewPassword: document.getElementById('accountNewPassword'),
+  accountConfirmPassword: document.getElementById('accountConfirmPassword'),
+  accountPasswordError: document.getElementById('accountPasswordError'),
+  accountPasswordSubmitBtn: document.getElementById('accountPasswordSubmitBtn'),
+  recoveryModal: document.getElementById('recoveryModal'),
+  recoveryCloseBtn: document.getElementById('recoveryCloseBtn'),
+  recoveryCancelBtn: document.getElementById('recoveryCancelBtn'),
+  recoveryForm: document.getElementById('recoveryForm'),
+  recoveryNewPassword: document.getElementById('recoveryNewPassword'),
+  recoveryConfirmPassword: document.getElementById('recoveryConfirmPassword'),
+  recoveryError: document.getElementById('recoveryError'),
+  recoverySubmitBtn: document.getElementById('recoverySubmitBtn'),
+  imageLightbox: document.getElementById('imageLightbox'),
+  lightboxImg: document.getElementById('lightboxImg'),
+  lightboxCaption: document.getElementById('lightboxCaption'),
+  lightboxCloseBtn: document.getElementById('lightboxCloseBtn'),
+  lightboxPrevBtn: document.getElementById('lightboxPrevBtn'),
+  lightboxNextBtn: document.getElementById('lightboxNextBtn'),
+  toastContainer: document.getElementById('toastContainer'),
+};
+
+export function showToast(message, isError = false) {
+  const toast = document.createElement('div');
+  toast.className = isError ? 'toast toast-error' : 'toast';
+  toast.textContent = message;
+  els.toastContainer.appendChild(toast);
+  setTimeout(() => {
+    toast.remove();
+  }, 3600);
+}
+
+export function isEditableTarget(target) {
+  if (!(target instanceof HTMLElement)) return false;
+  if (['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return true;
+  if (target.isContentEditable) return true;
+  return Boolean(target.closest('input, textarea, select, [contenteditable="true"]'));
+}
+
+export function syncModalUrl(route, mode = 'replace') {
+  if (typeof window === 'undefined' || !window.history) return;
+  const nextSearch = buildModalSearch(window.location.search, route);
+  const nextUrl = `${window.location.pathname}${nextSearch}${window.location.hash}`;
+  const currentUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+  if (nextUrl === currentUrl) return;
+
+  if (mode === 'push') {
+    window.history.pushState({ modalRoute: route }, '', nextUrl);
+  } else {
+    window.history.replaceState({ modalRoute: route }, '', nextUrl);
+  }
+}
+
+export async function copyShareUrl(route, label) {
+  const url = buildShareUrl(window.location.origin, window.location.pathname, route);
+  let copied = false;
+
+  if (navigator.clipboard?.writeText) {
+    try {
+      await navigator.clipboard.writeText(url);
+      copied = true;
+    } catch {
+      copied = false;
+    }
+  }
+
+  if (!copied) {
+    const textarea = document.createElement('textarea');
+    textarea.value = url;
+    textarea.setAttribute('readonly', '');
+    textarea.style.position = 'fixed';
+    textarea.style.top = '-9999px';
+    textarea.style.left = '-9999px';
+    document.body.appendChild(textarea);
+    textarea.select();
+    try {
+      copied = document.execCommand('copy');
+    } catch {
+      copied = false;
+    } finally {
+      textarea.remove();
+    }
+  }
+
+  if (!copied) {
+    window.prompt('Copy this link:', url);
+    return;
+  }
+
+  showToast(`${label} link copied to clipboard!`);
+}
+
+export function cleanAuthCallbackUrl() {
+  if (typeof window === 'undefined' || !window.history || !window.location) return;
+  const params = new URLSearchParams(window.location.search);
+  let changed = false;
+  for (const key of ['auth', 'code', 'message', 'error', 'error_code', 'error_description']) {
+    if (params.has(key)) {
+      params.delete(key);
+      changed = true;
+    }
+  }
+
+  const rawHash = window.location.hash || '';
+  const hasAuthHash =
+    rawHash.includes('access_token=') ||
+    rawHash.includes('refresh_token=') ||
+    rawHash.includes('type=') ||
+    rawHash.includes('message=') ||
+    rawHash.includes('error=');
+  const nextHash = hasAuthHash ? '' : rawHash;
+  if (hasAuthHash) changed = true;
+
+  if (!changed) return;
+  const search = params.toString();
+  const nextUrl = `${window.location.pathname}${search ? `?${search}` : ''}${nextHash}`;
+  window.history.replaceState(window.history.state, '', nextUrl);
+}
+
+export function getMiniaturesMap() {
+  const map = new Map();
+  for (const m of state.miniatures) {
+    map.set(m.id, m);
+  }
+  return map;
+}
+
+export function populateSelectOptions(selectEl, values, placeholder) {
+  selectEl.replaceChildren();
+  const defaultOpt = document.createElement('option');
+  defaultOpt.value = '';
+  defaultOpt.textContent = placeholder;
+  selectEl.appendChild(defaultOpt);
+
+  for (const val of values) {
+    const opt = document.createElement('option');
+    opt.value = val;
+    opt.textContent = val;
+    selectEl.appendChild(opt);
+  }
+}
