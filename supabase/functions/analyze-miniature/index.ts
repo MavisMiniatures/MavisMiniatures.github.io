@@ -411,12 +411,14 @@ Deno.serve(async (req: Request) => {
       ...new Set(
         [
           Deno.env.get("GEMINI_MODEL")?.trim(),
-          "gemini-flash-latest",
           "gemini-flash-lite-latest",
+          "gemini-flash-latest",
           "gemini-3.5-flash-lite",
         ].filter((m): m is string => Boolean(m))
       ),
     ];
+
+    const MODEL_TIMEOUT_MS = 15_000;
 
     const requestPayload = {
       contents: [
@@ -460,6 +462,7 @@ Deno.serve(async (req: Request) => {
     };
 
     let sawRateLimit = false;
+    let sawTimeout = false;
     let lastErrorMessage = "AI service could not analyze the image.";
     let lastStatus = 502;
 
@@ -468,14 +471,28 @@ Deno.serve(async (req: Request) => {
         model
       )}:generateContent`;
 
-      const aiRes = await fetch(endpoint, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-goog-api-key": geminiApiKey,
-        },
-        body: JSON.stringify(requestPayload),
-      });
+      let aiRes: Response;
+      try {
+        aiRes = await fetch(endpoint, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-goog-api-key": geminiApiKey,
+          },
+          body: JSON.stringify(requestPayload),
+          signal: AbortSignal.timeout(MODEL_TIMEOUT_MS),
+        });
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        console.warn(
+          `[analyze-miniature] Model ${model} timed out or failed: ${msg}`
+        );
+        sawTimeout = true;
+        lastStatus = 504;
+        lastErrorMessage =
+          "AI service took too long to respond. Please try again.";
+        continue;
+      }
 
       if (!aiRes.ok) {
         let errDetail = "";
@@ -551,6 +568,14 @@ Deno.serve(async (req: Request) => {
             "Gemini free-tier rate limit reached. Please wait a minute and try again.",
         },
         429,
+        corsHeaders
+      );
+    }
+
+    if (sawTimeout && lastStatus === 504) {
+      return jsonResponse(
+        { error: "AI service took too long to respond. Please try again." },
+        504,
         corsHeaders
       );
     }

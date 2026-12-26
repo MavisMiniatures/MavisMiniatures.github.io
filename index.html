@@ -15,7 +15,7 @@
       href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Crimson+Pro:ital,wght@0,400;0,600;0,700;1,400&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="css/styles.css?v=20261226-1" />
+    <link rel="stylesheet" href="css/styles.css?v=20261226-2" />
   </head>
   <body>
     <header class="site-header">
@@ -661,21 +661,43 @@
               </div>
               <div id="aiAutofillPanel" class="ai-autofill-panel">
                 <div class="ai-autofill-row">
-                  <button
-                    id="editorAiFillBtn"
-                    type="button"
-                    class="btn btn-ai"
-                    disabled
-                  >
-                    &#10024; Auto-Fill with AI
-                  </button>
+                  <div class="ai-autofill-actions">
+                    <button
+                      id="editorAiFillBtn"
+                      type="button"
+                      class="btn btn-ai"
+                      disabled
+                    >
+                      <span id="editorAiBtnSpinner" class="ai-spinner hidden" aria-hidden="true"></span>
+                      <span id="editorAiBtnLabel">&#10024; Auto-Fill with AI</span>
+                    </button>
+                    <button
+                      id="editorAiInfoBtn"
+                      type="button"
+                      class="ai-info-btn"
+                      aria-label="About AI Auto-Fill"
+                      aria-expanded="false"
+                      aria-controls="editorAiInfoBox"
+                      title="About AI Auto-Fill"
+                    >
+                      i
+                    </button>
+                  </div>
                   <label class="ai-auto-toggle" for="editorAiAutoToggle">
                     <input id="editorAiAutoToggle" type="checkbox" />
                     <span>Auto-fill on photo select</span>
                   </label>
                 </div>
+                <div id="editorAiInfoBox" class="ai-info-box hidden" role="note">
+                  Uses Google Gemini's free tier to suggest fields from your photo. It can make
+                  mistakes—please review and adjust the name, type, size, quantity, and tags
+                  before saving. (Free-tier inputs may be used by Google to improve its models.)
+                </div>
                 <div id="editorAiStatus" class="ai-status hidden" aria-live="polite">
-                  <span id="editorAiStatusText"></span>
+                  <span class="ai-status-main">
+                    <span id="editorAiStatusSpinner" class="ai-spinner ai-spinner-dark hidden" aria-hidden="true"></span>
+                    <span id="editorAiStatusText"></span>
+                  </span>
                   <button
                     id="editorAiUndoBtn"
                     type="button"
@@ -1271,6 +1293,6 @@
 
     <div id="toastContainer" class="toast-container" aria-live="polite"></div>
 
-    <script type="module" src="js/app.js?v=20261226-1"></script>
+    <script type="module" src="js/app.js?v=20261226-2"></script>
   </body>
 </html>

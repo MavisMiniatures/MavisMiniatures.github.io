@@ -235,8 +235,13 @@ const els = {
   mobileCameraWrap: document.getElementById('mobileCameraWrap'),
   editorTakePhotoBtn: document.getElementById('editorTakePhotoBtn'),
   editorAiFillBtn: document.getElementById('editorAiFillBtn'),
+  editorAiBtnSpinner: document.getElementById('editorAiBtnSpinner'),
+  editorAiBtnLabel: document.getElementById('editorAiBtnLabel'),
+  editorAiInfoBtn: document.getElementById('editorAiInfoBtn'),
+  editorAiInfoBox: document.getElementById('editorAiInfoBox'),
   editorAiAutoToggle: document.getElementById('editorAiAutoToggle'),
   editorAiStatus: document.getElementById('editorAiStatus'),
+  editorAiStatusSpinner: document.getElementById('editorAiStatusSpinner'),
   editorAiStatusText: document.getElementById('editorAiStatusText'),
   editorAiUndoBtn: document.getElementById('editorAiUndoBtn'),
   editorImageUrl: document.getElementById('editorImageUrl'),
@@ -1423,16 +1428,31 @@ function updateAiAutofillButtonState() {
   if (!els.editorAiFillBtn) return;
   const hasImage = Boolean(state.editorFile || getEditorCurrentImageUrl());
   els.editorAiFillBtn.disabled = state.aiAnalyzing || !hasImage;
-  els.editorAiFillBtn.textContent = state.aiAnalyzing
-    ? 'Analyzing...'
-    : '✨ Auto-Fill with AI';
+  els.editorAiFillBtn.setAttribute('aria-busy', state.aiAnalyzing ? 'true' : 'false');
+  if (els.editorAiBtnSpinner) {
+    els.editorAiBtnSpinner.classList.toggle('hidden', !state.aiAnalyzing);
+  }
+  if (els.editorAiBtnLabel) {
+    els.editorAiBtnLabel.textContent = state.aiAnalyzing
+      ? 'Analyzing...'
+      : '✨ Auto-Fill with AI';
+  }
 }
 
-function setAiStatus(text = '', { variant = 'info', showUndo = false } = {}) {
+function setAiInfoOpen(open) {
+  if (!els.editorAiInfoBox || !els.editorAiInfoBtn) return;
+  els.editorAiInfoBox.classList.toggle('hidden', !open);
+  els.editorAiInfoBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+}
+
+function setAiStatus(text = '', { variant = 'info', showUndo = false, loading = false } = {}) {
   if (!els.editorAiStatus || !els.editorAiStatusText || !els.editorAiUndoBtn) {
     return;
   }
   els.editorAiStatus.classList.remove('hidden', 'is-success', 'is-error');
+  if (els.editorAiStatusSpinner) {
+    els.editorAiStatusSpinner.classList.toggle('hidden', !loading);
+  }
   if (!text) {
     els.editorAiStatus.classList.add('hidden');
     els.editorAiStatusText.textContent = '';
@@ -1480,7 +1500,11 @@ async function runAiAutofill() {
   state.aiUndoSnapshot = captureEditorSnapshot();
   state.aiAnalyzing = true;
   updateAiAutofillButtonState();
-  setAiStatus('Analyzing photo with AI...', { variant: 'info', showUndo: false });
+  setAiStatus('Analyzing photo with AI...', {
+    variant: 'info',
+    showUndo: false,
+    loading: true,
+  });
 
   try {
     const result = await store.analyzeMiniatureImage({
@@ -1567,6 +1591,7 @@ function openEditorModal(mini = null) {
   if (els.editorAiAutoToggle) {
     els.editorAiAutoToggle.checked = loadAiAutoPref();
   }
+  setAiInfoOpen(false);
   setAiStatus('');
 
   if (mini) {
@@ -1607,6 +1632,7 @@ function openEditorModal(mini = null) {
 function closeEditorModal() {
   state.aiAnalyzing = false;
   state.aiUndoSnapshot = null;
+  setAiInfoOpen(false);
   setAiStatus('');
   updateAiAutofillButtonState();
   els.editorModal.classList.add('hidden');
@@ -3100,6 +3126,13 @@ function wireEvents() {
   if (els.editorAiFillBtn) {
     els.editorAiFillBtn.addEventListener('click', () => {
       runAiAutofill();
+    });
+  }
+
+  if (els.editorAiInfoBtn && els.editorAiInfoBox) {
+    els.editorAiInfoBtn.addEventListener('click', () => {
+      const isHidden = els.editorAiInfoBox.classList.contains('hidden');
+      setAiInfoOpen(isHidden);
     });
   }
 

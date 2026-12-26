@@ -1204,11 +1204,87 @@ a:hover {
   gap: 10px;
 }
 
+.ai-autofill-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .btn-ai {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
   background: linear-gradient(135deg, #9a6b19 0%, #c48d28 100%);
   color: #fffaf0;
   border: 1px solid #7d530e;
   box-shadow: 0 1px 3px rgba(36, 28, 21, 0.2);
+}
+
+.ai-spinner {
+  width: 14px;
+  height: 14px;
+  border: 2px solid rgba(255, 250, 240, 0.35);
+  border-top-color: #fffaf0;
+  border-radius: 50%;
+  display: inline-block;
+  flex-shrink: 0;
+  animation: ai-spin 0.75s linear infinite;
+}
+
+.ai-spinner-dark {
+  border-color: rgba(122, 32, 13, 0.22);
+  border-top-color: var(--crimson);
+}
+
+@keyframes ai-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.ai-info-btn {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1.5px solid var(--crimson);
+  background: rgba(255, 255, 255, 0.75);
+  color: var(--crimson);
+  font-family: Georgia, serif;
+  font-style: italic;
+  font-weight: 700;
+  font-size: 0.78rem;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  flex-shrink: 0;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.ai-info-btn:hover,
+.ai-info-btn[aria-expanded='true'] {
+  background: var(--crimson);
+  color: #fdf1dc;
+}
+
+.ai-info-box {
+  padding: 8px 10px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.78);
+  border: 1px solid var(--border-warm);
+  border-left: 3px solid #9a6b19;
+  font-family: var(--font-ui);
+  font-size: 0.78rem;
+  line-height: 1.4;
+  color: var(--ink-muted);
+}
+
+.ai-status-main {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
 }
 
 .btn-ai:hover:not(:disabled) {
