@@ -126,6 +126,23 @@ a:hover {
   gap: 10px;
 }
 
+.lang-select {
+  height: 36px;
+  width: auto;
+  min-width: 92px;
+  padding: 6px 28px 6px 10px;
+  font-size: 0.84rem;
+  font-weight: 600;
+  background-color: #efeeea;
+  border-color: var(--border-warm);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.lang-select:hover {
+  background-color: #e2dfd5;
+}
+
 .user-badge {
   display: inline-flex;
   align-items: center;

@@ -1,3 +1,4 @@
+import { t } from './i18n.js';
 import { activateModal, deactivateModal } from './modal-a11y.js';
 import { els, showToast, state } from './state.js';
 import { captureError } from './telemetry.js';
@@ -39,8 +40,7 @@ export async function startCameraStream() {
   els.cameraError.textContent = '';
 
   if (!navigator.mediaDevices?.getUserMedia) {
-    els.cameraError.textContent =
-      'Camera access is not supported in this browser (HTTPS is required).';
+    els.cameraError.textContent = t('camera.notSupported');
     els.cameraError.classList.remove('hidden');
     return;
   }
@@ -79,13 +79,12 @@ export async function startCameraStream() {
   } catch (err) {
     const name = err?.name || '';
     if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
-      els.cameraError.textContent =
-        'Camera permission was denied. Please allow camera access for this site in your browser settings.';
+      els.cameraError.textContent = t('camera.permissionDenied');
     } else if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
-      els.cameraError.textContent = 'No camera was detected on this device.';
+      els.cameraError.textContent = t('camera.notFound');
     } else {
       captureError(err, { area: 'camera', facing: state.cameraFacing });
-      els.cameraError.textContent = err?.message || 'Could not start the camera.';
+      els.cameraError.textContent = err?.message || t('camera.startFailed');
     }
     els.cameraError.classList.remove('hidden');
   }
@@ -111,7 +110,7 @@ export function captureCameraPhoto() {
   const width = video.videoWidth;
   const height = video.videoHeight;
   if (!width || !height) {
-    showToast('Camera is not ready yet.', true);
+    showToast(t('camera.notReady'), true);
     return;
   }
 
@@ -120,7 +119,7 @@ export function captureCameraPhoto() {
   canvas.height = height;
   const ctx = canvas.getContext('2d');
   if (!ctx) {
-    showToast('Could not capture photo.', true);
+    showToast(t('camera.captureFailed'), true);
     return;
   }
   ctx.drawImage(video, 0, 0, width, height);
@@ -134,7 +133,7 @@ export function captureCameraPhoto() {
           facing: state.cameraFacing,
           op: 'captureBlob',
         });
-        showToast('Failed to capture image.', true);
+        showToast(t('camera.blobFailed'), true);
         els.cameraCaptureBtn.disabled = false;
         return;
       }

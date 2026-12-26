@@ -4,6 +4,7 @@ import {
   canContribute,
   categorizeLoansForUser,
 } from '../filters.js';
+import { t } from '../i18n.js';
 import { activateModal, deactivateModal } from '../modal-a11y.js';
 import { reconcileBorrowBag, renderBorrowBagModal } from './borrow-bag.js';
 import {
@@ -24,7 +25,7 @@ let inFlightRefreshPromise = null;
 export function renderLoansButton() {
   els.loansOpenBtn.replaceChildren();
   const label = document.createElement('span');
-  label.textContent = 'Loans';
+  label.textContent = t('header.loans');
   els.loansOpenBtn.appendChild(label);
 
   if (!canContribute(state.profile)) return;
@@ -111,23 +112,24 @@ function buildLoanRow(loan, mini, tab) {
     nameLine.appendChild(miniBtn);
   } else {
     const fallbackTitle = document.createElement('span');
-    fallbackTitle.textContent = `Miniature ×${loan.quantity}`;
+    fallbackTitle.textContent = t('loans.fallbackTitle', { qty: loan.quantity });
     nameLine.appendChild(fallbackTitle);
   }
 
   const statusPill = document.createElement('span');
   statusPill.className = loan.status === 'active' ? 'status-pill approved' : 'status-pill pending';
-  statusPill.textContent = loan.status === 'active' ? 'Borrowed' : 'Pending';
+  statusPill.textContent =
+    loan.status === 'active' ? t('loans.statusBorrowed') : t('loans.statusPending');
   nameLine.appendChild(statusPill);
   meta.appendChild(nameLine);
 
   const details = [];
   if (tab === 'mine') {
-    details.push(`Owner: ${mini?.owner || 'Unknown'}`);
+    details.push(t('loans.ownerDetail', { owner: mini?.owner || t('common.unknown') }));
   } else {
-    details.push(`Borrower: ${loan.borrower_name}`);
+    details.push(t('loans.borrowerDetail', { name: loan.borrower_name }));
   }
-  if (loan.needed_by) details.push(`Needed by: ${loan.needed_by}`);
+  if (loan.needed_by) details.push(t('loans.neededByDetail', { date: loan.needed_by }));
   if (loan.note) details.push(loan.note);
 
   const sub = document.createElement('span');
@@ -144,15 +146,15 @@ function buildLoanRow(loan, mini, tab) {
     const approveBtn = document.createElement('button');
     approveBtn.type = 'button';
     approveBtn.className = 'btn btn-primary btn-sm';
-    approveBtn.textContent = 'Approve';
+    approveBtn.textContent = t('loans.approve');
     approveBtn.addEventListener('click', async () => {
       approveBtn.disabled = true;
       try {
         await store.updateLoanStatus(loan.id, 'active');
-        showToast(`Approved request from ${loan.borrower_name}!`);
+        showToast(t('loans.approvedToast', { name: loan.borrower_name }));
         await refreshLoans();
       } catch (err) {
-        showToast(err?.message || 'Could not approve request.', true);
+        showToast(err?.message || t('loans.approveFailed'), true);
         approveBtn.disabled = false;
       }
     });
@@ -160,15 +162,15 @@ function buildLoanRow(loan, mini, tab) {
     const declineBtn = document.createElement('button');
     declineBtn.type = 'button';
     declineBtn.className = 'btn btn-danger btn-sm';
-    declineBtn.textContent = 'Decline';
+    declineBtn.textContent = t('loans.decline');
     declineBtn.addEventListener('click', async () => {
       declineBtn.disabled = true;
       try {
         await store.updateLoanStatus(loan.id, 'declined');
-        showToast(`Declined request from ${loan.borrower_name}.`);
+        showToast(t('loans.declinedToast', { name: loan.borrower_name }));
         await refreshLoans();
       } catch (err) {
-        showToast(err?.message || 'Could not decline request.', true);
+        showToast(err?.message || t('loans.declineFailed'), true);
         declineBtn.disabled = false;
       }
     });
@@ -179,15 +181,15 @@ function buildLoanRow(loan, mini, tab) {
     const returnBtn = document.createElement('button');
     returnBtn.type = 'button';
     returnBtn.className = 'btn btn-primary btn-sm';
-    returnBtn.textContent = 'Mark Returned';
+    returnBtn.textContent = t('loans.markReturned');
     returnBtn.addEventListener('click', async () => {
       returnBtn.disabled = true;
       try {
         await store.updateLoanStatus(loan.id, 'returned');
-        showToast(`Marked returned from ${loan.borrower_name}.`);
+        showToast(t('loans.returnedToast', { name: loan.borrower_name }));
         await refreshLoans();
       } catch (err) {
-        showToast(err?.message || 'Could not mark returned.', true);
+        showToast(err?.message || t('loans.returnFailed'), true);
         returnBtn.disabled = false;
       }
     });
@@ -196,15 +198,15 @@ function buildLoanRow(loan, mini, tab) {
     const cancelBtn = document.createElement('button');
     cancelBtn.type = 'button';
     cancelBtn.className = 'btn btn-secondary btn-sm';
-    cancelBtn.textContent = 'Cancel Request';
+    cancelBtn.textContent = t('loans.cancelRequest');
     cancelBtn.addEventListener('click', async () => {
       cancelBtn.disabled = true;
       try {
         await store.updateLoanStatus(loan.id, 'cancelled');
-        showToast('Borrow request cancelled.');
+        showToast(t('loans.cancelledToast'));
         await refreshLoans();
       } catch (err) {
-        showToast(err?.message || 'Could not cancel request.', true);
+        showToast(err?.message || t('loans.cancelFailed'), true);
         cancelBtn.disabled = false;
       }
     });
@@ -222,9 +224,11 @@ export function renderLoansModal() {
   const minisById = getMiniaturesMap();
   const categorized = categorizeLoansForUser(state.loans, minisById, state.profile);
 
-  els.tabLoansIncoming.textContent = `Incoming (${categorized.incoming.length})`;
-  els.tabLoansLent.textContent = `Lent Out (${categorized.lentOut.length})`;
-  els.tabLoansMine.textContent = `My Borrows (${categorized.myBorrows.length})`;
+  els.tabLoansIncoming.textContent = t('loans.tabIncomingCount', {
+    count: categorized.incoming.length,
+  });
+  els.tabLoansLent.textContent = t('loans.tabLentCount', { count: categorized.lentOut.length });
+  els.tabLoansMine.textContent = t('loans.tabMineCount', { count: categorized.myBorrows.length });
 
   els.tabLoansIncoming.classList.toggle('active', state.loansTab === 'incoming');
   els.tabLoansIncoming.setAttribute('aria-selected', String(state.loansTab === 'incoming'));
@@ -234,13 +238,13 @@ export function renderLoansModal() {
   els.tabLoansMine.setAttribute('aria-selected', String(state.loansTab === 'mine'));
 
   let activeList = categorized.incoming;
-  let emptyText = 'No incoming borrow requests.';
+  let emptyText = t('loans.emptyIncoming');
   if (state.loansTab === 'lent') {
     activeList = categorized.lentOut;
-    emptyText = 'None of your miniatures are currently lent out.';
+    emptyText = t('loans.emptyLent');
   } else if (state.loansTab === 'mine') {
     activeList = categorized.myBorrows;
-    emptyText = 'You have no pending requests or active borrows.';
+    emptyText = t('loans.emptyMine');
   }
 
   els.loansList.replaceChildren();
@@ -290,11 +294,14 @@ export function renderLoansModal() {
       meta.className = 'user-meta';
       const title = document.createElement('span');
       title.className = 'loan-group-title';
-      title.textContent = `${first.borrower_name} • ${entry.loans.length} miniatures`;
+      title.textContent = t('loans.groupTitle', {
+        borrower: first.borrower_name,
+        count: entry.loans.length,
+      });
       meta.appendChild(title);
 
       const extraParts = [];
-      if (first.needed_by) extraParts.push(`Needed by: ${first.needed_by}`);
+      if (first.needed_by) extraParts.push(t('loans.neededByDetail', { date: first.needed_by }));
       if (first.note) extraParts.push(first.note);
       if (extraParts.length > 0) {
         const sub = document.createElement('span');
@@ -310,7 +317,7 @@ export function renderLoansModal() {
       const approveAllBtn = document.createElement('button');
       approveAllBtn.type = 'button';
       approveAllBtn.className = 'btn btn-primary btn-sm';
-      approveAllBtn.textContent = 'Approve All';
+      approveAllBtn.textContent = t('loans.approveAll');
       approveAllBtn.addEventListener('click', async () => {
         approveAllBtn.disabled = true;
         declineAllBtn.disabled = true;
@@ -318,10 +325,15 @@ export function renderLoansModal() {
           for (const loan of entry.loans) {
             await store.updateLoanStatus(loan.id, 'active');
           }
-          showToast(`Approved all ${entry.loans.length} requests from ${first.borrower_name}!`);
+          showToast(
+            t('loans.approvedAllToast', {
+              count: entry.loans.length,
+              name: first.borrower_name,
+            })
+          );
           await refreshLoans();
         } catch (err) {
-          showToast(err?.message || 'Could not approve all requests.', true);
+          showToast(err?.message || t('loans.approveAllFailed'), true);
           await refreshLoans();
         }
       });
@@ -329,7 +341,7 @@ export function renderLoansModal() {
       const declineAllBtn = document.createElement('button');
       declineAllBtn.type = 'button';
       declineAllBtn.className = 'btn btn-danger btn-sm';
-      declineAllBtn.textContent = 'Decline All';
+      declineAllBtn.textContent = t('loans.declineAll');
       declineAllBtn.addEventListener('click', async () => {
         approveAllBtn.disabled = true;
         declineAllBtn.disabled = true;
@@ -337,10 +349,15 @@ export function renderLoansModal() {
           for (const loan of entry.loans) {
             await store.updateLoanStatus(loan.id, 'declined');
           }
-          showToast(`Declined all ${entry.loans.length} requests from ${first.borrower_name}.`);
+          showToast(
+            t('loans.declinedAllToast', {
+              count: entry.loans.length,
+              name: first.borrower_name,
+            })
+          );
           await refreshLoans();
         } catch (err) {
-          showToast(err?.message || 'Could not decline all requests.', true);
+          showToast(err?.message || t('loans.declineAllFailed'), true);
           await refreshLoans();
         }
       });
@@ -404,7 +421,7 @@ export function wireLoansEvents({
 
   els.loansOpenBtn.addEventListener('click', () => openLoansModal());
   els.loansShareBtn.addEventListener('click', () => {
-    copyShareUrl({ type: 'loans', tab: state.loansTab }, 'Loans');
+    copyShareUrl({ type: 'loans', tab: state.loansTab }, t('loans.shareLabel'));
   });
   els.loansRefreshBtn.addEventListener('click', refreshLoans);
   els.loansCloseBtn.addEventListener('click', () => closeLoansModal());

@@ -1,4 +1,5 @@
 import { normalizeTags } from '../filters.js';
+import { t } from '../i18n.js';
 
 export function sanitizeMiniatureRecord(raw) {
   return {
@@ -25,7 +26,7 @@ export function sanitizeProfileRecord(raw) {
   if (!raw) return null;
   return {
     id: raw.id,
-    username: String(raw.username ?? '').trim() || 'Adventurer',
+    username: String(raw.username ?? '').trim() || t('common.adventurer'),
     email: String(raw.email ?? '').trim(),
     email_confirmed_at: raw.email_confirmed_at || null,
     pending_email: String(raw.pending_email ?? '').trim() || null,
@@ -67,7 +68,7 @@ export function sanitizeLoanRecord(raw) {
     id: raw.id,
     miniature_id: raw.miniature_id,
     borrower_id: raw.borrower_id || null,
-    borrower_name: String(raw.borrower_name ?? '').trim() || 'Adventurer',
+    borrower_name: String(raw.borrower_name ?? '').trim() || t('common.adventurer'),
     quantity: Math.max(1, Number.parseInt(raw.quantity, 10) || 1),
     status: String(raw.status ?? 'pending')
       .trim()
@@ -142,6 +143,6 @@ export function getAuthRedirectUrl(authAction) {
 export function formatDisplayUsername(input) {
   const clean = String(input ?? '').trim();
   const base = clean.includes('@') ? clean.split('@')[0] : clean;
-  if (!base) return 'Adventurer';
+  if (!base) return t('common.adventurer');
   return base.charAt(0).toUpperCase() + base.slice(1);
 }

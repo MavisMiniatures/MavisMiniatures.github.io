@@ -7,6 +7,7 @@ import {
   normalizeTag,
   sanitizeAiNameHint,
 } from '../filters.js';
+import { t } from '../i18n.js';
 import { activateModal, deactivateModal } from '../modal-a11y.js';
 import { els, isSafeImageUrl, showToast, state, store } from '../state.js';
 import { captureError } from '../telemetry.js';
@@ -26,7 +27,7 @@ function renderEditorTags() {
     text.textContent = tag;
     const removeBtn = document.createElement('button');
     removeBtn.type = 'button';
-    removeBtn.setAttribute('aria-label', `Remove tag ${tag}`);
+    removeBtn.setAttribute('aria-label', t('editor.removeTagAria', { tag }));
     removeBtn.textContent = '×';
     removeBtn.addEventListener('click', () => {
       state.editorTags = state.editorTags.filter((t) => t !== tag);
@@ -117,7 +118,9 @@ function updateAiAutofillButtonState() {
     els.editorAiBtnSpinner.classList.toggle('hidden', !state.aiAnalyzing);
   }
   if (els.editorAiBtnLabel) {
-    els.editorAiBtnLabel.textContent = state.aiAnalyzing ? 'Analyzing...' : '✨ Auto-Fill with AI';
+    els.editorAiBtnLabel.textContent = state.aiAnalyzing
+      ? t('editor.aiAnalyzingBtn')
+      : t('editor.aiFillBtn');
   }
 }
 
@@ -177,7 +180,7 @@ async function runAiAutofill() {
   if (state.aiAnalyzing) return;
   const currentImageUrl = getEditorCurrentImageUrl();
   if (!state.editorFile && !currentImageUrl) {
-    setAiStatus('Select or upload a miniature photo first.', { variant: 'error' });
+    setAiStatus(t('editor.aiSelectImageFirst'), { variant: 'error' });
     return;
   }
 
@@ -186,9 +189,7 @@ async function runAiAutofill() {
   state.aiAnalyzing = true;
   updateAiAutofillButtonState();
   setAiStatus(
-    nameHint
-      ? `Analyzing photo with AI (using name "${nameHint}")...`
-      : 'Analyzing photo with AI...',
+    nameHint ? t('editor.aiAnalyzingWithName', { name: nameHint }) : t('editor.aiAnalyzing'),
     {
       variant: 'info',
       showUndo: false,
@@ -216,16 +217,16 @@ async function runAiAutofill() {
 
     const msg = result.demo
       ? nameHint
-        ? `Demo proposal applied using "${nameHint}" — connect Supabase + GEMINI_API_KEY for real photo analysis.`
-        : 'Demo proposal applied — connect Supabase + GEMINI_API_KEY for real photo analysis.'
+        ? t('editor.aiDemoAppliedWithName', { name: nameHint })
+        : t('editor.aiDemoApplied')
       : nameHint
-        ? `AI proposal applied using "${nameHint}" — review and edit any fields before saving.`
-        : 'AI proposal applied — review and edit any fields before saving.';
+        ? t('editor.aiAppliedWithName', { name: nameHint })
+        : t('editor.aiApplied');
     setAiStatus(msg, { variant: 'success', showUndo: true });
   } catch (err) {
     state.aiUndoSnapshot = null;
     captureError(err, { area: 'ai-autofill', hasFile: Boolean(state.editorFile) });
-    setAiStatus(err?.message || 'AI Auto-Fill failed. You can fill in the fields manually.', {
+    setAiStatus(err?.message || t('editor.aiFailed'), {
       variant: 'error',
       showUndo: false,
     });
@@ -237,7 +238,7 @@ async function runAiAutofill() {
 
 export function handleSelectedFile(file) {
   if (!file || !file.type.startsWith('image/')) {
-    showToast('Please choose an image file.', true);
+    showToast(t('editor.chooseImageToast'), true);
     return;
   }
   state.editorFile = file;
@@ -254,23 +255,43 @@ export function handleSelectedFile(file) {
   }
 }
 
+export function refreshEditorModalLanguage() {
+  if (els.editorModal.classList.contains('hidden')) return;
+  const existingId = els.editorId.value || null;
+  if (existingId) {
+    const mini = state.miniatures.find((m) => m.id === existingId);
+    els.editorTitle.textContent = t('editor.editTitle', {
+      name: mini?.name || els.editorName.value,
+    });
+  } else {
+    els.editorTitle.textContent = t('editor.addTitle');
+  }
+  const admin = isAdmin(state.profile);
+  els.editorOwner.title = admin ? '' : t('editor.ownerLockedTitle');
+  els.editorSubmitBtn.textContent = els.editorSubmitBtn.disabled
+    ? t('editor.savingBtn')
+    : t('editor.saveBtn');
+  updateAiAutofillButtonState();
+  renderEditorTags();
+}
+
 export function openEditorModal(mini = null) {
   if (!state.user) {
     onRequireLoginCb();
     return;
   }
   if (!canContribute(state.profile)) {
-    showToast('Your account is still pending admin approval.', true);
+    showToast(t('editor.pendingApprovalToast'), true);
     return;
   }
   if (mini && !canEditMiniature(mini, state.profile)) {
-    showToast('You can only edit miniatures you own.', true);
+    showToast(t('editor.ownMinisOnlyToast'), true);
     return;
   }
 
   const admin = isAdmin(state.profile);
   els.editorOwner.readOnly = !admin;
-  els.editorOwner.title = admin ? '' : 'Owner is locked to your account name.';
+  els.editorOwner.title = admin ? '' : t('editor.ownerLockedTitle');
 
   els.editorError.classList.add('hidden');
   els.editorError.textContent = '';
@@ -285,7 +306,7 @@ export function openEditorModal(mini = null) {
   setAiStatus('');
 
   if (mini) {
-    els.editorTitle.textContent = `Edit ${mini.name}`;
+    els.editorTitle.textContent = t('editor.editTitle', { name: mini.name });
     els.editorId.value = mini.id;
     els.editorName.value = mini.name;
     els.editorOwner.value = mini.owner || '';
@@ -302,7 +323,7 @@ export function openEditorModal(mini = null) {
     state.editorTags = [...mini.tags];
     showEditorPreview(mini.image_url);
   } else {
-    els.editorTitle.textContent = 'Add Miniature';
+    els.editorTitle.textContent = t('editor.addTitle');
     els.editorForm.reset();
     els.editorId.value = '';
     els.editorOwner.value = state.profile?.username || displayNameFromUser(state.user);
@@ -400,7 +421,7 @@ export function wireEditorEvents({
       if (!state.aiUndoSnapshot) return;
       restoreEditorSnapshot(state.aiUndoSnapshot);
       state.aiUndoSnapshot = null;
-      setAiStatus('Reverted AI proposal.', { variant: 'info', showUndo: false });
+      setAiStatus(t('editor.aiReverted'), { variant: 'info', showUndo: false });
     });
   }
 
@@ -439,19 +460,19 @@ export function wireEditorEvents({
     const effectiveUrl = imageUrlInput || (existingMini ? existingMini.image_url : '');
 
     if (!state.editorFile && !effectiveUrl) {
-      els.editorError.textContent = 'Please upload an image file or enter an image URL.';
+      els.editorError.textContent = t('editor.imageRequiredError');
       els.editorError.classList.remove('hidden');
       return;
     }
 
     if (!state.editorFile && imageUrlInput && !isSafeImageUrl(imageUrlInput)) {
-      els.editorError.textContent = 'Image URL must start with https:// or http://.';
+      els.editorError.textContent = t('editor.imageUrlProtocolError');
       els.editorError.classList.remove('hidden');
       return;
     }
 
     els.editorSubmitBtn.disabled = true;
-    els.editorSubmitBtn.textContent = 'Saving...';
+    els.editorSubmitBtn.textContent = t('editor.savingBtn');
 
     try {
       const saved = await store.saveMiniature(
@@ -475,21 +496,21 @@ export function wireEditorEvents({
 
       if (existingId) {
         state.miniatures = state.miniatures.map((m) => (m.id === saved.id ? saved : m));
-        showToast(`Updated "${saved.name}".`);
+        showToast(t('editor.updatedToast', { name: saved.name }));
       } else {
         state.miniatures.push(saved);
-        showToast(`Added "${saved.name}" to the compendium!`);
+        showToast(t('editor.addedToast', { name: saved.name }));
       }
 
       closeEditorModal();
       onSavedCb();
     } catch (err) {
       captureError(err, { area: 'editor', op: existingId ? 'update' : 'create' });
-      els.editorError.textContent = err?.message || 'Failed to save miniature.';
+      els.editorError.textContent = err?.message || t('editor.saveFailed');
       els.editorError.classList.remove('hidden');
     } finally {
       els.editorSubmitBtn.disabled = false;
-      els.editorSubmitBtn.textContent = 'Save Miniature';
+      els.editorSubmitBtn.textContent = t('editor.saveBtn');
     }
   });
 }

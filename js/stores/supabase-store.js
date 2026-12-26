@@ -14,6 +14,7 @@ import {
   validateContactEmail,
   validateUsername,
 } from '../filters.js';
+import { t } from '../i18n.js';
 import { blobToDataUrl, compressImage, slugifyFilename } from '../image-utils.js';
 import { captureError } from '../telemetry.js';
 import {
@@ -63,7 +64,7 @@ export function createSupabaseStore() {
         approved: false,
         is_admin: false,
         created_at: user.created_at,
-        error: error.message || 'Could not load profile from Supabase.',
+        error: error.message || t('store.profileLoadFailed'),
       });
     }
 
@@ -76,7 +77,7 @@ export function createSupabaseStore() {
         approved: false,
         is_admin: false,
         created_at: user.created_at,
-        error: 'Profile row not readable (check RLS policies or grants on public.profiles).',
+        error: t('store.profileRlsError'),
       });
     }
 
@@ -156,7 +157,7 @@ export function createSupabaseStore() {
       const supabase = await getClient();
       const cleanName = String(username ?? '').trim();
       if (!cleanName || !password) {
-        throw new Error('Please enter both a username and password.');
+        throw new Error(t('store.credentialsRequired'));
       }
 
       let email = '';
@@ -207,7 +208,7 @@ export function createSupabaseStore() {
         throw new Error(emailCheck.error);
       }
       if (String(password ?? '').length < 6) {
-        throw new Error('Password must be at least 6 characters.');
+        throw new Error(t('validation.passwordMinLength'));
       }
 
       const supabase = await getClient();
@@ -217,10 +218,12 @@ export function createSupabaseStore() {
           candidate_username: userCheck.value,
         });
         if (!availErr && available === false) {
-          throw new Error('That username is already taken. Please choose another or sign in.');
+          const takenErr = new Error(t('store.usernameTakenChooseAnother'));
+          takenErr.code = 'USERNAME_TAKEN';
+          throw takenErr;
         }
       } catch (err) {
-        if (err && String(err.message ?? '').includes('already taken')) {
+        if (err?.code === 'USERNAME_TAKEN') {
           throw err;
         }
       }
@@ -236,9 +239,7 @@ export function createSupabaseStore() {
       if (error) throw error;
 
       if (data?.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
-        throw new Error(
-          'An account with that email address already exists. Please sign in or reset your password.'
-        );
+        throw new Error(t('store.emailAlreadyExistsReset'));
       }
 
       const needsEmailConfirmation = !data.session;
@@ -276,7 +277,7 @@ export function createSupabaseStore() {
     async requestPasswordReset(identifier) {
       const cleanInput = String(identifier ?? '').trim();
       if (!cleanInput) {
-        throw new Error('Please enter your username or confirmed email address.');
+        throw new Error(t('store.resetIdentifierRequired'));
       }
 
       const supabase = await getClient();
@@ -286,9 +287,7 @@ export function createSupabaseStore() {
       );
       if (rpcError) {
         if (isMissingAccountRpcError(rpcError)) {
-          throw new Error(
-            'Please run the latest Supabase migration first to enable password recovery.'
-          );
+          throw new Error(t('store.accountMigrationRecovery'));
         }
         throw rpcError;
       }
@@ -355,7 +354,7 @@ export function createSupabaseStore() {
       const supabase = await getClient();
       const user = currentUser || (await supabase.auth.getUser()).data?.user;
       if (!user) {
-        throw new Error('You must be signed in to add or edit miniatures.');
+        throw new Error(t('store.signInRequiredEdit'));
       }
 
       let imageUrl = String(data.image_url ?? '').trim();
@@ -387,7 +386,7 @@ export function createSupabaseStore() {
       }
 
       if (!imageUrl) {
-        throw new Error('Please upload an image or provide an image URL.');
+        throw new Error(t('store.imageRequired'));
       }
 
       const effectiveOwner = isAdmin(currentProfile)
@@ -477,7 +476,7 @@ export function createSupabaseStore() {
       const supabase = await getClient();
       const title = String(item.title ?? '').trim();
       if (!title) {
-        throw new Error('Title is required.');
+        throw new Error(t('store.roadmapTitleRequired'));
       }
       const payload = {
         title,
@@ -494,9 +493,7 @@ export function createSupabaseStore() {
           .single();
         if (error) {
           if (isMissingRoadmapTableError(error)) {
-            throw new Error(
-              'Please run the updated supabase/schema.sql in Supabase SQL Editor first to create the roadmap_items table.'
-            );
+            throw new Error(t('store.roadmapMigrationRequired'));
           }
           throw error;
         }
@@ -514,9 +511,7 @@ export function createSupabaseStore() {
         .single();
       if (error) {
         if (isMissingRoadmapTableError(error)) {
-          throw new Error(
-            'Please run the updated supabase/schema.sql in Supabase SQL Editor first to create the roadmap_items table.'
-          );
+          throw new Error(t('store.roadmapMigrationRequired'));
         }
         throw error;
       }
@@ -528,9 +523,7 @@ export function createSupabaseStore() {
       const { error } = await supabase.from('roadmap_items').delete().eq('id', id);
       if (error) {
         if (isMissingRoadmapTableError(error)) {
-          throw new Error(
-            'Please run the updated supabase/schema.sql in Supabase SQL Editor first to create the roadmap_items table.'
-          );
+          throw new Error(t('store.roadmapMigrationRequired'));
         }
         throw error;
       }
@@ -581,7 +574,7 @@ export function createSupabaseStore() {
       const supabase = await getClient();
       const user = currentUser || (await supabase.auth.getUser()).data?.user;
       if (!user || !currentProfile?.approved) {
-        throw new Error('Only approved contributors can request to borrow miniatures.');
+        throw new Error(t('store.loansApprovedOnly'));
       }
 
       const qty = Math.max(1, Number.parseInt(quantity, 10) || 1);
@@ -601,9 +594,7 @@ export function createSupabaseStore() {
 
       if (error) {
         if (isMissingLoansTableError(error)) {
-          throw new Error(
-            'Please run the updated supabase/schema.sql in Supabase SQL Editor first to enable borrowing.'
-          );
+          throw new Error(t('store.loansMigrationRequired'));
         }
         throw error;
       }
@@ -614,7 +605,7 @@ export function createSupabaseStore() {
       const supabase = await getClient();
       const user = currentUser || (await supabase.auth.getUser()).data?.user;
       if (!user || !currentProfile?.approved) {
-        throw new Error('Only approved contributors can request to borrow miniatures.');
+        throw new Error(t('store.loansApprovedOnly'));
       }
 
       const normalizedItems = (Array.isArray(items) ? items : [])
@@ -625,7 +616,7 @@ export function createSupabaseStore() {
         .filter((entry) => entry.miniature_id);
 
       if (normalizedItems.length === 0) {
-        throw new Error('Your borrow bag is empty.');
+        throw new Error(t('store.loansBagEmpty'));
       }
 
       const cleanNote = String(note ?? '').trim() || null;
@@ -651,9 +642,7 @@ export function createSupabaseStore() {
           return created;
         }
         if (isMissingLoansTableError(error)) {
-          throw new Error(
-            'Please run the updated supabase/schema.sql in Supabase SQL Editor first to enable borrowing.'
-          );
+          throw new Error(t('store.loansMigrationRequired'));
         }
         throw error;
       }
@@ -723,7 +712,7 @@ export function createSupabaseStore() {
       const supabase = await getClient();
       const borrower = String(borrower_name ?? '').trim();
       if (!borrower) {
-        throw new Error('Please enter who is borrowing this miniature.');
+        throw new Error(t('store.loansBorrowerRequired'));
       }
 
       const qty = Math.max(1, Number.parseInt(quantity, 10) || 1);
@@ -743,9 +732,7 @@ export function createSupabaseStore() {
 
       if (error) {
         if (isMissingLoansTableError(error)) {
-          throw new Error(
-            'Please run the updated supabase/schema.sql in Supabase SQL Editor first to enable borrowing.'
-          );
+          throw new Error(t('store.loansMigrationRequired'));
         }
         throw error;
       }
@@ -770,9 +757,7 @@ export function createSupabaseStore() {
 
       if (error) {
         if (isMissingLoansTableError(error)) {
-          throw new Error(
-            'Please run the updated supabase/schema.sql in Supabase SQL Editor first to enable borrowing.'
-          );
+          throw new Error(t('store.loansMigrationRequired'));
         }
         throw error;
       }
@@ -788,7 +773,7 @@ export function createSupabaseStore() {
       const supabase = await getClient();
       const user = currentUser || (await supabase.auth.getUser()).data?.user;
       if (!user) {
-        throw new Error('You must be signed in to change your username.');
+        throw new Error(t('store.accountSignInUsername'));
       }
 
       const { data, error } = await supabase.rpc('update_own_username', {
@@ -796,9 +781,7 @@ export function createSupabaseStore() {
       });
       if (error) {
         if (isMissingAccountRpcError(error)) {
-          throw new Error(
-            'Please run the latest Supabase migration first to enable username updates.'
-          );
+          throw new Error(t('store.accountMigrationUsername'));
         }
         throw error;
       }
@@ -825,7 +808,7 @@ export function createSupabaseStore() {
       const supabase = await getClient();
       const user = currentUser || (await supabase.auth.getUser()).data?.user;
       if (!user) {
-        throw new Error('You must be signed in to update your email address.');
+        throw new Error(t('store.accountSignInEmail'));
       }
 
       const { data, error } = await supabase.auth.updateUser(
@@ -876,7 +859,7 @@ export function createSupabaseStore() {
       const supabase = await getClient();
       const user = currentUser || (await supabase.auth.getUser()).data?.user;
       if (!user) {
-        throw new Error('You must be signed in to update notification preferences.');
+        throw new Error(t('store.accountSignInNotifications'));
       }
 
       const { data, error } = await supabase.rpc('update_own_notification_preferences', {
@@ -886,9 +869,7 @@ export function createSupabaseStore() {
       });
       if (error) {
         if (isMissingAccountRpcError(error)) {
-          throw new Error(
-            'Please run the latest Supabase migration first to enable notification preferences.'
-          );
+          throw new Error(t('store.accountMigrationNotifications'));
         }
         throw error;
       }
@@ -900,13 +881,13 @@ export function createSupabaseStore() {
 
     async updatePassword(newPassword) {
       if (String(newPassword ?? '').length < 6) {
-        throw new Error('Password must be at least 6 characters.');
+        throw new Error(t('validation.passwordMinLength'));
       }
 
       const supabase = await getClient();
       const user = currentUser || (await supabase.auth.getUser()).data?.user;
       if (!user) {
-        throw new Error('You must be signed in to change your password.');
+        throw new Error(t('store.accountSignInPassword'));
       }
 
       const { error } = await supabase.auth.updateUser({
@@ -920,7 +901,7 @@ export function createSupabaseStore() {
       const supabase = await getClient();
       const user = currentUser || (await supabase.auth.getUser()).data?.user;
       if (!user) {
-        throw new Error('You must be signed in to use AI Auto-Fill.');
+        throw new Error(t('store.aiSignInRequired'));
       }
 
       const cleanNameHint = sanitizeAiNameHint(nameHint);
@@ -943,7 +924,7 @@ export function createSupabaseStore() {
       } else if (trimmedUrl.startsWith('data:image/')) {
         const match = trimmedUrl.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/s);
         if (!match) {
-          throw new Error('Unsupported inline image format for AI Auto-Fill.');
+          throw new Error(t('store.aiUnsupportedFormat'));
         }
         body = {
           image_base64: match[2],
@@ -952,7 +933,7 @@ export function createSupabaseStore() {
       } else if (trimmedUrl.startsWith(allowedStoragePrefix)) {
         body = { image_url: trimmedUrl };
       } else {
-        throw new Error('Choose or upload a photo file first to use AI Auto-Fill.');
+        throw new Error(t('store.aiPhotoRequired'));
       }
 
       if (cleanNameHint) {
@@ -971,7 +952,7 @@ export function createSupabaseStore() {
             // Fall through to generic error message
           }
         }
-        throw new Error(message || error.message || 'AI Auto-Fill failed. Please try again.');
+        throw new Error(message || error.message || t('store.aiFailed'));
       }
 
       if (data?.error) {

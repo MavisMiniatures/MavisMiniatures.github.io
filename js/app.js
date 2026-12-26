@@ -24,6 +24,17 @@ import {
   renderLoadingSkeletons,
   wireGalleryEvents,
 } from './gallery.js';
+import {
+  applyStaticTranslations,
+  getLocale,
+  getSupportedLocales,
+  initI18n,
+  renderRichText,
+  setLocale,
+  t,
+  translateCreatureType,
+  translateSize,
+} from './i18n.js';
 import { wireModalFocusTrap } from './modal-a11y.js';
 import {
   addToBorrowBag,
@@ -33,6 +44,7 @@ import {
   openBorrowBagModal,
   reconcileBorrowBag,
   renderBorrowBagButton,
+  renderBorrowBagModal,
   wireBorrowBagEvents,
 } from './modals/borrow-bag.js';
 import { closeConfirmDialog, isConfirmDialogOpen, wireConfirmEvents } from './modals/confirm.js';
@@ -48,6 +60,7 @@ import {
   closeImageLightbox,
   navigateDetail,
   openDetailModal,
+  refreshDetailModalLanguage,
   renderDetailLoanSection,
   updateDetailNavigation,
   wireDetailEvents,
@@ -56,6 +69,7 @@ import {
   closeEditorModal,
   handleSelectedFile,
   openEditorModal,
+  refreshEditorModalLanguage,
   wireEditorEvents,
 } from './modals/editor.js';
 import {
@@ -63,6 +77,7 @@ import {
   openLoansModal,
   refreshLoans,
   renderLoansButton,
+  renderLoansModal,
   wireLoansEvents,
 } from './modals/loans.js';
 import {
@@ -72,6 +87,7 @@ import {
   openAccountModal,
   openLoginModal,
   openRecoveryModal,
+  refreshLoginModalLanguage,
   renderAccountModal,
   wireAccountEvents,
 } from './modals/account.js';
@@ -79,6 +95,7 @@ import {
   closeUsersModal,
   openUsersModal,
   refreshPendingCount,
+  refreshUsersModalLanguage,
   renderManageUsersButton,
   wireUsersEvents,
 } from './modals/users.js';
@@ -110,6 +127,56 @@ function triggerLiveRefresh() {
   refreshPendingCount();
 }
 
+function populateLocalizedSelects() {
+  populateSelectOptions(
+    els.typeSelect,
+    CREATURE_TYPES,
+    t('filters.allTypes'),
+    translateCreatureType
+  );
+  populateSelectOptions(els.sizeSelect, SIZES, t('filters.allSizes'), translateSize);
+  populateSelectOptions(els.systemSelect, SYSTEMS, t('filters.allSystems'));
+  populateSelectOptions(
+    els.editorType,
+    CREATURE_TYPES,
+    t('editor.selectType'),
+    translateCreatureType
+  );
+  populateSelectOptions(els.editorSize, SIZES, t('editor.selectSize'), translateSize);
+  populateSelectOptions(els.editorSystem, SYSTEMS, t('editor.selectSystem'));
+}
+
+function populateLanguageSelect() {
+  if (!els.langSelect) return;
+  els.langSelect.replaceChildren();
+  for (const locale of getSupportedLocales()) {
+    const opt = document.createElement('option');
+    opt.value = locale.code;
+    opt.textContent = locale.label;
+    els.langSelect.appendChild(opt);
+  }
+  els.langSelect.value = getLocale();
+}
+
+function applyLanguageUI() {
+  applyStaticTranslations();
+  if (els.langSelect) {
+    els.langSelect.value = getLocale();
+  }
+  populateLocalizedSelects();
+  renderAuth();
+  refreshDetailModalLanguage();
+  if (els.borrowBagModal && !els.borrowBagModal.classList.contains('hidden')) {
+    renderBorrowBagModal();
+  }
+  if (els.loansModal && !els.loansModal.classList.contains('hidden')) {
+    renderLoansModal();
+  }
+  refreshUsersModalLanguage();
+  refreshLoginModalLanguage();
+  refreshEditorModalLanguage();
+}
+
 function renderAuth() {
   const approved = canContribute(state.profile);
   const admin = isAdmin(state.profile);
@@ -118,8 +185,8 @@ function renderAuth() {
   if (state.user) {
     const displayName = state.profile?.username || displayNameFromUser(state.user);
     els.userBadge.textContent = approved
-      ? `Signed in: ${displayName}`
-      : `${displayName} (Pending Approval)`;
+      ? t('header.signedInAs', { name: displayName })
+      : t('header.pendingApprovalBadge', { name: displayName });
     els.userBadge.classList.toggle('pending', !approved);
     els.userBadge.classList.remove('hidden');
 
@@ -128,7 +195,11 @@ function renderAuth() {
     els.manageUsersBtn.classList.toggle('hidden', !admin);
     els.logoutBtn.classList.remove('hidden');
     els.accountOpenBtn.classList.remove('hidden');
-    els.accountOpenBtn.title = `Account settings (${displayName})`;
+    els.accountOpenBtn.title = t('header.accountSettingsUser', { name: displayName });
+    els.accountOpenBtn.setAttribute(
+      'aria-label',
+      t('header.accountSettingsUser', { name: displayName })
+    );
     els.loginOpenBtn.classList.add('hidden');
     els.pendingBanner.classList.toggle('hidden', approved);
 
@@ -141,10 +212,13 @@ function renderAuth() {
 
     if (!approved && els.pendingBannerText) {
       if (state.profile?.error) {
-        els.pendingBannerText.textContent = `Profile check failed: ${state.profile.error}`;
+        els.pendingBannerText.textContent = t('banners.profileCheckFailed', {
+          error: state.profile.error,
+        });
       } else {
-        els.pendingBannerText.textContent =
-          "Account Pending Approval: You can browse the compendium now, and once an admin grants you access you'll be able to upload and edit miniatures.";
+        const titleEl = document.createElement('strong');
+        titleEl.textContent = t('banners.pendingTitle');
+        renderRichText(els.pendingBannerText, 'banners.pendingText', { title: titleEl });
       }
     }
 
@@ -163,7 +237,8 @@ function renderAuth() {
     els.manageUsersBtn.classList.add('hidden');
     els.logoutBtn.classList.add('hidden');
     els.accountOpenBtn.classList.add('hidden');
-    els.accountOpenBtn.title = 'Account settings';
+    els.accountOpenBtn.title = t('header.accountSettings');
+    els.accountOpenBtn.setAttribute('aria-label', t('header.accountSettings'));
     els.loginOpenBtn.classList.remove('hidden');
     els.pendingBanner.classList.add('hidden');
     if (!els.accountModal.classList.contains('hidden')) {
@@ -230,7 +305,7 @@ function applyModalRoute(route, { fromPopstate = false } = {}) {
         openDetailModal(mini, { historyMode: 'none' });
       } else {
         syncModalUrl(null, 'replace');
-        showToast('That miniature link could not be found.', true);
+        showToast(t('detail.notFoundToast'), true);
       }
       break;
     }
@@ -242,11 +317,11 @@ function applyModalRoute(route, { fromPopstate = false } = {}) {
         openLoansModal({ tab: route.tab, historyMode: 'none' });
       } else if (!state.user) {
         state.pendingModalRoute = route;
-        showToast('Sign in to view the Lending Ledger.');
+        showToast(t('auth.signInForLoans'));
         openLoginModal();
       } else {
         syncModalUrl(null, 'replace');
-        showToast('Approved contributor access is required to view Loans.', true);
+        showToast(t('auth.approvedForLoans'), true);
       }
       break;
     case 'users':
@@ -254,11 +329,11 @@ function applyModalRoute(route, { fromPopstate = false } = {}) {
         openUsersModal({ historyMode: 'none' });
       } else if (!state.user) {
         state.pendingModalRoute = route;
-        showToast('Sign in as an admin to manage contributors.');
+        showToast(t('auth.signInForUsers'));
         openLoginModal();
       } else {
         syncModalUrl(null, 'replace');
-        showToast('Admin access is required to manage contributors.', true);
+        showToast(t('auth.adminForUsers'), true);
       }
       break;
     case 'account':
@@ -266,7 +341,7 @@ function applyModalRoute(route, { fromPopstate = false } = {}) {
         openAccountModal({ historyMode: 'none' });
       } else {
         state.pendingModalRoute = route;
-        showToast('Sign in to manage your account settings.');
+        showToast(t('auth.signInForAccount'));
         openLoginModal();
       }
       break;
@@ -289,7 +364,7 @@ function wireEvents() {
       }
       if (addToBorrowBag(mini, 1)) {
         render();
-        showToast(`Added "${mini.name}" to Borrow Bag.`);
+        showToast(t('gallery.addedToBagToast', { name: mini.name }));
       }
     },
   });
@@ -317,6 +392,13 @@ function wireEvents() {
   wireAccountEvents({ onRender: render });
   wireUsersEvents();
   wireRoadmapEvents();
+
+  if (els.langSelect) {
+    els.langSelect.addEventListener('change', (e) => {
+      setLocale(e.target.value);
+      applyLanguageUI();
+    });
+  }
 
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
@@ -375,14 +457,11 @@ function wireEvents() {
 }
 
 async function init() {
+  initI18n();
+  populateLanguageSelect();
+  applyLanguageUI();
   initTelemetry({ storeMode: store.mode });
   loadBorrowBag();
-  populateSelectOptions(els.typeSelect, CREATURE_TYPES, 'All Types');
-  populateSelectOptions(els.sizeSelect, SIZES, 'All Sizes');
-  populateSelectOptions(els.systemSelect, SYSTEMS, 'All Systems');
-  populateSelectOptions(els.editorType, CREATURE_TYPES, 'Select type...');
-  populateSelectOptions(els.editorSize, SIZES, 'Select size...');
-  populateSelectOptions(els.editorSystem, SYSTEMS, 'Select system...');
   applyFiltersFromUrl(window.location.search);
 
   if (isMobileCameraSupported()) {
@@ -418,10 +497,7 @@ async function init() {
             area: 'auth-callback',
             errorCode: initialCallback.errorCode || '',
           });
-          showToast(
-            initialCallback.errorMessage || 'Authentication link is invalid or has expired.',
-            true
-          );
+          showToast(initialCallback.errorMessage || t('auth.invalidAuthLink'), true);
         } else if (initialCallback.hasInfoMessage) {
           cleanAuthCallbackUrl();
           showToast(initialCallback.infoMessage);
@@ -430,7 +506,7 @@ async function init() {
           openRecoveryModal();
         } else if (initialCallback.isEmailConfirmation) {
           cleanAuthCallbackUrl();
-          showToast(user ? 'Email address confirmed!' : 'Email confirmed! You can now sign in.');
+          showToast(user ? t('auth.emailConfirmedSignedIn') : t('auth.emailConfirmedSignIn'));
         }
       }
 
@@ -468,8 +544,8 @@ async function init() {
   } catch (err) {
     captureError(err, { area: 'startup' });
     clearLoadingSkeletons();
-    els.resultsSummary.textContent = 'Could not load miniatures.';
-    showToast(err?.message || 'Failed to initialize compendium.', true);
+    els.resultsSummary.textContent = t('gallery.loadFailed');
+    showToast(err?.message || t('gallery.initFailed'), true);
   }
 }
 

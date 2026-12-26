@@ -5,13 +5,14 @@ import {
   getDetailNavigationState,
   getMiniatureAvailability,
 } from '../filters.js';
+import { t, translateCreatureType, translateSize } from '../i18n.js';
 import { activateModal, deactivateModal } from '../modal-a11y.js';
 import { addToBorrowBag, getBorrowBagQuantity, openBorrowBagModal } from './borrow-bag.js';
 import { openConfirmDialog } from './confirm.js';
 import {
-  FALLBACK_SVG_URL,
   copyShareUrl,
   els,
+  getFallbackSvgUrl,
   resolveImageUrl,
   showToast,
   state,
@@ -35,7 +36,7 @@ export function openDetailBorrowForm(mode) {
   if (!mini) return;
   const avail = getMiniatureAvailability(mini, state.availability);
   if (avail.availableQty <= 0) {
-    showToast('None available to borrow right now.', true);
+    showToast(t('detail.noneAvailable'), true);
     return;
   }
 
@@ -49,7 +50,9 @@ export function openDetailBorrowForm(mode) {
   els.detailBorrowName.required = isHandOff;
   els.detailBorrowQty.max = String(avail.availableQty);
   els.detailBorrowQty.value = '1';
-  els.detailBorrowSubmitBtn.textContent = isHandOff ? 'Log Hand-Off' : 'Send Request';
+  els.detailBorrowSubmitBtn.textContent = isHandOff
+    ? t('detail.logHandOff')
+    : t('detail.sendRequest');
   els.detailBorrowForm.classList.remove('hidden');
 
   if (isHandOff) {
@@ -74,7 +77,7 @@ export function renderDetailLoanSection(mini) {
     if (canBorrow) {
       const queuedQty = getBorrowBagQuantity(mini.id);
       els.detailAddToBagBtn.textContent =
-        queuedQty > 0 ? `✓ In Bag (${queuedQty}) • View` : '+ Add to Bag';
+        queuedQty > 0 ? t('detail.inBagView', { qty: queuedQty }) : t('detail.addToBag');
       els.detailAddToBagBtn.classList.toggle('in-bag', queuedQty > 0);
     }
   }
@@ -104,24 +107,49 @@ export function updateDetailNavigation() {
   return nav;
 }
 
+export function refreshDetailModalLanguage() {
+  const mini = state.selectedMiniature;
+  if (!mini || els.detailModal.classList.contains('hidden')) return;
+
+  els.detailSubtitle.textContent =
+    mini.subtitle ||
+    [translateSize(mini.size), translateCreatureType(mini.creature_type)].filter(Boolean).join(' ');
+  els.detailOwner.textContent = mini.owner || t('common.unknown');
+  els.detailType.textContent = mini.creature_type
+    ? translateCreatureType(mini.creature_type)
+    : t('common.noneDash');
+  els.detailSize.textContent = mini.size ? translateSize(mini.size) : t('common.noneDash');
+  els.detailSystem.textContent = mini.system || t('common.noneDash');
+  renderDetailLoanSection(mini);
+  if (!els.detailBorrowForm.classList.contains('hidden')) {
+    els.detailBorrowSubmitBtn.textContent =
+      state.detailBorrowMode === 'handoff' ? t('detail.logHandOff') : t('detail.sendRequest');
+  }
+  updateDetailNavigation();
+}
+
 export function openDetailModal(mini, { historyMode = 'push' } = {}) {
   state.selectedMiniature = mini;
   closeDetailBorrowForm();
   els.detailName.textContent = mini.name;
   els.detailSubtitle.textContent =
-    mini.subtitle || [mini.size, mini.creature_type].filter(Boolean).join(' ');
+    mini.subtitle ||
+    [translateSize(mini.size), translateCreatureType(mini.creature_type)].filter(Boolean).join(' ');
   els.detailImg.src = resolveImageUrl(mini.image_url);
   els.detailImg.alt = mini.name;
   els.detailImg.onerror = () => {
-    if (els.detailImg.src !== FALLBACK_SVG_URL) {
-      els.detailImg.src = FALLBACK_SVG_URL;
+    const fallback = getFallbackSvgUrl();
+    if (els.detailImg.src !== fallback) {
+      els.detailImg.src = fallback;
     }
   };
 
-  els.detailOwner.textContent = mini.owner || 'Unknown';
-  els.detailType.textContent = mini.creature_type || '—';
-  els.detailSize.textContent = mini.size || '—';
-  els.detailSystem.textContent = mini.system || '—';
+  els.detailOwner.textContent = mini.owner || t('common.unknown');
+  els.detailType.textContent = mini.creature_type
+    ? translateCreatureType(mini.creature_type)
+    : t('common.noneDash');
+  els.detailSize.textContent = mini.size ? translateSize(mini.size) : t('common.noneDash');
+  els.detailSystem.textContent = mini.system || t('common.noneDash');
   els.detailQuantity.textContent = String(mini.quantity || 1);
 
   if (mini.notes) {
@@ -177,10 +205,11 @@ export function closeDetailModal({ syncUrl = true } = {}) {
 export function syncLightboxToMiniature(mini) {
   if (!mini) return;
   els.lightboxImg.src = resolveImageUrl(mini.image_url);
-  els.lightboxImg.alt = mini.name || 'Miniature full-size photo';
+  els.lightboxImg.alt = mini.name || t('detail.lightboxFallbackAlt');
   els.lightboxImg.onerror = () => {
-    if (els.lightboxImg.src !== FALLBACK_SVG_URL) {
-      els.lightboxImg.src = FALLBACK_SVG_URL;
+    const fallback = getFallbackSvgUrl();
+    if (els.lightboxImg.src !== fallback) {
+      els.lightboxImg.src = fallback;
     }
   };
   const nav = updateDetailNavigation();
@@ -245,7 +274,7 @@ export function wireDetailEvents({
       if (addToBorrowBag(mini, 1)) {
         renderDetailLoanSection(mini);
         onRenderCb();
-        showToast(`Added "${mini.name}" to Borrow Bag.`);
+        showToast(t('gallery.addedToBagToast', { name: mini.name }));
       }
     });
   }
@@ -261,7 +290,7 @@ export function wireDetailEvents({
     const avail = getMiniatureAvailability(mini, state.availability);
     const qty = Number.parseInt(els.detailBorrowQty.value, 10) || 1;
     if (qty < 1 || qty > avail.availableQty) {
-      els.detailBorrowError.textContent = `Please enter a quantity between 1 and ${avail.availableQty}.`;
+      els.detailBorrowError.textContent = t('detail.qtyRangeError', { max: avail.availableQty });
       els.detailBorrowError.classList.remove('hidden');
       return;
     }
@@ -269,7 +298,7 @@ export function wireDetailEvents({
     const isHandOff = state.detailBorrowMode === 'handoff';
     const borrowerName = els.detailBorrowName.value.trim();
     if (isHandOff && !borrowerName) {
-      els.detailBorrowError.textContent = 'Please enter the borrower name.';
+      els.detailBorrowError.textContent = t('detail.borrowerRequired');
       els.detailBorrowError.classList.remove('hidden');
       return;
     }
@@ -284,7 +313,7 @@ export function wireDetailEvents({
           note: els.detailBorrowNote.value.trim(),
           needed_by: els.detailBorrowDate.value || null,
         });
-        showToast(`Logged hand-off to ${borrowerName}.`);
+        showToast(t('detail.loggedHandOffToast', { name: borrowerName }));
       } else {
         await store.requestLoan({
           miniature_id: mini.id,
@@ -292,12 +321,12 @@ export function wireDetailEvents({
           note: els.detailBorrowNote.value.trim(),
           needed_by: els.detailBorrowDate.value || null,
         });
-        showToast(`Borrow request sent to ${mini.owner}!`);
+        showToast(t('detail.requestSentToast', { owner: mini.owner }));
       }
       closeDetailBorrowForm();
       await onLoansChangedCb();
     } catch (err) {
-      els.detailBorrowError.textContent = err?.message || 'Could not save loan.';
+      els.detailBorrowError.textContent = err?.message || t('detail.saveLoanError');
       els.detailBorrowError.classList.remove('hidden');
     } finally {
       els.detailBorrowSubmitBtn.disabled = false;
@@ -343,10 +372,10 @@ export function wireDetailEvents({
     const mini = state.selectedMiniature;
     if (!mini) return;
     const confirmed = await openConfirmDialog({
-      title: 'Delete Miniature',
-      message: `Delete "${mini.name}" from the compendium? This cannot be undone.`,
-      confirmLabel: 'Delete',
-      cancelLabel: 'Keep Miniature',
+      title: t('detail.deleteConfirmTitle'),
+      message: t('detail.deleteConfirmMessage', { name: mini.name }),
+      confirmLabel: t('common.delete'),
+      cancelLabel: t('detail.deleteKeepLabel'),
       danger: true,
     });
     if (!confirmed) return;
@@ -357,9 +386,9 @@ export function wireDetailEvents({
       state.miniatures = state.miniatures.filter((m) => m.id !== mini.id);
       closeDetailModal();
       onRenderCb();
-      showToast(`Deleted "${mini.name}".`);
+      showToast(t('detail.deletedToast', { name: mini.name }));
     } catch (err) {
-      showToast(err?.message || 'Failed to delete miniature.', true);
+      showToast(err?.message || t('detail.deleteFailed'), true);
     } finally {
       els.detailDeleteBtn.disabled = false;
     }

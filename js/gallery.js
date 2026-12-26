@@ -12,10 +12,11 @@ import {
   paginateItems,
   parseFilterParams,
 } from './filters.js';
+import { t, tp, translateCreatureType, translateSize } from './i18n.js';
 import { getBorrowBagQuantity } from './modals/borrow-bag.js';
 import {
-  FALLBACK_SVG_URL,
   els,
+  getFallbackSvgUrl,
   resolveImageUrl,
   showToast,
   state,
@@ -224,10 +225,11 @@ function getOwnerAutocompleteOptions(facets) {
     : '';
   const options = [];
 
-  if (!query || 'all owners'.includes(query)) {
+  const allOwnersLabel = t('filters.allOwnersOption');
+  if (!query || 'all owners'.includes(query) || allOwnersLabel.toLowerCase().includes(query)) {
     options.push({
       value: '',
-      label: 'All Owners',
+      label: allOwnersLabel,
       count: query ? null : state.miniatures.length,
     });
   }
@@ -259,7 +261,7 @@ function renderOwnerAutocompleteList(facets) {
     const empty = document.createElement('li');
     empty.className = 'autocomplete-empty';
     empty.setAttribute('role', 'presentation');
-    empty.textContent = 'No matching owners';
+    empty.textContent = t('filters.noMatchingOwners');
     els.ownerAutocompleteList.appendChild(empty);
   } else {
     const selectedSet = new Set(state.filters.owners.map((o) => o.toLowerCase()));
@@ -324,7 +326,7 @@ function renderFiltersFacet(facets) {
     state.filters.owners.length +
     (state.filters.availability ? 1 : 0) +
     (state.filters.system ? 1 : 0);
-  els.filtersActiveBadge.textContent = `${activeFiltersCount} active`;
+  els.filtersActiveBadge.textContent = t('filters.activeCount', { count: activeFiltersCount });
   els.filtersActiveBadge.classList.toggle('hidden', activeFiltersCount === 0);
 
   if (!state.ownerAutocompleteDirty) {
@@ -347,7 +349,7 @@ function renderTagFacet(facets) {
   if (visibleTags.length === 0) {
     const empty = document.createElement('span');
     empty.className = 'upload-hint';
-    empty.textContent = facets.tags.length ? 'No matching tags.' : 'No tags yet.';
+    empty.textContent = facets.tags.length ? t('filters.noMatchingTags') : t('filters.noTagsYet');
     els.tagChips.appendChild(empty);
   } else {
     for (const item of visibleTags) {
@@ -375,7 +377,7 @@ function renderTagFacet(facets) {
   els.tagTotalCount.textContent = `(${facets.tags.length})`;
 
   const activeTagCount = state.filters.tags.length;
-  els.tagActiveBadge.textContent = `${activeTagCount} active`;
+  els.tagActiveBadge.textContent = t('filters.activeCount', { count: activeTagCount });
   els.tagActiveBadge.classList.toggle('hidden', activeTagCount === 0);
 
   els.tagModeAnd.classList.toggle('active', state.filters.tagMode === 'and');
@@ -418,7 +420,7 @@ function buildMiniatureCard(mini) {
   card.className = 'mini-card';
   card.tabIndex = 0;
   card.setAttribute('role', 'button');
-  card.setAttribute('aria-label', `View ${mini.name}`);
+  card.setAttribute('aria-label', t('gallery.viewMiniAria', { name: mini.name }));
 
   card.addEventListener('click', () => onSelectMiniCb(mini));
   card.addEventListener('keydown', (e) => {
@@ -439,7 +441,8 @@ function buildMiniatureCard(mini) {
   img.alt = mini.name;
   img.src = resolveImageUrl(mini.image_url);
   img.addEventListener('error', () => {
-    if (img.src !== FALLBACK_SVG_URL) img.src = FALLBACK_SVG_URL;
+    const fallback = getFallbackSvgUrl();
+    if (img.src !== fallback) img.src = fallback;
   });
   media.appendChild(img);
 
@@ -460,7 +463,11 @@ function buildMiniatureCard(mini) {
   body.appendChild(title);
 
   const subtitleText =
-    mini.subtitle || [mini.size, mini.creature_type].filter(Boolean).join(' ') || 'Miniature';
+    mini.subtitle ||
+    [translateSize(mini.size), translateCreatureType(mini.creature_type)]
+      .filter(Boolean)
+      .join(' ') ||
+    t('common.miniature');
   const sub = document.createElement('p');
   sub.className = 'mini-card-subtitle';
   sub.textContent = subtitleText;
@@ -472,7 +479,7 @@ function buildMiniatureCard(mini) {
   ownerRow.className = 'mini-card-owner-row';
   const ownerBadge = document.createElement('span');
   ownerBadge.className = 'owner-badge';
-  ownerBadge.textContent = `Owner: ${mini.owner || 'Unknown'}`;
+  ownerBadge.textContent = t('gallery.ownerLabel', { owner: mini.owner || t('common.unknown') });
   ownerRow.appendChild(ownerBadge);
   const avail = getMiniatureAvailability(mini, state.availability);
   ownerRow.appendChild(buildAvailabilityPill(avail));
@@ -483,12 +490,13 @@ function buildMiniatureCard(mini) {
     const bagBtn = document.createElement('button');
     bagBtn.type = 'button';
     bagBtn.className = queuedQty > 0 ? 'card-bag-btn in-bag' : 'card-bag-btn';
-    bagBtn.textContent = queuedQty > 0 ? `✓ In Bag (${queuedQty})` : '+ Bag';
+    bagBtn.textContent =
+      queuedQty > 0 ? t('gallery.inBagShort', { qty: queuedQty }) : t('gallery.addToBagShort');
     bagBtn.setAttribute(
       'aria-label',
       queuedQty > 0
-        ? `${mini.name} is in Borrow Bag (${queuedQty}). Click to open Borrow Bag.`
-        : `Add ${mini.name} to Borrow Bag`
+        ? t('gallery.inBagAria', { name: mini.name, qty: queuedQty })
+        : t('gallery.addToBagAria', { name: mini.name })
     );
     bagBtn.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -541,9 +549,9 @@ function renderPaginationBar(container, pageInfo) {
   const prevBtn = document.createElement('button');
   prevBtn.type = 'button';
   prevBtn.className = 'pagination-btn';
-  prevBtn.textContent = '‹ Prev';
+  prevBtn.textContent = t('gallery.prevPage');
   prevBtn.disabled = !pageInfo.hasPrev;
-  prevBtn.setAttribute('aria-label', 'Previous page');
+  prevBtn.setAttribute('aria-label', t('gallery.prevPageAria'));
   prevBtn.addEventListener('click', () => goToPage(pageInfo.currentPage - 1));
   container.appendChild(prevBtn);
 
@@ -561,7 +569,7 @@ function renderPaginationBar(container, pageInfo) {
     pageBtn.type = 'button';
     pageBtn.className = entry === pageInfo.currentPage ? 'pagination-btn active' : 'pagination-btn';
     pageBtn.textContent = String(entry);
-    pageBtn.setAttribute('aria-label', `Page ${entry}`);
+    pageBtn.setAttribute('aria-label', t('gallery.pageAria', { page: entry }));
     if (entry === pageInfo.currentPage) {
       pageBtn.setAttribute('aria-current', 'page');
     }
@@ -572,9 +580,9 @@ function renderPaginationBar(container, pageInfo) {
   const nextBtn = document.createElement('button');
   nextBtn.type = 'button';
   nextBtn.className = 'pagination-btn';
-  nextBtn.textContent = 'Next ›';
+  nextBtn.textContent = t('gallery.nextPage');
   nextBtn.disabled = !pageInfo.hasNext;
-  nextBtn.setAttribute('aria-label', 'Next page');
+  nextBtn.setAttribute('aria-label', t('gallery.nextPageAria'));
   nextBtn.addEventListener('click', () => goToPage(pageInfo.currentPage + 1));
   container.appendChild(nextBtn);
 }
@@ -620,45 +628,45 @@ function renderMyMiniaturesButton(stats) {
   const active = isMyMiniaturesFilterActive(state.filters, state.profile);
   els.myMinisFilterBtn.classList.toggle('active', active);
   els.myMinisFilterBtn.setAttribute('aria-pressed', String(active));
-  els.myMinisFilterBtn.textContent = `My Miniatures (${stats.myMiniCount})`;
+  els.myMinisFilterBtn.textContent = t('gallery.myMiniaturesCount', { count: stats.myMiniCount });
 }
 
 function renderCollectionStatsBar(stats, isMyScope) {
   if (!els.collectionStatsBar || !els.statsToggleBtn) return;
   els.statsToggleBtn.setAttribute('aria-expanded', String(state.statsBarOpen));
-  els.statsToggleBtn.textContent = state.statsBarOpen ? 'Stats ▾' : 'Stats ▸';
+  els.statsToggleBtn.textContent = state.statsBarOpen
+    ? t('gallery.statsOpen')
+    : t('gallery.statsClosed');
   els.collectionStatsBar.classList.toggle('hidden', !state.statsBarOpen);
   if (!state.statsBarOpen) return;
 
-  const scopeLabel = isMyScope ? 'My Miniatures' : 'Miniatures';
+  const scopeLabel = isMyScope ? t('stats.myMiniatures') : t('stats.miniatures');
   const paintedActive = state.filters.tags.includes('painted');
   const availableActive = state.filters.availability === 'available';
   const borrowedActive = state.filters.availability === 'borrowed';
 
-  const loanSubParts = [
-    `${stats.borrowedUnits} ${stats.borrowedUnits === 1 ? 'unit' : 'units'} out`,
-  ];
+  const loanSubParts = [tp('stats.unitsOut', stats.borrowedUnits)];
   if (stats.myPendingIncomingCount > 0) {
-    loanSubParts.push(`${stats.myPendingIncomingCount} pending`);
+    loanSubParts.push(t('stats.pendingCount', { count: stats.myPendingIncomingCount }));
   }
 
   els.collectionStatsBar.replaceChildren(
     buildStatCard({
       label: scopeLabel,
       value: String(stats.uniqueCount),
-      sub: `${stats.totalUnits} total ${stats.totalUnits === 1 ? 'mini' : 'minis'}`,
+      sub: tp('stats.totalMinis', stats.totalUnits),
     }),
     buildStatCard({
-      label: 'Painted',
+      label: t('stats.painted'),
       value: `${stats.paintedPercent}%`,
-      sub: `${stats.paintedCount} of ${stats.uniqueCount} entries`,
+      sub: t('stats.paintedSub', { painted: stats.paintedCount, total: stats.uniqueCount }),
       active: paintedActive,
       onClick: () => toggleTagFilter('painted'),
     }),
     buildStatCard({
-      label: 'Available',
+      label: t('stats.available'),
       value: String(stats.availableCount),
-      sub: `${stats.displayOnlyCount} display-only`,
+      sub: t('stats.displayOnlySub', { count: stats.displayOnlyCount }),
       active: availableActive,
       onClick: () => {
         state.filters.availability = state.filters.availability === 'available' ? '' : 'available';
@@ -668,7 +676,7 @@ function renderCollectionStatsBar(stats, isMyScope) {
       },
     }),
     buildStatCard({
-      label: 'Active Loans',
+      label: t('stats.activeLoans'),
       value: String(stats.borrowedCount),
       sub: loanSubParts.join(' • '),
       active: borrowedActive,
@@ -721,12 +729,28 @@ export function render({ syncUrl = true } = {}) {
 
   if (pageInfo.totalPages > 1) {
     if (filtered.length !== state.miniatures.length) {
-      els.resultsSummary.textContent = `Showing ${pageInfo.startItem}–${pageInfo.endItem} of ${filtered.length} matching miniatures (${state.miniatures.length} total) • Page ${pageInfo.currentPage} of ${pageInfo.totalPages}`;
+      els.resultsSummary.textContent = t('gallery.resultsPagedFiltered', {
+        start: pageInfo.startItem,
+        end: pageInfo.endItem,
+        filtered: filtered.length,
+        total: state.miniatures.length,
+        page: pageInfo.currentPage,
+        totalPages: pageInfo.totalPages,
+      });
     } else {
-      els.resultsSummary.textContent = `Showing ${pageInfo.startItem}–${pageInfo.endItem} of ${state.miniatures.length} miniatures • Page ${pageInfo.currentPage} of ${pageInfo.totalPages}`;
+      els.resultsSummary.textContent = t('gallery.resultsPaged', {
+        start: pageInfo.startItem,
+        end: pageInfo.endItem,
+        total: state.miniatures.length,
+        page: pageInfo.currentPage,
+        totalPages: pageInfo.totalPages,
+      });
     }
   } else {
-    els.resultsSummary.textContent = `Showing ${filtered.length} of ${state.miniatures.length} miniatures`;
+    els.resultsSummary.textContent = t('gallery.resultsSimple', {
+      filtered: filtered.length,
+      total: state.miniatures.length,
+    });
   }
   els.clearFiltersBtn.classList.toggle('hidden', !hasActiveFilters());
 
@@ -1021,7 +1045,7 @@ export function wireGalleryEvents({
       state.miniatures = store.resetDemoData();
       await onRefreshLoansCb();
       clearAllFilters();
-      showToast('Demo catalog, loans, and contributor accounts restored.');
+      showToast(t('gallery.demoRestoredToast'));
     }
   });
 }

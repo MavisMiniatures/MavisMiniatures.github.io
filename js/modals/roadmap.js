@@ -1,4 +1,5 @@
 import { canContribute, isAdmin, sortRoadmapItems } from '../filters.js';
+import { t } from '../i18n.js';
 import { activateModal, deactivateModal } from '../modal-a11y.js';
 import { openConfirmDialog } from './confirm.js';
 import { copyShareUrl, els, showToast, state, store, syncModalUrl } from '../state.js';
@@ -15,7 +16,7 @@ export function renderRoadmapItems() {
   if (sorted.length === 0) {
     const empty = document.createElement('li');
     empty.className = 'upload-hint';
-    empty.textContent = 'No planned improvements yet.';
+    empty.textContent = t('roadmap.empty');
     els.roadmapList.appendChild(empty);
     return;
   }
@@ -36,7 +37,7 @@ export function renderRoadmapItems() {
     if (item.done) {
       const donePill = document.createElement('span');
       donePill.className = 'status-pill approved';
-      donePill.textContent = 'Done';
+      donePill.textContent = t('roadmap.done');
       titleRow.appendChild(donePill);
     }
 
@@ -49,7 +50,7 @@ export function renderRoadmapItems() {
       const toggleBtn = document.createElement('button');
       toggleBtn.type = 'button';
       toggleBtn.className = 'btn btn-secondary btn-sm';
-      toggleBtn.textContent = item.done ? 'Reopen' : 'Mark Done';
+      toggleBtn.textContent = item.done ? t('roadmap.reopen') : t('roadmap.markDone');
       toggleBtn.addEventListener('click', async () => {
         toggleBtn.disabled = true;
         try {
@@ -62,10 +63,12 @@ export function renderRoadmapItems() {
           );
           renderRoadmapItems();
           showToast(
-            updated.done ? `Marked "${updated.title}" as done.` : `Reopened "${updated.title}".`
+            updated.done
+              ? t('roadmap.markedDoneToast', { title: updated.title })
+              : t('roadmap.reopenedToast', { title: updated.title })
           );
         } catch (err) {
-          showToast(err?.message || 'Could not update item.', true);
+          showToast(err?.message || t('roadmap.updateFailed'), true);
           toggleBtn.disabled = false;
         }
       });
@@ -73,19 +76,19 @@ export function renderRoadmapItems() {
       const editBtn = document.createElement('button');
       editBtn.type = 'button';
       editBtn.className = 'btn btn-secondary btn-sm';
-      editBtn.textContent = 'Edit';
+      editBtn.textContent = t('common.edit');
       editBtn.addEventListener('click', () => openRoadmapForm(item));
 
       const deleteBtn = document.createElement('button');
       deleteBtn.type = 'button';
       deleteBtn.className = 'btn btn-danger btn-sm';
-      deleteBtn.textContent = 'Delete';
+      deleteBtn.textContent = t('common.delete');
       deleteBtn.addEventListener('click', async () => {
         const confirmed = await openConfirmDialog({
-          title: 'Delete Roadmap Item',
-          message: `Delete "${item.title}" from the roadmap?`,
-          confirmLabel: 'Delete',
-          cancelLabel: 'Cancel',
+          title: t('roadmap.deleteConfirmTitle'),
+          message: t('roadmap.deleteConfirmMessage', { title: item.title }),
+          confirmLabel: t('common.delete'),
+          cancelLabel: t('common.cancel'),
           danger: true,
         });
         if (!confirmed) return;
@@ -94,9 +97,9 @@ export function renderRoadmapItems() {
           await store.deleteRoadmapItem(item.id);
           state.roadmapItems = state.roadmapItems.filter((entry) => entry.id !== item.id);
           renderRoadmapItems();
-          showToast(`Removed "${item.title}".`);
+          showToast(t('roadmap.removedToast', { title: item.title }));
         } catch (err) {
-          showToast(err?.message || 'Could not delete item.', true);
+          showToast(err?.message || t('roadmap.deleteFailed'), true);
           deleteBtn.disabled = false;
         }
       });
@@ -121,11 +124,11 @@ export function renderRoadmapItems() {
 
 export function openRoadmapForm(item = null) {
   if (item && !isAdmin(state.profile)) {
-    showToast('Only admins can edit roadmap items.', true);
+    showToast(t('roadmap.adminsOnlyEdit'), true);
     return;
   }
   if (!canContribute(state.profile)) {
-    showToast('Only approved contributors can add requests.', true);
+    showToast(t('roadmap.approvedOnlyAdd'), true);
     return;
   }
 
@@ -136,11 +139,11 @@ export function openRoadmapForm(item = null) {
     els.roadmapItemId.value = item.id;
     els.roadmapTitleInput.value = item.title;
     els.roadmapDescInput.value = item.description || '';
-    els.roadmapSaveBtn.textContent = 'Update Item';
+    els.roadmapSaveBtn.textContent = t('roadmap.updateItem');
   } else {
     els.roadmapForm.reset();
     els.roadmapItemId.value = '';
-    els.roadmapSaveBtn.textContent = 'Add Item';
+    els.roadmapSaveBtn.textContent = t('roadmap.addItem');
   }
 
   els.roadmapForm.classList.remove('hidden');
@@ -160,7 +163,7 @@ export async function loadAndRenderRoadmap() {
   els.roadmapList.replaceChildren();
   const loading = document.createElement('li');
   loading.className = 'upload-hint';
-  loading.textContent = 'Loading roadmap...';
+  loading.textContent = t('roadmap.loading');
   els.roadmapList.appendChild(loading);
 
   try {
@@ -170,7 +173,7 @@ export async function loadAndRenderRoadmap() {
     renderRoadmapItems();
   } catch (err) {
     els.roadmapList.replaceChildren();
-    els.roadmapError.textContent = err?.message || 'Could not load roadmap items.';
+    els.roadmapError.textContent = err?.message || t('roadmap.loadFailed');
     els.roadmapError.classList.remove('hidden');
   }
 }
@@ -199,7 +202,7 @@ export function closeRoadmapModal({ syncUrl = true } = {}) {
 export function wireRoadmapEvents() {
   els.roadmapOpenBtn.addEventListener('click', () => openRoadmapModal());
   els.roadmapShareBtn.addEventListener('click', () => {
-    copyShareUrl({ type: 'roadmap' }, 'Roadmap');
+    copyShareUrl({ type: 'roadmap' }, t('roadmap.shareLabel'));
   });
   els.roadmapCloseBtn.addEventListener('click', () => closeRoadmapModal());
   els.roadmapModal.addEventListener('click', (e) => {
@@ -212,7 +215,7 @@ export function wireRoadmapEvents() {
     els.roadmapError.classList.add('hidden');
     const title = els.roadmapTitleInput.value.trim();
     if (!title) {
-      els.roadmapError.textContent = 'Please enter a title.';
+      els.roadmapError.textContent = t('roadmap.titleRequired');
       els.roadmapError.classList.remove('hidden');
       return;
     }
@@ -233,16 +236,16 @@ export function wireRoadmapEvents() {
         state.roadmapItems = state.roadmapItems.map((entry) =>
           entry.id === saved.id ? saved : entry
         );
-        showToast(`Updated "${saved.title}".`);
+        showToast(t('roadmap.updatedToast', { title: saved.title }));
       } else {
         state.roadmapItems.push(saved);
-        showToast(`Added "${saved.title}" to roadmap.`);
+        showToast(t('roadmap.addedToast', { title: saved.title }));
       }
 
       closeRoadmapForm();
       renderRoadmapItems();
     } catch (err) {
-      els.roadmapError.textContent = err?.message || 'Could not save roadmap item.';
+      els.roadmapError.textContent = err?.message || t('roadmap.saveFailed');
       els.roadmapError.classList.remove('hidden');
     } finally {
       els.roadmapSaveBtn.disabled = false;

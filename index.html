@@ -47,8 +47,10 @@
     <header class="site-header">
       <div class="container header-inner">
         <div class="brand-group">
-          <h1 class="site-title">Mavis' Miniatures</h1>
-          <p class="site-tagline">Collaborative D&amp;D Tabletop Miniature Compendium</p>
+          <h1 class="site-title" data-i18n="site.title">Mavis' Miniatures</h1>
+          <p class="site-tagline" data-i18n="site.tagline">
+            Collaborative D&amp;D Tabletop Miniature Compendium
+          </p>
         </div>
         <div class="header-actions">
           <span id="userBadge" class="user-badge hidden"></span>
@@ -61,19 +63,36 @@
           <button id="manageUsersBtn" type="button" class="btn btn-secondary hidden">
             Users
           </button>
-          <button id="addMiniBtn" type="button" class="btn btn-primary hidden">
+          <button
+            id="addMiniBtn"
+            type="button"
+            class="btn btn-primary hidden"
+            data-i18n="header.addMiniature"
+          >
             + Add Miniature
           </button>
-          <button id="loginOpenBtn" type="button" class="btn btn-primary">
+          <button
+            id="loginOpenBtn"
+            type="button"
+            class="btn btn-primary"
+            data-i18n="header.contributorLogin"
+          >
             Contributor Login
           </button>
-          <button id="logoutBtn" type="button" class="btn btn-secondary hidden">
+          <button
+            id="logoutBtn"
+            type="button"
+            class="btn btn-secondary hidden"
+            data-i18n="header.logOut"
+          >
             Log Out
           </button>
           <button
             id="accountOpenBtn"
             type="button"
             class="btn btn-secondary btn-icon hidden"
+            data-i18n-aria-label="header.accountSettings"
+            data-i18n-title="header.accountSettings"
             aria-label="Account settings"
             title="Account settings"
           >
@@ -93,21 +112,41 @@
               <path d="M4 20c0-3.8 3.6-6 8-6s8 2.2 8 6"></path>
             </svg>
           </button>
+          <select
+            id="langSelect"
+            class="select lang-select"
+            data-i18n-aria-label="header.languageLabel"
+            data-i18n-title="header.languageLabel"
+            aria-label="Language"
+            title="Language"
+          ></select>
         </div>
       </div>
     </header>
 
     <div id="demoBanner" class="demo-banner hidden">
       <div class="container demo-banner-inner">
-        <span>
+        <span id="demoBannerText">
           <strong>Local Demo Mode:</strong> Changes are saved in this browser only. Connect
           your free Supabase backend via <code>SETUP.md</code> to share uploads with friends.
         </span>
         <div class="demo-banner-actions">
-          <button id="resetDemoBtn" type="button" class="btn btn-secondary btn-sm">
+          <button
+            id="resetDemoBtn"
+            type="button"
+            class="btn btn-secondary btn-sm"
+            data-i18n="banners.resetDemo"
+          >
             Reset Demo Data
           </button>
-          <button id="dismissDemoBtn" type="button" class="btn-link">Dismiss</button>
+          <button
+            id="dismissDemoBtn"
+            type="button"
+            class="btn-link"
+            data-i18n="banners.dismiss"
+          >
+            Dismiss
+          </button>
         </div>
       </div>
     </div>
@@ -119,7 +158,12 @@
           once an admin grants you access you'll be able to upload and edit miniatures.
         </span>
         <div class="demo-banner-actions">
-          <button id="checkApprovalBtn" type="button" class="btn btn-secondary btn-sm">
+          <button
+            id="checkApprovalBtn"
+            type="button"
+            class="btn btn-secondary btn-sm"
+            data-i18n="banners.checkApproval"
+          >
             Check Approval Status
           </button>
         </div>
@@ -128,38 +172,47 @@
 
     <main class="main-content">
       <div class="container">
-        <section class="filter-deck" aria-label="Search and filter miniatures">
+        <section
+          class="filter-deck"
+          data-i18n-aria-label="filters.regionAria"
+          aria-label="Search and filter miniatures"
+        >
           <span class="orange-border"></span>
           <div class="filter-deck-body">
             <div class="filter-controls-row">
               <div class="field-group">
-                <label class="field-label" for="searchInput">Search</label>
+                <label class="field-label" for="searchInput" data-i18n="filters.search">
+                  Search
+                </label>
                 <input
                   id="searchInput"
                   class="input"
                   type="search"
+                  data-i18n-placeholder="filters.searchPlaceholder"
                   placeholder="Name, owner, type, system, tag, notes..."
                 />
               </div>
               <div class="field-group">
-                <label class="field-label" for="typeSelect">Type</label>
+                <label class="field-label" for="typeSelect" data-i18n="filters.type">Type</label>
                 <select id="typeSelect" class="select">
-                  <option value="">All Types</option>
+                  <option value="" data-i18n="filters.allTypes">All Types</option>
                 </select>
               </div>
               <div class="field-group">
-                <label class="field-label" for="sizeSelect">Size</label>
+                <label class="field-label" for="sizeSelect" data-i18n="filters.size">Size</label>
                 <select id="sizeSelect" class="select">
-                  <option value="">All Sizes</option>
+                  <option value="" data-i18n="filters.allSizes">All Sizes</option>
                 </select>
               </div>
               <div class="field-group">
-                <label class="field-label" for="sortSelect">Sort By</label>
+                <label class="field-label" for="sortSelect" data-i18n="filters.sortBy">
+                  Sort By
+                </label>
                 <select id="sortSelect" class="select">
-                  <option value="name-asc">Name (A–Z)</option>
-                  <option value="name-desc">Name (Z–A)</option>
-                  <option value="newest">Newest First</option>
-                  <option value="owner">Owner (A–Z)</option>
+                  <option value="name-asc" data-i18n="filters.sortNameAsc">Name (A–Z)</option>
+                  <option value="name-desc" data-i18n="filters.sortNameDesc">Name (Z–A)</option>
+                  <option value="newest" data-i18n="filters.sortNewest">Newest First</option>
+                  <option value="owner" data-i18n="filters.sortOwner">Owner (A–Z)</option>
                 </select>
               </div>
             </div>
@@ -174,14 +227,16 @@
                   aria-controls="filtersSectionBody"
                 >
                   <span id="filtersToggleChevron" class="facet-chevron" aria-hidden="true">&#9656;</span>
-                  <span class="facet-title">Filters</span>
+                  <span class="facet-title" data-i18n="filters.filtersToggle">Filters</span>
                   <span id="filtersActiveBadge" class="count-pill hidden"></span>
                 </button>
               </div>
               <div id="filtersSectionBody" class="tag-section-body hidden">
                 <div class="filters-panel-grid">
                   <div class="field-group">
-                    <label class="field-label" for="ownerFilterInput">Owner</label>
+                    <label class="field-label" for="ownerFilterInput" data-i18n="filters.owner">
+                      Owner
+                    </label>
                     <div id="ownerAutocomplete" class="autocomplete-combobox">
                       <input
                         id="ownerFilterInput"
@@ -192,12 +247,15 @@
                         aria-autocomplete="list"
                         aria-expanded="false"
                         aria-controls="ownerAutocompleteList"
+                        data-i18n-placeholder="filters.allOwnersPlaceholder"
                         placeholder="All owners..."
                       />
                       <button
                         id="ownerFilterClearBtn"
                         type="button"
                         class="autocomplete-clear-btn hidden"
+                        data-i18n-aria-label="filters.clearOwnerAria"
+                        data-i18n-title="filters.clearOwnerAria"
                         aria-label="Clear owner filter"
                         title="Clear owner filter"
                       >
@@ -208,23 +266,38 @@
                         id="ownerAutocompleteList"
                         class="autocomplete-listbox hidden"
                         role="listbox"
+                        data-i18n-aria-label="filters.filterByOwnerAria"
                         aria-label="Filter by owner"
                       ></ul>
                     </div>
                   </div>
                   <div class="field-group">
-                    <label class="field-label" for="availabilitySelect">Availability</label>
+                    <label
+                      class="field-label"
+                      for="availabilitySelect"
+                      data-i18n="filters.availability"
+                    >
+                      Availability
+                    </label>
                     <select id="availabilitySelect" class="select">
-                      <option value="">All</option>
-                      <option value="available">Available to Borrow</option>
-                      <option value="borrowed">Currently Borrowed</option>
-                      <option value="display-only">Display Only</option>
+                      <option value="" data-i18n="filters.availAll">All</option>
+                      <option value="available" data-i18n="filters.availAvailable">
+                        Available to Borrow
+                      </option>
+                      <option value="borrowed" data-i18n="filters.availBorrowed">
+                        Currently Borrowed
+                      </option>
+                      <option value="display-only" data-i18n="filters.availDisplayOnly">
+                        Display Only
+                      </option>
                     </select>
                   </div>
                   <div class="field-group">
-                    <label class="field-label" for="systemSelect">System</label>
+                    <label class="field-label" for="systemSelect" data-i18n="filters.system">
+                      System
+                    </label>
                     <select id="systemSelect" class="select">
-                      <option value="">All Systems</option>
+                      <option value="" data-i18n="filters.allSystems">All Systems</option>
                     </select>
                   </div>
                 </div>
@@ -241,7 +314,7 @@
                   aria-controls="tagSectionBody"
                 >
                   <span id="tagToggleChevron" class="facet-chevron" aria-hidden="true">&#9656;</span>
-                  <span class="facet-title">Filter by Tags</span>
+                  <span class="facet-title" data-i18n="filters.filterByTags">Filter by Tags</span>
                   <span id="tagTotalCount" class="chip-count"></span>
                   <span id="tagActiveBadge" class="count-pill hidden"></span>
                 </button>
@@ -252,14 +325,23 @@
                     id="tagFilterSearch"
                     class="tag-filter-search"
                     type="search"
+                    data-i18n-placeholder="filters.findTagPlaceholder"
+                    data-i18n-aria-label="filters.filterTagChipsAria"
                     placeholder="Find tag..."
                     aria-label="Filter tag chips"
                   />
-                  <div class="mode-toggle" role="group" aria-label="Tag matching mode">
+                  <div
+                    class="mode-toggle"
+                    role="group"
+                    data-i18n-aria-label="filters.tagModeAria"
+                    aria-label="Tag matching mode"
+                  >
                     <button
                       id="tagModeAnd"
                       type="button"
                       class="mode-btn active"
+                      data-i18n="filters.matchAll"
+                      data-i18n-title="filters.matchAllTitle"
                       title="Must have all selected tags"
                     >
                       Match ALL
@@ -268,6 +350,8 @@
                       id="tagModeOr"
                       type="button"
                       class="mode-btn"
+                      data-i18n="filters.matchAny"
+                      data-i18n-title="filters.matchAnyTitle"
                       title="Must have any selected tag"
                     >
                       Match ANY
@@ -282,7 +366,7 @@
         </section>
 
         <div class="summary-bar">
-          <span id="resultsSummary">Loading miniatures...</span>
+          <span id="resultsSummary" data-i18n="gallery.loading">Loading miniatures...</span>
           <div class="summary-actions">
             <button
               id="myMinisFilterBtn"
@@ -301,7 +385,12 @@
             >
               Stats &#9656;
             </button>
-            <button id="clearFiltersBtn" type="button" class="btn-link hidden">
+            <button
+              id="clearFiltersBtn"
+              type="button"
+              class="btn-link hidden"
+              data-i18n="gallery.clearAll"
+            >
               Clear all filters
             </button>
           </div>
@@ -310,19 +399,37 @@
         <section
           id="collectionStatsBar"
           class="collection-stats-bar hidden"
+          data-i18n-aria-label="gallery.statsAria"
           aria-label="Collection statistics"
         ></section>
 
-        <nav id="paginationBarTop" class="pagination-bar pagination-bar-top hidden" aria-label="Gallery pagination"></nav>
+        <nav
+          id="paginationBarTop"
+          class="pagination-bar pagination-bar-top hidden"
+          data-i18n-aria-label="gallery.paginationAria"
+          aria-label="Gallery pagination"
+        ></nav>
 
         <section id="galleryGrid" class="gallery-grid" aria-live="polite"></section>
 
-        <nav id="paginationBarBottom" class="pagination-bar pagination-bar-bottom hidden" aria-label="Gallery pagination"></nav>
+        <nav
+          id="paginationBarBottom"
+          class="pagination-bar pagination-bar-bottom hidden"
+          data-i18n-aria-label="gallery.paginationAria"
+          aria-label="Gallery pagination"
+        ></nav>
 
         <div id="emptyState" class="empty-state hidden">
-          <h3>No Miniatures Match</h3>
-          <p>Try clearing some filters or adding a new miniature to the compendium.</p>
-          <button id="emptyClearBtn" type="button" class="btn btn-secondary">
+          <h3 data-i18n="empty.title">No Miniatures Match</h3>
+          <p data-i18n="empty.description">
+            Try clearing some filters or adding a new miniature to the compendium.
+          </p>
+          <button
+            id="emptyClearBtn"
+            type="button"
+            class="btn btn-secondary"
+            data-i18n="gallery.clearAllTitle"
+          >
             Clear All Filters
           </button>
         </div>
@@ -331,9 +438,14 @@
 
     <footer class="site-footer">
       <div class="container footer-inner">
-        <span>Mavis' Miniatures &mdash; Tabletop Miniature Library</span>
+        <span data-i18n="site.footerBrand">Mavis' Miniatures &mdash; Tabletop Miniature Library</span>
         <span class="footer-links">
-          <button id="roadmapOpenBtn" type="button" class="btn-link footer-link-btn">
+          <button
+            id="roadmapOpenBtn"
+            type="button"
+            class="btn-link footer-link-btn"
+            data-i18n="footer.roadmap"
+          >
             Roadmap &amp; Requests
           </button>
           <span aria-hidden="true">&middot;</span>
@@ -341,6 +453,7 @@
             href="https://github.com/MavisMiniatures/MavisMiniatures.github.io"
             target="_blank"
             rel="noopener noreferrer"
+            data-i18n="footer.github"
             >GitHub Repository</a
           >
         </span>
@@ -361,6 +474,7 @@
               id="detailCloseBtn"
               type="button"
               class="modal-close"
+              data-i18n-aria-label="detail.closeAria"
               aria-label="Close detail dialog"
             >
               &times;
@@ -376,6 +490,8 @@
               id="detailPrevBtn"
               type="button"
               class="btn btn-secondary btn-sm"
+              data-i18n="gallery.prevPage"
+              data-i18n-aria-label="detail.prevAria"
               aria-label="Previous miniature"
             >
               &lsaquo; Prev
@@ -385,6 +501,8 @@
               id="detailNextBtn"
               type="button"
               class="btn btn-secondary btn-sm"
+              data-i18n="gallery.nextPage"
+              data-i18n-aria-label="detail.nextAria"
               aria-label="Next miniature"
             >
               Next &rsaquo;
@@ -397,42 +515,59 @@
               class="detail-img-zoomable"
               tabindex="0"
               role="button"
+              data-i18n-title="detail.zoomTitle"
               title="Click to view full size"
               alt=""
             />
           </div>
 
           <p class="property-line">
-            <strong>Owner:</strong> <span id="detailOwner"></span>
+            <strong data-i18n="detail.ownerLabel">Owner:</strong> <span id="detailOwner"></span>
           </p>
           <p class="property-line">
-            <strong>Type:</strong> <span id="detailType"></span>
+            <strong data-i18n="detail.typeLabel">Type:</strong> <span id="detailType"></span>
           </p>
           <p class="property-line">
-            <strong>Size:</strong> <span id="detailSize"></span>
+            <strong data-i18n="detail.sizeLabel">Size:</strong> <span id="detailSize"></span>
           </p>
           <p class="property-line">
-            <strong>System:</strong> <span id="detailSystem"></span>
+            <strong data-i18n="detail.systemLabel">System:</strong> <span id="detailSystem"></span>
           </p>
           <p class="property-line">
-            <strong>Quantity:</strong> <span id="detailQuantity"></span>
+            <strong data-i18n="detail.quantityLabel">Quantity:</strong>
+            <span id="detailQuantity"></span>
           </p>
           <div id="detailNotesWrap" class="detail-notes hidden"></div>
 
           <div id="detailLoanSection" class="detail-loan-box">
             <div class="detail-loan-header">
               <div class="detail-loan-status-row">
-                <strong>Availability:</strong>
+                <strong data-i18n="detail.availabilityLabel">Availability:</strong>
                 <span id="detailAvailBadge" class="avail-pill available"></span>
               </div>
               <div class="detail-loan-triggers">
-                <button id="detailAddToBagBtn" type="button" class="btn btn-secondary btn-sm hidden">
+                <button
+                  id="detailAddToBagBtn"
+                  type="button"
+                  class="btn btn-secondary btn-sm hidden"
+                  data-i18n="detail.addToBag"
+                >
                   + Add to Bag
                 </button>
-                <button id="detailRequestBorrowBtn" type="button" class="btn btn-primary btn-sm hidden">
+                <button
+                  id="detailRequestBorrowBtn"
+                  type="button"
+                  class="btn btn-primary btn-sm hidden"
+                  data-i18n="detail.requestBorrow"
+                >
                   Request to Borrow
                 </button>
-                <button id="detailLogHandOffBtn" type="button" class="btn btn-secondary btn-sm hidden">
+                <button
+                  id="detailLogHandOffBtn"
+                  type="button"
+                  class="btn btn-secondary btn-sm hidden"
+                  data-i18n="detail.logHandOff"
+                >
                   Log Hand-Off
                 </button>
               </div>
@@ -440,18 +575,29 @@
 
             <form id="detailBorrowForm" class="form-stack loan-inline-form hidden">
               <div id="detailHandOffBorrowerWrap" class="field-group hidden">
-                <label class="field-label" for="detailBorrowName">Borrower Name *</label>
+                <label
+                  class="field-label"
+                  for="detailBorrowName"
+                  data-i18n="detail.borrowerNameLabel"
+                  >Borrower Name *</label
+                >
                 <input
                   id="detailBorrowName"
                   class="input"
                   type="text"
                   list="ownerSuggestions"
+                  data-i18n-placeholder="detail.borrowerNamePlaceholder"
                   placeholder="e.g. Alex"
                 />
               </div>
               <div class="form-grid-2">
                 <div class="field-group">
-                  <label class="field-label" for="detailBorrowQty">Quantity</label>
+                  <label
+                    class="field-label"
+                    for="detailBorrowQty"
+                    data-i18n="detail.quantityField"
+                    >Quantity</label
+                  >
                   <input
                     id="detailBorrowQty"
                     class="input"
@@ -462,25 +608,43 @@
                   />
                 </div>
                 <div class="field-group">
-                  <label class="field-label" for="detailBorrowDate">Needed By (optional)</label>
+                  <label
+                    class="field-label"
+                    for="detailBorrowDate"
+                    data-i18n="detail.neededByLabel"
+                    >Needed By (optional)</label
+                  >
                   <input id="detailBorrowDate" class="input" type="date" />
                 </div>
               </div>
               <div class="field-group">
-                <label class="field-label" for="detailBorrowNote">Note (optional)</label>
+                <label class="field-label" for="detailBorrowNote" data-i18n="detail.noteLabel"
+                  >Note (optional)</label
+                >
                 <input
                   id="detailBorrowNote"
                   class="input"
                   type="text"
+                  data-i18n-placeholder="detail.notePlaceholder"
                   placeholder="e.g. For Friday dungeon, returning Sunday"
                 />
               </div>
               <div id="detailBorrowError" class="form-error hidden"></div>
               <div class="modal-footer-actions">
-                <button id="detailBorrowCancelBtn" type="button" class="btn btn-secondary btn-sm">
+                <button
+                  id="detailBorrowCancelBtn"
+                  type="button"
+                  class="btn btn-secondary btn-sm"
+                  data-i18n="common.cancel"
+                >
                   Cancel
                 </button>
-                <button id="detailBorrowSubmitBtn" type="submit" class="btn btn-primary btn-sm">
+                <button
+                  id="detailBorrowSubmitBtn"
+                  type="submit"
+                  class="btn btn-primary btn-sm"
+                  data-i18n="detail.sendRequest"
+                >
                   Send Request
                 </button>
               </div>
@@ -498,6 +662,7 @@
               id="detailShareBtn"
               type="button"
               class="btn btn-secondary detail-share-btn"
+              data-i18n-aria-label="detail.shareAria"
               aria-label="Share link to miniature"
             >
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -507,13 +672,23 @@
                 <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line>
                 <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line>
               </svg>
-              Share
+              <span data-i18n="detail.share">Share</span>
             </button>
             <div id="detailAuthActions" class="detail-auth-actions hidden">
-              <button id="detailDeleteBtn" type="button" class="btn btn-danger">
+              <button
+                id="detailDeleteBtn"
+                type="button"
+                class="btn btn-danger"
+                data-i18n="common.delete"
+              >
                 Delete
               </button>
-              <button id="detailEditBtn" type="button" class="btn btn-primary">
+              <button
+                id="detailEditBtn"
+                type="button"
+                class="btn btn-primary"
+                data-i18n="detail.editMiniature"
+              >
                 Edit Miniature
               </button>
             </div>
@@ -529,26 +704,39 @@
         <span class="orange-border"></span>
         <div class="modal-inner">
           <div class="modal-header">
-            <h2 id="loginModalTitle" class="mini-card-title" style="font-size: 1.35rem">
+            <h2
+              id="loginModalTitle"
+              class="mini-card-title"
+              style="font-size: 1.35rem"
+              data-i18n="auth.title"
+            >
               Contributor Access
             </h2>
             <button
               id="loginCloseBtn"
               type="button"
               class="modal-close"
+              data-i18n-aria-label="auth.closeAria"
               aria-label="Close login dialog"
             >
               &times;
             </button>
           </div>
 
-          <div id="loginTabs" class="modal-tabs" role="tablist" aria-label="Authentication mode">
+          <div
+            id="loginTabs"
+            class="modal-tabs"
+            role="tablist"
+            data-i18n-aria-label="auth.tabsAria"
+            aria-label="Authentication mode"
+          >
             <button
               id="tabSignInBtn"
               type="button"
               class="modal-tab active"
               role="tab"
               aria-selected="true"
+              data-i18n="auth.signIn"
             >
               Sign In
             </button>
@@ -558,6 +746,7 @@
               class="modal-tab"
               role="tab"
               aria-selected="false"
+              data-i18n="auth.requestAccess"
             >
               Request Access
             </button>
@@ -569,47 +758,60 @@
               approving pending contributor <code>alex</code>, or use Request Access.
             </div>
 
-            <div id="signUpNote" class="info-box hidden">
+            <div id="signUpNote" class="info-box hidden" data-i18n="auth.signUpNote">
               Create a username, confirm your email address, and wait for an admin to
               approve your account.
             </div>
 
-            <div id="forgotNote" class="info-box hidden">
+            <div id="forgotNote" class="info-box hidden" data-i18n="auth.forgotNote">
               Enter your username or confirmed email. Password reset is available once
               your email is confirmed.
             </div>
 
             <div class="field-group">
-              <label id="loginUsernameLabel" class="field-label" for="loginUsername">Username or Email</label>
+              <label
+                id="loginUsernameLabel"
+                class="field-label"
+                for="loginUsername"
+                data-i18n="auth.usernameOrEmail"
+                >Username or Email</label
+              >
               <input
                 id="loginUsername"
                 class="input"
                 type="text"
                 autocomplete="username"
+                data-i18n-placeholder="auth.usernameOrEmailPlaceholder"
                 placeholder="e.g. mavis or you@example.com"
                 required
               />
             </div>
 
             <div id="loginEmailWrap" class="field-group hidden">
-              <label class="field-label" for="loginEmail">Email Address</label>
+              <label class="field-label" for="loginEmail" data-i18n="auth.emailLabel"
+                >Email Address</label
+              >
               <input
                 id="loginEmail"
                 class="input"
                 type="email"
                 maxlength="254"
                 autocomplete="email"
+                data-i18n-placeholder="auth.emailPlaceholder"
                 placeholder="you@example.com"
               />
             </div>
 
             <div id="loginPasswordWrap" class="field-group">
               <div class="login-password-label-row">
-                <label class="field-label" for="loginPassword">Password</label>
+                <label class="field-label" for="loginPassword" data-i18n="auth.passwordLabel"
+                  >Password</label
+                >
                 <button
                   id="forgotPasswordBtn"
                   type="button"
                   class="btn-link forgot-link-btn"
+                  data-i18n="auth.forgotPassword"
                 >
                   Forgot password?
                 </button>
@@ -625,7 +827,12 @@
             </div>
 
             <div id="loginPasswordConfirmWrap" class="field-group hidden">
-              <label class="field-label" for="loginPasswordConfirm">Confirm Password</label>
+              <label
+                class="field-label"
+                for="loginPasswordConfirm"
+                data-i18n="auth.confirmPasswordLabel"
+                >Confirm Password</label
+              >
               <input
                 id="loginPasswordConfirm"
                 class="input"
@@ -638,7 +845,12 @@
             <div id="loginNotice" class="info-box hidden">
               <span id="loginNoticeText"></span>
               <div id="loginNoticeActions" class="login-notice-actions hidden">
-                <button id="loginResendBtn" type="button" class="btn btn-secondary btn-sm">
+                <button
+                  id="loginResendBtn"
+                  type="button"
+                  class="btn btn-secondary btn-sm"
+                  data-i18n="auth.resendConfirmation"
+                >
                   Resend Confirmation Email
                 </button>
               </div>
@@ -647,13 +859,28 @@
             <div id="loginError" class="form-error hidden"></div>
 
             <div class="modal-footer-actions">
-              <button id="forgotBackBtn" type="button" class="btn btn-secondary hidden">
+              <button
+                id="forgotBackBtn"
+                type="button"
+                class="btn btn-secondary hidden"
+                data-i18n="auth.backToSignIn"
+              >
                 Back to Sign In
               </button>
-              <button id="loginCancelBtn" type="button" class="btn btn-secondary">
+              <button
+                id="loginCancelBtn"
+                type="button"
+                class="btn btn-secondary"
+                data-i18n="common.cancel"
+              >
                 Cancel
               </button>
-              <button id="loginSubmitBtn" type="submit" class="btn btn-primary">
+              <button
+                id="loginSubmitBtn"
+                type="submit"
+                class="btn btn-primary"
+                data-i18n="auth.signIn"
+              >
                 Sign In
               </button>
             </div>
@@ -670,21 +897,27 @@
         <div class="modal-inner">
           <div class="modal-header">
             <div>
-              <h2 class="mini-card-title" style="font-size: 1.35rem">
+              <h2 class="mini-card-title" style="font-size: 1.35rem" data-i18n="users.title">
                 Manage Contributors
               </h2>
-              <p class="mini-card-subtitle">
+              <p class="mini-card-subtitle" data-i18n="users.subtitle">
                 Approve new sign-ups or revoke upload access
               </p>
             </div>
             <div class="facet-tools">
-              <button id="usersRefreshBtn" type="button" class="btn btn-secondary btn-sm">
+              <button
+                id="usersRefreshBtn"
+                type="button"
+                class="btn btn-secondary btn-sm"
+                data-i18n="common.refresh"
+              >
                 Refresh
               </button>
               <button
                 id="usersCloseBtn"
                 type="button"
                 class="modal-close"
+                data-i18n-aria-label="users.closeAria"
                 aria-label="Close contributors dialog"
               >
                 &times;
@@ -709,13 +942,19 @@
         <span class="orange-border"></span>
         <div class="modal-inner">
           <div class="modal-header">
-            <h2 id="editorTitle" class="mini-card-title" style="font-size: 1.35rem">
+            <h2
+              id="editorTitle"
+              class="mini-card-title"
+              style="font-size: 1.35rem"
+              data-i18n="editor.addTitle"
+            >
               Add Miniature
             </h2>
             <button
               id="editorCloseBtn"
               type="button"
               class="modal-close"
+              data-i18n-aria-label="editor.closeAria"
               aria-label="Close miniature editor"
             >
               &times;
@@ -726,12 +965,17 @@
             <input id="editorId" type="hidden" />
 
             <div class="field-group">
-              <span class="field-label">Miniature Photo</span>
+              <span class="field-label" data-i18n="editor.photoLabel">Miniature Photo</span>
               <div id="uploadDropzone" class="upload-dropzone" tabindex="0">
-                <img id="uploadPreview" class="upload-preview hidden" alt="Preview" />
+                <img
+                  id="uploadPreview"
+                  class="upload-preview hidden"
+                  data-i18n-alt="editor.previewAlt"
+                  alt="Preview"
+                />
                 <div id="uploadPrompt">
-                  <strong>Tap or drop an image here</strong>
-                  <p class="upload-hint">
+                  <strong data-i18n="editor.dropPromptTitle">Tap or drop an image here</strong>
+                  <p class="upload-hint" data-i18n="editor.dropPromptHint">
                     Photos are automatically resized and compressed in your browser before
                     saving.
                   </p>
@@ -744,7 +988,12 @@
                 />
               </div>
               <div id="mobileCameraWrap" class="mobile-camera-wrap hidden">
-                <button id="editorTakePhotoBtn" type="button" class="btn btn-primary btn-full">
+                <button
+                  id="editorTakePhotoBtn"
+                  type="button"
+                  class="btn btn-primary btn-full"
+                  data-i18n="editor.takePhoto"
+                >
                   Take Photo
                 </button>
               </div>
@@ -758,12 +1007,14 @@
                       disabled
                     >
                       <span id="editorAiBtnSpinner" class="ai-spinner hidden" aria-hidden="true"></span>
-                      <span id="editorAiBtnLabel">&#10024; Auto-Fill with AI</span>
+                      <span id="editorAiBtnLabel" data-i18n="editor.aiFillBtn">&#10024; Auto-Fill with AI</span>
                     </button>
                     <button
                       id="editorAiInfoBtn"
                       type="button"
                       class="ai-info-btn"
+                      data-i18n-aria-label="editor.aiInfoAria"
+                      data-i18n-title="editor.aiInfoAria"
                       aria-label="About AI Auto-Fill"
                       aria-expanded="false"
                       aria-controls="editorAiInfoBox"
@@ -774,10 +1025,10 @@
                   </div>
                   <label class="ai-auto-toggle" for="editorAiAutoToggle">
                     <input id="editorAiAutoToggle" type="checkbox" />
-                    <span>Auto-fill on photo select</span>
+                    <span data-i18n="editor.aiAutoToggle">Auto-fill on photo select</span>
                   </label>
                 </div>
-                <p class="ai-panel-hint">
+                <p id="editorAiPanelHint" class="ai-panel-hint">
                   Tip: Fill in <strong>Name</strong> first and AI will use it together with your photo for better suggestions.
                 </p>
                 <div id="editorAiInfoBox" class="ai-info-box hidden" role="note">
@@ -796,6 +1047,7 @@
                     id="editorAiUndoBtn"
                     type="button"
                     class="btn-link ai-undo-btn hidden"
+                    data-i18n="common.undo"
                   >
                     Undo
                   </button>
@@ -804,7 +1056,7 @@
             </div>
 
             <div class="field-group">
-              <label class="field-label" for="editorImageUrl">
+              <label class="field-label" for="editorImageUrl" data-i18n="editor.imageUrlLabel">
                 Or Image URL (optional if uploading a file)
               </label>
               <input
@@ -817,22 +1069,28 @@
 
             <div class="form-grid-2">
               <div class="field-group">
-                <label class="field-label" for="editorName">Name *</label>
+                <label class="field-label" for="editorName" data-i18n="editor.nameLabel">
+                  Name *
+                </label>
                 <input
                   id="editorName"
                   class="input"
                   type="text"
+                  data-i18n-placeholder="editor.namePlaceholder"
                   placeholder="e.g. Goblin Archer"
                   required
                 />
               </div>
               <div class="field-group">
-                <label class="field-label" for="editorOwner">Owner *</label>
+                <label class="field-label" for="editorOwner" data-i18n="editor.ownerLabel">
+                  Owner *
+                </label>
                 <input
                   id="editorOwner"
                   class="input"
                   type="text"
                   list="ownerSuggestions"
+                  data-i18n-placeholder="editor.ownerPlaceholder"
                   placeholder="e.g. Mavis"
                   required
                 />
@@ -842,28 +1100,36 @@
 
             <div class="form-grid-2">
               <div class="field-group">
-                <label class="field-label" for="editorType">Type</label>
+                <label class="field-label" for="editorType" data-i18n="editor.typeLabel">
+                  Type
+                </label>
                 <select id="editorType" class="select">
-                  <option value="">Select type...</option>
+                  <option value="" data-i18n="editor.selectType">Select type...</option>
                 </select>
               </div>
               <div class="field-group">
-                <label class="field-label" for="editorSize">Size</label>
+                <label class="field-label" for="editorSize" data-i18n="editor.sizeLabel">
+                  Size
+                </label>
                 <select id="editorSize" class="select">
-                  <option value="">Select size...</option>
+                  <option value="" data-i18n="editor.selectSize">Select size...</option>
                 </select>
               </div>
             </div>
 
             <div class="form-grid-2">
               <div class="field-group">
-                <label class="field-label" for="editorSystem">System</label>
+                <label class="field-label" for="editorSystem" data-i18n="editor.systemLabel">
+                  System
+                </label>
                 <select id="editorSystem" class="select">
-                  <option value="">Select system...</option>
+                  <option value="" data-i18n="editor.selectSystem">Select system...</option>
                 </select>
               </div>
               <div class="field-group">
-                <label class="field-label" for="editorQuantity">Quantity</label>
+                <label class="field-label" for="editorQuantity" data-i18n="editor.quantityLabel">
+                  Quantity
+                </label>
                 <input
                   id="editorQuantity"
                   class="input"
@@ -876,22 +1142,27 @@
             </div>
 
             <div class="field-group">
-              <label class="field-label" for="editorSubtitle">Stat-Block Subtitle</label>
+              <label class="field-label" for="editorSubtitle" data-i18n="editor.subtitleLabel">
+                Stat-Block Subtitle
+              </label>
               <input
                 id="editorSubtitle"
                 class="input"
                 type="text"
+                data-i18n-placeholder="editor.subtitlePlaceholder"
                 placeholder="e.g. Small humanoid (goblinoid)"
               />
             </div>
 
             <label class="checkbox-row" for="editorLendable">
               <input id="editorLendable" type="checkbox" checked />
-              <span>Available for friends to borrow (uncheck for Display Only)</span>
+              <span data-i18n="editor.lendableLabel">
+                Available for friends to borrow (uncheck for Display Only)
+              </span>
             </label>
 
             <div class="field-group">
-              <span class="field-label">Tags</span>
+              <span class="field-label" data-i18n="editor.tagsLabel">Tags</span>
               <div class="tag-builder-box">
                 <div id="editorActiveTags" class="active-tags-row"></div>
                 <div class="tag-input-row">
@@ -899,24 +1170,33 @@
                     id="editorTagInput"
                     class="input"
                     type="text"
+                    data-i18n-placeholder="editor.tagInputPlaceholder"
                     placeholder="Type a tag and press Enter (e.g. painted, boss)..."
                   />
-                  <button id="editorAddTagBtn" type="button" class="btn btn-secondary">
+                  <button
+                    id="editorAddTagBtn"
+                    type="button"
+                    class="btn btn-secondary"
+                    data-i18n="common.add"
+                  >
                     Add
                   </button>
                 </div>
                 <div class="suggested-tags-wrap">
-                  <span class="suggested-tags-label">Quick add:</span>
+                  <span class="suggested-tags-label" data-i18n="editor.quickAdd">Quick add:</span>
                   <div id="editorSuggestedTags" class="chip-list"></div>
                 </div>
               </div>
             </div>
 
             <div class="field-group">
-              <label class="field-label" for="editorNotes">Notes</label>
+              <label class="field-label" for="editorNotes" data-i18n="editor.notesLabel">
+                Notes
+              </label>
               <textarea
                 id="editorNotes"
                 class="textarea"
+                data-i18n-placeholder="editor.notesPlaceholder"
                 placeholder="Paint scheme, storage box, base size, proxy uses..."
               ></textarea>
             </div>
@@ -924,10 +1204,20 @@
             <div id="editorError" class="form-error hidden"></div>
 
             <div class="modal-footer-actions">
-              <button id="editorCancelBtn" type="button" class="btn btn-secondary">
+              <button
+                id="editorCancelBtn"
+                type="button"
+                class="btn btn-secondary"
+                data-i18n="common.cancel"
+              >
                 Cancel
               </button>
-              <button id="editorSubmitBtn" type="submit" class="btn btn-primary">
+              <button
+                id="editorSubmitBtn"
+                type="submit"
+                class="btn btn-primary"
+                data-i18n="editor.saveBtn"
+              >
                 Save Miniature
               </button>
             </div>
@@ -944,10 +1234,10 @@
         <div class="modal-inner">
           <div class="modal-header">
             <div>
-              <h2 class="mini-card-title" style="font-size: 1.5rem">
+              <h2 class="mini-card-title" style="font-size: 1.5rem" data-i18n="roadmap.title">
                 Roadmap &amp; Requests
               </h2>
-              <p class="mini-card-subtitle">
+              <p class="mini-card-subtitle" data-i18n="roadmap.subtitle">
                 Planned improvements &amp; contributor feature requests
               </p>
             </div>
@@ -956,6 +1246,8 @@
                 id="roadmapShareBtn"
                 type="button"
                 class="btn btn-secondary btn-sm"
+                data-i18n="common.copyLink"
+                data-i18n-aria-label="roadmap.copyLinkAria"
                 aria-label="Copy link to roadmap"
               >
                 Copy Link
@@ -964,6 +1256,7 @@
                 id="roadmapCloseBtn"
                 type="button"
                 class="modal-close"
+                data-i18n-aria-label="roadmap.closeAria"
                 aria-label="Close roadmap dialog"
               >
                 &times;
@@ -985,35 +1278,56 @@
           <ul id="roadmapList" class="roadmap-list"></ul>
 
           <div id="roadmapAdminWrap" class="roadmap-admin-wrap hidden">
-            <button id="roadmapAddToggleBtn" type="button" class="btn btn-primary btn-sm">
+            <button
+              id="roadmapAddToggleBtn"
+              type="button"
+              class="btn btn-primary btn-sm"
+              data-i18n="roadmap.addRequest"
+            >
               + Add Request
             </button>
 
             <form id="roadmapForm" class="form-stack roadmap-form hidden">
               <input id="roadmapItemId" type="hidden" />
               <div class="field-group">
-                <label class="field-label" for="roadmapTitleInput">Title *</label>
+                <label class="field-label" for="roadmapTitleInput" data-i18n="roadmap.titleLabel">
+                  Title *
+                </label>
                 <input
                   id="roadmapTitleInput"
                   class="input"
                   type="text"
+                  data-i18n-placeholder="roadmap.titlePlaceholder"
                   placeholder="e.g. AI Tag Suggestions"
                   required
                 />
               </div>
               <div class="field-group">
-                <label class="field-label" for="roadmapDescInput">Description</label>
+                <label class="field-label" for="roadmapDescInput" data-i18n="roadmap.descLabel">
+                  Description
+                </label>
                 <textarea
                   id="roadmapDescInput"
                   class="textarea"
+                  data-i18n-placeholder="roadmap.descPlaceholder"
                   placeholder="Describe the planned improvement..."
                 ></textarea>
               </div>
               <div class="modal-footer-actions">
-                <button id="roadmapCancelEditBtn" type="button" class="btn btn-secondary btn-sm">
+                <button
+                  id="roadmapCancelEditBtn"
+                  type="button"
+                  class="btn btn-secondary btn-sm"
+                  data-i18n="common.cancel"
+                >
                   Cancel
                 </button>
-                <button id="roadmapSaveBtn" type="submit" class="btn btn-primary btn-sm">
+                <button
+                  id="roadmapSaveBtn"
+                  type="submit"
+                  class="btn btn-primary btn-sm"
+                  data-i18n="roadmap.saveItem"
+                >
                   Save Item
                 </button>
               </div>
@@ -1030,13 +1344,14 @@
         <span class="orange-border"></span>
         <div class="modal-inner">
           <div class="modal-header">
-            <h2 class="mini-card-title" style="font-size: 1.35rem">
+            <h2 class="mini-card-title" style="font-size: 1.35rem" data-i18n="camera.title">
               Take Miniature Photo
             </h2>
             <button
               id="cameraCloseBtn"
               type="button"
               class="modal-close"
+              data-i18n-aria-label="camera.closeAria"
               aria-label="Close camera"
             >
               &times;
@@ -1049,13 +1364,29 @@
             </div>
             <div id="cameraError" class="form-error hidden"></div>
             <div class="modal-footer-actions">
-              <button id="cameraCancelBtn" type="button" class="btn btn-secondary">
+              <button
+                id="cameraCancelBtn"
+                type="button"
+                class="btn btn-secondary"
+                data-i18n="common.cancel"
+              >
                 Cancel
               </button>
-              <button id="cameraFlipBtn" type="button" class="btn btn-secondary">
+              <button
+                id="cameraFlipBtn"
+                type="button"
+                class="btn btn-secondary"
+                data-i18n="camera.flipCamera"
+              >
                 Flip Camera
               </button>
-              <button id="cameraCaptureBtn" type="button" class="btn btn-primary" disabled>
+              <button
+                id="cameraCaptureBtn"
+                type="button"
+                class="btn btn-primary"
+                data-i18n="camera.capturePhoto"
+                disabled
+              >
                 Capture Photo
               </button>
             </div>
@@ -1078,21 +1409,32 @@
         <div class="modal-inner">
           <div class="modal-header">
             <div>
-              <h2 id="borrowBagTitle" class="mini-card-title" style="font-size: 1.35rem">
+              <h2
+                id="borrowBagTitle"
+                class="mini-card-title"
+                style="font-size: 1.35rem"
+                data-i18n="borrowBag.title"
+              >
                 Borrow Bag
               </h2>
-              <p id="borrowBagSubtitle" class="mini-card-subtitle">
+              <p id="borrowBagSubtitle" class="mini-card-subtitle" data-i18n="borrowBag.subtitle">
                 Queue multiple miniatures and send one grouped request per owner
               </p>
             </div>
             <div class="facet-tools">
-              <button id="borrowBagClearBtn" type="button" class="btn btn-secondary btn-sm hidden">
+              <button
+                id="borrowBagClearBtn"
+                type="button"
+                class="btn btn-secondary btn-sm hidden"
+                data-i18n="borrowBag.clearBag"
+              >
                 Clear Bag
               </button>
               <button
                 id="borrowBagCloseBtn"
                 type="button"
                 class="modal-close"
+                data-i18n-aria-label="borrowBag.closeAria"
                 aria-label="Close borrow bag"
               >
                 &times;
@@ -1114,15 +1456,20 @@
           <form id="borrowBagForm" class="form-stack hidden">
             <div class="form-grid-2">
               <div class="field-group">
-                <label class="field-label" for="borrowBagDate">Needed By (optional)</label>
+                <label class="field-label" for="borrowBagDate" data-i18n="detail.neededByLabel">
+                  Needed By (optional)
+                </label>
                 <input id="borrowBagDate" class="input" type="date" />
               </div>
               <div class="field-group">
-                <label class="field-label" for="borrowBagNote">Note (optional)</label>
+                <label class="field-label" for="borrowBagNote" data-i18n="detail.noteLabel">
+                  Note (optional)
+                </label>
                 <input
                   id="borrowBagNote"
                   class="input"
                   type="text"
+                  data-i18n-placeholder="detail.notePlaceholder"
                   placeholder="e.g. For Friday dungeon, returning Sunday"
                 />
               </div>
@@ -1130,10 +1477,20 @@
             <div id="borrowBagSummaryHint" class="info-box"></div>
             <div id="borrowBagError" class="form-error hidden"></div>
             <div class="modal-footer-actions">
-              <button id="borrowBagCancelBtn" type="button" class="btn btn-secondary">
+              <button
+                id="borrowBagCancelBtn"
+                type="button"
+                class="btn btn-secondary"
+                data-i18n="common.close"
+              >
                 Close
               </button>
-              <button id="borrowBagSubmitBtn" type="submit" class="btn btn-primary">
+              <button
+                id="borrowBagSubmitBtn"
+                type="submit"
+                class="btn btn-primary"
+                data-i18n="borrowBag.sendRequests"
+              >
                 Send Borrow Requests
               </button>
             </div>
@@ -1150,10 +1507,10 @@
         <div class="modal-inner">
           <div class="modal-header">
             <div>
-              <h2 class="mini-card-title" style="font-size: 1.35rem">
+              <h2 class="mini-card-title" style="font-size: 1.35rem" data-i18n="loans.title">
                 Lending Ledger
               </h2>
-              <p class="mini-card-subtitle">
+              <p class="mini-card-subtitle" data-i18n="loans.subtitle">
                 Manage borrow requests, lent miniatures, and items you borrowed
               </p>
             </div>
@@ -1162,17 +1519,25 @@
                 id="loansShareBtn"
                 type="button"
                 class="btn btn-secondary btn-sm"
+                data-i18n="common.copyLink"
+                data-i18n-aria-label="loans.copyLinkAria"
                 aria-label="Copy link to lending ledger"
               >
                 Copy Link
               </button>
-              <button id="loansRefreshBtn" type="button" class="btn btn-secondary btn-sm">
+              <button
+                id="loansRefreshBtn"
+                type="button"
+                class="btn btn-secondary btn-sm"
+                data-i18n="common.refresh"
+              >
                 Refresh
               </button>
               <button
                 id="loansCloseBtn"
                 type="button"
                 class="modal-close"
+                data-i18n-aria-label="loans.closeAria"
                 aria-label="Close lending ledger"
               >
                 &times;
@@ -1185,14 +1550,40 @@
             <code>supabase/schema.sql</code> in Supabase SQL Editor.
           </div>
 
-          <div class="modal-tabs modal-tabs-3" role="tablist" aria-label="Loan categories">
-            <button id="tabLoansIncoming" type="button" class="modal-tab active" role="tab" aria-selected="true">
+          <div
+            class="modal-tabs modal-tabs-3"
+            role="tablist"
+            data-i18n-aria-label="loans.tabsAria"
+            aria-label="Loan categories"
+          >
+            <button
+              id="tabLoansIncoming"
+              type="button"
+              class="modal-tab active"
+              role="tab"
+              aria-selected="true"
+              data-i18n="loans.tabIncoming"
+            >
               Incoming
             </button>
-            <button id="tabLoansLent" type="button" class="modal-tab" role="tab" aria-selected="false">
+            <button
+              id="tabLoansLent"
+              type="button"
+              class="modal-tab"
+              role="tab"
+              aria-selected="false"
+              data-i18n="loans.tabLent"
+            >
               Lent Out
             </button>
-            <button id="tabLoansMine" type="button" class="modal-tab" role="tab" aria-selected="false">
+            <button
+              id="tabLoansMine"
+              type="button"
+              class="modal-tab"
+              role="tab"
+              aria-selected="false"
+              data-i18n="loans.tabMine"
+            >
               My Borrows
             </button>
           </div>
@@ -1217,7 +1608,12 @@
         <div class="modal-inner">
           <div class="modal-header">
             <div>
-              <h2 id="accountModalTitle" class="mini-card-title" style="font-size: 1.35rem">
+              <h2
+                id="accountModalTitle"
+                class="mini-card-title"
+                style="font-size: 1.35rem"
+                data-i18n="account.title"
+              >
                 Account Settings
               </h2>
               <p id="accountSubtitle" class="mini-card-subtitle"></p>
@@ -1226,6 +1622,7 @@
               id="accountCloseBtn"
               type="button"
               class="modal-close"
+              data-i18n-aria-label="account.closeAria"
               aria-label="Close account settings"
             >
               &times;
@@ -1239,10 +1636,15 @@
           <div class="account-sections">
             <form id="accountUsernameForm" class="account-section form-stack">
               <div class="account-section-header">
-                <h3 class="account-section-title">Username</h3>
+                <h3 class="account-section-title" data-i18n="account.usernameSection">Username</h3>
               </div>
               <div class="field-group">
-                <label class="field-label" for="accountUsernameInput">Display &amp; Sign-In Username</label>
+                <label
+                  class="field-label"
+                  for="accountUsernameInput"
+                  data-i18n="account.usernameLabel"
+                  >Display &amp; Sign-In Username</label
+                >
                 <input
                   id="accountUsernameInput"
                   class="input"
@@ -1252,13 +1654,18 @@
                   autocomplete="username"
                   required
                 />
-                <p class="upload-hint">
+                <p class="upload-hint" data-i18n="account.usernameHint">
                   Updates your sign-in username and miniature owner labels.
                 </p>
               </div>
               <div id="accountUsernameError" class="form-error hidden"></div>
               <div class="modal-footer-actions">
-                <button id="accountUsernameSubmitBtn" type="submit" class="btn btn-primary btn-sm">
+                <button
+                  id="accountUsernameSubmitBtn"
+                  type="submit"
+                  class="btn btn-primary btn-sm"
+                  data-i18n="account.saveUsername"
+                >
                   Save Username
                 </button>
               </div>
@@ -1266,21 +1673,31 @@
 
             <form id="accountEmailForm" class="account-section form-stack">
               <div class="account-section-header">
-                <h3 class="account-section-title">Email Address</h3>
-                <span id="accountEmailStatus" class="account-email-status">Not Confirmed</span>
+                <h3 class="account-section-title" data-i18n="account.emailSection">
+                  Email Address
+                </h3>
+                <span
+                  id="accountEmailStatus"
+                  class="account-email-status"
+                  data-i18n="account.emailNotConfirmed"
+                  >Not Confirmed</span
+                >
               </div>
               <div class="field-group">
-                <label class="field-label" for="accountEmailInput">Email Address</label>
+                <label class="field-label" for="accountEmailInput" data-i18n="account.emailLabel">
+                  Email Address
+                </label>
                 <input
                   id="accountEmailInput"
                   class="input"
                   type="email"
                   maxlength="254"
                   autocomplete="email"
+                  data-i18n-placeholder="auth.emailPlaceholder"
                   placeholder="you@example.com"
                   required
                 />
-                <p id="accountEmailHint" class="upload-hint">
+                <p id="accountEmailHint" class="upload-hint" data-i18n="account.emailHintUnconfirmed">
                   Confirm a real email address to unlock password reset and email notifications.
                 </p>
               </div>
@@ -1290,13 +1707,19 @@
                   id="accountEmailResendBtn"
                   type="button"
                   class="btn btn-secondary btn-sm"
+                  data-i18n="account.resendConfirmation"
                 >
                   Resend Confirmation
                 </button>
               </div>
               <div id="accountEmailError" class="form-error hidden"></div>
               <div class="modal-footer-actions">
-                <button id="accountEmailSubmitBtn" type="submit" class="btn btn-primary btn-sm">
+                <button
+                  id="accountEmailSubmitBtn"
+                  type="submit"
+                  class="btn btn-primary btn-sm"
+                  data-i18n="account.sendConfirmationLink"
+                >
                   Send Confirmation Link
                 </button>
               </div>
@@ -1304,22 +1727,37 @@
 
             <form id="accountNotificationsForm" class="account-section form-stack">
               <div class="account-section-header">
-                <h3 class="account-section-title">Email Notifications</h3>
+                <h3 class="account-section-title" data-i18n="account.notificationsSection">
+                  Email Notifications
+                </h3>
               </div>
-              <p id="accountNotificationsHint" class="upload-hint hidden">
+              <p
+                id="accountNotificationsHint"
+                class="upload-hint hidden"
+                data-i18n="account.notificationsHint"
+              >
                 Confirm your email address above to enable email notifications.
               </p>
               <label class="checkbox-row" for="notifyBorrowRequests">
                 <input id="notifyBorrowRequests" type="checkbox" checked />
-                <span>Borrow requests &amp; loan status updates</span>
+                <span data-i18n="account.notifyBorrowRequests">
+                  Borrow requests &amp; loan status updates
+                </span>
               </label>
               <label id="notifyAdminApprovalsWrap" class="checkbox-row hidden" for="notifyAdminApprovals">
                 <input id="notifyAdminApprovals" type="checkbox" checked />
-                <span>Account approval notices (new access requests)</span>
+                <span data-i18n="account.notifyAdminApprovals">
+                  Account approval notices (new access requests)
+                </span>
               </label>
               <div id="accountNotificationsError" class="form-error hidden"></div>
               <div class="modal-footer-actions">
-                <button id="accountNotificationsSubmitBtn" type="submit" class="btn btn-primary btn-sm">
+                <button
+                  id="accountNotificationsSubmitBtn"
+                  type="submit"
+                  class="btn btn-primary btn-sm"
+                  data-i18n="account.savePreferences"
+                >
                   Save Preferences
                 </button>
               </div>
@@ -1327,11 +1765,18 @@
 
             <form id="accountPasswordForm" class="account-section form-stack">
               <div class="account-section-header">
-                <h3 class="account-section-title">Change Password</h3>
+                <h3 class="account-section-title" data-i18n="account.passwordSection">
+                  Change Password
+                </h3>
               </div>
               <div class="form-grid-2">
                 <div class="field-group">
-                  <label class="field-label" for="accountNewPassword">New Password</label>
+                  <label
+                    class="field-label"
+                    for="accountNewPassword"
+                    data-i18n="account.newPassword"
+                    >New Password</label
+                  >
                   <input
                     id="accountNewPassword"
                     class="input"
@@ -1342,7 +1787,12 @@
                   />
                 </div>
                 <div class="field-group">
-                  <label class="field-label" for="accountConfirmPassword">Confirm Password</label>
+                  <label
+                    class="field-label"
+                    for="accountConfirmPassword"
+                    data-i18n="account.confirmPassword"
+                    >Confirm Password</label
+                  >
                   <input
                     id="accountConfirmPassword"
                     class="input"
@@ -1355,7 +1805,12 @@
               </div>
               <div id="accountPasswordError" class="form-error hidden"></div>
               <div class="modal-footer-actions">
-                <button id="accountPasswordSubmitBtn" type="submit" class="btn btn-primary btn-sm">
+                <button
+                  id="accountPasswordSubmitBtn"
+                  type="submit"
+                  class="btn btn-primary btn-sm"
+                  data-i18n="account.updatePassword"
+                >
                   Update Password
                 </button>
               </div>
@@ -1378,13 +1833,19 @@
         <span class="orange-border"></span>
         <div class="modal-inner">
           <div class="modal-header">
-            <h2 id="recoveryModalTitle" class="mini-card-title" style="font-size: 1.35rem">
+            <h2
+              id="recoveryModalTitle"
+              class="mini-card-title"
+              style="font-size: 1.35rem"
+              data-i18n="recovery.title"
+            >
               Set New Password
             </h2>
             <button
               id="recoveryCloseBtn"
               type="button"
               class="modal-close"
+              data-i18n-aria-label="recovery.closeAria"
               aria-label="Close password reset dialog"
             >
               &times;
@@ -1392,11 +1853,13 @@
           </div>
 
           <form id="recoveryForm" class="form-stack">
-            <div class="info-box">
+            <div class="info-box" data-i18n="recovery.info">
               Choose a new password for your Mavis' Miniatures account.
             </div>
             <div class="field-group">
-              <label class="field-label" for="recoveryNewPassword">New Password</label>
+              <label class="field-label" for="recoveryNewPassword" data-i18n="account.newPassword">
+                New Password
+              </label>
               <input
                 id="recoveryNewPassword"
                 class="input"
@@ -1407,7 +1870,13 @@
               />
             </div>
             <div class="field-group">
-              <label class="field-label" for="recoveryConfirmPassword">Confirm Password</label>
+              <label
+                class="field-label"
+                for="recoveryConfirmPassword"
+                data-i18n="account.confirmPassword"
+              >
+                Confirm Password
+              </label>
               <input
                 id="recoveryConfirmPassword"
                 class="input"
@@ -1419,10 +1888,20 @@
             </div>
             <div id="recoveryError" class="form-error hidden"></div>
             <div class="modal-footer-actions">
-              <button id="recoveryCancelBtn" type="button" class="btn btn-secondary">
+              <button
+                id="recoveryCancelBtn"
+                type="button"
+                class="btn btn-secondary"
+                data-i18n="common.cancel"
+              >
                 Cancel
               </button>
-              <button id="recoverySubmitBtn" type="submit" class="btn btn-primary">
+              <button
+                id="recoverySubmitBtn"
+                type="submit"
+                class="btn btn-primary"
+                data-i18n="recovery.savePassword"
+              >
                 Save New Password
               </button>
             </div>
@@ -1445,13 +1924,19 @@
         <span class="orange-border"></span>
         <div class="modal-inner">
           <div class="modal-header">
-            <h2 id="confirmTitle" class="mini-card-title" style="font-size: 1.25rem">
+            <h2
+              id="confirmTitle"
+              class="mini-card-title"
+              style="font-size: 1.25rem"
+              data-i18n="confirm.defaultTitle"
+            >
               Confirm Action
             </h2>
             <button
               id="confirmCloseBtn"
               type="button"
               class="modal-close"
+              data-i18n-aria-label="confirm.closeAria"
               aria-label="Close confirmation dialog"
             >
               &times;
@@ -1468,10 +1953,20 @@
           </svg>
           <p id="confirmMessage" class="confirm-message"></p>
           <div class="modal-footer-actions">
-            <button id="confirmCancelBtn" type="button" class="btn btn-secondary">
+            <button
+              id="confirmCancelBtn"
+              type="button"
+              class="btn btn-secondary"
+              data-i18n="common.cancel"
+            >
               Cancel
             </button>
-            <button id="confirmOkBtn" type="button" class="btn btn-danger">
+            <button
+              id="confirmOkBtn"
+              type="button"
+              class="btn btn-danger"
+              data-i18n="common.confirm"
+            >
               Confirm
             </button>
           </div>
@@ -1486,12 +1981,14 @@
       class="modal-backdrop modal-top lightbox-backdrop hidden"
       role="dialog"
       aria-modal="true"
+      data-i18n-aria-label="lightbox.dialogAria"
       aria-label="Full-size miniature image"
     >
       <button
         id="lightboxCloseBtn"
         type="button"
         class="lightbox-close"
+        data-i18n-aria-label="lightbox.closeAria"
         aria-label="Close full-size image"
       >
         &times;
@@ -1500,6 +1997,7 @@
         id="lightboxPrevBtn"
         type="button"
         class="lightbox-nav lightbox-prev hidden"
+        data-i18n-aria-label="detail.prevAria"
         aria-label="Previous miniature"
       >
         &lsaquo;
@@ -1508,6 +2006,7 @@
         id="lightboxNextBtn"
         type="button"
         class="lightbox-nav lightbox-next hidden"
+        data-i18n-aria-label="detail.nextAria"
         aria-label="Next miniature"
       >
         &rsaquo;

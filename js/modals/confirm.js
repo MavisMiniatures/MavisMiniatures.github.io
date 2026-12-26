@@ -1,3 +1,4 @@
+import { t } from '../i18n.js';
 import { activateModal, deactivateModal } from '../modal-a11y.js';
 import { els } from '../state.js';
 
@@ -23,10 +24,10 @@ export function closeConfirmDialog(result = false) {
 }
 
 export function openConfirmDialog({
-  title = 'Confirm Action',
+  title = t('confirm.defaultTitle'),
   message = '',
-  confirmLabel = 'Confirm',
-  cancelLabel = 'Cancel',
+  confirmLabel = t('common.confirm'),
+  cancelLabel = t('common.cancel'),
   danger = true,
 } = {}) {
   if (!els.confirmModal) {

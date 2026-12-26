@@ -2,6 +2,8 @@
  * Pure filtering, normalization, and facet helpers (no DOM/browser globals).
  */
 
+import { t, translateCreatureType, translateSize } from './i18n.js';
+
 /**
  * Normalizes a single tag into a clean lowercase slug.
  * @param {string} raw
@@ -70,7 +72,7 @@ export function displayNameFromUser(user) {
       return local.charAt(0).toUpperCase() + local.slice(1);
     }
   }
-  return 'Adventurer';
+  return t('common.adventurer');
 }
 
 /**
@@ -84,14 +86,14 @@ export function validateUsername(raw) {
     return {
       valid: false,
       value,
-      error: 'Username must be between 2 and 40 characters.',
+      error: t('validation.usernameLength'),
     };
   }
   if (value.includes('@')) {
     return {
       valid: false,
       value,
-      error: 'Username cannot contain "@".',
+      error: t('validation.usernameAt'),
     };
   }
   // eslint-disable-next-line no-control-regex
@@ -99,7 +101,7 @@ export function validateUsername(raw) {
     return {
       valid: false,
       value,
-      error: 'Username contains invalid control characters.',
+      error: t('validation.usernameControl'),
     };
   }
   return { valid: true, value, error: '' };
@@ -116,16 +118,16 @@ export function validateContactEmail(raw, syntheticDomain = 'mavis.local') {
     .trim()
     .toLowerCase();
   if (!value) {
-    return { valid: false, value, error: 'Please enter an email address.' };
+    return { valid: false, value, error: t('validation.emailRequired') };
   }
   if (value.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) {
-    return { valid: false, value, error: 'Please enter a valid email address.' };
+    return { valid: false, value, error: t('validation.emailInvalid') };
   }
   const cleanDomain = String(syntheticDomain ?? '')
     .trim()
     .toLowerCase();
   if (cleanDomain && value.endsWith(`@${cleanDomain}`)) {
-    return { valid: false, value, error: 'Please enter a real email address.' };
+    return { valid: false, value, error: t('validation.emailReal') };
   }
   return { valid: true, value, error: '' };
 }
@@ -140,10 +142,10 @@ export function validatePasswordChange(newPassword, confirmPassword) {
   const next = String(newPassword ?? '');
   const confirm = String(confirmPassword ?? '');
   if (next.length < 6) {
-    return { valid: false, error: 'Password must be at least 6 characters.' };
+    return { valid: false, error: t('validation.passwordMinLength') };
   }
   if (next !== confirm) {
-    return { valid: false, error: 'Passwords do not match.' };
+    return { valid: false, error: t('validation.passwordMismatch') };
   }
   return { valid: true, error: '' };
 }
@@ -295,9 +297,9 @@ export function parseAuthCallbackParams(search = '', hash = '') {
 export function getPasswordResetEligibilityMessage(result) {
   if (result && result.eligible) return '';
   if (result && result.reason === 'unconfirmed') {
-    return 'Password reset is only available after you confirm your email address. Sign in with your current password and confirm your email in Account Settings, or ask an admin for help.';
+    return t('validation.resetUnconfirmed');
   }
-  return 'No account was found with that username or confirmed email.';
+  return t('validation.resetNotFound');
 }
 
 /**
@@ -470,22 +472,25 @@ export function getMiniatureAvailability(mini, loanData = []) {
  */
 export function describeAvailability(avail) {
   if (!avail || !avail.lendable) {
-    return { text: 'Display Only', cls: 'not-lendable' };
+    return { text: t('availability.displayOnly'), cls: 'not-lendable' };
   }
   if (avail.status === 'borrowed') {
     return {
-      text: (avail.total || 1) > 1 ? 'All Lent Out' : 'Borrowed',
+      text: (avail.total || 1) > 1 ? t('availability.allLentOut') : t('availability.borrowed'),
       cls: 'borrowed',
     };
   }
   if (avail.status === 'partial') {
     return {
-      text: `${avail.availableQty}/${avail.total} Available`,
+      text: t('availability.partial', { available: avail.availableQty, total: avail.total }),
       cls: 'partial',
     };
   }
   return {
-    text: (avail.total || 1) > 1 ? `${avail.total} Available` : 'Available',
+    text:
+      (avail.total || 1) > 1
+        ? t('availability.availableMulti', { total: avail.total })
+        : t('availability.available'),
     cls: 'available',
   };
 }
@@ -577,7 +582,9 @@ export function filterMiniatures(miniatures, state = {}, loans = []) {
         mini.name,
         mini.owner,
         mini.creature_type,
+        translateCreatureType(mini.creature_type),
         mini.size,
+        translateSize(mini.size),
         mini.system,
         mini.subtitle,
         mini.notes,
@@ -1349,7 +1356,7 @@ export function groupBorrowBagByOwner(
     }
 
     const quantity = Math.min(avail.availableQty, Math.max(1, requestedQty));
-    const owner = String(mini.owner ?? '').trim() || 'Unknown';
+    const owner = String(mini.owner ?? '').trim() || t('common.unknown');
     const ownerKey = owner.toLowerCase();
 
     if (!groupMap.has(ownerKey)) {

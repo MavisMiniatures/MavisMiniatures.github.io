@@ -5,11 +5,12 @@ import {
   groupBorrowBagByOwner,
   summarizeBorrowBag,
 } from '../filters.js';
+import { t, tp } from '../i18n.js';
 import { activateModal, deactivateModal } from '../modal-a11y.js';
 import { openConfirmDialog } from './confirm.js';
 import {
-  FALLBACK_SVG_URL,
   els,
+  getFallbackSvgUrl,
   getMiniaturesMap,
   resolveImageUrl,
   showToast,
@@ -73,7 +74,7 @@ export function renderBorrowBagButton() {
 
   els.borrowBagOpenBtn.replaceChildren();
   const label = document.createElement('span');
-  label.textContent = 'Borrow Bag';
+  label.textContent = t('header.borrowBag');
   els.borrowBagOpenBtn.appendChild(label);
 
   const { itemCount } = summarizeBorrowBag(state.borrowBag);
@@ -108,9 +109,7 @@ export function reconcileBorrowBag({ notify = false } = {}) {
   if (beforeJson !== afterJson) {
     saveBorrowBag();
     if (notify && grouped.removedCount > 0) {
-      showToast(
-        `${grouped.removedCount} unavailable ${grouped.removedCount === 1 ? 'item was' : 'items were'} removed from your Borrow Bag.`
-      );
+      showToast(tp('borrowBag.removedUnavailable', grouped.removedCount));
     }
   }
   renderBorrowBagButton();
@@ -119,13 +118,13 @@ export function reconcileBorrowBag({ notify = false } = {}) {
 
 export function addToBorrowBag(mini, qty = 1) {
   if (!mini || !canContribute(state.profile)) {
-    showToast('Approved contributor access is required to use the Borrow Bag.', true);
+    showToast(t('borrowBag.approvedRequired'), true);
     return false;
   }
 
   const avail = getMiniatureAvailability(mini, state.availability);
   if (!canRequestBorrow(mini, state.profile, avail)) {
-    showToast('This miniature is not available for you to borrow.', true);
+    showToast(t('borrowBag.notAvailable'), true);
     return false;
   }
 
@@ -197,9 +196,15 @@ export function renderBorrowBagModal() {
   if (!hasItems) return;
 
   const ownerCount = grouped.groups.length;
-  els.borrowBagSummaryHint.textContent = `Submitting ${grouped.totalItems} ${grouped.totalItems === 1 ? 'miniature' : 'miniatures'} (${grouped.totalUnits} total) across ${ownerCount} ${ownerCount === 1 ? 'owner' : 'owners'} — 1 summary email per owner.`;
+  els.borrowBagSummaryHint.textContent = t('borrowBag.summaryHint', {
+    items: tp('borrowBag.miniatureCount', grouped.totalItems),
+    units: grouped.totalUnits,
+    owners: tp('borrowBag.ownerCount', ownerCount),
+  });
   els.borrowBagSubmitBtn.textContent =
-    ownerCount === 1 ? 'Send Borrow Request' : `Send ${ownerCount} Grouped Requests`;
+    ownerCount === 1
+      ? t('borrowBag.sendSingleRequest')
+      : t('borrowBag.sendGroupedRequests', { count: ownerCount });
 
   for (const group of grouped.groups) {
     const groupCard = document.createElement('section');
@@ -209,10 +214,10 @@ export function renderBorrowBagModal() {
     header.className = 'bag-group-header';
     const ownerTitle = document.createElement('h3');
     ownerTitle.className = 'bag-group-title';
-    ownerTitle.textContent = `Owner: ${group.owner}`;
+    ownerTitle.textContent = t('borrowBag.ownerHeader', { owner: group.owner });
     const countLabel = document.createElement('span');
     countLabel.className = 'user-sub';
-    countLabel.textContent = `${group.items.length} ${group.items.length === 1 ? 'item' : 'items'}`;
+    countLabel.textContent = tp('borrowBag.itemCount', group.items.length);
     header.appendChild(ownerTitle);
     header.appendChild(countLabel);
     groupCard.appendChild(header);
@@ -227,7 +232,8 @@ export function renderBorrowBagModal() {
       thumb.alt = mini.name;
       thumb.src = resolveImageUrl(mini.image_url);
       thumb.addEventListener('error', () => {
-        if (thumb.src !== FALLBACK_SVG_URL) thumb.src = FALLBACK_SVG_URL;
+        const fallback = getFallbackSvgUrl();
+        if (thumb.src !== fallback) thumb.src = fallback;
       });
       row.appendChild(thumb);
 
@@ -245,7 +251,7 @@ export function renderBorrowBagModal() {
 
       const availHint = document.createElement('span');
       availHint.className = 'user-sub';
-      availHint.textContent = `${entry.availableQty} available`;
+      availHint.textContent = t('borrowBag.availableCount', { count: entry.availableQty });
       meta.appendChild(availHint);
       row.appendChild(meta);
 
@@ -258,7 +264,7 @@ export function renderBorrowBagModal() {
       const decBtn = document.createElement('button');
       decBtn.type = 'button';
       decBtn.className = 'btn btn-secondary btn-sm bag-stepper-btn';
-      decBtn.setAttribute('aria-label', `Decrease quantity for ${mini.name}`);
+      decBtn.setAttribute('aria-label', t('borrowBag.decreaseQtyAria', { name: mini.name }));
       decBtn.textContent = '−';
       decBtn.disabled = entry.quantity <= 1;
       decBtn.addEventListener('click', () => {
@@ -274,7 +280,7 @@ export function renderBorrowBagModal() {
       const incBtn = document.createElement('button');
       incBtn.type = 'button';
       incBtn.className = 'btn btn-secondary btn-sm bag-stepper-btn';
-      incBtn.setAttribute('aria-label', `Increase quantity for ${mini.name}`);
+      incBtn.setAttribute('aria-label', t('borrowBag.increaseQtyAria', { name: mini.name }));
       incBtn.textContent = '+';
       incBtn.disabled = entry.quantity >= entry.availableQty;
       incBtn.addEventListener('click', () => {
@@ -291,8 +297,8 @@ export function renderBorrowBagModal() {
       const removeBtn = document.createElement('button');
       removeBtn.type = 'button';
       removeBtn.className = 'btn btn-danger btn-sm';
-      removeBtn.setAttribute('aria-label', `Remove ${mini.name} from borrow bag`);
-      removeBtn.textContent = 'Remove';
+      removeBtn.setAttribute('aria-label', t('borrowBag.removeItemAria', { name: mini.name }));
+      removeBtn.textContent = t('common.remove');
       removeBtn.addEventListener('click', () => {
         removeFromBorrowBag(mini.id);
         renderBorrowBagModal();
@@ -310,7 +316,7 @@ export function renderBorrowBagModal() {
 
 export function openBorrowBagModal() {
   if (!canContribute(state.profile)) {
-    showToast('Approved contributor access is required to use the Borrow Bag.', true);
+    showToast(t('borrowBag.approvedRequired'), true);
     return;
   }
   reconcileBorrowBag({ notify: true });
@@ -345,10 +351,10 @@ export function wireBorrowBagEvents({
   els.borrowBagClearBtn.addEventListener('click', async () => {
     if (state.borrowBag.length > 1) {
       const confirmed = await openConfirmDialog({
-        title: 'Clear Borrow Bag',
-        message: `Remove all ${state.borrowBag.length} queued miniatures from your Borrow Bag?`,
-        confirmLabel: 'Clear Bag',
-        cancelLabel: 'Keep Items',
+        title: t('borrowBag.clearConfirmTitle'),
+        message: t('borrowBag.clearConfirmMessage', { count: state.borrowBag.length }),
+        confirmLabel: t('borrowBag.clearBag'),
+        cancelLabel: t('borrowBag.keepItems'),
         danger: true,
       });
       if (!confirmed) return;
@@ -356,7 +362,7 @@ export function wireBorrowBagEvents({
     clearBorrowBag();
     renderBorrowBagModal();
     onRenderCb();
-    showToast('Borrow Bag cleared.');
+    showToast(t('borrowBag.clearedToast'));
   });
 
   els.borrowBagForm.addEventListener('submit', async (e) => {
@@ -372,7 +378,7 @@ export function wireBorrowBagEvents({
     );
     if (grouped.totalItems === 0) {
       renderBorrowBagModal();
-      els.borrowBagError.textContent = 'No available miniatures remain in your Borrow Bag.';
+      els.borrowBagError.textContent = t('borrowBag.noRemainingError');
       els.borrowBagError.classList.remove('hidden');
       return;
     }
@@ -381,7 +387,7 @@ export function wireBorrowBagEvents({
     const note = els.borrowBagNote.value.trim();
 
     els.borrowBagSubmitBtn.disabled = true;
-    els.borrowBagSubmitBtn.textContent = 'Sending...';
+    els.borrowBagSubmitBtn.textContent = t('borrowBag.sending');
     try {
       await store.requestLoanBatch({
         items: grouped.validItems,
@@ -395,12 +401,18 @@ export function wireBorrowBagEvents({
       const ownerCount = grouped.groups.length;
       showToast(
         ownerCount === 1
-          ? `Sent borrow request for ${grouped.totalItems} ${grouped.totalItems === 1 ? 'miniature' : 'miniatures'} to ${grouped.groups[0].owner}!`
-          : `Sent ${grouped.totalItems} borrow requests grouped across ${ownerCount} owners!`
+          ? t('borrowBag.sentSingleOwnerToast', {
+              items: tp('borrowBag.miniatureCount', grouped.totalItems),
+              owner: grouped.groups[0].owner,
+            })
+          : t('borrowBag.sentMultiOwnerToast', {
+              count: grouped.totalItems,
+              owners: tp('borrowBag.ownerCount', ownerCount),
+            })
       );
     } catch (err) {
       captureError(err, { area: 'lending', op: 'requestLoanBatch' });
-      els.borrowBagError.textContent = err?.message || 'Could not submit borrow requests.';
+      els.borrowBagError.textContent = err?.message || t('borrowBag.submitFailed');
       els.borrowBagError.classList.remove('hidden');
     } finally {
       els.borrowBagSubmitBtn.disabled = false;

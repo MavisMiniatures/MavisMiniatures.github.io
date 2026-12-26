@@ -2,6 +2,8 @@
  * Browser-side image resizing and compression helpers.
  */
 
+import { t } from './i18n.js';
+
 /**
  * Converts a miniature name or filename into a safe ASCII slug (max 40 chars).
  * @param {string} name
@@ -27,7 +29,7 @@ function loadImageFromFile(file) {
     };
     img.onerror = () => {
       URL.revokeObjectURL(objectUrl);
-      reject(new Error('Could not read the selected image file.'));
+      reject(new Error(t('image.readError')));
     };
     img.src = objectUrl;
   });
@@ -68,7 +70,7 @@ export async function compressImage(file, options = {}) {
   canvas.height = Math.max(1, height);
   const ctx = canvas.getContext('2d');
   if (!ctx) {
-    throw new Error('Browser canvas context is unavailable.');
+    throw new Error(t('image.canvasError'));
   }
   ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
 
@@ -83,7 +85,7 @@ export async function compressImage(file, options = {}) {
   }
 
   if (!blob) {
-    throw new Error('Image compression failed.');
+    throw new Error(t('image.compressError'));
   }
 
   return {
@@ -104,7 +106,7 @@ export function blobToDataUrl(blob) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result));
-    reader.onerror = () => reject(new Error('Failed to read compressed image data.'));
+    reader.onerror = () => reject(new Error(t('image.readBlobError')));
     reader.readAsDataURL(blob);
   });
 }

@@ -1,16 +1,22 @@
 import { buildFilterSearch, buildModalSearch, buildShareUrl } from './filters.js';
+import { t } from './i18n.js';
 import { createStore } from './store.js';
 
-export const FALLBACK_SVG_URL =
-  'data:image/svg+xml;charset=UTF-8,' +
-  encodeURIComponent(
-    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300">' +
-      '<rect width="400" height="300" fill="#e9dec7"/>' +
-      '<path d="M160 215l22-72-18-12 10-38c4-14 14-23 26-23s22 9 26 23l10 38-18 12 22 72z" fill="#cbb799"/>' +
-      '<circle cx="200" cy="52" r="18" fill="#cbb799"/>' +
-      '<text x="200" y="255" text-anchor="middle" font-family="Georgia,serif" font-size="18" fill="#7a200d">Image Unavailable</text>' +
-      '</svg>'
+export function getFallbackSvgUrl() {
+  return (
+    'data:image/svg+xml;charset=UTF-8,' +
+    encodeURIComponent(
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300">' +
+        '<rect width="400" height="300" fill="#e9dec7"/>' +
+        '<path d="M160 215l22-72-18-12 10-38c4-14 14-23 26-23s22 9 26 23l10 38-18 12 22 72z" fill="#cbb799"/>' +
+        '<circle cx="200" cy="52" r="18" fill="#cbb799"/>' +
+        `<text x="200" y="255" text-anchor="middle" font-family="Georgia,serif" font-size="18" fill="#7a200d">${t('common.imageUnavailable')}</text>` +
+        '</svg>'
+    )
   );
+}
+
+export const FALLBACK_SVG_URL = getFallbackSvgUrl();
 
 export function isSafeImageUrl(url) {
   const value = String(url ?? '').trim();
@@ -20,7 +26,7 @@ export function isSafeImageUrl(url) {
 }
 
 export function resolveImageUrl(url) {
-  return isSafeImageUrl(url) ? url : FALLBACK_SVG_URL;
+  return isSafeImageUrl(url) ? url : getFallbackSvgUrl();
 }
 
 export const store = createStore();
@@ -86,6 +92,7 @@ export const els = {
   loginOpenBtn: document.getElementById('loginOpenBtn'),
   logoutBtn: document.getElementById('logoutBtn'),
   accountOpenBtn: document.getElementById('accountOpenBtn'),
+  langSelect: document.getElementById('langSelect'),
   demoBanner: document.getElementById('demoBanner'),
   resetDemoBtn: document.getElementById('resetDemoBtn'),
   dismissDemoBtn: document.getElementById('dismissDemoBtn'),
@@ -402,11 +409,11 @@ export async function copyShareUrl(route, label) {
   }
 
   if (!copied) {
-    window.prompt('Copy this link:', url);
+    window.prompt(t('share.copyPrompt'), url);
     return;
   }
 
-  showToast(`${label} link copied to clipboard!`);
+  showToast(t('share.copied', { label }));
 }
 
 export function cleanAuthCallbackUrl() {
@@ -444,7 +451,8 @@ export function getMiniaturesMap() {
   return map;
 }
 
-export function populateSelectOptions(selectEl, values, placeholder) {
+export function populateSelectOptions(selectEl, values, placeholder, getLabel = (v) => v) {
+  const prevValue = selectEl.value;
   selectEl.replaceChildren();
   const defaultOpt = document.createElement('option');
   defaultOpt.value = '';
@@ -454,7 +462,8 @@ export function populateSelectOptions(selectEl, values, placeholder) {
   for (const val of values) {
     const opt = document.createElement('option');
     opt.value = val;
-    opt.textContent = val;
+    opt.textContent = getLabel(val);
     selectEl.appendChild(opt);
   }
+  selectEl.value = prevValue;
 }

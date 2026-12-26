@@ -16,6 +16,7 @@ import {
   validateContactEmail,
   validateUsername,
 } from '../filters.js';
+import { t } from '../i18n.js';
 import { blobToDataUrl, compressImage } from '../image-utils.js';
 import {
   formatDisplayUsername,
@@ -83,10 +84,7 @@ export function createDemoStore() {
       localStorage.setItem(DEMO_MINIATURES_KEY, JSON.stringify(list));
     } catch (err) {
       if (err && err.name === 'QuotaExceededError') {
-        throw new Error(
-          'Browser localStorage quota exceeded. Try smaller images, an external URL, or Reset Demo Data.',
-          { cause: err }
-        );
+        throw new Error(t('store.storageQuotaExceeded'), { cause: err });
       }
       throw err;
     }
@@ -216,7 +214,7 @@ export function createDemoStore() {
       const cleanName = String(username ?? '').trim();
       const cleanPass = String(password ?? '');
       if (!cleanName || !cleanPass) {
-        throw new Error('Please enter both a username and password.');
+        throw new Error(t('store.credentialsRequired'));
       }
 
       const email = usernameToEmail(cleanName, CONFIG.USERNAME_EMAIL_DOMAIN);
@@ -258,7 +256,7 @@ export function createDemoStore() {
       }
       const cleanPass = String(password ?? '');
       if (cleanPass.length < 6) {
-        throw new Error('Password must be at least 6 characters.');
+        throw new Error(t('validation.passwordMinLength'));
       }
 
       const profiles = loadProfiles();
@@ -266,11 +264,11 @@ export function createDemoStore() {
         (p) => p.username.toLowerCase() === userCheck.value.toLowerCase()
       );
       if (duplicateUser) {
-        throw new Error('That username is already taken. Please sign in instead.');
+        throw new Error(t('store.usernameTakenSignIn'));
       }
       const duplicateEmail = profiles.find((p) => p.email.toLowerCase() === emailCheck.value);
       if (duplicateEmail) {
-        throw new Error('An account with that email address already exists.');
+        throw new Error(t('store.emailAlreadyExists'));
       }
 
       const profile = sanitizeProfileRecord({
@@ -313,7 +311,7 @@ export function createDemoStore() {
         .trim()
         .toLowerCase();
       if (!clean) {
-        throw new Error('Please enter your username or confirmed email address.');
+        throw new Error(t('store.resetIdentifierRequired'));
       }
       const profiles = loadProfiles();
       const profile = profiles.find(
@@ -344,7 +342,7 @@ export function createDemoStore() {
     async listProfiles() {
       const current = getProfile();
       if (!current?.is_admin) {
-        throw new Error('Only admins can view all contributors.');
+        throw new Error(t('store.adminsOnlyViewContributors'));
       }
       return loadProfiles();
     },
@@ -352,12 +350,12 @@ export function createDemoStore() {
     async setUserApproval(profileId, approved) {
       const current = getProfile();
       if (!current?.is_admin) {
-        throw new Error('Only admins can approve or revoke contributors.');
+        throw new Error(t('store.adminsOnlyApproveContributors'));
       }
       const profiles = loadProfiles();
       const idx = profiles.findIndex((p) => p.id === profileId);
       if (idx === -1) {
-        throw new Error('Contributor profile not found.');
+        throw new Error(t('store.contributorNotFound'));
       }
       profiles[idx] = sanitizeProfileRecord({
         ...profiles[idx],
@@ -378,10 +376,10 @@ export function createDemoStore() {
       const user = getUser();
       const profile = getProfile();
       if (!user) {
-        throw new Error('You must be signed in to add or edit miniatures.');
+        throw new Error(t('store.signInRequiredEdit'));
       }
       if (!profile?.approved) {
-        throw new Error('Your account is pending admin approval.');
+        throw new Error(t('store.pendingApproval'));
       }
 
       const list = loadMiniatures();
@@ -396,7 +394,7 @@ export function createDemoStore() {
       }
 
       if (!imageUrl) {
-        throw new Error('Please upload an image or provide an image URL.');
+        throw new Error(t('store.imageRequired'));
       }
 
       const now = new Date().toISOString();
@@ -409,10 +407,10 @@ export function createDemoStore() {
       if (data.id) {
         const idx = list.findIndex((item) => item.id === data.id);
         if (idx === -1) {
-          throw new Error('Miniature not found.');
+          throw new Error(t('store.miniatureNotFound'));
         }
         if (!canEditMiniature(list[idx], profile)) {
-          throw new Error('You can only edit or delete miniatures you own.');
+          throw new Error(t('store.editOwnOnly'));
         }
         const updated = sanitizeMiniatureRecord({
           ...list[idx],
@@ -455,18 +453,18 @@ export function createDemoStore() {
       const user = getUser();
       const profile = getProfile();
       if (!user) {
-        throw new Error('You must be signed in to delete miniatures.');
+        throw new Error(t('store.signInRequiredDelete'));
       }
       if (!profile?.approved) {
-        throw new Error('Your account is pending admin approval.');
+        throw new Error(t('store.pendingApproval'));
       }
       const list = loadMiniatures();
       const target = list.find((item) => item.id === mini.id);
       if (!target) {
-        throw new Error('Miniature not found.');
+        throw new Error(t('store.miniatureNotFound'));
       }
       if (!canEditMiniature(target, profile)) {
-        throw new Error('You can only edit or delete miniatures you own.');
+        throw new Error(t('store.editOwnOnly'));
       }
       const next = list.filter((item) => item.id !== mini.id);
       saveMiniatures(next);
@@ -479,14 +477,14 @@ export function createDemoStore() {
     async saveRoadmapItem(item) {
       const profile = getProfile();
       if (!profile?.approved) {
-        throw new Error('Only approved contributors can add roadmap requests.');
+        throw new Error(t('store.roadmapApprovedOnly'));
       }
       if (item.id && !profile.is_admin) {
-        throw new Error('Only admins can edit roadmap items.');
+        throw new Error(t('store.roadmapAdminsOnlyEdit'));
       }
       const title = String(item.title ?? '').trim();
       if (!title) {
-        throw new Error('Title is required.');
+        throw new Error(t('store.roadmapTitleRequired'));
       }
       const list = loadRoadmapItems();
       const now = new Date().toISOString();
@@ -494,7 +492,7 @@ export function createDemoStore() {
       if (item.id) {
         const idx = list.findIndex((entry) => entry.id === item.id);
         if (idx === -1) {
-          throw new Error('Roadmap item not found.');
+          throw new Error(t('store.roadmapNotFound'));
         }
         const updated = sanitizeRoadmapItem({
           ...list[idx],
@@ -526,7 +524,7 @@ export function createDemoStore() {
     async deleteRoadmapItem(id) {
       const profile = getProfile();
       if (!profile?.is_admin) {
-        throw new Error('Only admins can delete roadmap items.');
+        throw new Error(t('store.roadmapAdminsOnlyDelete'));
       }
       const list = loadRoadmapItems();
       saveRoadmapItems(list.filter((entry) => entry.id !== id));
@@ -561,21 +559,21 @@ export function createDemoStore() {
       const user = getUser();
       const profile = getProfile();
       if (!user || !profile?.approved) {
-        throw new Error('Only approved contributors can request to borrow miniatures.');
+        throw new Error(t('store.loansApprovedOnly'));
       }
 
       const minis = loadMiniatures();
       const mini = minis.find((m) => m.id === miniature_id);
-      if (!mini) throw new Error('Miniature not found.');
+      if (!mini) throw new Error(t('store.miniatureNotFound'));
       if (mini.lendable === false) {
-        throw new Error('This miniature is marked as Display Only.');
+        throw new Error(t('store.loansDisplayOnly'));
       }
 
       const loans = loadLoans();
       const avail = getMiniatureAvailability(mini, loans);
       const qty = Math.max(1, Number.parseInt(quantity, 10) || 1);
       if (qty > avail.availableQty) {
-        throw new Error(`Only ${avail.availableQty} available to borrow.`);
+        throw new Error(t('store.loansOnlyAvailable', { count: avail.availableQty }));
       }
 
       const now = new Date().toISOString();
@@ -601,12 +599,12 @@ export function createDemoStore() {
       const user = getUser();
       const profile = getProfile();
       if (!user || !profile?.approved) {
-        throw new Error('Only approved contributors can request to borrow miniatures.');
+        throw new Error(t('store.loansApprovedOnly'));
       }
 
       const rawItems = Array.isArray(items) ? items : [];
       if (rawItems.length === 0) {
-        throw new Error('Your borrow bag is empty.');
+        throw new Error(t('store.loansBagEmpty'));
       }
 
       const minisById = new Map(loadMiniatures().map((m) => [m.id, m]));
@@ -622,13 +620,15 @@ export function createDemoStore() {
       const ownerGroups = new Map();
       for (const [miniId, qty] of merged.entries()) {
         const mini = minisById.get(miniId);
-        if (!mini) throw new Error('Miniature not found.');
+        if (!mini) throw new Error(t('store.miniatureNotFound'));
         if (mini.lendable === false) {
-          throw new Error(`"${mini.name}" is marked as Display Only.`);
+          throw new Error(t('store.loansNamedDisplayOnly', { name: mini.name }));
         }
         const avail = getMiniatureAvailability(mini, loans);
         if (qty > avail.availableQty) {
-          throw new Error(`Only ${avail.availableQty} of "${mini.name}" available to borrow.`);
+          throw new Error(
+            t('store.loansNamedOnlyAvailable', { count: avail.availableQty, name: mini.name })
+          );
         }
         const ownerKey = String(mini.owner ?? '')
           .trim()
@@ -684,23 +684,23 @@ export function createDemoStore() {
     async logHandOff({ miniature_id, borrower_name, quantity, note, needed_by }) {
       const profile = getProfile();
       if (!profile?.approved) {
-        throw new Error('Your account is pending admin approval.');
+        throw new Error(t('store.pendingApproval'));
       }
       const minis = loadMiniatures();
       const mini = minis.find((m) => m.id === miniature_id);
-      if (!mini) throw new Error('Miniature not found.');
+      if (!mini) throw new Error(t('store.miniatureNotFound'));
       if (!canEditMiniature(mini, profile)) {
-        throw new Error('Only the miniature owner or an admin can log hand-offs.');
+        throw new Error(t('store.loansOwnerOrAdminHandOff'));
       }
 
       const borrower = String(borrower_name ?? '').trim();
-      if (!borrower) throw new Error('Please enter who is borrowing this miniature.');
+      if (!borrower) throw new Error(t('store.loansBorrowerRequired'));
 
       const loans = loadLoans();
       const avail = getMiniatureAvailability(mini, loans);
       const qty = Math.max(1, Number.parseInt(quantity, 10) || 1);
       if (qty > avail.availableQty) {
-        throw new Error(`Only ${avail.availableQty} available to lend.`);
+        throw new Error(t('store.loansOnlyAvailableToLend', { count: avail.availableQty }));
       }
 
       const now = new Date().toISOString();
@@ -726,12 +726,12 @@ export function createDemoStore() {
       const user = getUser();
       const profile = getProfile();
       if (!user || !profile) {
-        throw new Error('You must be signed in to update loans.');
+        throw new Error(t('store.loansSignInUpdate'));
       }
 
       const loans = loadLoans();
       const idx = loans.findIndex((l) => l.id === loanId);
-      if (idx === -1) throw new Error('Loan record not found.');
+      if (idx === -1) throw new Error(t('store.loansNotFound'));
 
       const loan = loans[idx];
       const minis = loadMiniatures();
@@ -740,17 +740,20 @@ export function createDemoStore() {
 
       if (status === 'cancelled') {
         if (loan.borrower_id !== user.id && !canManage) {
-          throw new Error('Only the requester can cancel this request.');
+          throw new Error(t('store.loansRequesterOnlyCancel'));
         }
       } else if (!canManage) {
-        throw new Error('Only the miniature owner or an admin can update this loan.');
+        throw new Error(t('store.loansOwnerOrAdminUpdate'));
       }
 
       if (status === 'active' && mini) {
         const avail = getMiniatureAvailability(mini, loans);
         if (loan.quantity > avail.availableQty) {
           throw new Error(
-            `Cannot approve ${loan.quantity}; only ${avail.availableQty} available right now.`
+            t('store.loansCannotApproveQty', {
+              requested: loan.quantity,
+              available: avail.availableQty,
+            })
           );
         }
       }
@@ -770,7 +773,7 @@ export function createDemoStore() {
     async updateUsername(newUsername) {
       const user = getUser();
       if (!user) {
-        throw new Error('You must be signed in to change your username.');
+        throw new Error(t('store.accountSignInUsername'));
       }
       const check = validateUsername(newUsername);
       if (!check.valid) {
@@ -780,7 +783,7 @@ export function createDemoStore() {
       const profiles = loadProfiles();
       const idx = profiles.findIndex((p) => p.id === user.id);
       if (idx === -1) {
-        throw new Error('Profile not found.');
+        throw new Error(t('store.accountProfileNotFound'));
       }
 
       const oldUsername = profiles[idx].username;
@@ -788,7 +791,7 @@ export function createDemoStore() {
         (p) => p.id !== user.id && p.username.trim().toLowerCase() === check.value.toLowerCase()
       );
       if (duplicate) {
-        throw new Error('That username is already taken.');
+        throw new Error(t('store.usernameTaken'));
       }
 
       profiles[idx] = sanitizeProfileRecord({
@@ -855,7 +858,7 @@ export function createDemoStore() {
     async updateContactEmail(newEmail) {
       const user = getUser();
       if (!user) {
-        throw new Error('You must be signed in to update your email address.');
+        throw new Error(t('store.accountSignInEmail'));
       }
 
       const check = validateContactEmail(newEmail, CONFIG.USERNAME_EMAIL_DOMAIN);
@@ -866,7 +869,7 @@ export function createDemoStore() {
       const profiles = loadProfiles();
       const idx = profiles.findIndex((p) => p.id === user.id);
       if (idx === -1) {
-        throw new Error('Profile not found.');
+        throw new Error(t('store.accountProfileNotFound'));
       }
 
       profiles[idx] = sanitizeProfileRecord({
@@ -896,13 +899,13 @@ export function createDemoStore() {
     async updateNotificationPreferences({ notify_borrow_requests, notify_admin_approvals }) {
       const user = getUser();
       if (!user) {
-        throw new Error('You must be signed in to update notification preferences.');
+        throw new Error(t('store.accountSignInNotifications'));
       }
 
       const profiles = loadProfiles();
       const idx = profiles.findIndex((p) => p.id === user.id);
       if (idx === -1) {
-        throw new Error('Profile not found.');
+        throw new Error(t('store.accountProfileNotFound'));
       }
 
       const nextAdminApprovals =
@@ -923,17 +926,17 @@ export function createDemoStore() {
     async updatePassword(newPassword) {
       const user = getUser();
       if (!user) {
-        throw new Error('You must be signed in to change your password.');
+        throw new Error(t('store.accountSignInPassword'));
       }
       if (String(newPassword ?? '').length < 6) {
-        throw new Error('Password must be at least 6 characters.');
+        throw new Error(t('validation.passwordMinLength'));
       }
       return { ok: true };
     },
 
     async analyzeMiniatureImage({ file, imageUrl, nameHint } = {}) {
       if (!file && !String(imageUrl ?? '').trim()) {
-        throw new Error('Choose or upload a photo file first to use AI Auto-Fill.');
+        throw new Error(t('store.aiPhotoRequired'));
       }
       const cleanNameHint = sanitizeAiNameHint(nameHint);
       await new Promise((resolve) => setTimeout(resolve, 250));
@@ -946,7 +949,7 @@ export function createDemoStore() {
             subtitle: 'Medium humanoid (demo)',
             quantity: 1,
             tags: ['hero', 'sword'],
-            notes: 'Demo AI proposal — connect Supabase + GEMINI_API_KEY for live image analysis.',
+            notes: t('store.aiDemoNotes'),
           },
           CREATURE_TYPES,
           SIZES,
