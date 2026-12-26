@@ -1,14 +1,18 @@
 import { CONFIG } from './config.js';
 import {
+  canRequestBorrow,
   collectFacets,
+  computeCollectionStats,
   describeAvailability,
   filterMiniatures,
   getMiniatureAvailability,
   getPaginationRange,
+  isMyMiniaturesFilterActive,
   normalizeTag,
   paginateItems,
   parseFilterParams,
 } from './filters.js';
+import { getBorrowBagQuantity } from './modals/borrow-bag.js';
 import {
   FALLBACK_SVG_URL,
   els,
@@ -20,12 +24,30 @@ import {
 } from './state.js';
 
 const SEARCH_DEBOUNCE_MS = 180;
+const STATS_OPEN_PREF_KEY = 'mavis_stats_bar_open_v1';
 
 let onSelectMiniCb = () => {};
 let onUpdateDetailNavCb = () => {};
 let onRefreshLoansCb = () => {};
+let onToggleBagCb = () => {};
 let searchDebounceTimer = null;
 let lastFacets = { owners: [], tags: [], creatureTypes: [], sizes: [] };
+
+function loadStatsOpenPref() {
+  try {
+    return localStorage.getItem(STATS_OPEN_PREF_KEY) === 'true';
+  } catch {
+    return false;
+  }
+}
+
+function saveStatsOpenPref(open) {
+  try {
+    localStorage.setItem(STATS_OPEN_PREF_KEY, open ? 'true' : 'false');
+  } catch {
+    // Ignore storage errors
+  }
+}
 
 function cancelPendingSearch() {
   if (searchDebounceTimer !== null) {
@@ -363,8 +385,28 @@ function buildMiniatureCard(mini) {
   ownerBadge.className = 'owner-badge';
   ownerBadge.textContent = `Owner: ${mini.owner || 'Unknown'}`;
   ownerRow.appendChild(ownerBadge);
-  ownerRow.appendChild(buildAvailabilityPill(getMiniatureAvailability(mini, state.availability)));
+  const avail = getMiniatureAvailability(mini, state.availability);
+  ownerRow.appendChild(buildAvailabilityPill(avail));
   body.appendChild(ownerRow);
+
+  if (canRequestBorrow(mini, state.profile, avail)) {
+    const queuedQty = getBorrowBagQuantity(mini.id);
+    const bagBtn = document.createElement('button');
+    bagBtn.type = 'button';
+    bagBtn.className = queuedQty > 0 ? 'card-bag-btn in-bag' : 'card-bag-btn';
+    bagBtn.textContent = queuedQty > 0 ? `✓ In Bag (${queuedQty})` : '+ Bag';
+    bagBtn.setAttribute(
+      'aria-label',
+      queuedQty > 0
+        ? `${mini.name} is in Borrow Bag (${queuedQty}). Click to open Borrow Bag.`
+        : `Add ${mini.name} to Borrow Bag`
+    );
+    bagBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      onToggleBagCb(mini);
+    });
+    body.appendChild(bagBtn);
+  }
 
   const tagsWrap = document.createElement('div');
   tagsWrap.className = 'mini-card-tags';
@@ -448,10 +490,139 @@ function renderPaginationBar(container, pageInfo) {
   container.appendChild(nextBtn);
 }
 
+function buildStatCard({ label, value, sub, onClick = null, active = false }) {
+  const el = document.createElement(onClick ? 'button' : 'div');
+  if (onClick) {
+    el.type = 'button';
+    el.addEventListener('click', onClick);
+  }
+  el.className = active
+    ? 'stat-card stat-card-interactive active'
+    : onClick
+      ? 'stat-card stat-card-interactive'
+      : 'stat-card';
+
+  const labelEl = document.createElement('span');
+  labelEl.className = 'stat-card-label';
+  labelEl.textContent = label;
+  el.appendChild(labelEl);
+
+  const valueEl = document.createElement('strong');
+  valueEl.className = 'stat-card-value';
+  valueEl.textContent = value;
+  el.appendChild(valueEl);
+
+  if (sub) {
+    const subEl = document.createElement('span');
+    subEl.className = 'stat-card-sub';
+    subEl.textContent = sub;
+    el.appendChild(subEl);
+  }
+
+  return el;
+}
+
+function renderMyMiniaturesButton(stats) {
+  if (!els.myMinisFilterBtn) return;
+  const hasProfile = Boolean(state.user && state.profile?.username);
+  els.myMinisFilterBtn.classList.toggle('hidden', !hasProfile);
+  if (!hasProfile) return;
+
+  const active = isMyMiniaturesFilterActive(state.filters, state.profile);
+  els.myMinisFilterBtn.classList.toggle('active', active);
+  els.myMinisFilterBtn.setAttribute('aria-pressed', String(active));
+  els.myMinisFilterBtn.textContent = `My Miniatures (${stats.myMiniCount})`;
+}
+
+function renderCollectionStatsBar(stats, isMyScope) {
+  if (!els.collectionStatsBar || !els.statsToggleBtn) return;
+  els.statsToggleBtn.setAttribute('aria-expanded', String(state.statsBarOpen));
+  els.statsToggleBtn.textContent = state.statsBarOpen ? 'Stats ▾' : 'Stats ▸';
+  els.collectionStatsBar.classList.toggle('hidden', !state.statsBarOpen);
+  if (!state.statsBarOpen) return;
+
+  const scopeLabel = isMyScope ? 'My Miniatures' : 'Miniatures';
+  const paintedActive = state.filters.tags.includes('painted');
+  const availableActive = state.filters.availability === 'available';
+  const borrowedActive = state.filters.availability === 'borrowed';
+
+  const loanSubParts = [
+    `${stats.borrowedUnits} ${stats.borrowedUnits === 1 ? 'unit' : 'units'} out`,
+  ];
+  if (stats.myPendingIncomingCount > 0) {
+    loanSubParts.push(`${stats.myPendingIncomingCount} pending`);
+  }
+
+  els.collectionStatsBar.replaceChildren(
+    buildStatCard({
+      label: scopeLabel,
+      value: String(stats.uniqueCount),
+      sub: `${stats.totalUnits} total ${stats.totalUnits === 1 ? 'mini' : 'minis'}`,
+    }),
+    buildStatCard({
+      label: 'Painted',
+      value: `${stats.paintedPercent}%`,
+      sub: `${stats.paintedCount} of ${stats.uniqueCount} entries`,
+      active: paintedActive,
+      onClick: () => toggleTagFilter('painted'),
+    }),
+    buildStatCard({
+      label: 'Available',
+      value: String(stats.availableCount),
+      sub: `${stats.displayOnlyCount} display-only`,
+      active: availableActive,
+      onClick: () => {
+        state.filters.availability = state.filters.availability === 'available' ? '' : 'available';
+        els.availabilitySelect.value = state.filters.availability;
+        state.currentPage = 1;
+        render();
+      },
+    }),
+    buildStatCard({
+      label: 'Active Loans',
+      value: String(stats.borrowedCount),
+      sub: loanSubParts.join(' • '),
+      active: borrowedActive,
+      onClick: () => {
+        state.filters.availability = state.filters.availability === 'borrowed' ? '' : 'borrowed';
+        els.availabilitySelect.value = state.filters.availability;
+        state.currentPage = 1;
+        render();
+      },
+    })
+  );
+}
+
 export function render({ syncUrl = true } = {}) {
   els.galleryGrid.removeAttribute('aria-busy');
   lastFacets = collectFacets(state.miniatures);
   renderFacets(lastFacets);
+
+  const isMyScope = isMyMiniaturesFilterActive(state.filters, state.profile);
+  const fullStats = computeCollectionStats(
+    state.miniatures,
+    state.availability,
+    state.loans,
+    state.profile
+  );
+  const scopedStats = isMyScope
+    ? computeCollectionStats(
+        state.miniatures.filter(
+          (m) =>
+            String(m.owner ?? '')
+              .trim()
+              .toLowerCase() ===
+            String(state.profile?.username ?? '')
+              .trim()
+              .toLowerCase()
+        ),
+        state.availability,
+        state.loans,
+        state.profile
+      )
+    : fullStats;
+  renderMyMiniaturesButton(fullStats);
+  renderCollectionStatsBar(scopedStats, isMyScope);
 
   const filtered = filterMiniatures(state.miniatures, state.filters, state.availability);
   const pageInfo = paginateItems(filtered, state.currentPage, CONFIG.PAGE_SIZE);
@@ -496,10 +667,59 @@ export function wireGalleryEvents({
   onSelectMini = () => {},
   onUpdateDetailNav = () => {},
   onRefreshLoans = () => {},
+  onToggleBag = () => {},
 } = {}) {
   onSelectMiniCb = onSelectMini;
   onUpdateDetailNavCb = onUpdateDetailNav;
   onRefreshLoansCb = onRefreshLoans;
+  onToggleBagCb = onToggleBag;
+
+  state.statsBarOpen = loadStatsOpenPref();
+
+  if (els.myMinisFilterBtn) {
+    els.myMinisFilterBtn.addEventListener('click', () => {
+      const username = String(state.profile?.username ?? '').trim();
+      if (!username) return;
+      if (isMyMiniaturesFilterActive(state.filters, state.profile)) {
+        state.filters.owners = [];
+      } else {
+        state.filters.owners = [username];
+      }
+      state.currentPage = 1;
+      render();
+    });
+  }
+
+  if (els.statsToggleBtn) {
+    els.statsToggleBtn.addEventListener('click', () => {
+      state.statsBarOpen = !state.statsBarOpen;
+      saveStatsOpenPref(state.statsBarOpen);
+      const isMyScope = isMyMiniaturesFilterActive(state.filters, state.profile);
+      const fullStats = computeCollectionStats(
+        state.miniatures,
+        state.availability,
+        state.loans,
+        state.profile
+      );
+      const scopedStats = isMyScope
+        ? computeCollectionStats(
+            state.miniatures.filter(
+              (m) =>
+                String(m.owner ?? '')
+                  .trim()
+                  .toLowerCase() ===
+                String(state.profile?.username ?? '')
+                  .trim()
+                  .toLowerCase()
+            ),
+            state.availability,
+            state.loans,
+            state.profile
+          )
+        : fullStats;
+      renderCollectionStatsBar(scopedStats, isMyScope);
+    });
+  }
 
   els.searchInput.addEventListener('input', (e) => {
     state.filters.query = e.target.value;

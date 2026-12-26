@@ -26,7 +26,6 @@ export function sanitizeProfileRecord(raw) {
     id: raw.id,
     username: String(raw.username ?? '').trim() || 'Adventurer',
     email: String(raw.email ?? '').trim(),
-    contact_email: String(raw.contact_email ?? '').trim() || null,
     email_confirmed_at: raw.email_confirmed_at || null,
     pending_email: String(raw.pending_email ?? '').trim() || null,
     notify_borrow_requests: raw.notify_borrow_requests !== false,
@@ -74,6 +73,7 @@ export function sanitizeLoanRecord(raw) {
       .toLowerCase(),
     note: String(raw.note ?? '').trim(),
     needed_by: raw.needed_by || null,
+    request_group_id: raw.request_group_id || null,
     created_at: raw.created_at || new Date().toISOString(),
     updated_at: raw.updated_at || new Date().toISOString(),
     returned_at: raw.returned_at || null,
@@ -103,11 +103,16 @@ export function isMissingAvailabilityTableError(error) {
   );
 }
 
-export function isMissingLendableColumnError(error) {
+export function isMissingLoanBatchRpcError(error) {
   if (!error) return false;
   const code = String(error.code ?? '');
   const msg = String(error.message ?? '').toLowerCase();
-  return (code === '42703' || code === 'PGRST204') && msg.includes('lendable');
+  return (
+    code === '42883' ||
+    code === 'PGRST202' ||
+    (msg.includes('request_loan_batch') &&
+      (msg.includes('does not exist') || msg.includes('schema cache')))
+  );
 }
 
 export function isMissingAccountRpcError(error) {
@@ -118,7 +123,6 @@ export function isMissingAccountRpcError(error) {
     code === '42883' ||
     code === 'PGRST202' ||
     ((msg.includes('update_own_username') ||
-      msg.includes('update_own_contact_email') ||
       msg.includes('is_username_available') ||
       msg.includes('resolve_password_reset_email') ||
       msg.includes('update_own_notification_preferences')) &&

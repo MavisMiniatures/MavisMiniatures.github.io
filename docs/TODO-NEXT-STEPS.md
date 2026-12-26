@@ -47,18 +47,18 @@ Actionable checklist for improving code health, release automation, UX polish, a
 
 ## Priority 3: High-Value Features & Repo Hygiene
 
-- [ ] **Build Multi-Miniature "Borrow Bag" (Roadmap #1)**
+- [x] **Build Multi-Miniature "Borrow Bag" (Roadmap #1)**
   - Action: Let a DM queue multiple miniatures and submit one grouped borrow request per owner (generating a single summary email instead of one per mini).
 - [ ] **Add "Save & Add Another" batch cataloging flow**
   - Action: Add a **"Save & Add Another"** button in the Add Miniature modal that keeps Owner (and optionally common tags) pre-filled to speed up cataloging boxes of minis.
-- [ ] **Add "My Miniatures" quick filter / lightweight collection stats**
+- [x] **Add "My Miniatures" quick filter / lightweight collection stats**
   - Action: Provide a one-click filter for a contributor's own miniatures and optional summary counts (total minis, painted/available breakdown, active loans).
-- [ ] **Improve live data freshness**
+- [x] **Improve live data freshness**
   - Action: Refetch loans/availability on window focus (or subscribe via Supabase Realtime) so loan badges and incoming requests stay up to date without manual refresh.
-- [ ] **Refresh `README.md` with current features & screenshots**
+- [x] **Refresh `README.md` with current features & screenshots**
   - Current state: `README.md` reflects an early version and omits Lending, AI Auto-Fill, Account Settings, Email Notifications, Mobile Camera, and deep links.
   - Action: Update feature docs, architecture overview, and add screenshots/GIFs of the gallery, stat-block modal, and Lending Ledger.
-- [ ] **Clean up legacy code & add lightweight error monitoring**
+- [x] **Clean up legacy code & add lightweight error monitoring**
   - Action:
-    - [ ] Retire obsolete legacy fallbacks once no longer needed (e.g., `update_own_contact_email` RPC / `contact_email` fallbacks).
-    - [ ] Add lightweight client error reporting (e.g., Sentry free tier) or privacy-friendly analytics to catch mobile camera, Safari, and auth callback edge cases in the wild.
+    - [x] Retire obsolete legacy fallbacks once no longer needed (e.g., `update_own_contact_email` RPC / `contact_email` fallbacks).
+    - [x] Add lightweight client error reporting (e.g., Sentry free tier) or privacy-friendly analytics to catch mobile camera, Safari, and auth callback edge cases in the wild.

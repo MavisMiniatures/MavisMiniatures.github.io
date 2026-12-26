@@ -126,3 +126,17 @@ It checks that the caller is an **approved contributor**, sends the live compend
 3. Never paste `GEMINI_API_KEY` into any frontend file (`js/config.js`, `index.html`, etc.).
 
 > **Free-tier note:** Free Gemini API usage requires no billing setup and has generous daily limits for a friend group, though Google may use free-tier prompts and images to improve its models. If you ever want zero training usage and higher rate limits, link billing in Google AI Studio for Pay-As-You-Go.
+
+---
+
+## Step 9: (Optional) Enable Client Error Monitoring (Sentry Free Tier)
+The frontend includes a zero-dependency, opt-in Sentry Envelope reporter in [`js/telemetry.js`](js/telemetry.js) to catch mobile camera, Safari, AI Auto-Fill, and auth callback edge cases in production.
+
+- When unset, telemetry is completely inactive with zero network requests and zero third-party SDK overhead.
+- Sensitive query/hash parameters (`code`, `access_token`, `refresh_token`, `token`, `password`, `email`, `error_description`) are automatically scrubbed before sending, and user context only includes an opaque ID and role (`admin`, `contributor`, or `pending`) — never usernames or email addresses.
+
+To enable it:
+1. Create a free Browser JavaScript project at [sentry.io](https://sentry.io/) and copy its **DSN**.
+2. In your GitHub repository, go to **Settings -> Secrets and variables -> Actions -> Variables**.
+3. Add a repository variable named `VITE_SENTRY_DSN` with your copied DSN.
+4. Push to `master` (or re-run **Deploy to GitHub Pages**). The build workflow automatically injects `VITE_SENTRY_DSN` during `vite build`.

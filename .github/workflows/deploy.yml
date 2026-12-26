@@ -32,6 +32,8 @@ jobs:
         run: npm ci
 
       - name: Run checks and build
+        env:
+          VITE_SENTRY_DSN: ${{ vars.VITE_SENTRY_DSN }}
         run: npm run check
 
       - name: Configure GitHub Pages

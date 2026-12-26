@@ -532,6 +532,220 @@ a:hover {
   color: var(--ink-muted);
 }
 
+.summary-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.summary-toggle-btn {
+  padding: 4px 6px;
+}
+
+/* Collection Stats Bar */
+.collection-stats-bar {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin: -4px 0 18px;
+}
+
+.stat-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 10px 14px;
+  background: var(--bg-parchment);
+  border: 1px solid var(--border-warm);
+  border-top: 3px solid var(--gold);
+  box-shadow: 0 2px 8px rgba(134, 116, 83, 0.18);
+  text-align: left;
+  font-family: var(--font-ui);
+  color: var(--ink);
+}
+
+.stat-card-interactive {
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
+}
+
+.stat-card-interactive:hover {
+  transform: translateY(-1px);
+  border-color: var(--crimson-bright);
+  box-shadow: 0 4px 12px rgba(134, 116, 83, 0.28);
+}
+
+.stat-card-interactive.active {
+  background: #fff6e3;
+  border-color: var(--crimson);
+  border-top-color: var(--crimson);
+}
+
+.stat-card-label {
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--crimson);
+}
+
+.stat-card-value {
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+  font-weight: 700;
+  line-height: 1.15;
+  color: var(--ink);
+}
+
+.stat-card-sub {
+  font-size: 0.76rem;
+  color: var(--ink-muted);
+}
+
+/* Card Borrow Bag Button */
+.card-bag-btn {
+  align-self: flex-start;
+  margin-bottom: 8px;
+  padding: 3px 9px;
+  border-radius: 3px;
+  border: 1px solid #d59d3a;
+  background: #fff8e7;
+  color: #5a3207;
+  font-family: var(--font-ui);
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+
+.card-bag-btn:hover {
+  background: var(--gold-soft);
+  border-color: var(--crimson-bright);
+}
+
+.card-bag-btn.in-bag,
+.btn.in-bag {
+  background: #e6f4ea;
+  border-color: #6ea877;
+  color: #1b5e20;
+}
+
+.card-bag-btn.in-bag:hover,
+.btn.in-bag:hover {
+  background: #d5ebd9;
+}
+
+/* Borrow Bag & Grouped Loan Cards */
+.bag-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 10px;
+}
+
+.bag-group,
+.loan-group-card {
+  background: rgba(255, 255, 255, 0.58);
+  border: 1px solid var(--border-warm);
+  border-left: 3px solid var(--crimson-bright);
+  border-radius: 3px;
+  padding: 10px 12px;
+}
+
+.bag-group-header,
+.loan-group-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 8px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid rgba(122, 32, 13, 0.15);
+}
+
+.bag-group-title,
+.loan-group-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 0.98rem;
+  font-weight: 700;
+  color: var(--crimson);
+}
+
+.bag-item-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 0;
+  border-bottom: 1px solid rgba(122, 32, 13, 0.08);
+}
+
+.bag-item-row:last-child {
+  border-bottom: none;
+  padding-bottom: 2px;
+}
+
+.bag-item-thumb {
+  width: 44px;
+  height: 44px;
+  object-fit: cover;
+  border-radius: 3px;
+  border: 1px solid var(--border-warm);
+  background: #e9dec7;
+  flex-shrink: 0;
+}
+
+.bag-item-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-width: 120px;
+}
+
+.bag-item-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.bag-qty-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid var(--border-warm);
+  border-radius: 3px;
+  background: var(--bg-input);
+  padding: 2px;
+}
+
+.bag-stepper-btn {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  font-size: 0.9rem;
+  line-height: 1;
+}
+
+.bag-qty-value {
+  min-width: 22px;
+  text-align: center;
+  font-family: var(--font-ui);
+  font-size: 0.84rem;
+  font-weight: 700;
+}
+
+.loan-group-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
 /* Pagination */
 .pagination-bar {
   display: flex;
@@ -1822,12 +2036,21 @@ a:hover {
   .filter-controls-row {
     grid-template-columns: 1fr 1fr;
   }
+
+  .collection-stats-bar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 @media (max-width: 560px) {
   .filter-controls-row,
   .form-grid-2 {
     grid-template-columns: 1fr;
+  }
+
+  .bag-item-controls {
+    width: 100%;
+    justify-content: space-between;
   }
 
   .site-title {

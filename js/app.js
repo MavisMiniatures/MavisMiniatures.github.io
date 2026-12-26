@@ -25,7 +25,18 @@ import {
   wireGalleryEvents,
 } from './gallery.js';
 import { wireModalFocusTrap } from './modal-a11y.js';
+import {
+  addToBorrowBag,
+  closeBorrowBagModal,
+  getBorrowBagQuantity,
+  loadBorrowBag,
+  openBorrowBagModal,
+  reconcileBorrowBag,
+  renderBorrowBagButton,
+  wireBorrowBagEvents,
+} from './modals/borrow-bag.js';
 import { closeConfirmDialog, isConfirmDialogOpen, wireConfirmEvents } from './modals/confirm.js';
+import { captureError, initTelemetry, setMonitoringUser } from './telemetry.js';
 import {
   closeCameraModal,
   isMobileCameraSupported,
@@ -78,9 +89,31 @@ import {
   wireRoadmapEvents,
 } from './modals/roadmap.js';
 
+function refreshLiveSubscription() {
+  if (typeof state.liveUnsubscribe === 'function') {
+    state.liveUnsubscribe();
+    state.liveUnsubscribe = null;
+  }
+  if (state.dataLoaded && typeof store.subscribeToLiveUpdates === 'function') {
+    state.liveUnsubscribe = store.subscribeToLiveUpdates(() => {
+      if (state.dataLoaded) {
+        refreshLoans({ silent: true, forceRender: false });
+      }
+    });
+  }
+}
+
+function triggerLiveRefresh() {
+  if (!state.dataLoaded) return;
+  if (Date.now() - state.lastLiveRefreshAt < CONFIG.LIVE_REFRESH_COOLDOWN_MS) return;
+  refreshLoans({ silent: true, forceRender: false });
+  refreshPendingCount();
+}
+
 function renderAuth() {
   const approved = canContribute(state.profile);
   const admin = isAdmin(state.profile);
+  setMonitoringUser(state.profile);
 
   if (state.user) {
     const displayName = state.profile?.username || displayNameFromUser(state.user);
@@ -101,6 +134,9 @@ function renderAuth() {
 
     if (approved) {
       renderLoansButton();
+      reconcileBorrowBag();
+    } else {
+      renderBorrowBagButton();
     }
 
     if (!approved && els.pendingBannerText) {
@@ -121,6 +157,7 @@ function renderAuth() {
     }
   } else {
     els.userBadge.classList.add('hidden');
+    els.borrowBagOpenBtn?.classList.add('hidden');
     els.loansOpenBtn.classList.add('hidden');
     els.addMiniBtn.classList.add('hidden');
     els.manageUsersBtn.classList.add('hidden');
@@ -131,6 +168,9 @@ function renderAuth() {
     els.pendingBanner.classList.add('hidden');
     if (!els.accountModal.classList.contains('hidden')) {
       closeAccountModal({ syncUrl: false });
+    }
+    if (els.borrowBagModal && !els.borrowBagModal.classList.contains('hidden')) {
+      closeBorrowBagModal();
     }
   }
 
@@ -145,6 +185,10 @@ function renderAuth() {
   if (!els.roadmapModal.classList.contains('hidden')) {
     renderRoadmapItems();
   }
+
+  if (state.dataLoaded) {
+    render({ syncUrl: false });
+  }
 }
 
 function closeAllModals({ syncUrl = true } = {}) {
@@ -155,6 +199,7 @@ function closeAllModals({ syncUrl = true } = {}) {
   closeDetailModal({ syncUrl: false });
   closeLoginModal();
   closeUsersModal({ syncUrl: false });
+  closeBorrowBagModal();
   closeLoansModal({ syncUrl: false });
   closeAccountModal({ syncUrl: false });
   closeEditorModal();
@@ -237,11 +282,26 @@ function wireEvents() {
     onSelectMini: openDetailModal,
     onUpdateDetailNav: updateDetailNavigation,
     onRefreshLoans: refreshLoans,
+    onToggleBag: (mini) => {
+      if (getBorrowBagQuantity(mini.id) > 0) {
+        openBorrowBagModal();
+        return;
+      }
+      if (addToBorrowBag(mini, 1)) {
+        render();
+        showToast(`Added "${mini.name}" to Borrow Bag.`);
+      }
+    },
   });
   wireDetailEvents({
     onRender: render,
     onEdit: openEditorModal,
     onLoansChanged: refreshLoans,
+  });
+  wireBorrowBagEvents({
+    onRender: render,
+    onLoansChanged: refreshLoans,
+    onSelectMini: openDetailModal,
   });
   wireEditorEvents({
     onSaved: render,
@@ -284,6 +344,7 @@ function wireEvents() {
         !els.editorModal.classList.contains('hidden') ||
         !els.loginModal.classList.contains('hidden') ||
         !els.usersModal.classList.contains('hidden') ||
+        !els.borrowBagModal.classList.contains('hidden') ||
         !els.loansModal.classList.contains('hidden') ||
         !els.accountModal.classList.contains('hidden') ||
         !els.recoveryModal.classList.contains('hidden') ||
@@ -304,9 +365,18 @@ function wireEvents() {
       fromPopstate: true,
     });
   });
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') {
+      triggerLiveRefresh();
+    }
+  });
+  window.addEventListener('focus', triggerLiveRefresh);
 }
 
 async function init() {
+  initTelemetry({ storeMode: store.mode });
+  loadBorrowBag();
   populateSelectOptions(els.typeSelect, CREATURE_TYPES, 'All Types');
   populateSelectOptions(els.sizeSelect, SIZES, 'All Sizes');
   populateSelectOptions(els.editorType, CREATURE_TYPES, 'Select type...');
@@ -332,6 +402,7 @@ async function init() {
       refreshPendingCount();
       if (state.dataLoaded) {
         refreshLoans();
+        refreshLiveSubscription();
       }
 
       if (event === 'PASSWORD_RECOVERY') {
@@ -341,6 +412,10 @@ async function init() {
         state.initialCallbackHandled = true;
         if (initialCallback.hasError) {
           cleanAuthCallbackUrl();
+          captureError(new Error(initialCallback.errorMessage || 'Auth callback error'), {
+            area: 'auth-callback',
+            errorCode: initialCallback.errorCode || '',
+          });
           showToast(
             initialCallback.errorMessage || 'Authentication link is invalid or has expired.',
             true
@@ -383,10 +458,13 @@ async function init() {
         ? availResult.availability
         : buildBorrowedQuantityMap(loanResult.loans);
     state.dataLoaded = true;
+    state.lastLiveRefreshAt = Date.now();
+    reconcileBorrowBag();
     renderAuth();
-    render();
+    refreshLiveSubscription();
     applyModalRoute(parseModalRoute(window.location.search));
   } catch (err) {
+    captureError(err, { area: 'startup' });
     clearLoadingSkeletons();
     els.resultsSummary.textContent = 'Could not load miniatures.';
     showToast(err?.message || 'Failed to initialize compendium.', true);

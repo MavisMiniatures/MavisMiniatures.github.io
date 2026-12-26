@@ -36,7 +36,6 @@ const DEFAULT_DEMO_PROFILES = [
     id: 'demo-mavis',
     username: 'Mavis',
     email: 'mavis@example.com',
-    contact_email: 'mavis@example.com',
     email_confirmed_at: '2024-01-01T10:00:00.000Z',
     pending_email: null,
     notify_borrow_requests: true,
@@ -49,7 +48,6 @@ const DEFAULT_DEMO_PROFILES = [
     id: 'demo-alex',
     username: 'Alex',
     email: `alex@${CONFIG.USERNAME_EMAIL_DOMAIN}`,
-    contact_email: null,
     email_confirmed_at: null,
     pending_email: null,
     notify_borrow_requests: true,
@@ -226,8 +224,7 @@ export function createDemoStore() {
       let profile = profiles.find(
         (p) =>
           p.email.toLowerCase() === email.toLowerCase() ||
-          p.username.toLowerCase() === cleanName.toLowerCase() ||
-          (p.contact_email && p.contact_email.toLowerCase() === cleanName.toLowerCase())
+          p.username.toLowerCase() === cleanName.toLowerCase()
       );
 
       if (!profile) {
@@ -236,7 +233,6 @@ export function createDemoStore() {
           id: `demo-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
           username: formatDisplayUsername(cleanName),
           email,
-          contact_email: null,
           approved: isDefaultAdmin,
           is_admin: isDefaultAdmin,
           created_at: new Date().toISOString(),
@@ -272,11 +268,7 @@ export function createDemoStore() {
       if (duplicateUser) {
         throw new Error('That username is already taken. Please sign in instead.');
       }
-      const duplicateEmail = profiles.find(
-        (p) =>
-          p.email.toLowerCase() === emailCheck.value ||
-          (p.contact_email && p.contact_email.toLowerCase() === emailCheck.value)
-      );
+      const duplicateEmail = profiles.find((p) => p.email.toLowerCase() === emailCheck.value);
       if (duplicateEmail) {
         throw new Error('An account with that email address already exists.');
       }
@@ -285,7 +277,6 @@ export function createDemoStore() {
         id: `demo-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
         username: userCheck.value,
         email: emailCheck.value,
-        contact_email: emailCheck.value,
         email_confirmed_at: new Date().toISOString(),
         pending_email: null,
         notify_borrow_requests: true,
@@ -606,6 +597,90 @@ export function createDemoStore() {
       return created;
     },
 
+    async requestLoanBatch({ items, needed_by, note }) {
+      const user = getUser();
+      const profile = getProfile();
+      if (!user || !profile?.approved) {
+        throw new Error('Only approved contributors can request to borrow miniatures.');
+      }
+
+      const rawItems = Array.isArray(items) ? items : [];
+      if (rawItems.length === 0) {
+        throw new Error('Your borrow bag is empty.');
+      }
+
+      const minisById = new Map(loadMiniatures().map((m) => [m.id, m]));
+      const loans = loadLoans();
+      const merged = new Map();
+      for (const entry of rawItems) {
+        const id = String(entry?.miniature_id ?? '').trim();
+        if (!id) continue;
+        const qty = Math.max(1, Number.parseInt(entry?.quantity, 10) || 1);
+        merged.set(id, (merged.get(id) || 0) + qty);
+      }
+
+      const ownerGroups = new Map();
+      for (const [miniId, qty] of merged.entries()) {
+        const mini = minisById.get(miniId);
+        if (!mini) throw new Error('Miniature not found.');
+        if (mini.lendable === false) {
+          throw new Error(`"${mini.name}" is marked as Display Only.`);
+        }
+        const avail = getMiniatureAvailability(mini, loans);
+        if (qty > avail.availableQty) {
+          throw new Error(`Only ${avail.availableQty} of "${mini.name}" available to borrow.`);
+        }
+        const ownerKey = String(mini.owner ?? '')
+          .trim()
+          .toLowerCase();
+        if (!ownerGroups.has(ownerKey)) {
+          ownerGroups.set(ownerKey, []);
+        }
+        ownerGroups.get(ownerKey).push({ mini, qty });
+      }
+
+      const now = new Date().toISOString();
+      const created = [];
+      for (const entries of ownerGroups.values()) {
+        const groupId =
+          typeof crypto !== 'undefined' && crypto.randomUUID
+            ? crypto.randomUUID()
+            : `demo-group-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+        for (const { mini, qty } of entries) {
+          const loan = sanitizeLoanRecord({
+            id: `demo-loan-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+            miniature_id: mini.id,
+            borrower_id: user.id,
+            borrower_name: profile.username,
+            quantity: qty,
+            status: 'pending',
+            note: String(note ?? '').trim(),
+            needed_by: needed_by || null,
+            request_group_id: groupId,
+            created_at: now,
+            updated_at: now,
+            returned_at: null,
+          });
+          loans.push(loan);
+          created.push(loan);
+        }
+      }
+
+      saveLoans(loans);
+      return created;
+    },
+
+    subscribeToLiveUpdates(onChange) {
+      if (typeof window === 'undefined') return () => {};
+      const handler = (event) => {
+        if (event.key === DEMO_LOANS_KEY || event.key === DEMO_MINIATURES_KEY) {
+          if (typeof onChange === 'function') onChange();
+        }
+      };
+      window.addEventListener('storage', handler);
+      return () => window.removeEventListener('storage', handler);
+    },
+
     async logHandOff({ miniature_id, borrower_name, quantity, note, needed_by }) {
       const profile = getProfile();
       if (!profile?.approved) {
@@ -797,7 +872,6 @@ export function createDemoStore() {
       profiles[idx] = sanitizeProfileRecord({
         ...profiles[idx],
         email: check.value,
-        contact_email: check.value,
         email_confirmed_at: new Date().toISOString(),
         pending_email: null,
       });

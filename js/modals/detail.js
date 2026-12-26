@@ -6,6 +6,7 @@ import {
   getMiniatureAvailability,
 } from '../filters.js';
 import { activateModal, deactivateModal } from '../modal-a11y.js';
+import { addToBorrowBag, getBorrowBagQuantity, openBorrowBagModal } from './borrow-bag.js';
 import { openConfirmDialog } from './confirm.js';
 import {
   FALLBACK_SVG_URL,
@@ -68,6 +69,15 @@ export function renderDetailLoanSection(mini) {
   const canBorrow = canRequestBorrow(mini, state.profile, avail);
 
   els.detailRequestBorrowBtn.classList.toggle('hidden', !canBorrow);
+  if (els.detailAddToBagBtn) {
+    els.detailAddToBagBtn.classList.toggle('hidden', !canBorrow);
+    if (canBorrow) {
+      const queuedQty = getBorrowBagQuantity(mini.id);
+      els.detailAddToBagBtn.textContent =
+        queuedQty > 0 ? `✓ In Bag (${queuedQty}) • View` : '+ Add to Bag';
+      els.detailAddToBagBtn.classList.toggle('in-bag', queuedQty > 0);
+    }
+  }
   els.detailLogHandOffBtn.classList.toggle('hidden', !(canManage && avail.availableQty > 0));
 }
 
@@ -222,6 +232,22 @@ export function wireDetailEvents({
   onLoansChangedCb = onLoansChanged;
 
   // Detail modal borrow & hand-off forms
+  if (els.detailAddToBagBtn) {
+    els.detailAddToBagBtn.addEventListener('click', () => {
+      const mini = state.selectedMiniature;
+      if (!mini) return;
+      if (getBorrowBagQuantity(mini.id) > 0) {
+        closeDetailModal({ syncUrl: false });
+        openBorrowBagModal();
+        return;
+      }
+      if (addToBorrowBag(mini, 1)) {
+        renderDetailLoanSection(mini);
+        onRenderCb();
+        showToast(`Added "${mini.name}" to Borrow Bag.`);
+      }
+    });
+  }
   els.detailRequestBorrowBtn.addEventListener('click', () => openDetailBorrowForm('request'));
   els.detailLogHandOffBtn.addEventListener('click', () => openDetailBorrowForm('handoff'));
   els.detailBorrowCancelBtn.addEventListener('click', closeDetailBorrowForm);

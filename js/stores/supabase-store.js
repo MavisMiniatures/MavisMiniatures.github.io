@@ -15,11 +15,12 @@ import {
   validateUsername,
 } from '../filters.js';
 import { blobToDataUrl, compressImage, slugifyFilename } from '../image-utils.js';
+import { captureError } from '../telemetry.js';
 import {
   getAuthRedirectUrl,
   isMissingAccountRpcError,
   isMissingAvailabilityTableError,
-  isMissingLendableColumnError,
+  isMissingLoanBatchRpcError,
   isMissingLoansTableError,
   isMissingRoadmapTableError,
   sanitizeLoanRecord,
@@ -54,6 +55,7 @@ export function createSupabaseStore() {
 
     if (error) {
       console.error('[Mavis] Profile fetch error:', error);
+      captureError(error, { area: 'auth', op: 'fetchProfile' });
       return sanitizeProfileRecord({
         id: user.id,
         username: displayNameFromUser(user),
@@ -408,21 +410,12 @@ export function createSupabaseStore() {
 
       let saved;
       if (data.id) {
-        let res = await supabase
+        const res = await supabase
           .from('miniatures')
           .update(payload)
           .eq('id', data.id)
           .select()
           .single();
-        if (res.error && isMissingLendableColumnError(res.error)) {
-          const { lendable: _omit, ...fallbackPayload } = payload;
-          res = await supabase
-            .from('miniatures')
-            .update(fallbackPayload)
-            .eq('id', data.id)
-            .select()
-            .single();
-        }
         if (res.error) throw res.error;
         saved = sanitizeMiniatureRecord(res.data);
 
@@ -430,7 +423,7 @@ export function createSupabaseStore() {
           await supabase.storage.from(CONFIG.STORAGE_BUCKET).remove([oldImagePath]);
         }
       } else {
-        let res = await supabase
+        const res = await supabase
           .from('miniatures')
           .insert({
             ...payload,
@@ -438,17 +431,6 @@ export function createSupabaseStore() {
           })
           .select()
           .single();
-        if (res.error && isMissingLendableColumnError(res.error)) {
-          const { lendable: _omit, ...fallbackPayload } = payload;
-          res = await supabase
-            .from('miniatures')
-            .insert({
-              ...fallbackPayload,
-              created_by: user.id,
-            })
-            .select()
-            .single();
-        }
         if (res.error) throw res.error;
         saved = sanitizeMiniatureRecord(res.data);
       }
@@ -625,6 +607,115 @@ export function createSupabaseStore() {
         throw error;
       }
       return sanitizeLoanRecord(data);
+    },
+
+    async requestLoanBatch({ items, needed_by, note }) {
+      const supabase = await getClient();
+      const user = currentUser || (await supabase.auth.getUser()).data?.user;
+      if (!user || !currentProfile?.approved) {
+        throw new Error('Only approved contributors can request to borrow miniatures.');
+      }
+
+      const normalizedItems = (Array.isArray(items) ? items : [])
+        .map((entry) => ({
+          miniature_id: String(entry?.miniature_id ?? '').trim(),
+          quantity: Math.max(1, Number.parseInt(entry?.quantity, 10) || 1),
+        }))
+        .filter((entry) => entry.miniature_id);
+
+      if (normalizedItems.length === 0) {
+        throw new Error('Your borrow bag is empty.');
+      }
+
+      const cleanNote = String(note ?? '').trim() || null;
+      const { data, error } = await supabase.rpc('request_loan_batch', {
+        p_items: normalizedItems,
+        p_needed_by: needed_by || null,
+        p_note: cleanNote,
+      });
+
+      if (error) {
+        if (isMissingLoanBatchRpcError(error)) {
+          // Graceful fallback until the Borrow Bag migration is deployed
+          const created = [];
+          for (const entry of normalizedItems) {
+            const loan = await this.requestLoan({
+              miniature_id: entry.miniature_id,
+              quantity: entry.quantity,
+              note: cleanNote,
+              needed_by: needed_by || null,
+            });
+            created.push(loan);
+          }
+          return created;
+        }
+        if (isMissingLoansTableError(error)) {
+          throw new Error(
+            'Please run the updated supabase/schema.sql in Supabase SQL Editor first to enable borrowing.'
+          );
+        }
+        throw error;
+      }
+
+      return (Array.isArray(data) ? data : []).map(sanitizeLoanRecord);
+    },
+
+    subscribeToLiveUpdates(onChange) {
+      let active = true;
+      let debounceTimer = null;
+      let channel = null;
+      let supabaseRef = null;
+
+      const scheduleNotify = () => {
+        if (!active || typeof onChange !== 'function') return;
+        if (debounceTimer !== null) {
+          clearTimeout(debounceTimer);
+        }
+        debounceTimer = setTimeout(() => {
+          debounceTimer = null;
+          if (active) {
+            onChange();
+          }
+        }, 400);
+      };
+
+      getClient()
+        .then((supabase) => {
+          if (!active) return;
+          supabaseRef = supabase;
+          const ch = supabase
+            .channel(`mavis-live-lending-${Date.now()}`)
+            .on(
+              'postgres_changes',
+              { event: '*', schema: 'public', table: 'miniature_availability' },
+              scheduleNotify
+            );
+
+          if (currentUser) {
+            ch.on(
+              'postgres_changes',
+              { event: '*', schema: 'public', table: 'loans' },
+              scheduleNotify
+            );
+          }
+
+          channel = ch.subscribe();
+        })
+        .catch(() => {
+          // Realtime is an enhancement; focus refresh remains active as fallback
+        });
+
+      return () => {
+        active = false;
+        if (debounceTimer !== null) {
+          clearTimeout(debounceTimer);
+          debounceTimer = null;
+        }
+        if (channel && supabaseRef) {
+          supabaseRef.removeChannel(channel);
+        }
+        channel = null;
+      };
     },
 
     async logHandOff({ miniature_id, borrower_name, quantity, note, needed_by }) {

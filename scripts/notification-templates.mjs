@@ -19,13 +19,28 @@ function escapeHtml(value) {
     .replace(/'/g, '&#39;');
 }
 
-function renderEmailHtml({ title, greetingLine, bodyLines = [], details = [], ctaLabel, ctaUrl }) {
+function renderEmailHtml({
+  title,
+  greetingLine,
+  bodyLines = [],
+  listItems = [],
+  details = [],
+  ctaLabel,
+  ctaUrl,
+}) {
   const bodyHtml = bodyLines
     .map(
       (line) =>
         `<p style="margin:0 0 12px;font-size:16px;line-height:1.5;color:#241c15;">${escapeHtml(line)}</p>`
     )
     .join('');
+
+  const listHtml =
+    Array.isArray(listItems) && listItems.length > 0
+      ? `<ul style="margin:0 0 14px;padding:10px 16px 10px 30px;background:#faf5ea;border:1px solid #cbb799;border-radius:3px;color:#241c15;font-size:15px;line-height:1.55;">` +
+        listItems.map((item) => `<li style="margin:2px 0;">${escapeHtml(item)}</li>`).join('') +
+        `</ul>`
+      : '';
 
   const detailItems = details
     .filter((entry) => entry && String(entry.value ?? '').trim())
@@ -69,6 +84,7 @@ function renderEmailHtml({ title, greetingLine, bodyLines = [], details = [], ct
     '<div style="height:2px;background:#922610;margin:0 0 16px;font-size:0;line-height:0;">&nbsp;</div>',
     `<p style="margin:0 0 12px;font-size:16px;line-height:1.5;color:#241c15;">${escapeHtml(greetingLine)}</p>`,
     bodyHtml,
+    listHtml,
     detailsBlock,
     ctaBlock,
     '</td></tr>',
@@ -86,11 +102,58 @@ function renderEmailHtml({ title, greetingLine, bodyLines = [], details = [], ct
 
 export const NOTIFICATION_TEMPLATES = {
   borrow_requested({ payload, recipientProfile }) {
-    const miniName = payload.miniature_name || 'your miniature';
     const borrowerName = payload.borrower_name || 'A friend';
-    const qty = payload.quantity ?? 1;
     const greet = greeting(recipientProfile);
     const url = `${SITE_URL}/?modal=loans&tab=incoming`;
+    const batchItems = Array.isArray(payload.items)
+      ? payload.items.filter((entry) => entry && String(entry.miniature_name ?? '').trim())
+      : [];
+
+    if (batchItems.length > 1) {
+      const totalUnits = batchItems.reduce(
+        (sum, entry) => sum + Math.max(1, Number.parseInt(entry.quantity, 10) || 1),
+        0
+      );
+      const listItems = batchItems.map(
+        (entry) =>
+          `${entry.miniature_name} (qty: ${Math.max(1, Number.parseInt(entry.quantity, 10) || 1)})`
+      );
+      const bodyLine = `${borrowerName} requested to borrow ${batchItems.length} miniatures (${totalUnits} total):`;
+      const bulletsText = listItems.map((line) => `- ${line}`).join('\n');
+      const optionalText = `${optionalLine('Needed by', payload.needed_by)}${optionalLine('Note', payload.note)}`;
+
+      return {
+        subject: `Borrow request for ${batchItems.length} miniatures from ${borrowerName}`,
+        text: [
+          greet,
+          '',
+          bodyLine,
+          bulletsText,
+          ...(optionalText ? [optionalText.trimStart()] : []),
+          '',
+          'Review incoming requests:',
+          url,
+        ].join('\n'),
+        html: renderEmailHtml({
+          title: `Borrow Request (${batchItems.length} Miniatures)`,
+          greetingLine: greet,
+          bodyLines: [bodyLine],
+          listItems,
+          details: [
+            { label: 'Needed by', value: payload.needed_by },
+            { label: 'Note', value: payload.note },
+          ],
+          ctaLabel: 'Review Incoming Requests',
+          ctaUrl: url,
+        }),
+      };
+    }
+
+    const firstItem = batchItems[0] || null;
+    const miniName = firstItem?.miniature_name || payload.miniature_name || 'your miniature';
+    const qty = firstItem
+      ? Math.max(1, Number.parseInt(firstItem.quantity, 10) || 1)
+      : (payload.quantity ?? 1);
     const bodyLine = `${borrowerName} requested to borrow ${miniName} (qty: ${qty}).`;
 
     return {

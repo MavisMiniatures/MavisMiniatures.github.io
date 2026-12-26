@@ -1,3 +1,8 @@
+const envSentryDsn =
+  typeof import.meta !== 'undefined' && import.meta.env
+    ? String(import.meta.env.VITE_SENTRY_DSN ?? '').trim()
+    : '';
+
 export const CONFIG = {
   SUPABASE_URL: 'https://quvznysxbtiwtaumkyko.supabase.co',
   SUPABASE_ANON_KEY: 'sb_publishable_r_FLYWWB0JAJ8Tj_WJY6gw_GrKx2-Vo',
@@ -9,6 +14,9 @@ export const CONFIG = {
   AI_IMAGE_MAX_DIMENSION: 1024,
   AI_IMAGE_QUALITY: 0.78,
   PAGE_SIZE: 100,
+  LIVE_REFRESH_COOLDOWN_MS: 15000,
+  SENTRY_DSN: envSentryDsn,
+  APP_RELEASE: 'mavis-miniatures@1.0.0',
 };
 
 export const AI_FORBIDDEN_TAGS = [

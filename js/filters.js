@@ -208,12 +208,6 @@ export function getEmailConfirmationState(profile, syntheticDomain = 'mavis.loca
     pendingEmail = loginEmail;
   }
 
-  const legacyContact = isRealEmail(profile.contact_email, syntheticDomain)
-    ? String(profile.contact_email ?? '')
-        .trim()
-        .toLowerCase()
-    : '';
-
   let status = 'unregistered';
   if (pendingEmail) {
     status = 'pending';
@@ -226,7 +220,7 @@ export function getEmailConfirmationState(profile, syntheticDomain = 'mavis.loca
     status,
     confirmedEmail,
     pendingEmail,
-    draftEmail: pendingEmail || confirmedEmail || legacyContact,
+    draftEmail: pendingEmail || confirmedEmail,
     isEmailChange,
     canResetPassword: canUseEmail,
     canReceiveNotifications: canUseEmail,
@@ -316,9 +310,6 @@ export function getRegisteredEmail(profile, syntheticDomain = 'mavis.local') {
   if (!profile) return '';
   const state = getEmailConfirmationState(profile, syntheticDomain);
   if (state.confirmedEmail) return state.confirmedEmail;
-
-  const contact = String(profile.contact_email ?? '').trim();
-  if (contact && isRealEmail(contact, syntheticDomain)) return contact;
 
   const loginEmail = String(profile.email ?? '').trim();
   if (loginEmail && isRealEmail(loginEmail, syntheticDomain)) {
@@ -1250,4 +1241,230 @@ export function sanitizeAiSuggestion(
       .trim()
       .slice(0, 280),
   };
+}
+
+/**
+ * Summarizes the total distinct miniature count and unit count inside a Borrow Bag.
+ * @param {Array<{ miniature_id?: string, quantity?: number }>} [bagItems=[]]
+ * @returns {{ itemCount: number, totalUnits: number }}
+ */
+export function summarizeBorrowBag(bagItems = []) {
+  const seen = new Map();
+  for (const item of Array.isArray(bagItems) ? bagItems : []) {
+    const id = String(item?.miniature_id ?? '').trim();
+    if (!id) continue;
+    const qty = Math.max(1, Number.parseInt(item?.quantity, 10) || 1);
+    seen.set(id, (seen.get(id) || 0) + qty);
+  }
+  let totalUnits = 0;
+  for (const qty of seen.values()) {
+    totalUnits += qty;
+  }
+  return {
+    itemCount: seen.size,
+    totalUnits,
+  };
+}
+
+/**
+ * Deduplicates, validates, clamps, and groups Borrow Bag items by miniature owner.
+ * @param {Array<{ miniature_id?: string, quantity?: number }>} bagItems
+ * @param {Map<string, object>|Record<string, object>} miniaturesById
+ * @param {Map<string, number>|Array<object>} [availability=new Map()]
+ * @param {object|null} [profile=null]
+ * @returns {{ groups: Array<{ owner: string, ownerKey: string, items: Array<{ miniature_id: string, miniature: object, quantity: number, availableQty: number }> }>, validItems: Array<{ miniature_id: string, quantity: number }>, removedCount: number, totalItems: number, totalUnits: number }}
+ */
+export function groupBorrowBagByOwner(
+  bagItems,
+  miniaturesById,
+  availability = new Map(),
+  profile = null
+) {
+  const getMini = (id) => {
+    if (!miniaturesById) return null;
+    if (typeof miniaturesById.get === 'function') {
+      return miniaturesById.get(id) || null;
+    }
+    return miniaturesById[id] || null;
+  };
+
+  const merged = new Map();
+  for (const entry of Array.isArray(bagItems) ? bagItems : []) {
+    const id = String(entry?.miniature_id ?? '').trim();
+    if (!id) continue;
+    const qty = Math.max(1, Number.parseInt(entry?.quantity, 10) || 1);
+    merged.set(id, (merged.get(id) || 0) + qty);
+  }
+
+  const groupMap = new Map();
+  const validItems = [];
+  let removedCount = 0;
+  let totalUnits = 0;
+
+  for (const [miniId, requestedQty] of merged.entries()) {
+    const mini = getMini(miniId);
+    if (!mini) {
+      removedCount += 1;
+      continue;
+    }
+    const avail = getMiniatureAvailability(mini, availability);
+    if (!canRequestBorrow(mini, profile, avail)) {
+      removedCount += 1;
+      continue;
+    }
+
+    const quantity = Math.min(avail.availableQty, Math.max(1, requestedQty));
+    const owner = String(mini.owner ?? '').trim() || 'Unknown';
+    const ownerKey = owner.toLowerCase();
+
+    if (!groupMap.has(ownerKey)) {
+      groupMap.set(ownerKey, { owner, ownerKey, items: [] });
+    }
+    groupMap.get(ownerKey).items.push({
+      miniature_id: miniId,
+      miniature: mini,
+      quantity,
+      availableQty: avail.availableQty,
+    });
+    validItems.push({ miniature_id: miniId, quantity });
+    totalUnits += quantity;
+  }
+
+  const groups = Array.from(groupMap.values())
+    .map((group) => ({
+      ...group,
+      items: group.items.sort((a, b) =>
+        String(a.miniature?.name ?? '').localeCompare(String(b.miniature?.name ?? ''), undefined, {
+          sensitivity: 'base',
+        })
+      ),
+    }))
+    .sort((a, b) => a.owner.localeCompare(b.owner, undefined, { sensitivity: 'base' }));
+
+  return {
+    groups,
+    validItems,
+    removedCount,
+    totalItems: validItems.length,
+    totalUnits,
+  };
+}
+
+/**
+ * Returns true when the active gallery filter is narrowed exclusively to the signed-in user's miniatures.
+ * @param {object|null|undefined} filters
+ * @param {object|null|undefined} profile
+ * @returns {boolean}
+ */
+export function isMyMiniaturesFilterActive(filters, profile) {
+  const username = String(profile?.username ?? '')
+    .trim()
+    .toLowerCase();
+  if (!username) return false;
+  const owners = Array.isArray(filters?.owners) ? filters.owners : [];
+  if (owners.length !== 1) return false;
+  return (
+    String(owners[0] ?? '')
+      .trim()
+      .toLowerCase() === username
+  );
+}
+
+/**
+ * Computes lightweight collection statistics for the gallery stats bar.
+ * @param {Array<object>} [miniatures=[]]
+ * @param {Map<string, number>|Array<object>} [availability=new Map()]
+ * @param {Array<object>} [loans=[]]
+ * @param {object|null} [profile=null]
+ * @returns {{ uniqueCount: number, totalUnits: number, paintedCount: number, paintedPercent: number, availableCount: number, borrowedCount: number, borrowedUnits: number, displayOnlyCount: number, myMiniCount: number, myActiveLoansCount: number, myPendingIncomingCount: number }}
+ */
+export function computeCollectionStats(
+  miniatures = [],
+  availability = new Map(),
+  loans = [],
+  profile = null
+) {
+  const list = Array.isArray(miniatures) ? miniatures : [];
+  let totalUnits = 0;
+  let paintedCount = 0;
+  let availableCount = 0;
+  let borrowedCount = 0;
+  let borrowedUnits = 0;
+  let displayOnlyCount = 0;
+  let myMiniCount = 0;
+
+  const minisById = new Map();
+  for (const mini of list) {
+    if (!mini) continue;
+    minisById.set(mini.id, mini);
+    const qty = Math.max(1, Number.parseInt(mini.quantity, 10) || 1);
+    totalUnits += qty;
+
+    const tags = normalizeTags(mini.tags);
+    if (tags.includes('painted')) {
+      paintedCount += 1;
+    }
+
+    const avail = getMiniatureAvailability(mini, availability);
+    if (!avail.lendable) {
+      displayOnlyCount += 1;
+    } else if (avail.availableQty > 0) {
+      availableCount += 1;
+    }
+    if (avail.borrowedQty > 0) {
+      borrowedCount += 1;
+      borrowedUnits += avail.borrowedQty;
+    }
+
+    if (profile && isMiniatureOwner(mini, profile)) {
+      myMiniCount += 1;
+    }
+  }
+
+  const uniqueCount = list.length;
+  const paintedPercent = uniqueCount > 0 ? Math.round((paintedCount / uniqueCount) * 100) : 0;
+
+  let myActiveLoansCount = 0;
+  let myPendingIncomingCount = 0;
+  if (profile) {
+    const cat = categorizeLoansForUser(loans, minisById, profile);
+    myPendingIncomingCount = cat.incoming.length;
+    myActiveLoansCount =
+      cat.lentOut.length + cat.myBorrows.filter((l) => l.status === 'active').length;
+  }
+
+  return {
+    uniqueCount,
+    totalUnits,
+    paintedCount,
+    paintedPercent,
+    availableCount,
+    borrowedCount,
+    borrowedUnits,
+    displayOnlyCount,
+    myMiniCount,
+    myActiveLoansCount,
+    myPendingIncomingCount,
+  };
+}
+
+/**
+ * Builds a deterministic string fingerprint for loans + availability state
+ * so background refreshes can avoid unnecessary re-renders when nothing changed.
+ * @param {Array<object>} [loans=[]]
+ * @param {Map<string, number>|Array<object>} [availability=new Map()]
+ * @returns {string}
+ */
+export function buildLoansStateFingerprint(loans = [], availability = new Map()) {
+  const loanParts = (Array.isArray(loans) ? loans : [])
+    .filter(Boolean)
+    .map((l) => `${l.id || ''}:${l.status || ''}:${l.quantity || 1}:${l.updated_at || ''}`)
+    .sort();
+
+  const availMap = buildBorrowedQuantityMap(availability);
+  const availParts = Array.from(availMap.entries())
+    .map(([id, qty]) => `${id}:${qty}`)
+    .sort();
+
+  return `${loanParts.join('|')}#${availParts.join('|')}`;
 }

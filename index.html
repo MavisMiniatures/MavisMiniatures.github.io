@@ -52,6 +52,9 @@
         </div>
         <div class="header-actions">
           <span id="userBadge" class="user-badge hidden"></span>
+          <button id="borrowBagOpenBtn" type="button" class="btn btn-secondary hidden">
+            Borrow Bag
+          </button>
           <button id="loansOpenBtn" type="button" class="btn btn-secondary hidden">
             Loans
           </button>
@@ -251,10 +254,35 @@
 
         <div class="summary-bar">
           <span id="resultsSummary">Loading miniatures...</span>
-          <button id="clearFiltersBtn" type="button" class="btn-link hidden">
-            Clear all filters
-          </button>
+          <div class="summary-actions">
+            <button
+              id="myMinisFilterBtn"
+              type="button"
+              class="filter-chip owner-chip hidden"
+              aria-pressed="false"
+            >
+              My Miniatures
+            </button>
+            <button
+              id="statsToggleBtn"
+              type="button"
+              class="btn-link summary-toggle-btn"
+              aria-expanded="false"
+              aria-controls="collectionStatsBar"
+            >
+              Stats &#9656;
+            </button>
+            <button id="clearFiltersBtn" type="button" class="btn-link hidden">
+              Clear all filters
+            </button>
+          </div>
         </div>
+
+        <section
+          id="collectionStatsBar"
+          class="collection-stats-bar hidden"
+          aria-label="Collection statistics"
+        ></section>
 
         <nav id="paginationBarTop" class="pagination-bar pagination-bar-top hidden" aria-label="Gallery pagination"></nav>
 
@@ -366,6 +394,9 @@
                 <span id="detailAvailBadge" class="avail-pill available"></span>
               </div>
               <div class="detail-loan-triggers">
+                <button id="detailAddToBagBtn" type="button" class="btn btn-secondary btn-sm hidden">
+                  + Add to Bag
+                </button>
                 <button id="detailRequestBorrowBtn" type="button" class="btn btn-primary btn-sm hidden">
                   Request to Borrow
                 </button>
@@ -990,6 +1021,84 @@
               </button>
             </div>
           </div>
+        </div>
+        <span class="orange-border"></span>
+      </div>
+    </div>
+
+    <!-- Borrow Bag Modal -->
+    <div
+      id="borrowBagModal"
+      class="modal-backdrop hidden"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="borrowBagTitle"
+    >
+      <div class="modal-card">
+        <span class="orange-border"></span>
+        <div class="modal-inner">
+          <div class="modal-header">
+            <div>
+              <h2 id="borrowBagTitle" class="mini-card-title" style="font-size: 1.35rem">
+                Borrow Bag
+              </h2>
+              <p id="borrowBagSubtitle" class="mini-card-subtitle">
+                Queue multiple miniatures and send one grouped request per owner
+              </p>
+            </div>
+            <div class="facet-tools">
+              <button id="borrowBagClearBtn" type="button" class="btn btn-secondary btn-sm hidden">
+                Clear Bag
+              </button>
+              <button
+                id="borrowBagCloseBtn"
+                type="button"
+                class="modal-close"
+                aria-label="Close borrow bag"
+              >
+                &times;
+              </button>
+            </div>
+          </div>
+
+          <svg height="5" width="100%" class="tapered-rule" viewBox="0 0 400 5" preserveAspectRatio="none">
+            <polyline points="0,0 400,2.5 0,5"></polyline>
+          </svg>
+
+          <p id="borrowBagEmpty" class="upload-hint">
+            Your borrow bag is empty. Click <strong>+ Bag</strong> on any lendable miniature card
+            or inside its detail sheet to queue items.
+          </p>
+
+          <div id="borrowBagGroups" class="bag-groups"></div>
+
+          <form id="borrowBagForm" class="form-stack hidden">
+            <div class="form-grid-2">
+              <div class="field-group">
+                <label class="field-label" for="borrowBagDate">Needed By (optional)</label>
+                <input id="borrowBagDate" class="input" type="date" />
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="borrowBagNote">Note (optional)</label>
+                <input
+                  id="borrowBagNote"
+                  class="input"
+                  type="text"
+                  placeholder="e.g. For Friday dungeon, returning Sunday"
+                />
+              </div>
+            </div>
+            <div id="borrowBagSummaryHint" class="info-box"></div>
+            <div id="borrowBagError" class="form-error hidden"></div>
+            <div class="modal-footer-actions">
+              <button id="borrowBagCancelBtn" type="button" class="btn btn-secondary">
+                Close
+              </button>
+              <button id="borrowBagSubmitBtn" type="submit" class="btn btn-primary">
+                Send Borrow Requests
+              </button>
+            </div>
+          </form>
         </div>
         <span class="orange-border"></span>
       </div>

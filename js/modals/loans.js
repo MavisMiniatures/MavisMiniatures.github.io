@@ -1,5 +1,11 @@
-import { buildBorrowedQuantityMap, canContribute, categorizeLoansForUser } from '../filters.js';
+import {
+  buildBorrowedQuantityMap,
+  buildLoansStateFingerprint,
+  canContribute,
+  categorizeLoansForUser,
+} from '../filters.js';
 import { activateModal, deactivateModal } from '../modal-a11y.js';
+import { reconcileBorrowBag, renderBorrowBagModal } from './borrow-bag.js';
 import {
   copyShareUrl,
   els,
@@ -13,6 +19,7 @@ import {
 let onRenderCb = () => {};
 let onDetailRefreshCb = () => {};
 let onSelectMiniCb = () => {};
+let inFlightRefreshPromise = null;
 
 export function renderLoansButton() {
   els.loansOpenBtn.replaceChildren();
@@ -30,29 +37,182 @@ export function renderLoansButton() {
   }
 }
 
-export async function refreshLoans() {
-  try {
-    const [loanResult, availResult] = await Promise.all([
-      store.listLoans(),
-      store.listAvailability(),
-    ]);
-    state.loans = loanResult.loans;
-    state.loansTableMissing = Boolean(loanResult.tableMissing);
-    state.availability =
-      availResult.availability instanceof Map
-        ? availResult.availability
-        : buildBorrowedQuantityMap(loanResult.loans);
-    renderLoansButton();
-    onRenderCb();
-    if (state.selectedMiniature && !els.detailModal.classList.contains('hidden')) {
-      onDetailRefreshCb(state.selectedMiniature);
-    }
-    if (!els.loansModal.classList.contains('hidden')) {
-      renderLoansModal();
-    }
-  } catch {
-    // Non-fatal if loans fail to load
+export async function refreshLoans({ silent = false, forceRender = true } = {}) {
+  if (inFlightRefreshPromise) {
+    return inFlightRefreshPromise;
   }
+
+  state.lastLiveRefreshAt = Date.now();
+  const prevFingerprint = buildLoansStateFingerprint(state.loans, state.availability);
+
+  inFlightRefreshPromise = (async () => {
+    try {
+      const [loanResult, availResult] = await Promise.all([
+        store.listLoans(),
+        store.listAvailability(),
+      ]);
+      const nextLoans = loanResult.loans;
+      const nextAvail =
+        availResult.availability instanceof Map
+          ? availResult.availability
+          : buildBorrowedQuantityMap(nextLoans);
+      const nextFingerprint = buildLoansStateFingerprint(nextLoans, nextAvail);
+
+      state.loans = nextLoans;
+      state.loansTableMissing = Boolean(loanResult.tableMissing);
+      state.availability = nextAvail;
+
+      const changed = prevFingerprint !== nextFingerprint;
+      if (!forceRender && !changed) {
+        return;
+      }
+
+      reconcileBorrowBag({ notify: silent && changed });
+      renderLoansButton();
+      onRenderCb();
+      if (state.selectedMiniature && !els.detailModal.classList.contains('hidden')) {
+        onDetailRefreshCb(state.selectedMiniature);
+      }
+      if (!els.loansModal.classList.contains('hidden')) {
+        renderLoansModal();
+      }
+      if (!els.borrowBagModal.classList.contains('hidden')) {
+        renderBorrowBagModal();
+      }
+    } catch {
+      // Non-fatal if loans fail to load
+    } finally {
+      inFlightRefreshPromise = null;
+    }
+  })();
+
+  return inFlightRefreshPromise;
+}
+
+function buildLoanRow(loan, mini, tab) {
+  const row = document.createElement('div');
+  row.className = 'user-row';
+
+  const meta = document.createElement('div');
+  meta.className = 'user-meta';
+
+  const nameLine = document.createElement('div');
+  nameLine.className = 'user-name-line';
+
+  if (mini) {
+    const miniBtn = document.createElement('button');
+    miniBtn.type = 'button';
+    miniBtn.className = 'loan-mini-link';
+    miniBtn.textContent = loan.quantity > 1 ? `${mini.name} ×${loan.quantity}` : mini.name;
+    miniBtn.addEventListener('click', () => {
+      closeLoansModal({ syncUrl: false });
+      onSelectMiniCb(mini);
+    });
+    nameLine.appendChild(miniBtn);
+  } else {
+    const fallbackTitle = document.createElement('span');
+    fallbackTitle.textContent = `Miniature ×${loan.quantity}`;
+    nameLine.appendChild(fallbackTitle);
+  }
+
+  const statusPill = document.createElement('span');
+  statusPill.className = loan.status === 'active' ? 'status-pill approved' : 'status-pill pending';
+  statusPill.textContent = loan.status === 'active' ? 'Borrowed' : 'Pending';
+  nameLine.appendChild(statusPill);
+  meta.appendChild(nameLine);
+
+  const details = [];
+  if (tab === 'mine') {
+    details.push(`Owner: ${mini?.owner || 'Unknown'}`);
+  } else {
+    details.push(`Borrower: ${loan.borrower_name}`);
+  }
+  if (loan.needed_by) details.push(`Needed by: ${loan.needed_by}`);
+  if (loan.note) details.push(loan.note);
+
+  const sub = document.createElement('span');
+  sub.className = 'user-sub';
+  sub.textContent = details.join(' • ');
+  meta.appendChild(sub);
+
+  row.appendChild(meta);
+
+  const actions = document.createElement('div');
+  actions.className = 'roadmap-item-actions';
+
+  if (tab === 'incoming') {
+    const approveBtn = document.createElement('button');
+    approveBtn.type = 'button';
+    approveBtn.className = 'btn btn-primary btn-sm';
+    approveBtn.textContent = 'Approve';
+    approveBtn.addEventListener('click', async () => {
+      approveBtn.disabled = true;
+      try {
+        await store.updateLoanStatus(loan.id, 'active');
+        showToast(`Approved request from ${loan.borrower_name}!`);
+        await refreshLoans();
+      } catch (err) {
+        showToast(err?.message || 'Could not approve request.', true);
+        approveBtn.disabled = false;
+      }
+    });
+
+    const declineBtn = document.createElement('button');
+    declineBtn.type = 'button';
+    declineBtn.className = 'btn btn-danger btn-sm';
+    declineBtn.textContent = 'Decline';
+    declineBtn.addEventListener('click', async () => {
+      declineBtn.disabled = true;
+      try {
+        await store.updateLoanStatus(loan.id, 'declined');
+        showToast(`Declined request from ${loan.borrower_name}.`);
+        await refreshLoans();
+      } catch (err) {
+        showToast(err?.message || 'Could not decline request.', true);
+        declineBtn.disabled = false;
+      }
+    });
+
+    actions.appendChild(approveBtn);
+    actions.appendChild(declineBtn);
+  } else if (tab === 'lent') {
+    const returnBtn = document.createElement('button');
+    returnBtn.type = 'button';
+    returnBtn.className = 'btn btn-primary btn-sm';
+    returnBtn.textContent = 'Mark Returned';
+    returnBtn.addEventListener('click', async () => {
+      returnBtn.disabled = true;
+      try {
+        await store.updateLoanStatus(loan.id, 'returned');
+        showToast(`Marked returned from ${loan.borrower_name}.`);
+        await refreshLoans();
+      } catch (err) {
+        showToast(err?.message || 'Could not mark returned.', true);
+        returnBtn.disabled = false;
+      }
+    });
+    actions.appendChild(returnBtn);
+  } else if (tab === 'mine' && loan.status === 'pending') {
+    const cancelBtn = document.createElement('button');
+    cancelBtn.type = 'button';
+    cancelBtn.className = 'btn btn-secondary btn-sm';
+    cancelBtn.textContent = 'Cancel Request';
+    cancelBtn.addEventListener('click', async () => {
+      cancelBtn.disabled = true;
+      try {
+        await store.updateLoanStatus(loan.id, 'cancelled');
+        showToast('Borrow request cancelled.');
+        await refreshLoans();
+      } catch (err) {
+        showToast(err?.message || 'Could not cancel request.', true);
+        cancelBtn.disabled = false;
+      }
+    });
+    actions.appendChild(cancelBtn);
+  }
+
+  row.appendChild(actions);
+  return row;
 }
 
 export function renderLoansModal() {
@@ -92,132 +252,117 @@ export function renderLoansModal() {
     return;
   }
 
+  if (state.loansTab === 'incoming') {
+    const groupsById = new Map();
+    const renderQueue = [];
+    for (const loan of activeList) {
+      if (loan.request_group_id) {
+        if (!groupsById.has(loan.request_group_id)) {
+          const groupEntries = [];
+          groupsById.set(loan.request_group_id, groupEntries);
+          renderQueue.push({ type: 'group', groupId: loan.request_group_id, loans: groupEntries });
+        }
+        groupsById.get(loan.request_group_id).push(loan);
+      } else {
+        renderQueue.push({ type: 'single', loan });
+      }
+    }
+
+    for (const entry of renderQueue) {
+      if (entry.type === 'single' || entry.loans.length < 2) {
+        const singleLoans = entry.type === 'single' ? [entry.loan] : entry.loans;
+        for (const loan of singleLoans) {
+          els.loansList.appendChild(
+            buildLoanRow(loan, minisById.get(loan.miniature_id), 'incoming')
+          );
+        }
+        continue;
+      }
+
+      const first = entry.loans[0];
+      const groupCard = document.createElement('div');
+      groupCard.className = 'loan-group-card';
+
+      const header = document.createElement('div');
+      header.className = 'loan-group-header';
+
+      const meta = document.createElement('div');
+      meta.className = 'user-meta';
+      const title = document.createElement('span');
+      title.className = 'loan-group-title';
+      title.textContent = `${first.borrower_name} • ${entry.loans.length} miniatures`;
+      meta.appendChild(title);
+
+      const extraParts = [];
+      if (first.needed_by) extraParts.push(`Needed by: ${first.needed_by}`);
+      if (first.note) extraParts.push(first.note);
+      if (extraParts.length > 0) {
+        const sub = document.createElement('span');
+        sub.className = 'user-sub';
+        sub.textContent = extraParts.join(' • ');
+        meta.appendChild(sub);
+      }
+      header.appendChild(meta);
+
+      const actions = document.createElement('div');
+      actions.className = 'roadmap-item-actions';
+
+      const approveAllBtn = document.createElement('button');
+      approveAllBtn.type = 'button';
+      approveAllBtn.className = 'btn btn-primary btn-sm';
+      approveAllBtn.textContent = 'Approve All';
+      approveAllBtn.addEventListener('click', async () => {
+        approveAllBtn.disabled = true;
+        declineAllBtn.disabled = true;
+        try {
+          for (const loan of entry.loans) {
+            await store.updateLoanStatus(loan.id, 'active');
+          }
+          showToast(`Approved all ${entry.loans.length} requests from ${first.borrower_name}!`);
+          await refreshLoans();
+        } catch (err) {
+          showToast(err?.message || 'Could not approve all requests.', true);
+          await refreshLoans();
+        }
+      });
+
+      const declineAllBtn = document.createElement('button');
+      declineAllBtn.type = 'button';
+      declineAllBtn.className = 'btn btn-danger btn-sm';
+      declineAllBtn.textContent = 'Decline All';
+      declineAllBtn.addEventListener('click', async () => {
+        approveAllBtn.disabled = true;
+        declineAllBtn.disabled = true;
+        try {
+          for (const loan of entry.loans) {
+            await store.updateLoanStatus(loan.id, 'declined');
+          }
+          showToast(`Declined all ${entry.loans.length} requests from ${first.borrower_name}.`);
+          await refreshLoans();
+        } catch (err) {
+          showToast(err?.message || 'Could not decline all requests.', true);
+          await refreshLoans();
+        }
+      });
+
+      actions.appendChild(approveAllBtn);
+      actions.appendChild(declineAllBtn);
+      header.appendChild(actions);
+      groupCard.appendChild(header);
+
+      const rowsWrap = document.createElement('div');
+      rowsWrap.className = 'loan-group-rows';
+      for (const loan of entry.loans) {
+        rowsWrap.appendChild(buildLoanRow(loan, minisById.get(loan.miniature_id), 'incoming'));
+      }
+      groupCard.appendChild(rowsWrap);
+      els.loansList.appendChild(groupCard);
+    }
+    return;
+  }
+
   for (const loan of activeList) {
-    const mini = minisById.get(loan.miniature_id);
-    const row = document.createElement('div');
-    row.className = 'user-row';
-
-    const meta = document.createElement('div');
-    meta.className = 'user-meta';
-
-    const nameLine = document.createElement('div');
-    nameLine.className = 'user-name-line';
-
-    if (mini) {
-      const miniBtn = document.createElement('button');
-      miniBtn.type = 'button';
-      miniBtn.className = 'loan-mini-link';
-      miniBtn.textContent = loan.quantity > 1 ? `${mini.name} ×${loan.quantity}` : mini.name;
-      miniBtn.addEventListener('click', () => {
-        closeLoansModal({ syncUrl: false });
-        onSelectMiniCb(mini);
-      });
-      nameLine.appendChild(miniBtn);
-    } else {
-      const fallbackTitle = document.createElement('span');
-      fallbackTitle.textContent = `Miniature ×${loan.quantity}`;
-      nameLine.appendChild(fallbackTitle);
-    }
-
-    const statusPill = document.createElement('span');
-    statusPill.className =
-      loan.status === 'active' ? 'status-pill approved' : 'status-pill pending';
-    statusPill.textContent = loan.status === 'active' ? 'Borrowed' : 'Pending';
-    nameLine.appendChild(statusPill);
-    meta.appendChild(nameLine);
-
-    const details = [];
-    if (state.loansTab === 'mine') {
-      details.push(`Owner: ${mini?.owner || 'Unknown'}`);
-    } else {
-      details.push(`Borrower: ${loan.borrower_name}`);
-    }
-    if (loan.needed_by) details.push(`Needed by: ${loan.needed_by}`);
-    if (loan.note) details.push(loan.note);
-
-    const sub = document.createElement('span');
-    sub.className = 'user-sub';
-    sub.textContent = details.join(' • ');
-    meta.appendChild(sub);
-
-    row.appendChild(meta);
-
-    const actions = document.createElement('div');
-    actions.className = 'roadmap-item-actions';
-
-    if (state.loansTab === 'incoming') {
-      const approveBtn = document.createElement('button');
-      approveBtn.type = 'button';
-      approveBtn.className = 'btn btn-primary btn-sm';
-      approveBtn.textContent = 'Approve';
-      approveBtn.addEventListener('click', async () => {
-        approveBtn.disabled = true;
-        try {
-          await store.updateLoanStatus(loan.id, 'active');
-          showToast(`Approved request from ${loan.borrower_name}!`);
-          await refreshLoans();
-        } catch (err) {
-          showToast(err?.message || 'Could not approve request.', true);
-          approveBtn.disabled = false;
-        }
-      });
-
-      const declineBtn = document.createElement('button');
-      declineBtn.type = 'button';
-      declineBtn.className = 'btn btn-danger btn-sm';
-      declineBtn.textContent = 'Decline';
-      declineBtn.addEventListener('click', async () => {
-        declineBtn.disabled = true;
-        try {
-          await store.updateLoanStatus(loan.id, 'declined');
-          showToast(`Declined request from ${loan.borrower_name}.`);
-          await refreshLoans();
-        } catch (err) {
-          showToast(err?.message || 'Could not decline request.', true);
-          declineBtn.disabled = false;
-        }
-      });
-
-      actions.appendChild(approveBtn);
-      actions.appendChild(declineBtn);
-    } else if (state.loansTab === 'lent') {
-      const returnBtn = document.createElement('button');
-      returnBtn.type = 'button';
-      returnBtn.className = 'btn btn-primary btn-sm';
-      returnBtn.textContent = 'Mark Returned';
-      returnBtn.addEventListener('click', async () => {
-        returnBtn.disabled = true;
-        try {
-          await store.updateLoanStatus(loan.id, 'returned');
-          showToast(`Marked returned from ${loan.borrower_name}.`);
-          await refreshLoans();
-        } catch (err) {
-          showToast(err?.message || 'Could not mark returned.', true);
-          returnBtn.disabled = false;
-        }
-      });
-      actions.appendChild(returnBtn);
-    } else if (state.loansTab === 'mine' && loan.status === 'pending') {
-      const cancelBtn = document.createElement('button');
-      cancelBtn.type = 'button';
-      cancelBtn.className = 'btn btn-secondary btn-sm';
-      cancelBtn.textContent = 'Cancel Request';
-      cancelBtn.addEventListener('click', async () => {
-        cancelBtn.disabled = true;
-        try {
-          await store.updateLoanStatus(loan.id, 'cancelled');
-          showToast('Borrow request cancelled.');
-          await refreshLoans();
-        } catch (err) {
-          showToast(err?.message || 'Could not cancel request.', true);
-          cancelBtn.disabled = false;
-        }
-      });
-      actions.appendChild(cancelBtn);
-    }
-
-    row.appendChild(actions);
-    els.loansList.appendChild(row);
+    els.loansList.appendChild(buildLoanRow(loan, minisById.get(loan.miniature_id), state.loansTab));
   }
 }
 

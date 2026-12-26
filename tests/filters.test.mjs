@@ -14,6 +14,7 @@ import { SEED_LOANS, SEED_MINIATURES, SEED_ROADMAP_ITEMS } from '../js/seed-data
 import {
   buildBorrowedQuantityMap,
   buildFilterSearch,
+  buildLoansStateFingerprint,
   buildModalSearch,
   buildShareUrl,
   canContribute,
@@ -22,6 +23,7 @@ import {
   categorizeLoansForUser,
   collectDistinctTags,
   collectFacets,
+  computeCollectionStats,
   describeAvailability,
   displayNameFromUser,
   filterMiniatures,
@@ -31,8 +33,10 @@ import {
   getPaginationRange,
   getPasswordResetEligibilityMessage,
   getRegisteredEmail,
+  groupBorrowBagByOwner,
   isAdmin,
   isMiniatureOwner,
+  isMyMiniaturesFilterActive,
   isRealEmail,
   normalizeTag,
   normalizeTags,
@@ -44,11 +48,13 @@ import {
   sanitizeAiSuggestion,
   sortProfilesForAdmin,
   sortRoadmapItems,
+  summarizeBorrowBag,
   usernameToEmail,
   validateContactEmail,
   validatePasswordChange,
   validateUsername,
 } from '../js/filters.js';
+import { buildSentryEnvelope, parseSentryDsn, scrubUrlForTelemetry } from '../js/telemetry.js';
 
 test('isSupabaseConfigured returns true with clean base Supabase URL and key', () => {
   assert.equal(isSupabaseConfigured(), true);
@@ -928,20 +934,17 @@ test('validatePasswordChange enforces minimum length and matching confirmation',
   assert.equal(validatePasswordChange('secret123', 'secret124').valid, false);
 });
 
-test('getRegisteredEmail returns contact_email or real login email while ignoring synthetic domain', () => {
+test('getRegisteredEmail returns confirmed or real login email while ignoring synthetic domain', () => {
   assert.equal(getRegisteredEmail(null), '');
-  assert.equal(getRegisteredEmail({ email: 'mavis@mavis.local', contact_email: null }), '');
+  assert.equal(getRegisteredEmail({ email: 'mavis@mavis.local' }), '');
   assert.equal(
     getRegisteredEmail({
-      email: 'mavis@mavis.local',
-      contact_email: 'mavis@example.com',
+      email: 'mavis@example.com',
+      email_confirmed_at: '2026-12-04T12:00:00Z',
     }),
     'mavis@example.com'
   );
-  assert.equal(
-    getRegisteredEmail({ email: 'friend@example.com', contact_email: null }),
-    'friend@example.com'
-  );
+  assert.equal(getRegisteredEmail({ email: 'friend@example.com' }), 'friend@example.com');
 });
 
 test('parseModalRoute, buildModalSearch, and buildShareUrl support account modal route', () => {
@@ -973,11 +976,10 @@ test('getEmailConfirmationState handles legacy, pending signup, confirmed, and p
     canReceiveNotifications: false,
   });
 
-  // Legacy @mavis.local user with unconfirmed contact_email draft
+  // Legacy @mavis.local user without a confirmed email
   assert.deepEqual(
     getEmailConfirmationState({
       email: 'alex@mavis.local',
-      contact_email: 'alex@example.com',
       email_confirmed_at: '2026-01-01T00:00:00Z',
       pending_email: null,
     }),
@@ -985,7 +987,7 @@ test('getEmailConfirmationState handles legacy, pending signup, confirmed, and p
       status: 'unregistered',
       confirmedEmail: '',
       pendingEmail: '',
-      draftEmail: 'alex@example.com',
+      draftEmail: '',
       isEmailChange: false,
       canResetPassword: false,
       canReceiveNotifications: false,
@@ -1421,4 +1423,209 @@ test('sanitizeAiNameHint collapses control chars/whitespace, trims, and caps at 
   assert.equal(sanitizeAiNameHint(null), '');
   assert.equal(sanitizeAiNameHint('   '), '');
   assert.equal(sanitizeAiNameHint('A'.repeat(100)).length, 80);
+});
+
+test('summarizeBorrowBag and groupBorrowBagByOwner deduplicate, validate, clamp, and group by owner', () => {
+  assert.deepEqual(
+    summarizeBorrowBag([
+      { miniature_id: 'm1', quantity: 2 },
+      { miniature_id: 'm1', quantity: 1 },
+      { miniature_id: 'm2', quantity: 3 },
+      { miniature_id: '', quantity: 5 },
+    ]),
+    { itemCount: 2, totalUnits: 6 }
+  );
+
+  const profile = { id: 'uid-marc', username: 'Marc', approved: true, is_admin: false };
+  const minis = new Map([
+    ['m1', { id: 'm1', name: 'Zombie', owner: 'Sarah', quantity: 3, lendable: true }],
+    ['m2', { id: 'm2', name: 'Banshee', owner: 'sarah', quantity: 2, lendable: true }],
+    ['m3', { id: 'm3', name: 'Dragon', owner: 'Alex', quantity: 2, lendable: true }],
+    ['m4', { id: 'm4', name: 'Own Goblin', owner: 'Marc', quantity: 4, lendable: true }],
+    ['m5', { id: 'm5', name: 'Showcase', owner: 'Alex', quantity: 1, lendable: false }],
+    ['m6', { id: 'm6', name: 'All Out', owner: 'Alex', quantity: 1, lendable: true }],
+  ]);
+  const avail = new Map([
+    ['m3', 1],
+    ['m6', 1],
+  ]);
+
+  const grouped = groupBorrowBagByOwner(
+    [
+      { miniature_id: 'm1', quantity: 2 },
+      { miniature_id: 'm2', quantity: 1 },
+      { miniature_id: 'm1', quantity: 1 }, // merges to 3 for m1
+      { miniature_id: 'm3', quantity: 5 }, // clamps to 1 available
+      { miniature_id: 'm4', quantity: 1 }, // own mini -> removed
+      { miniature_id: 'm5', quantity: 1 }, // display-only -> removed
+      { miniature_id: 'm6', quantity: 1 }, // unavailable -> removed
+      { miniature_id: 'missing', quantity: 1 }, // missing -> removed
+    ],
+    minis,
+    avail,
+    profile
+  );
+
+  assert.equal(grouped.removedCount, 4);
+  assert.equal(grouped.totalItems, 3);
+  assert.equal(grouped.totalUnits, 5);
+  assert.deepEqual(
+    grouped.groups.map((g) => g.owner),
+    ['Alex', 'Sarah']
+  );
+  assert.deepEqual(
+    grouped.groups[0].items.map((i) => ({ id: i.miniature_id, qty: i.quantity })),
+    [{ id: 'm3', qty: 1 }]
+  );
+  assert.deepEqual(
+    grouped.groups[1].items.map((i) => ({ id: i.miniature_id, qty: i.quantity })),
+    [
+      { id: 'm2', qty: 1 },
+      { id: 'm1', qty: 3 },
+    ]
+  );
+});
+
+test('renderNotificationEmail renders grouped multi-miniature borrow requests cleanly and escapes HTML', () => {
+  const grouped = renderNotificationEmail(
+    {
+      event_type: 'borrow_requested',
+      payload: {
+        borrower_name: 'Alex',
+        needed_by: '2026-12-30',
+        note: 'One-shot <boss> fight',
+        items: [
+          { miniature_id: 'm1', miniature_name: 'Goblin <Archer>', quantity: 3 },
+          { miniature_id: 'm2', miniature_name: 'Red Dragon', quantity: 1 },
+        ],
+      },
+    },
+    { username: 'Mavis' }
+  );
+  assert.equal(grouped.subject, 'Borrow request for 2 miniatures from Alex');
+  assert.match(grouped.text, /Alex requested to borrow 2 miniatures \(4 total\):/);
+  assert.match(grouped.text, /- Goblin <Archer> \(qty: 3\)/);
+  assert.match(grouped.text, /- Red Dragon \(qty: 1\)/);
+  assert.match(grouped.text, /Needed by: 2026-12-30/);
+  assert.match(grouped.text, /Note: One-shot <boss> fight/);
+  assert.match(grouped.html, /<ul /);
+  assert.match(grouped.html, /Goblin &lt;Archer&gt; \(qty: 3\)/);
+  assert.match(grouped.html, /One-shot &lt;boss&gt; fight/);
+  assert.equal(grouped.html.includes('<boss>'), false);
+
+  const singleItemBatch = renderNotificationEmail(
+    {
+      event_type: 'borrow_requested',
+      payload: {
+        borrower_name: 'Alex',
+        items: [{ miniature_id: 'm1', miniature_name: 'Owlbear', quantity: 2 }],
+      },
+    },
+    { username: 'Mavis' }
+  );
+  assert.equal(singleItemBatch.subject, 'Borrow request for Owlbear');
+  assert.match(singleItemBatch.text, /Alex requested to borrow Owlbear \(qty: 2\)\./);
+  assert.equal(singleItemBatch.html.includes('<ul '), false);
+});
+
+test('isMyMiniaturesFilterActive and computeCollectionStats compute accurate summaries', () => {
+  const profile = { id: 'uid-mavis', username: 'Mavis', approved: true, is_admin: true };
+  assert.equal(isMyMiniaturesFilterActive({ owners: ['mavis'] }, profile), true);
+  assert.equal(isMyMiniaturesFilterActive({ owners: ['Mavis', 'Alex'] }, profile), false);
+  assert.equal(isMyMiniaturesFilterActive({ owners: ['Alex'] }, profile), false);
+  assert.equal(isMyMiniaturesFilterActive({ owners: ['Mavis'] }, null), false);
+
+  const minis = [
+    { id: 'm1', name: 'Goblin', owner: 'Mavis', quantity: 4, lendable: true, tags: ['painted'] },
+    { id: 'm2', name: 'Orc', owner: 'Mavis', quantity: 2, lendable: false, tags: ['unpainted'] },
+    { id: 'm3', name: 'Dragon', owner: 'Alex', quantity: 1, lendable: true, tags: ['painted'] },
+  ];
+  const avail = new Map([
+    ['m1', 2],
+    ['m3', 1],
+  ]);
+  const loans = [
+    { id: 'l1', miniature_id: 'm1', borrower_id: 'uid-alex', status: 'active', quantity: 2 },
+    { id: 'l2', miniature_id: 'm2', borrower_id: 'uid-alex', status: 'pending', quantity: 1 },
+    { id: 'l3', miniature_id: 'm3', borrower_id: 'uid-mavis', status: 'active', quantity: 1 },
+  ];
+
+  const stats = computeCollectionStats(minis, avail, loans, profile);
+  assert.deepEqual(stats, {
+    uniqueCount: 3,
+    totalUnits: 7,
+    paintedCount: 2,
+    paintedPercent: 67,
+    availableCount: 1,
+    borrowedCount: 2,
+    borrowedUnits: 3,
+    displayOnlyCount: 1,
+    myMiniCount: 2,
+    myActiveLoansCount: 2,
+    myPendingIncomingCount: 1,
+  });
+});
+
+test('buildLoansStateFingerprint is deterministic, order-independent, and sensitive to changes', () => {
+  const f1 = buildLoansStateFingerprint(
+    [
+      { id: 'l2', status: 'pending', quantity: 1, updated_at: '2026-01-02' },
+      { id: 'l1', status: 'active', quantity: 2, updated_at: '2026-01-01' },
+    ],
+    new Map([
+      ['m2', 1],
+      ['m1', 2],
+    ])
+  );
+  const f2 = buildLoansStateFingerprint(
+    [
+      { id: 'l1', status: 'active', quantity: 2, updated_at: '2026-01-01' },
+      { id: 'l2', status: 'pending', quantity: 1, updated_at: '2026-01-02' },
+    ],
+    new Map([
+      ['m1', 2],
+      ['m2', 1],
+    ])
+  );
+  const f3 = buildLoansStateFingerprint(
+    [
+      { id: 'l1', status: 'returned', quantity: 2, updated_at: '2026-01-03' },
+      { id: 'l2', status: 'pending', quantity: 1, updated_at: '2026-01-02' },
+    ],
+    new Map([['m2', 1]])
+  );
+  assert.equal(f1, f2);
+  assert.notEqual(f1, f3);
+});
+
+test('telemetry helpers parse DSN, scrub sensitive URL params, and build Sentry envelopes', () => {
+  assert.equal(parseSentryDsn(''), null);
+  assert.equal(parseSentryDsn('not-a-url'), null);
+  assert.equal(parseSentryDsn('https://example.com/123'), null);
+
+  const dsnInfo = parseSentryDsn('https://abc123@o99.ingest.sentry.io/456789');
+  assert.deepEqual(dsnInfo, {
+    publicKey: 'abc123',
+    host: 'o99.ingest.sentry.io',
+    projectId: '456789',
+    envelopeUrl:
+      'https://o99.ingest.sentry.io/api/456789/envelope/?sentry_key=abc123&sentry_version=7',
+  });
+
+  assert.equal(
+    scrubUrlForTelemetry(
+      'https://mavisminiatures.github.io/?mini=m1&code=secret&email=a@b.com#access_token=tok&type=recovery'
+    ),
+    'https://mavisminiatures.github.io/?mini=m1&code=%5Bredacted%5D&email=%5Bredacted%5D#access_token=%5Bredacted%5D&type=recovery'
+  );
+
+  const envelope = buildSentryEnvelope({
+    dsnInfo,
+    event: { event_id: 'evt123', level: 'error', message: 'boom' },
+  });
+  const lines = envelope.split('\n');
+  assert.equal(lines.length, 3);
+  assert.equal(JSON.parse(lines[0]).event_id, 'evt123');
+  assert.equal(JSON.parse(lines[1]).type, 'event');
+  assert.equal(JSON.parse(lines[2]).message, 'boom');
 });

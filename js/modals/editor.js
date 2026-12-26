@@ -9,6 +9,7 @@ import {
 } from '../filters.js';
 import { activateModal, deactivateModal } from '../modal-a11y.js';
 import { els, isSafeImageUrl, showToast, state, store } from '../state.js';
+import { captureError } from '../telemetry.js';
 
 const AI_AUTO_PREF_KEY = 'mavis_ai_autofill_auto';
 
@@ -221,6 +222,7 @@ async function runAiAutofill() {
     setAiStatus(msg, { variant: 'success', showUndo: true });
   } catch (err) {
     state.aiUndoSnapshot = null;
+    captureError(err, { area: 'ai-autofill', hasFile: Boolean(state.editorFile) });
     setAiStatus(err?.message || 'AI Auto-Fill failed. You can fill in the fields manually.', {
       variant: 'error',
       showUndo: false,
@@ -478,6 +480,7 @@ export function wireEditorEvents({
       closeEditorModal();
       onSavedCb();
     } catch (err) {
+      captureError(err, { area: 'editor', op: existingId ? 'update' : 'create' });
       els.editorError.textContent = err?.message || 'Failed to save miniature.';
       els.editorError.classList.remove('hidden');
     } finally {

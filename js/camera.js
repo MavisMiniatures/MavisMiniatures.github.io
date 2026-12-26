@@ -1,5 +1,6 @@
 import { activateModal, deactivateModal } from './modal-a11y.js';
 import { els, showToast, state } from './state.js';
+import { captureError } from './telemetry.js';
 
 let onPhotoCapturedCb = () => {};
 
@@ -83,6 +84,7 @@ export async function startCameraStream() {
     } else if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
       els.cameraError.textContent = 'No camera was detected on this device.';
     } else {
+      captureError(err, { area: 'camera', facing: state.cameraFacing });
       els.cameraError.textContent = err?.message || 'Could not start the camera.';
     }
     els.cameraError.classList.remove('hidden');
@@ -127,6 +129,11 @@ export function captureCameraPhoto() {
   canvas.toBlob(
     (blob) => {
       if (!blob) {
+        captureError(new Error('Camera canvas.toBlob returned null'), {
+          area: 'camera',
+          facing: state.cameraFacing,
+          op: 'captureBlob',
+        });
         showToast('Failed to capture image.', true);
         els.cameraCaptureBtn.disabled = false;
         return;
