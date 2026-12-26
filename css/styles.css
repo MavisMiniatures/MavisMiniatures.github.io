@@ -314,7 +314,7 @@ a:hover {
 
 .filter-controls-row {
   display: grid;
-  grid-template-columns: minmax(190px, 2fr) repeat(4, minmax(125px, 1fr));
+  grid-template-columns: minmax(190px, 2fr) repeat(3, minmax(125px, 1fr));
   gap: 12px;
   align-items: end;
 }
@@ -420,6 +420,117 @@ a:hover {
 
 .tag-section-body {
   margin-top: 8px;
+}
+
+.filters-panel-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(160px, 1fr));
+  gap: 12px;
+  align-items: end;
+}
+
+.autocomplete-combobox {
+  position: relative;
+  width: 100%;
+}
+
+.autocomplete-input {
+  padding-right: 48px;
+}
+
+.autocomplete-clear-btn {
+  position: absolute;
+  top: 50%;
+  right: 24px;
+  transform: translateY(-50%);
+  width: 22px;
+  height: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  background: transparent;
+  color: var(--ink-muted);
+  font-size: 1.05rem;
+  line-height: 1;
+  border-radius: 3px;
+  cursor: pointer;
+  padding: 0;
+}
+
+.autocomplete-clear-btn:hover {
+  color: var(--crimson);
+  background: rgba(122, 32, 13, 0.08);
+}
+
+.autocomplete-chevron {
+  position: absolute;
+  top: 50%;
+  right: 10px;
+  transform: translateY(-50%);
+  pointer-events: none;
+  color: var(--ink-muted);
+  font-size: 0.8rem;
+  line-height: 1;
+}
+
+.autocomplete-listbox {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  z-index: 40;
+  list-style: none;
+  margin: 0;
+  padding: 4px 0;
+  max-height: 240px;
+  overflow-y: auto;
+  background: var(--bg-input);
+  border: 1px solid var(--border-warm);
+  border-radius: 3px;
+  box-shadow: 0 8px 22px var(--shadow-warm);
+}
+
+.autocomplete-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 11px;
+  font-family: var(--font-ui);
+  font-size: 0.88rem;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.autocomplete-option:hover,
+.autocomplete-option.is-highlighted {
+  background: #f5e6c8;
+  color: var(--crimson);
+}
+
+.autocomplete-option.is-selected {
+  font-weight: 700;
+  background: rgba(146, 38, 16, 0.08);
+  color: var(--crimson);
+}
+
+.autocomplete-option.is-selected.is-highlighted {
+  background: rgba(146, 38, 16, 0.16);
+}
+
+.autocomplete-option-count {
+  font-size: 0.78rem;
+  color: var(--ink-muted);
+  flex-shrink: 0;
+}
+
+.autocomplete-empty {
+  padding: 8px 11px;
+  font-family: var(--font-ui);
+  font-size: 0.84rem;
+  color: var(--ink-muted);
+  font-style: italic;
 }
 
 .tag-section-tools {
@@ -2037,6 +2148,10 @@ a:hover {
     grid-template-columns: 1fr 1fr;
   }
 
+  .filters-panel-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+
   .collection-stats-bar {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -2044,6 +2159,7 @@ a:hover {
 
 @media (max-width: 560px) {
   .filter-controls-row,
+  .filters-panel-grid,
   .form-grid-2 {
     grid-template-columns: 1fr;
   }

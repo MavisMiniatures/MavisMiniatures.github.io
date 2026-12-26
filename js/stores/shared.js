@@ -7,6 +7,7 @@ export function sanitizeMiniatureRecord(raw) {
     owner: String(raw.owner ?? '').trim(),
     creature_type: String(raw.creature_type ?? '').trim(),
     size: String(raw.size ?? '').trim(),
+    system: String(raw.system ?? '').trim(),
     subtitle: String(raw.subtitle ?? '').trim(),
     quantity: Math.max(1, Number.parseInt(raw.quantity, 10) || 1),
     lendable: raw.lendable !== false,

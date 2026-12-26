@@ -31,7 +31,7 @@ let onUpdateDetailNavCb = () => {};
 let onRefreshLoansCb = () => {};
 let onToggleBagCb = () => {};
 let searchDebounceTimer = null;
-let lastFacets = { owners: [], tags: [], creatureTypes: [], sizes: [] };
+let lastFacets = { owners: [], tags: [], creatureTypes: [], sizes: [], systems: [] };
 
 function loadStatsOpenPref() {
   try {
@@ -133,15 +133,22 @@ export function applyFiltersFromUrl(search = window.location.search) {
   state.filters.owners = filters.owners;
   state.filters.creatureType = filters.creatureType;
   state.filters.size = filters.size;
+  state.filters.system = filters.system;
   state.filters.availability = filters.availability;
   state.filters.tags = filters.tags;
   state.filters.tagMode = filters.tagMode;
   state.filters.sortBy = filters.sortBy;
   state.currentPage = page;
 
+  state.ownerAutocompleteOpen = false;
+  state.ownerAutocompleteDirty = false;
+  state.ownerAutocompleteQuery = '';
+  state.ownerAutocompleteHighlight = -1;
+
   els.searchInput.value = filters.query;
   els.typeSelect.value = filters.creatureType;
   els.sizeSelect.value = filters.size;
+  els.systemSelect.value = filters.system;
   els.availabilitySelect.value = filters.availability;
   els.sortSelect.value = filters.sortBy;
 }
@@ -153,18 +160,19 @@ function hasActiveFilters() {
     f.owners.length > 0 ||
     f.creatureType ||
     f.size ||
+    f.system ||
     f.availability ||
     f.tags.length > 0
   );
 }
 
-function toggleOwnerFilter(owner) {
-  const idx = state.filters.owners.findIndex((o) => o.toLowerCase() === owner.toLowerCase());
-  if (idx >= 0) {
-    state.filters.owners.splice(idx, 1);
-  } else {
-    state.filters.owners.push(owner);
-  }
+function selectOwnerOption(ownerValue) {
+  const clean = String(ownerValue ?? '').trim();
+  state.filters.owners = clean ? [clean] : [];
+  state.ownerAutocompleteOpen = false;
+  state.ownerAutocompleteDirty = false;
+  state.ownerAutocompleteQuery = '';
+  state.ownerAutocompleteHighlight = -1;
   state.currentPage = 1;
   render();
 }
@@ -188,64 +196,145 @@ export function clearAllFilters() {
   state.filters.owners = [];
   state.filters.creatureType = '';
   state.filters.size = '';
+  state.filters.system = '';
   state.filters.availability = '';
   state.filters.tags = [];
   state.filters.tagMode = 'and';
   state.filters.sortBy = 'name-asc';
-  state.ownerSearch = '';
+  state.ownerAutocompleteOpen = false;
+  state.ownerAutocompleteDirty = false;
+  state.ownerAutocompleteQuery = '';
+  state.ownerAutocompleteHighlight = -1;
   state.tagSearch = '';
   state.currentPage = 1;
   els.searchInput.value = '';
   els.typeSelect.value = '';
   els.sizeSelect.value = '';
+  els.systemSelect.value = '';
   els.availabilitySelect.value = '';
   els.sortSelect.value = 'name-asc';
-  els.ownerFilterSearch.value = '';
+  els.ownerFilterInput.value = '';
   els.tagFilterSearch.value = '';
   render();
 }
 
-function renderOwnerFacet(facets) {
-  els.ownerChips.replaceChildren();
-  const ownerQuery = state.ownerSearch.trim().toLowerCase();
-  const visibleOwners = facets.owners.filter((item) =>
-    ownerQuery ? item.value.toLowerCase().includes(ownerQuery) : true
-  );
+function getOwnerAutocompleteOptions(facets) {
+  const query = state.ownerAutocompleteDirty
+    ? state.ownerAutocompleteQuery.trim().toLowerCase()
+    : '';
+  const options = [];
 
-  if (visibleOwners.length === 0) {
-    const empty = document.createElement('span');
-    empty.className = 'upload-hint';
-    empty.textContent = facets.owners.length ? 'No matching owners.' : 'No owners yet.';
-    els.ownerChips.appendChild(empty);
-  } else {
-    for (const item of visibleOwners) {
-      const active = state.filters.owners.some((o) => o.toLowerCase() === item.value.toLowerCase());
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = active ? 'filter-chip owner-chip active' : 'filter-chip owner-chip';
-      btn.setAttribute('aria-pressed', String(active));
-      btn.addEventListener('click', () => toggleOwnerFilter(item.value));
+  if (!query || 'all owners'.includes(query)) {
+    options.push({
+      value: '',
+      label: 'All Owners',
+      count: query ? null : state.miniatures.length,
+    });
+  }
 
-      const label = document.createElement('span');
-      label.textContent = item.value;
-      const count = document.createElement('span');
-      count.className = 'chip-count';
-      count.textContent = `(${item.count})`;
-
-      btn.appendChild(label);
-      btn.appendChild(count);
-      els.ownerChips.appendChild(btn);
+  for (const item of facets.owners) {
+    if (!query || item.value.toLowerCase().includes(query)) {
+      options.push({
+        value: item.value,
+        label: item.value,
+        count: item.count,
+      });
     }
   }
 
-  els.ownerSectionToggle.setAttribute('aria-expanded', String(state.ownerSectionOpen));
-  els.ownerToggleChevron.textContent = state.ownerSectionOpen ? '▾' : '▸';
-  els.ownerSectionBody.classList.toggle('hidden', !state.ownerSectionOpen);
-  els.ownerTotalCount.textContent = `(${facets.owners.length})`;
+  return options;
+}
 
-  const activeOwnerCount = state.filters.owners.length;
-  els.ownerActiveBadge.textContent = `${activeOwnerCount} active`;
-  els.ownerActiveBadge.classList.toggle('hidden', activeOwnerCount === 0);
+function renderOwnerAutocompleteList(facets) {
+  if (!els.ownerAutocompleteList || !els.ownerFilterInput) return;
+  const options = getOwnerAutocompleteOptions(facets);
+  if (state.ownerAutocompleteHighlight >= options.length) {
+    state.ownerAutocompleteHighlight = options.length - 1;
+  }
+
+  els.ownerAutocompleteList.replaceChildren();
+  const isOpen = Boolean(state.ownerAutocompleteOpen && state.filtersSectionOpen);
+
+  if (options.length === 0) {
+    const empty = document.createElement('li');
+    empty.className = 'autocomplete-empty';
+    empty.setAttribute('role', 'presentation');
+    empty.textContent = 'No matching owners';
+    els.ownerAutocompleteList.appendChild(empty);
+  } else {
+    const selectedSet = new Set(state.filters.owners.map((o) => o.toLowerCase()));
+    options.forEach((opt, idx) => {
+      const li = document.createElement('li');
+      const isSelected =
+        opt.value === '' ? selectedSet.size === 0 : selectedSet.has(opt.value.toLowerCase());
+      const isHighlighted = idx === state.ownerAutocompleteHighlight;
+      li.id = `owner-opt-${idx}`;
+      li.setAttribute('role', 'option');
+      li.setAttribute('aria-selected', String(isSelected));
+      li.className = [
+        'autocomplete-option',
+        isSelected ? 'is-selected' : '',
+        isHighlighted ? 'is-highlighted' : '',
+      ]
+        .filter(Boolean)
+        .join(' ');
+
+      const labelSpan = document.createElement('span');
+      labelSpan.textContent = opt.label;
+      li.appendChild(labelSpan);
+
+      if (opt.count !== null) {
+        const countSpan = document.createElement('span');
+        countSpan.className = 'autocomplete-option-count';
+        countSpan.textContent = `(${opt.count})`;
+        li.appendChild(countSpan);
+      }
+
+      li.addEventListener('mousedown', (e) => {
+        e.preventDefault();
+        selectOwnerOption(opt.value);
+      });
+
+      els.ownerAutocompleteList.appendChild(li);
+    });
+  }
+
+  els.ownerAutocompleteList.classList.toggle('hidden', !isOpen);
+  els.ownerFilterInput.setAttribute('aria-expanded', String(isOpen));
+  if (
+    isOpen &&
+    state.ownerAutocompleteHighlight >= 0 &&
+    options[state.ownerAutocompleteHighlight]
+  ) {
+    const activeId = `owner-opt-${state.ownerAutocompleteHighlight}`;
+    els.ownerFilterInput.setAttribute('aria-activedescendant', activeId);
+    const activeEl = document.getElementById(activeId);
+    activeEl?.scrollIntoView?.({ block: 'nearest' });
+  } else {
+    els.ownerFilterInput.removeAttribute('aria-activedescendant');
+  }
+}
+
+function renderFiltersFacet(facets) {
+  els.filtersSectionToggle.setAttribute('aria-expanded', String(state.filtersSectionOpen));
+  els.filtersToggleChevron.textContent = state.filtersSectionOpen ? '▾' : '▸';
+  els.filtersSectionBody.classList.toggle('hidden', !state.filtersSectionOpen);
+
+  const activeFiltersCount =
+    state.filters.owners.length +
+    (state.filters.availability ? 1 : 0) +
+    (state.filters.system ? 1 : 0);
+  els.filtersActiveBadge.textContent = `${activeFiltersCount} active`;
+  els.filtersActiveBadge.classList.toggle('hidden', activeFiltersCount === 0);
+
+  if (!state.ownerAutocompleteDirty) {
+    els.ownerFilterInput.value = state.filters.owners.join(', ');
+  }
+
+  const showClear = state.filters.owners.length > 0 || Boolean(els.ownerFilterInput.value.trim());
+  els.ownerFilterClearBtn.classList.toggle('hidden', !showClear);
+
+  renderOwnerAutocompleteList(facets);
 }
 
 function renderTagFacet(facets) {
@@ -294,7 +383,7 @@ function renderTagFacet(facets) {
 }
 
 function renderFacets(facets) {
-  renderOwnerFacet(facets);
+  renderFiltersFacet(facets);
   renderTagFacet(facets);
 
   els.ownerSuggestions.replaceChildren();
@@ -685,6 +774,10 @@ export function wireGalleryEvents({
       } else {
         state.filters.owners = [username];
       }
+      state.ownerAutocompleteDirty = false;
+      state.ownerAutocompleteOpen = false;
+      state.ownerAutocompleteQuery = '';
+      state.ownerAutocompleteHighlight = -1;
       state.currentPage = 1;
       render();
     });
@@ -760,20 +853,138 @@ export function wireGalleryEvents({
     render();
   });
 
+  els.systemSelect.addEventListener('change', (e) => {
+    state.filters.system = e.target.value;
+    state.currentPage = 1;
+    render();
+  });
+
   els.sortSelect.addEventListener('change', (e) => {
     state.filters.sortBy = e.target.value;
     state.currentPage = 1;
     render();
   });
 
-  els.ownerSectionToggle.addEventListener('click', () => {
-    state.ownerSectionOpen = !state.ownerSectionOpen;
-    renderOwnerFacet(lastFacets);
+  els.filtersSectionToggle.addEventListener('click', () => {
+    state.filtersSectionOpen = !state.filtersSectionOpen;
+    if (!state.filtersSectionOpen) {
+      state.ownerAutocompleteOpen = false;
+      state.ownerAutocompleteDirty = false;
+      state.ownerAutocompleteQuery = '';
+      state.ownerAutocompleteHighlight = -1;
+    }
+    renderFiltersFacet(lastFacets);
   });
 
-  els.ownerFilterSearch.addEventListener('input', (e) => {
-    state.ownerSearch = e.target.value;
-    renderOwnerFacet(lastFacets);
+  els.ownerFilterInput.addEventListener('focus', () => {
+    state.ownerAutocompleteOpen = true;
+    state.ownerAutocompleteHighlight = -1;
+    renderOwnerAutocompleteList(lastFacets);
+  });
+
+  els.ownerFilterInput.addEventListener('click', () => {
+    if (!state.ownerAutocompleteOpen) {
+      state.ownerAutocompleteOpen = true;
+      state.ownerAutocompleteHighlight = -1;
+      renderOwnerAutocompleteList(lastFacets);
+    }
+  });
+
+  els.ownerFilterInput.addEventListener('input', (e) => {
+    state.ownerAutocompleteOpen = true;
+    state.ownerAutocompleteDirty = true;
+    state.ownerAutocompleteQuery = e.target.value;
+    state.ownerAutocompleteHighlight = -1;
+    const showClear = state.filters.owners.length > 0 || Boolean(els.ownerFilterInput.value.trim());
+    els.ownerFilterClearBtn.classList.toggle('hidden', !showClear);
+    renderOwnerAutocompleteList(lastFacets);
+  });
+
+  els.ownerFilterInput.addEventListener('keydown', (e) => {
+    const options = getOwnerAutocompleteOptions(lastFacets);
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      state.ownerAutocompleteOpen = true;
+      if (options.length > 0) {
+        state.ownerAutocompleteHighlight =
+          state.ownerAutocompleteHighlight < options.length - 1
+            ? state.ownerAutocompleteHighlight + 1
+            : 0;
+      }
+      renderOwnerAutocompleteList(lastFacets);
+      return;
+    }
+    if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      state.ownerAutocompleteOpen = true;
+      if (options.length > 0) {
+        state.ownerAutocompleteHighlight =
+          state.ownerAutocompleteHighlight > 0
+            ? state.ownerAutocompleteHighlight - 1
+            : options.length - 1;
+      }
+      renderOwnerAutocompleteList(lastFacets);
+      return;
+    }
+    if (e.key === 'Enter') {
+      if (state.ownerAutocompleteOpen) {
+        e.preventDefault();
+        if (state.ownerAutocompleteHighlight >= 0 && options[state.ownerAutocompleteHighlight]) {
+          selectOwnerOption(options[state.ownerAutocompleteHighlight].value);
+        } else {
+          const typed = els.ownerFilterInput.value.trim();
+          if (!typed) {
+            selectOwnerOption('');
+          } else {
+            const exact = lastFacets.owners.find(
+              (o) => o.value.toLowerCase() === typed.toLowerCase()
+            );
+            if (exact) {
+              selectOwnerOption(exact.value);
+            } else if (options.length === 1) {
+              selectOwnerOption(options[0].value);
+            }
+          }
+        }
+      }
+      return;
+    }
+    if (e.key === 'Escape' && state.ownerAutocompleteOpen) {
+      e.preventDefault();
+      e.stopPropagation();
+      state.ownerAutocompleteOpen = false;
+      state.ownerAutocompleteDirty = false;
+      state.ownerAutocompleteQuery = '';
+      state.ownerAutocompleteHighlight = -1;
+      renderFiltersFacet(lastFacets);
+    }
+  });
+
+  els.ownerFilterInput.addEventListener('blur', () => {
+    state.ownerAutocompleteOpen = false;
+    state.ownerAutocompleteDirty = false;
+    state.ownerAutocompleteQuery = '';
+    state.ownerAutocompleteHighlight = -1;
+    renderFiltersFacet(lastFacets);
+  });
+
+  els.ownerFilterClearBtn.addEventListener('click', () => {
+    selectOwnerOption('');
+    els.ownerFilterInput.focus();
+  });
+
+  document.addEventListener('click', (e) => {
+    if (
+      state.ownerAutocompleteOpen &&
+      els.ownerAutocomplete &&
+      !els.ownerAutocomplete.contains(e.target)
+    ) {
+      state.ownerAutocompleteOpen = false;
+      state.ownerAutocompleteDirty = false;
+      state.ownerAutocompleteQuery = '';
+      state.ownerAutocompleteHighlight = -1;
+      renderFiltersFacet(lastFacets);
+    }
   });
 
   els.tagFilterSearch.addEventListener('input', (e) => {

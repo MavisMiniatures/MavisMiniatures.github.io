@@ -138,7 +138,7 @@
                   id="searchInput"
                   class="input"
                   type="search"
-                  placeholder="Name, owner, type, tag, notes..."
+                  placeholder="Name, owner, type, system, tag, notes..."
                 />
               </div>
               <div class="field-group">
@@ -151,15 +151,6 @@
                 <label class="field-label" for="sizeSelect">Size</label>
                 <select id="sizeSelect" class="select">
                   <option value="">All Sizes</option>
-                </select>
-              </div>
-              <div class="field-group">
-                <label class="field-label" for="availabilitySelect">Availability</label>
-                <select id="availabilitySelect" class="select">
-                  <option value="">All</option>
-                  <option value="available">Available to Borrow</option>
-                  <option value="borrowed">Currently Borrowed</option>
-                  <option value="display-only">Display Only</option>
                 </select>
               </div>
               <div class="field-group">
@@ -176,29 +167,67 @@
             <div class="facet-section">
               <div class="facet-header">
                 <button
-                  id="ownerSectionToggle"
+                  id="filtersSectionToggle"
                   type="button"
                   class="facet-toggle-btn"
                   aria-expanded="false"
-                  aria-controls="ownerSectionBody"
+                  aria-controls="filtersSectionBody"
                 >
-                  <span id="ownerToggleChevron" class="facet-chevron" aria-hidden="true">&#9656;</span>
-                  <span class="facet-title">Filter by Owner</span>
-                  <span id="ownerTotalCount" class="chip-count"></span>
-                  <span id="ownerActiveBadge" class="count-pill hidden"></span>
+                  <span id="filtersToggleChevron" class="facet-chevron" aria-hidden="true">&#9656;</span>
+                  <span class="facet-title">Filters</span>
+                  <span id="filtersActiveBadge" class="count-pill hidden"></span>
                 </button>
               </div>
-              <div id="ownerSectionBody" class="tag-section-body hidden">
-                <div class="facet-tools tag-section-tools">
-                  <input
-                    id="ownerFilterSearch"
-                    class="tag-filter-search"
-                    type="search"
-                    placeholder="Find owner..."
-                    aria-label="Filter owner chips"
-                  />
+              <div id="filtersSectionBody" class="tag-section-body hidden">
+                <div class="filters-panel-grid">
+                  <div class="field-group">
+                    <label class="field-label" for="ownerFilterInput">Owner</label>
+                    <div id="ownerAutocomplete" class="autocomplete-combobox">
+                      <input
+                        id="ownerFilterInput"
+                        class="input autocomplete-input"
+                        type="text"
+                        role="combobox"
+                        autocomplete="off"
+                        aria-autocomplete="list"
+                        aria-expanded="false"
+                        aria-controls="ownerAutocompleteList"
+                        placeholder="All owners..."
+                      />
+                      <button
+                        id="ownerFilterClearBtn"
+                        type="button"
+                        class="autocomplete-clear-btn hidden"
+                        aria-label="Clear owner filter"
+                        title="Clear owner filter"
+                      >
+                        &times;
+                      </button>
+                      <span class="autocomplete-chevron" aria-hidden="true">&#9662;</span>
+                      <ul
+                        id="ownerAutocompleteList"
+                        class="autocomplete-listbox hidden"
+                        role="listbox"
+                        aria-label="Filter by owner"
+                      ></ul>
+                    </div>
+                  </div>
+                  <div class="field-group">
+                    <label class="field-label" for="availabilitySelect">Availability</label>
+                    <select id="availabilitySelect" class="select">
+                      <option value="">All</option>
+                      <option value="available">Available to Borrow</option>
+                      <option value="borrowed">Currently Borrowed</option>
+                      <option value="display-only">Display Only</option>
+                    </select>
+                  </div>
+                  <div class="field-group">
+                    <label class="field-label" for="systemSelect">System</label>
+                    <select id="systemSelect" class="select">
+                      <option value="">All Systems</option>
+                    </select>
+                  </div>
                 </div>
-                <div id="ownerChips" class="chip-list"></div>
               </div>
             </div>
 
@@ -381,6 +410,9 @@
           </p>
           <p class="property-line">
             <strong>Size:</strong> <span id="detailSize"></span>
+          </p>
+          <p class="property-line">
+            <strong>System:</strong> <span id="detailSystem"></span>
           </p>
           <p class="property-line">
             <strong>Quantity:</strong> <span id="detailQuantity"></span>
@@ -825,13 +857,10 @@
 
             <div class="form-grid-2">
               <div class="field-group">
-                <label class="field-label" for="editorSubtitle">Stat-Block Subtitle</label>
-                <input
-                  id="editorSubtitle"
-                  class="input"
-                  type="text"
-                  placeholder="e.g. Small humanoid (goblinoid)"
-                />
+                <label class="field-label" for="editorSystem">System</label>
+                <select id="editorSystem" class="select">
+                  <option value="">Select system...</option>
+                </select>
               </div>
               <div class="field-group">
                 <label class="field-label" for="editorQuantity">Quantity</label>
@@ -844,6 +873,16 @@
                   value="1"
                 />
               </div>
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="editorSubtitle">Stat-Block Subtitle</label>
+              <input
+                id="editorSubtitle"
+                class="input"
+                type="text"
+                placeholder="e.g. Small humanoid (goblinoid)"
+              />
             </div>
 
             <label class="checkbox-row" for="editorLendable">

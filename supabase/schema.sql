@@ -461,6 +461,7 @@ create table if not exists public.miniatures (
   owner text not null,
   creature_type text,
   size text,
+  system text,
   subtitle text,
   quantity integer not null default 1 check (quantity >= 1),
   lendable boolean not null default true,
@@ -474,11 +475,13 @@ create table if not exists public.miniatures (
 );
 
 alter table public.miniatures
+  add column if not exists system text,
   add column if not exists lendable boolean not null default true;
 
 create index if not exists idx_miniatures_owner on public.miniatures (owner);
 create index if not exists idx_miniatures_tags on public.miniatures using gin (tags);
 create index if not exists idx_miniatures_creature_type on public.miniatures (creature_type);
+create index if not exists idx_miniatures_system on public.miniatures (system);
 
 -- Keep updated_at current on every update
 create or replace function public.set_updated_at()

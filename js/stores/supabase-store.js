@@ -399,6 +399,7 @@ export function createSupabaseStore() {
         owner: effectiveOwner,
         creature_type: String(data.creature_type ?? '').trim() || null,
         size: String(data.size ?? '').trim() || null,
+        system: String(data.system ?? '').trim() || null,
         subtitle: String(data.subtitle ?? '').trim() || null,
         quantity: Math.max(1, Number.parseInt(data.quantity, 10) || 1),
         lendable: data.lendable !== false,

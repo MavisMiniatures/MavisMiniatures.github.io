@@ -325,15 +325,16 @@ function sortFacetMap(map) {
 }
 
 /**
- * Collects counts for owners, tags, creatureTypes, and sizes across miniatures.
+ * Collects counts for owners, tags, creatureTypes, sizes, and systems across miniatures.
  * @param {Array<object>} miniatures
- * @returns {{ owners: Array, tags: Array, creatureTypes: Array, sizes: Array }}
+ * @returns {{ owners: Array, tags: Array, creatureTypes: Array, sizes: Array, systems: Array }}
  */
 export function collectFacets(miniatures) {
   const ownerMap = new Map();
   const tagMap = new Map();
   const typeMap = new Map();
   const sizeMap = new Map();
+  const systemMap = new Map();
 
   for (const mini of miniatures || []) {
     const owner = String(mini.owner ?? '').trim();
@@ -351,6 +352,11 @@ export function collectFacets(miniatures) {
       sizeMap.set(size, (sizeMap.get(size) || 0) + 1);
     }
 
+    const system = String(mini.system ?? '').trim();
+    if (system) {
+      systemMap.set(system, (systemMap.get(system) || 0) + 1);
+    }
+
     const tags = normalizeTags(mini.tags);
     for (const tag of tags) {
       tagMap.set(tag, (tagMap.get(tag) || 0) + 1);
@@ -362,6 +368,7 @@ export function collectFacets(miniatures) {
     tags: sortFacetMap(tagMap),
     creatureTypes: sortFacetMap(typeMap),
     sizes: sortFacetMap(sizeMap),
+    systems: sortFacetMap(systemMap),
   };
 }
 
@@ -496,6 +503,7 @@ export function filterMiniatures(miniatures, state = {}, loans = []) {
     owners = [],
     creatureType = '',
     size = '',
+    system = '',
     availability = '',
     tags = [],
     tagMode = 'and',
@@ -508,6 +516,7 @@ export function filterMiniatures(miniatures, state = {}, loans = []) {
   );
   const selectedType = String(creatureType).trim().toLowerCase();
   const selectedSize = String(size).trim().toLowerCase();
+  const selectedSystem = String(system).trim().toLowerCase();
   const selectedAvailability = String(availability).trim().toLowerCase();
   const selectedTags = normalizeTags(tags);
 
@@ -531,6 +540,13 @@ export function filterMiniatures(miniatures, state = {}, loans = []) {
         .trim()
         .toLowerCase();
       if (miniSize !== selectedSize) return false;
+    }
+
+    if (selectedSystem) {
+      const miniSystem = String(mini.system ?? '')
+        .trim()
+        .toLowerCase();
+      if (miniSystem !== selectedSystem) return false;
     }
 
     if (selectedAvailability) {
@@ -562,6 +578,7 @@ export function filterMiniatures(miniatures, state = {}, loans = []) {
         mini.owner,
         mini.creature_type,
         mini.size,
+        mini.system,
         mini.subtitle,
         mini.notes,
         miniTags.join(' '),
@@ -831,7 +848,7 @@ function collectMultiParamValues(params, key) {
 /**
  * Parses URL query parameters into gallery filter state and page number.
  * @param {string} [search='']
- * @returns {{ filters: { query: string, owners: string[], creatureType: string, size: string, availability: string, tags: string[], tagMode: 'and'|'or', sortBy: string }, page: number }}
+ * @returns {{ filters: { query: string, owners: string[], creatureType: string, size: string, system: string, availability: string, tags: string[], tagMode: 'and'|'or', sortBy: string }, page: number }}
  */
 export function parseFilterParams(search = '') {
   const params = new URLSearchParams(String(search ?? ''));
@@ -850,6 +867,7 @@ export function parseFilterParams(search = '') {
 
   const creatureType = String(params.get('type') ?? '').trim();
   const size = String(params.get('size') ?? '').trim();
+  const system = String(params.get('system') ?? '').trim();
 
   const rawAvail = String(params.get('avail') ?? '')
     .trim()
@@ -877,6 +895,7 @@ export function parseFilterParams(search = '') {
       owners,
       creatureType,
       size,
+      system,
       availability,
       tags,
       tagMode,
@@ -896,7 +915,18 @@ export function parseFilterParams(search = '') {
  */
 export function buildFilterSearch(currentSearch = '', filters = {}, page = 1) {
   const params = new URLSearchParams(String(currentSearch ?? ''));
-  for (const key of ['q', 'owners', 'type', 'size', 'avail', 'tags', 'tagMode', 'sort', 'page']) {
+  for (const key of [
+    'q',
+    'owners',
+    'type',
+    'size',
+    'system',
+    'avail',
+    'tags',
+    'tagMode',
+    'sort',
+    'page',
+  ]) {
     params.delete(key);
   }
 
@@ -927,6 +957,11 @@ export function buildFilterSearch(currentSearch = '', filters = {}, page = 1) {
   const size = String(filters?.size ?? '').trim();
   if (size) {
     params.set('size', size);
+  }
+
+  const system = String(filters?.system ?? '').trim();
+  if (system) {
+    params.set('system', system);
   }
 
   const avail = String(filters?.availability ?? '')

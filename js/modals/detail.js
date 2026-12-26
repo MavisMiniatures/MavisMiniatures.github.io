@@ -121,6 +121,7 @@ export function openDetailModal(mini, { historyMode = 'push' } = {}) {
   els.detailOwner.textContent = mini.owner || 'Unknown';
   els.detailType.textContent = mini.creature_type || '—';
   els.detailSize.textContent = mini.size || '—';
+  els.detailSystem.textContent = mini.system || '—';
   els.detailQuantity.textContent = String(mini.quantity || 1);
 
   if (mini.notes) {

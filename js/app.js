@@ -1,4 +1,4 @@
-import { CONFIG, CREATURE_TYPES, SIZES } from './config.js';
+import { CONFIG, CREATURE_TYPES, SIZES, SYSTEMS } from './config.js';
 import {
   buildBorrowedQuantityMap,
   canContribute,
@@ -379,8 +379,10 @@ async function init() {
   loadBorrowBag();
   populateSelectOptions(els.typeSelect, CREATURE_TYPES, 'All Types');
   populateSelectOptions(els.sizeSelect, SIZES, 'All Sizes');
+  populateSelectOptions(els.systemSelect, SYSTEMS, 'All Systems');
   populateSelectOptions(els.editorType, CREATURE_TYPES, 'Select type...');
   populateSelectOptions(els.editorSize, SIZES, 'Select size...');
+  populateSelectOptions(els.editorSystem, SYSTEMS, 'Select system...');
   applyFiltersFromUrl(window.location.search);
 
   if (isMobileCameraSupported()) {

@@ -152,6 +152,7 @@ function captureEditorSnapshot() {
     name: els.editorName.value,
     creature_type: els.editorType.value,
     size: els.editorSize.value,
+    system: els.editorSystem.value,
     subtitle: els.editorSubtitle.value,
     quantity: els.editorQuantity.value,
     tags: [...state.editorTags],
@@ -164,6 +165,7 @@ function restoreEditorSnapshot(snapshot) {
   els.editorName.value = snapshot.name;
   els.editorType.value = snapshot.creature_type;
   els.editorSize.value = snapshot.size;
+  els.editorSystem.value = snapshot.system;
   els.editorSubtitle.value = snapshot.subtitle;
   els.editorQuantity.value = snapshot.quantity;
   els.editorNotes.value = snapshot.notes;
@@ -289,6 +291,7 @@ export function openEditorModal(mini = null) {
     els.editorOwner.value = mini.owner || '';
     els.editorType.value = mini.creature_type || '';
     els.editorSize.value = mini.size || '';
+    els.editorSystem.value = mini.system || '';
     els.editorSubtitle.value = mini.subtitle || '';
     els.editorQuantity.value = String(mini.quantity || 1);
     els.editorLendable.checked = mini.lendable !== false;
@@ -458,6 +461,7 @@ export function wireEditorEvents({
           owner: els.editorOwner.value.trim(),
           creature_type: els.editorType.value,
           size: els.editorSize.value,
+          system: els.editorSystem.value,
           subtitle: els.editorSubtitle.value.trim(),
           quantity: els.editorQuantity.value,
           lendable: els.editorLendable.checked,

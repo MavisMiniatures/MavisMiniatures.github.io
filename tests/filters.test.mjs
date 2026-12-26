@@ -6,6 +6,7 @@ import {
   CONFIG,
   CREATURE_TYPES,
   SIZES,
+  SYSTEMS,
   isSupabaseConfigured,
 } from '../js/config.js';
 import { renderNotificationEmail } from '../scripts/notification-templates.mjs';
@@ -1254,6 +1255,7 @@ test('parseFilterParams parses defaults, multi-value owners/tags, and ignores in
       owners: [],
       creatureType: '',
       size: '',
+      system: '',
       availability: '',
       tags: [],
       tagMode: 'and',
@@ -1263,7 +1265,7 @@ test('parseFilterParams parses defaults, multi-value owners/tags, and ignores in
   });
 
   const parsed = parseFilterParams(
-    '?q=dragon&owners=Mavis,alex&owners=MAVIS&type=Dragon&size=Large&avail=available&tags=boss,Flying&tags=painted&tagMode=or&sort=newest&page=3'
+    '?q=dragon&owners=Mavis,alex&owners=MAVIS&type=Dragon&size=Large&system=Warhammer+Age+of+Sigmar&avail=available&tags=boss,Flying&tags=painted&tagMode=or&sort=newest&page=3'
   );
   assert.deepEqual(parsed, {
     filters: {
@@ -1271,6 +1273,7 @@ test('parseFilterParams parses defaults, multi-value owners/tags, and ignores in
       owners: ['Mavis', 'alex'],
       creatureType: 'Dragon',
       size: 'Large',
+      system: 'Warhammer Age of Sigmar',
       availability: 'available',
       tags: ['boss', 'flying', 'painted'],
       tagMode: 'or',
@@ -1299,6 +1302,7 @@ test('buildFilterSearch omits defaults and preserves modal and unrelated query p
       owners: ['Mavis', 'Alex', 'mavis'],
       creatureType: 'Humanoid',
       size: 'Small',
+      system: 'Homebrew',
       availability: 'available',
       tags: ['Minion', 'painted', 'minion'],
       tagMode: 'or',
@@ -1308,10 +1312,41 @@ test('buildFilterSearch omits defaults and preserves modal and unrelated query p
   );
   assert.equal(
     built,
-    '?modal=roadmap&foo=bar&q=goblin&owners=Mavis%2CAlex&type=Humanoid&size=Small&avail=available&tags=minion%2Cpainted&tagMode=or&sort=owner&page=2'
+    '?modal=roadmap&foo=bar&q=goblin&owners=Mavis%2CAlex&type=Humanoid&size=Small&system=Homebrew&avail=available&tags=minion%2Cpainted&tagMode=or&sort=owner&page=2'
   );
 
   assert.equal(buildFilterSearch('?q=goblin&owners=Mavis&page=2&mini=m1', {}, 1), '?mini=m1');
+});
+
+test('SYSTEMS defines expected categories and collectFacets/filterMiniatures support system', () => {
+  assert.deepEqual(SYSTEMS, ['Dungeons and Dragons', 'Homebrew', 'Warhammer Age of Sigmar']);
+
+  const minis = [
+    { id: 's1', name: 'Stormcast', owner: 'Tobias', system: 'Warhammer Age of Sigmar', tags: [] },
+    { id: 's2', name: 'Banana Warriors', owner: 'Mavis', system: 'Homebrew', tags: [] },
+    { id: 's3', name: 'Goblin', owner: 'Mavis', system: 'Dungeons and Dragons', tags: [] },
+    { id: 's4', name: 'Mystery Mini', owner: 'Mavis', system: '', tags: [] },
+  ];
+
+  const facets = collectFacets(minis);
+  assert.deepEqual(facets.systems, [
+    { value: 'Dungeons and Dragons', count: 1 },
+    { value: 'Homebrew', count: 1 },
+    { value: 'Warhammer Age of Sigmar', count: 1 },
+  ]);
+
+  assert.deepEqual(
+    filterMiniatures(minis, { system: 'warhammer age of sigmar' }).map((m) => m.id),
+    ['s1']
+  );
+  assert.deepEqual(
+    filterMiniatures(minis, { system: 'Homebrew' }).map((m) => m.id),
+    ['s2']
+  );
+  assert.deepEqual(
+    filterMiniatures(minis, { query: 'sigmar' }).map((m) => m.id),
+    ['s1']
+  );
 });
 
 test('buildSupabaseRestUrl normalizes base URLs with or without /rest/v1', () => {
