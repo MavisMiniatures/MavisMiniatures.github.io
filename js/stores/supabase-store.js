@@ -1,5 +1,4 @@
 import { AI_FORBIDDEN_TAGS, CONFIG, CREATURE_TYPES, SIZES } from '../config.js';
-import { SEED_ROADMAP_ITEMS } from '../seed-data.js';
 import {
   buildBorrowedQuantityMap,
   displayNameFromUser,
@@ -12,6 +11,7 @@ import {
   sanitizeAiSuggestion,
   usernameToEmail,
   validateContactEmail,
+  validateFeedbackSubmission,
   validateUsername,
 } from '../filters.js';
 import { t } from '../i18n.js';
@@ -21,13 +21,13 @@ import {
   getAuthRedirectUrl,
   isMissingAccountRpcError,
   isMissingAvailabilityTableError,
+  isMissingFeedbackTableError,
   isMissingLoanBatchRpcError,
   isMissingLoansTableError,
-  isMissingRoadmapTableError,
+  sanitizeFeedbackRecord,
   sanitizeLoanRecord,
   sanitizeMiniatureRecord,
   sanitizeProfileRecord,
-  sanitizeRoadmapItem,
 } from './shared.js';
 
 export function createSupabaseStore() {
@@ -448,85 +448,101 @@ export function createSupabaseStore() {
       }
     },
 
-    async listRoadmapItems() {
+    async listFeedback() {
       const supabase = await getClient();
       const { data, error } = await supabase
-        .from('roadmap_items')
+        .from('feedback_submissions')
         .select('*')
-        .order('sort_order', { ascending: true })
-        .order('created_at', { ascending: true });
+        .order('created_at', { ascending: false })
+        .limit(50);
 
       if (error) {
-        if (isMissingRoadmapTableError(error)) {
-          return {
-            items: SEED_ROADMAP_ITEMS.map(sanitizeRoadmapItem),
-            tableMissing: true,
-          };
+        if (isMissingFeedbackTableError(error)) {
+          return { items: [], tableMissing: true };
         }
         throw error;
       }
 
       return {
-        items: (data || []).map(sanitizeRoadmapItem),
+        items: (data || []).map(sanitizeFeedbackRecord),
         tableMissing: false,
       };
     },
 
-    async saveRoadmapItem(item) {
-      const supabase = await getClient();
-      const title = String(item.title ?? '').trim();
-      if (!title) {
-        throw new Error(t('store.roadmapTitleRequired'));
+    async submitFeedback({ category, title, description, pageUrl = '', userAgent = '' }) {
+      const check = validateFeedbackSubmission({ category, title, description });
+      if (!check.valid) {
+        throw new Error(check.error);
       }
+
+      const supabase = await getClient();
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+      const user = session?.user || currentUser;
+      if (!user) {
+        throw new Error(t('store.feedbackSignInRequired'));
+      }
+
+      const profile = currentProfile || (await fetchProfileForUser(supabase, user));
+      if (!profile?.approved) {
+        throw new Error(t('store.feedbackApprovedOnly'));
+      }
+
       const payload = {
-        title,
-        description: String(item.description ?? '').trim(),
-        done: Boolean(item.done),
+        user_id: user.id,
+        author_name: profile.username,
+        category: check.category,
+        title: check.title,
+        description: check.description,
+        page_url:
+          String(pageUrl ?? '')
+            .trim()
+            .slice(0, 500) || null,
+        user_agent:
+          String(userAgent ?? '')
+            .trim()
+            .slice(0, 300) || null,
+        status: 'open',
       };
 
-      if (item.id) {
-        const { data, error } = await supabase
-          .from('roadmap_items')
-          .update(payload)
-          .eq('id', item.id)
-          .select()
-          .single();
-        if (error) {
-          if (isMissingRoadmapTableError(error)) {
-            throw new Error(t('store.roadmapMigrationRequired'));
-          }
-          throw error;
-        }
-        return sanitizeRoadmapItem(data);
-      }
-
-      const sortOrder = Number.isFinite(Number(item.sort_order))
-        ? Number(item.sort_order)
-        : Math.floor(Date.now() / 1000);
-
       const { data, error } = await supabase
-        .from('roadmap_items')
-        .insert({ ...payload, done: false, sort_order: sortOrder })
+        .from('feedback_submissions')
+        .insert(payload)
         .select()
         .single();
+
       if (error) {
-        if (isMissingRoadmapTableError(error)) {
-          throw new Error(t('store.roadmapMigrationRequired'));
+        if (isMissingFeedbackTableError(error)) {
+          throw new Error(t('store.feedbackMigrationRequired'));
         }
         throw error;
       }
-      return sanitizeRoadmapItem(data);
+      return sanitizeFeedbackRecord(data);
     },
 
-    async deleteRoadmapItem(id) {
+    async updateFeedbackStatus(id, status) {
+      const cleanStatus =
+        String(status ?? '')
+          .trim()
+          .toLowerCase() === 'reviewed'
+          ? 'reviewed'
+          : 'open';
       const supabase = await getClient();
-      const { error } = await supabase.from('roadmap_items').delete().eq('id', id);
+      const { data, error } = await supabase
+        .from('feedback_submissions')
+        .update({ status: cleanStatus })
+        .eq('id', id)
+        .select()
+        .single();
+
       if (error) {
-        if (isMissingRoadmapTableError(error)) {
-          throw new Error(t('store.roadmapMigrationRequired'));
+        if (isMissingFeedbackTableError(error)) {
+          throw new Error(t('store.feedbackMigrationRequired'));
         }
         throw error;
       }
+      return sanitizeFeedbackRecord(data);
     },
 
     async listAvailability() {

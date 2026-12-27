@@ -438,12 +438,21 @@
         <span data-i18n="site.footerBrand">Mavis' Miniatures &mdash; Tabletop Miniature Library</span>
         <span class="footer-links">
           <button
-            id="roadmapOpenBtn"
+            id="faqOpenBtn"
             type="button"
             class="btn-link footer-link-btn"
-            data-i18n="footer.roadmap"
+            data-i18n="footer.faq"
           >
-            Roadmap &amp; Requests
+            FAQ &amp; Disclaimer
+          </button>
+          <span aria-hidden="true">&middot;</span>
+          <button
+            id="feedbackOpenBtn"
+            type="button"
+            class="btn-link footer-link-btn"
+            data-i18n="footer.feedback"
+          >
+            Report Bug / Feedback
           </button>
           <span aria-hidden="true">&middot;</span>
           <a
@@ -1228,37 +1237,37 @@
       </div>
     </div>
 
-    <!-- Roadmap & To-Do Modal -->
-    <div id="roadmapModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <!-- FAQ, Disclaimer & Feedback Modal -->
+    <div id="faqModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
       <div class="modal-card">
         <span class="orange-border"></span>
         <div class="modal-inner">
           <div class="modal-header">
             <div>
-              <h2 class="mini-card-title" style="font-size: 1.5rem" data-i18n="roadmap.title">
-                Roadmap &amp; Requests
+              <h2 class="mini-card-title" style="font-size: 1.5rem" data-i18n="faq.title">
+                FAQ, Disclaimer &amp; Feedback
               </h2>
-              <p class="mini-card-subtitle" data-i18n="roadmap.subtitle">
-                Planned improvements &amp; contributor feature requests
+              <p class="mini-card-subtitle" data-i18n="faq.subtitle">
+                AI usage, photo tips, sharing liability, and bug reports
               </p>
             </div>
             <div class="facet-tools">
               <button
-                id="roadmapShareBtn"
+                id="faqShareBtn"
                 type="button"
                 class="btn btn-secondary btn-sm"
                 data-i18n="common.copyLink"
-                data-i18n-aria-label="roadmap.copyLinkAria"
-                aria-label="Copy link to roadmap"
+                data-i18n-aria-label="faq.copyLinkAria"
+                aria-label="Copy link to FAQ"
               >
                 Copy Link
               </button>
               <button
-                id="roadmapCloseBtn"
+                id="faqCloseBtn"
                 type="button"
                 class="modal-close"
-                data-i18n-aria-label="roadmap.closeAria"
-                aria-label="Close roadmap dialog"
+                data-i18n-aria-label="faq.closeAria"
+                aria-label="Close FAQ dialog"
               >
                 &times;
               </button>
@@ -1269,70 +1278,218 @@
             <polyline points="0,0 400,2.5 0,5"></polyline>
           </svg>
 
-          <div id="roadmapSetupNotice" class="info-box hidden">
-            Showing default roadmap items. To enable live saving in Supabase, run the
-            updated <code>supabase/schema.sql</code> in Supabase SQL Editor.
+          <div
+            class="modal-tabs modal-tabs-3"
+            role="tablist"
+            data-i18n-aria-label="faq.tabsAria"
+            aria-label="Help sections"
+          >
+            <button
+              id="tabFaqGuide"
+              type="button"
+              class="modal-tab active"
+              role="tab"
+              aria-selected="true"
+              data-i18n="faq.tabFaq"
+            >
+              FAQ &amp; Photo Tips
+            </button>
+            <button
+              id="tabFaqDisclaimer"
+              type="button"
+              class="modal-tab"
+              role="tab"
+              aria-selected="false"
+              data-i18n="faq.tabDisclaimer"
+            >
+              Disclaimer
+            </button>
+            <button
+              id="tabFaqFeedback"
+              type="button"
+              class="modal-tab"
+              role="tab"
+              aria-selected="false"
+              data-i18n="faq.tabFeedback"
+            >
+              Feedback &amp; Bugs
+            </button>
           </div>
 
-          <div id="roadmapError" class="form-error hidden"></div>
+          <!-- Panel: FAQ & Photo Tips -->
+          <div id="faqPanelGuide" class="faq-panel" role="tabpanel" aria-labelledby="tabFaqGuide">
+            <div class="faq-accordion">
+              <details class="faq-item" open>
+                <summary data-i18n="faq.aiQuestion">How does AI Auto-Fill work and what data is sent?</summary>
+                <div class="faq-item-body">
+                  <p data-i18n="faq.aiIntro">
+                    AI Auto-Fill is an optional helper that uses Google Gemini's free tier through a secure Supabase Edge Function to pre-fill miniature metadata when you upload a photo.
+                  </p>
+                  <ul class="faq-tips-list">
+                    <li data-i18n="faq.aiSent">What is sent: Only the resized photo (max 1024 px), your optional Name hint, and the compendium's existing tag list. No account email, username, or personal data is included.</li>
+                    <li data-i18n="faq.aiPrivacy">Model training notice: Because this app uses Google Gemini's free tier, submitted images and prompts may be used by Google to improve its models. Avoid uploading photos with personal faces, documents, or anything private.</li>
+                    <li data-i18n="faq.aiReview">Always review suggestions: AI can miscount miniatures or guess the wrong creature type, size, or tags. Everything remains editable before saving, and there is a 1-click Undo button.</li>
+                    <li data-i18n="faq.aiOptional">Fully optional: You can disable automatic analysis on photo select anytime and enter fields manually.</li>
+                  </ul>
+                </div>
+              </details>
 
-          <ul id="roadmapList" class="roadmap-list"></ul>
+              <details class="faq-item" open>
+                <summary data-i18n="faq.photoQuestion">How can I take better miniature photos?</summary>
+                <div class="faq-item-body">
+                  <ul class="faq-tips-list">
+                    <li data-i18n="faq.photoTipLight">Use soft, indirect light: Daylight near a window or a diffused lamp from the front-top avoids harsh flash glare and deep shadows.</li>
+                    <li data-i18n="faq.photoTipBg">Keep the background plain: Place the mini on a sheet of paper, cardboard, or a neutral cutting mat so the silhouette stands out.</li>
+                    <li data-i18n="faq.photoTipFocus">Step back slightly: Hold your phone a bit farther away and crop (or use 2× zoom) for sharper focus than shooting very close up.</li>
+                    <li data-i18n="faq.photoTipAngle">Shoot near eye level: A slight downward tabletop angle shows off the face, weapons, and base cleanly.</li>
+                    <li data-i18n="faq.photoTipGroup">Separate multiples: When photographing a squad together, leave a small gap between minis so others and AI Auto-Fill can count them accurately.</li>
+                  </ul>
+                </div>
+              </details>
 
-          <div id="roadmapAdminWrap" class="roadmap-admin-wrap hidden">
-            <button
-              id="roadmapAddToggleBtn"
-              type="button"
-              class="btn btn-primary btn-sm"
-              data-i18n="roadmap.addRequest"
-            >
-              + Add Request
-            </button>
+              <details class="faq-item">
+                <summary data-i18n="faq.borrowQuestion">How do borrowing and the Borrow Bag work?</summary>
+                <div class="faq-item-body">
+                  <p data-i18n="faq.borrowBody">
+                    Approved contributors can queue multiple lendable miniatures using + Bag and send one grouped borrow request per owner (producing a single summary email instead of one per mini). Owners review, approve, decline, or mark items returned in the Lending Ledger, and can log in-person hand-offs directly.
+                  </p>
+                  <p data-i18n="faq.borrowPrivacy">
+                    For privacy, the public gallery only shows whether a miniature is available — never who currently has it. Only the owner, borrower, and admins see loan details in the Lending Ledger.
+                  </p>
+                </div>
+              </details>
 
-            <form id="roadmapForm" class="form-stack roadmap-form hidden">
-              <input id="roadmapItemId" type="hidden" />
+              <details class="faq-item">
+                <summary data-i18n="faq.accountQuestion">How do accounts, approvals, and emails work?</summary>
+                <div class="faq-item-body">
+                  <p data-i18n="faq.accountBody">
+                    Browsing is open to everyone. To add miniatures or request loans, sign up, confirm your email address, and wait for an admin to approve your contributor account. You can update your username, email, password, and notification preferences anytime in Account Settings.
+                  </p>
+                </div>
+              </details>
+            </div>
+          </div>
+
+          <!-- Panel: Disclaimer -->
+          <div id="faqPanelDisclaimer" class="faq-panel hidden" role="tabpanel" aria-labelledby="tabFaqDisclaimer">
+            <div class="disclaimer-stack">
+              <section class="disclaimer-card">
+                <h3 data-i18n="faq.disclaimerLiabilityTitle">Sharing &amp; Lending Liability</h3>
+                <p data-i18n="faq.disclaimerLiabilityBody">
+                  Mavis' Miniatures is a private, non-commercial hobby library. All lending agreements happen strictly between the miniature owner and the borrower. Mavis' Miniatures and its maintainers accept no responsibility or liability for lost, broken, chipped, or unreturned miniatures, or for any disputes between participants.
+                </p>
+              </section>
+
+              <section class="disclaimer-card">
+                <h3 data-i18n="faq.disclaimerCareTitle">Handling &amp; Care Expectations</h3>
+                <p data-i18n="faq.disclaimerCareBody">
+                  Please handle borrowed models by their base, transport them safely in padded storage, and return them by the agreed date. Resin and 3D-printed miniatures are especially fragile — if anything breaks or goes missing, let the owner know promptly so you can agree on a repair or replacement.
+                </p>
+              </section>
+
+              <section class="disclaimer-card">
+                <h3 data-i18n="faq.disclaimerContentTitle">Uploaded Content &amp; AI Output</h3>
+                <p data-i18n="faq.disclaimerContentBody">
+                  Contributors are responsible for the photos, titles, and notes they upload. Please only upload images you took yourself or have permission to share. AI Auto-Fill suggestions are automated estimates provided without any accuracy guarantee — review them before saving.
+                </p>
+              </section>
+
+              <section class="disclaimer-card">
+                <h3 data-i18n="faq.disclaimerServiceTitle">Service Availability &amp; Third-Party Tools</h3>
+                <p data-i18n="faq.disclaimerServiceBody">
+                  This site is provided "as is" with no uptime or warranty guarantees. It relies on GitHub Pages for hosting and Supabase for database, authentication, and image storage, with optional photo analysis powered by Google Gemini.
+                </p>
+              </section>
+            </div>
+          </div>
+
+          <!-- Panel: Feedback & Bug Reports -->
+          <div id="faqPanelFeedback" class="faq-panel hidden" role="tabpanel" aria-labelledby="tabFaqFeedback">
+            <div id="feedbackSetupNotice" class="info-box hidden" data-i18n="feedback.setupNotice">
+              Feedback saving requires the latest Supabase migration (feedback_submissions table).
+            </div>
+
+            <div id="feedbackAuthGate" class="info-box hidden">
+              <p id="feedbackAuthGateText" style="margin: 0 0 8px" data-i18n="feedback.signInGate">
+                Please sign in with an approved contributor account to submit a bug report or feature request.
+              </p>
+              <button
+                id="feedbackSignInBtn"
+                type="button"
+                class="btn btn-primary btn-sm"
+                data-i18n="feedback.signInBtn"
+              >
+                Sign In
+              </button>
+            </div>
+
+            <form id="feedbackForm" class="form-stack feedback-form hidden">
               <div class="field-group">
-                <label class="field-label" for="roadmapTitleInput" data-i18n="roadmap.titleLabel">
-                  Title *
+                <label class="field-label" for="feedbackCategory" data-i18n="feedback.categoryLabel">
+                  Type
+                </label>
+                <select id="feedbackCategory" class="select">
+                  <option value="bug" data-i18n="feedback.typeBug">Bug Report</option>
+                  <option value="feature" data-i18n="feedback.typeFeature">Feature Request</option>
+                </select>
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="feedbackTitleInput" data-i18n="feedback.titleLabel">
+                  Summary *
                 </label>
                 <input
-                  id="roadmapTitleInput"
+                  id="feedbackTitleInput"
                   class="input"
                   type="text"
-                  data-i18n-placeholder="roadmap.titlePlaceholder"
-                  placeholder="e.g. AI Tag Suggestions"
+                  minlength="3"
+                  maxlength="120"
                   required
                 />
               </div>
               <div class="field-group">
-                <label class="field-label" for="roadmapDescInput" data-i18n="roadmap.descLabel">
-                  Description
+                <label class="field-label" for="feedbackDescInput" data-i18n="feedback.descLabel">
+                  Details *
                 </label>
                 <textarea
-                  id="roadmapDescInput"
+                  id="feedbackDescInput"
                   class="textarea"
-                  data-i18n-placeholder="roadmap.descPlaceholder"
-                  placeholder="Describe the planned improvement..."
+                  rows="4"
+                  minlength="10"
+                  maxlength="2000"
+                  required
                 ></textarea>
               </div>
+              <p class="upload-hint" data-i18n="feedback.contextHint">
+                Your username is attached to your submission and admins receive an email notification. Bug reports also include the current page URL and browser info to help reproduce the issue.
+              </p>
+              <div id="feedbackError" class="form-error hidden"></div>
+              <div id="feedbackSuccess" class="info-box hidden"></div>
               <div class="modal-footer-actions">
                 <button
-                  id="roadmapCancelEditBtn"
-                  type="button"
-                  class="btn btn-secondary btn-sm"
-                  data-i18n="common.cancel"
-                >
-                  Cancel
-                </button>
-                <button
-                  id="roadmapSaveBtn"
+                  id="feedbackSubmitBtn"
                   type="submit"
                   class="btn btn-primary btn-sm"
-                  data-i18n="roadmap.saveItem"
+                  data-i18n="feedback.submitBtn"
                 >
-                  Save Item
+                  Send Feedback
                 </button>
               </div>
             </form>
+
+            <section id="feedbackAdminSection" class="feedback-admin-section hidden">
+              <div class="feedback-admin-header">
+                <h3 data-i18n="feedback.adminListTitle">Submitted Feedback</h3>
+                <button
+                  id="feedbackRefreshBtn"
+                  type="button"
+                  class="btn btn-secondary btn-sm"
+                  data-i18n="common.refresh"
+                >
+                  Refresh
+                </button>
+              </div>
+              <ul id="feedbackAdminList" class="feedback-list"></ul>
+            </section>
           </div>
         </div>
         <span class="orange-border"></span>

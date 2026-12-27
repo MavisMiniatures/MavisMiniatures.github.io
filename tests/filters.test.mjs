@@ -11,7 +11,7 @@ import {
 } from '../js/config.js';
 import { renderNotificationEmail } from '../scripts/notification-templates.mjs';
 import { buildSupabaseRestHeaders, buildSupabaseRestUrl } from '../scripts/send-notifications.mjs';
-import { SEED_LOANS, SEED_MINIATURES, SEED_ROADMAP_ITEMS } from '../js/seed-data.js';
+import { SEED_LOANS, SEED_MINIATURES } from '../js/seed-data.js';
 import {
   buildBorrowedQuantityMap,
   buildFilterSearch,
@@ -48,10 +48,10 @@ import {
   sanitizeAiNameHint,
   sanitizeAiSuggestion,
   sortProfilesForAdmin,
-  sortRoadmapItems,
   summarizeBorrowBag,
   usernameToEmail,
   validateContactEmail,
+  validateFeedbackSubmission,
   validatePasswordChange,
   validateUsername,
 } from '../js/filters.js';
@@ -276,17 +276,7 @@ test('sortProfilesForAdmin places pending newest first, then admins, then approv
   );
 });
 
-test('SEED_ROADMAP_ITEMS reflects Phase 2 improvements and SEED_LOANS is valid', () => {
-  assert.deepEqual(
-    SEED_ROADMAP_ITEMS.map((i) => i.title),
-    ['Borrow Bag & Notifications', 'AI Tag Suggestions']
-  );
-  for (const item of SEED_ROADMAP_ITEMS) {
-    assert.ok(item.id, 'id is required');
-    assert.ok(item.title, 'title is required');
-    assert.ok(item.description, 'description is required');
-    assert.equal(typeof item.done, 'boolean');
-  }
+test('SEED_LOANS is valid', () => {
   assert.equal(SEED_LOANS.length, 1);
   assert.equal(SEED_LOANS[0].status, 'pending');
 });
@@ -311,23 +301,60 @@ test('canEditMiniature enforces owner-only editing with admin override', () => {
   assert.equal(canEditMiniature(legacyMavisMini, sarahProfile), false);
 });
 
-test('sortRoadmapItems places incomplete first, then sort_order, created_at, and title without mutating input', () => {
-  const input = [
-    { id: '1', title: 'Done Early', done: true, sort_order: 1, created_at: '2025-01-01T00:00:00Z' },
-    { id: '2', title: 'Beta', done: false, sort_order: 2, created_at: '2025-01-03T00:00:00Z' },
-    { id: '3', title: 'Alpha', done: false, sort_order: 2, created_at: '2025-01-03T00:00:00Z' },
-    { id: '4', title: 'First', done: false, sort_order: 1, created_at: '2025-01-02T00:00:00Z' },
-  ];
-  const snapshot = input.map((i) => i.id);
-
-  const sorted = sortRoadmapItems(input);
+test('validateFeedbackSubmission validates category, summary length, and details length', () => {
   assert.deepEqual(
-    sorted.map((i) => i.title),
-    ['First', 'Alpha', 'Beta', 'Done Early']
+    validateFeedbackSubmission({
+      category: 'bug',
+      title: '  Camera broken  ',
+      description: '  The mobile camera button does not open on Safari iOS.  ',
+    }),
+    {
+      valid: true,
+      category: 'bug',
+      title: 'Camera broken',
+      description: 'The mobile camera button does not open on Safari iOS.',
+      error: '',
+    }
   );
-  assert.deepEqual(
-    input.map((i) => i.id),
-    snapshot
+  assert.equal(
+    validateFeedbackSubmission({
+      category: 'feature',
+      title: 'Filter by base size',
+      description: 'Would love a quick filter for 25mm/32mm/50mm bases.',
+    }).valid,
+    true
+  );
+  assert.equal(
+    validateFeedbackSubmission({
+      category: 'other',
+      title: 'Valid title',
+      description: 'Valid description text.',
+    }).valid,
+    false
+  );
+  assert.equal(
+    validateFeedbackSubmission({
+      category: 'bug',
+      title: 'Hi',
+      description: 'Valid description text.',
+    }).valid,
+    false
+  );
+  assert.equal(
+    validateFeedbackSubmission({
+      category: 'bug',
+      title: 'A'.repeat(121),
+      description: 'Valid description text.',
+    }).valid,
+    false
+  );
+  assert.equal(
+    validateFeedbackSubmission({
+      category: 'feature',
+      title: 'Short body',
+      description: 'Too short',
+    }).valid,
+    false
   );
 });
 
@@ -493,13 +520,25 @@ test('getDetailNavigationState computes prev/next and stops at ends', () => {
   assert.equal(empty.total, 0);
 });
 
-test('parseModalRoute parses mini, roadmap, loans (with valid tabs), users, and none', () => {
+test('parseModalRoute parses mini, faq (with valid tabs), loans (with valid tabs), users, and none', () => {
   assert.deepEqual(parseModalRoute('?mini=abc-123'), { type: 'mini', id: 'abc-123' });
-  assert.deepEqual(parseModalRoute('?mini=abc-123&modal=roadmap'), {
+  assert.deepEqual(parseModalRoute('?mini=abc-123&modal=faq'), {
     type: 'mini',
     id: 'abc-123',
   });
-  assert.deepEqual(parseModalRoute('?modal=roadmap'), { type: 'roadmap' });
+  assert.deepEqual(parseModalRoute('?modal=faq'), { type: 'faq', tab: null });
+  assert.deepEqual(parseModalRoute('?modal=faq&tab=disclaimer'), {
+    type: 'faq',
+    tab: 'disclaimer',
+  });
+  assert.deepEqual(parseModalRoute('?modal=faq&tab=feedback'), {
+    type: 'faq',
+    tab: 'feedback',
+  });
+  assert.deepEqual(parseModalRoute('?modal=faq&tab=invalid'), {
+    type: 'faq',
+    tab: null,
+  });
   assert.deepEqual(parseModalRoute('?modal=loans&tab=lent'), {
     type: 'loans',
     tab: 'lent',
@@ -519,10 +558,18 @@ test('parseModalRoute parses mini, roadmap, loans (with valid tabs), users, and 
 
 test('buildModalSearch updates modal params while preserving unrelated query params', () => {
   assert.equal(
-    buildModalSearch('?foo=bar&modal=roadmap', { type: 'mini', id: 'm1' }),
+    buildModalSearch('?foo=bar&modal=faq&tab=feedback', { type: 'mini', id: 'm1' }),
     '?foo=bar&mini=m1'
   );
-  assert.equal(buildModalSearch('?foo=bar&mini=m1', { type: 'roadmap' }), '?foo=bar&modal=roadmap');
+  assert.equal(buildModalSearch('?foo=bar&mini=m1', { type: 'faq' }), '?foo=bar&modal=faq');
+  assert.equal(
+    buildModalSearch('?foo=bar&mini=m1', { type: 'faq', tab: 'faq' }),
+    '?foo=bar&modal=faq'
+  );
+  assert.equal(
+    buildModalSearch('?foo=bar&mini=m1', { type: 'faq', tab: 'disclaimer' }),
+    '?foo=bar&modal=faq&tab=disclaimer'
+  );
   assert.equal(
     buildModalSearch('?foo=bar', { type: 'loans', tab: 'mine' }),
     '?foo=bar&modal=loans&tab=mine'
@@ -541,8 +588,8 @@ test('buildShareUrl produces clean canonical deep links without unrelated params
     'https://mavis.example/compendium/?mini=goblin-1'
   );
   assert.equal(
-    buildShareUrl('https://mavis.example', '/', { type: 'roadmap' }),
-    'https://mavis.example/?modal=roadmap'
+    buildShareUrl('https://mavis.example', '/', { type: 'faq', tab: 'feedback' }),
+    'https://mavis.example/?modal=faq&tab=feedback'
   );
   assert.equal(
     buildShareUrl('https://mavis.example', '/', { type: 'loans', tab: 'lent' }),
@@ -1211,6 +1258,40 @@ test('renderNotificationEmail renders all 6 notification templates and fallback 
   assert.match(adminReq.text, /Sam \(sam@example\.com\) confirmed their email/);
   assert.match(adminReq.text, /\?modal=users/);
 
+  const feedbackBug = renderNotificationEmail(
+    {
+      event_type: 'feedback_submitted',
+      payload: {
+        category: 'bug',
+        title: 'Safari camera crash <test>',
+        author_name: 'Alex',
+        description: 'Tap Take Photo and it closes immediately.',
+        page_url: 'https://mavisminiatures.github.io/',
+      },
+    },
+    marc
+  );
+  assert.equal(feedbackBug.subject, '[Bug Report] Safari camera crash <test>');
+  assert.match(feedbackBug.text, /Alex submitted a new bug report:/);
+  assert.match(feedbackBug.text, /\?modal=faq&tab=feedback/);
+  assert.match(feedbackBug.html, /Safari camera crash &lt;test&gt;/);
+  assert.match(feedbackBug.html, /\?modal=faq&amp;tab=feedback/);
+
+  const feedbackFeature = renderNotificationEmail(
+    {
+      event_type: 'feedback_submitted',
+      payload: {
+        category: 'feature',
+        title: 'Base size filter',
+        author_name: 'Alex',
+        description: 'Filter miniatures by base diameter.',
+      },
+    },
+    marc
+  );
+  assert.equal(feedbackFeature.subject, '[Feature Request] Base size filter');
+  assert.match(feedbackFeature.text, /Type: Feature Request/);
+
   const fallback = renderNotificationEmail(
     { event_type: 'unknown_event', subject: 'Custom', body_text: 'Body' },
     alex
@@ -1220,7 +1301,17 @@ test('renderNotificationEmail renders all 6 notification templates and fallback 
   assert.match(fallback.html, /background:#fdf1dc/);
   assert.match(fallback.html, /Open the Compendium/);
 
-  for (const rendered of [req, approved, declined, returned, acctApproved, adminReq, fallback]) {
+  for (const rendered of [
+    req,
+    approved,
+    declined,
+    returned,
+    acctApproved,
+    adminReq,
+    feedbackBug,
+    feedbackFeature,
+    fallback,
+  ]) {
     assert.equal(typeof rendered.html, 'string');
     assert.match(rendered.html, /<!DOCTYPE html>/);
     assert.match(rendered.html, /background:#f6efe0/);
@@ -1301,7 +1392,7 @@ test('buildFilterSearch omits defaults and preserves modal and unrelated query p
   );
 
   const built = buildFilterSearch(
-    '?modal=roadmap&foo=bar&q=old&page=9',
+    '?modal=faq&foo=bar&q=old&page=9',
     {
       query: 'goblin',
       owners: ['Mavis', 'Alex', 'mavis'],
@@ -1317,7 +1408,7 @@ test('buildFilterSearch omits defaults and preserves modal and unrelated query p
   );
   assert.equal(
     built,
-    '?modal=roadmap&foo=bar&q=goblin&owners=Mavis%2CAlex&type=Humanoid&size=Small&system=Homebrew&avail=available&tags=minion%2Cpainted&tagMode=or&sort=owner&page=2'
+    '?modal=faq&foo=bar&q=goblin&owners=Mavis%2CAlex&type=Humanoid&size=Small&system=Homebrew&avail=available&tags=minion%2Cpainted&tagMode=or&sort=owner&page=2'
   );
 
   assert.equal(buildFilterSearch('?q=goblin&owners=Mavis&page=2&mini=m1', {}, 1), '?mini=m1');

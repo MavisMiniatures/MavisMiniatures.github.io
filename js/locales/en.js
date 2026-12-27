@@ -167,7 +167,8 @@ export const en = {
     description: 'Try clearing some filters or adding a new miniature to the compendium.',
   },
   footer: {
-    roadmap: 'Roadmap & Requests',
+    faq: 'FAQ & Disclaimer',
+    feedback: 'Report Bug / Feedback',
     github: 'GitHub Repository',
   },
   availability: {
@@ -357,41 +358,97 @@ export const en = {
     addedToast: 'Added "{name}" to the compendium!',
     saveFailed: 'Failed to save miniature.',
   },
-  roadmap: {
-    title: 'Roadmap & Requests',
-    subtitle: 'Planned improvements & contributor feature requests',
-    shareLabel: 'Roadmap',
-    copyLinkAria: 'Copy link to roadmap',
-    closeAria: 'Close roadmap dialog',
+  faq: {
+    title: 'FAQ, Disclaimer & Feedback',
+    subtitle: 'AI usage, photo tips, sharing liability, and bug reports',
+    shareLabel: 'FAQ & Disclaimer',
+    copyLinkAria: 'Copy link to FAQ',
+    closeAria: 'Close FAQ dialog',
+    tabsAria: 'Help sections',
+    tabFaq: 'FAQ & Photo Tips',
+    tabDisclaimer: 'Disclaimer',
+    tabFeedback: 'Feedback & Bugs',
+    aiQuestion: 'How does AI Auto-Fill work and what data is sent?',
+    aiIntro:
+      "AI Auto-Fill is an optional helper that uses Google Gemini's free tier through a secure Supabase Edge Function to pre-fill miniature metadata when you upload a photo.",
+    aiSent:
+      "What is sent: Only the resized photo (max 1024 px), your optional Name hint, and the compendium's existing tag list. No account email, username, or personal data is included.",
+    aiPrivacy:
+      "Model training notice: Because this app uses Google Gemini's free tier, submitted images and prompts may be used by Google to improve its models. Avoid uploading photos with personal faces, documents, or anything private.",
+    aiReview:
+      'Always review suggestions: AI can miscount miniatures or guess the wrong creature type, size, or tags. Everything remains editable before saving, and there is a 1-click Undo button.',
+    aiOptional:
+      'Fully optional: You can disable automatic analysis on photo select anytime and enter fields manually.',
+    photoQuestion: 'How can I take better miniature photos?',
+    photoTipLight:
+      'Use soft, indirect light: Daylight near a window or a diffused lamp from the front-top avoids harsh flash glare and deep shadows.',
+    photoTipBg:
+      'Keep the background plain: Place the mini on a sheet of paper, cardboard, or a neutral cutting mat so the silhouette stands out.',
+    photoTipFocus:
+      'Step back slightly: Hold your phone a bit farther away and crop (or use 2× zoom) for sharper focus than shooting very close up.',
+    photoTipAngle:
+      'Shoot near eye level: A slight downward tabletop angle shows off the face, weapons, and base cleanly.',
+    photoTipGroup:
+      'Separate multiples: When photographing a squad together, leave a small gap between minis so others and AI Auto-Fill can count them accurately.',
+    borrowQuestion: 'How do borrowing and the Borrow Bag work?',
+    borrowBody:
+      'Approved contributors can queue multiple lendable miniatures using + Bag and send one grouped borrow request per owner (producing a single summary email instead of one per mini). Owners review, approve, decline, or mark items returned in the Lending Ledger, and can log in-person hand-offs directly.',
+    borrowPrivacy:
+      'For privacy, the public gallery only shows whether a miniature is available — never who currently has it. Only the owner, borrower, and admins see loan details in the Lending Ledger.',
+    accountQuestion: 'How do accounts, approvals, and emails work?',
+    accountBody:
+      'Browsing is open to everyone. To add miniatures or request loans, sign up, confirm your email address, and wait for an admin to approve your contributor account. You can update your username, email, password, and notification preferences anytime in Account Settings.',
+    disclaimerLiabilityTitle: 'Sharing & Lending Liability',
+    disclaimerLiabilityBody:
+      "Mavis' Miniatures is a private, non-commercial hobby library. All lending agreements happen strictly between the miniature owner and the borrower. Mavis' Miniatures and its maintainers accept no responsibility or liability for lost, broken, chipped, or unreturned miniatures, or for any disputes between participants.",
+    disclaimerCareTitle: 'Handling & Care Expectations',
+    disclaimerCareBody:
+      'Please handle borrowed models by their base, transport them safely in padded storage, and return them by the agreed date. Resin and 3D-printed miniatures are especially fragile — if anything breaks or goes missing, let the owner know promptly so you can agree on a repair or replacement.',
+    disclaimerContentTitle: 'Uploaded Content & AI Output',
+    disclaimerContentBody:
+      'Contributors are responsible for the photos, titles, and notes they upload. Please only upload images you took yourself or have permission to share. AI Auto-Fill suggestions are automated estimates provided without any accuracy guarantee — review them before saving.',
+    disclaimerServiceTitle: 'Service Availability & Third-Party Tools',
+    disclaimerServiceBody:
+      'This site is provided "as is" with no uptime or warranty guarantees. It relies on GitHub Pages for hosting and Supabase for database, authentication, and image storage, with optional photo analysis powered by Google Gemini.',
+  },
+  feedback: {
     setupNotice:
-      'Showing default roadmap items. To enable live saving in Supabase, run the updated {schemaFile} in Supabase SQL Editor.',
-    addRequest: '+ Add Request',
-    titleLabel: 'Title *',
-    titlePlaceholder: 'e.g. AI Tag Suggestions',
-    descLabel: 'Description',
-    descPlaceholder: 'Describe the planned improvement...',
-    saveItem: 'Save Item',
-    updateItem: 'Update Item',
-    addItem: 'Add Item',
-    empty: 'No planned improvements yet.',
-    loading: 'Loading roadmap...',
-    done: 'Done',
+      'Feedback saving requires the latest Supabase migration (feedback_submissions table).',
+    signInGate:
+      'Please sign in with an approved contributor account to submit a bug report or feature request.',
+    pendingApprovalGate:
+      'Your account is awaiting admin approval. Once approved, you can submit bug reports and feature requests here.',
+    signInBtn: 'Sign In',
+    categoryLabel: 'Type',
+    typeBug: 'Bug Report',
+    typeFeature: 'Feature Request',
+    titleLabel: 'Summary *',
+    titlePlaceholderBug: 'e.g. Camera button does not open on Safari',
+    titlePlaceholderFeature: 'e.g. Filter by miniature base size',
+    descLabel: 'Details *',
+    descPlaceholderBug: 'What happened, what did you expect, and which steps reproduce the bug?',
+    descPlaceholderFeature: 'Describe the idea and how it would help you or your playgroup...',
+    contextHint:
+      'Your username is attached to your submission and admins receive an email notification. Bug reports also include the current page URL and browser info to help reproduce the issue.',
+    submitBtn: 'Send Feedback',
+    submitting: 'Sending...',
+    submittedNotice:
+      'Thanks! Your submission was saved and admins have been queued for an email notification.',
+    submittedToast: 'Feedback sent — thank you!',
+    submitFailed: 'Could not send feedback.',
+    adminListTitle: 'Submitted Feedback',
+    adminLoading: 'Loading feedback...',
+    adminEmpty: 'No bug reports or feature requests submitted yet.',
+    adminLoadFailed: 'Could not load feedback submissions.',
+    statusOpen: 'Open',
+    statusReviewed: 'Reviewed',
+    markReviewed: 'Mark Reviewed',
     reopen: 'Reopen',
-    markDone: 'Mark Done',
-    markedDoneToast: 'Marked "{title}" as done.',
-    reopenedToast: 'Reopened "{title}".',
-    updateFailed: 'Could not update item.',
-    deleteConfirmTitle: 'Delete Roadmap Item',
-    deleteConfirmMessage: 'Delete "{title}" from the roadmap?',
-    removedToast: 'Removed "{title}".',
-    deleteFailed: 'Could not delete item.',
-    adminsOnlyEdit: 'Only admins can edit roadmap items.',
-    approvedOnlyAdd: 'Only approved contributors can add requests.',
-    loadFailed: 'Could not load roadmap items.',
-    titleRequired: 'Please enter a title.',
-    updatedToast: 'Updated "{title}".',
-    addedToast: 'Added "{title}" to roadmap.',
-    saveFailed: 'Could not save roadmap item.',
+    markedReviewedToast: 'Marked feedback as reviewed.',
+    reopenedToast: 'Reopened feedback.',
+    updateFailed: 'Could not update feedback status.',
+    submittedBy: 'By {name}',
+    pageLabel: 'Page: {url}',
   },
   camera: {
     title: 'Take Miniature Photo',
@@ -576,6 +633,9 @@ export const en = {
     resetUnconfirmed:
       'Password reset is only available after you confirm your email address. Sign in with your current password and confirm your email in Account Settings, or ask an admin for help.',
     resetNotFound: 'No account was found with that username or confirmed email.',
+    feedbackCategory: 'Please choose Bug Report or Feature Request.',
+    feedbackTitleLength: 'Please enter a summary between 3 and 120 characters.',
+    feedbackDescLength: 'Please enter details between 10 and 2000 characters.',
   },
   image: {
     readError: 'Could not read the selected image file.',
@@ -601,13 +661,12 @@ export const en = {
     imageRequired: 'Please upload an image or provide an image URL.',
     miniatureNotFound: 'Miniature not found.',
     editOwnOnly: 'You can only edit or delete miniatures you own.',
-    roadmapApprovedOnly: 'Only approved contributors can add roadmap requests.',
-    roadmapAdminsOnlyEdit: 'Only admins can edit roadmap items.',
-    roadmapAdminsOnlyDelete: 'Only admins can delete roadmap items.',
-    roadmapTitleRequired: 'Title is required.',
-    roadmapNotFound: 'Roadmap item not found.',
-    roadmapMigrationRequired:
-      'Please run the updated supabase/schema.sql in Supabase SQL Editor first to create the roadmap_items table.',
+    feedbackSignInRequired: 'Please sign in to submit feedback.',
+    feedbackApprovedOnly: 'Only approved contributors can submit bug reports or feature requests.',
+    feedbackAdminsOnlyUpdate: 'Only admins can update feedback status.',
+    feedbackNotFound: 'Feedback submission not found.',
+    feedbackMigrationRequired:
+      'Please apply the latest Supabase migration first to enable feedback submissions.',
     loansApprovedOnly: 'Only approved contributors can request to borrow miniatures.',
     loansDisplayOnly: 'This miniature is marked as Display Only.',
     loansNamedDisplayOnly: '"{name}" is marked as Display Only.',

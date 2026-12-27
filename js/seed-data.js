@@ -160,26 +160,3 @@ export const SEED_LOANS = [
     returned_at: null,
   },
 ];
-
-export const SEED_ROADMAP_ITEMS = [
-  {
-    id: 'roadmap-borrow-bag',
-    title: 'Borrow Bag & Notifications',
-    description:
-      'Multi-miniature DM borrow bag and optional Discord webhook notifications for loan requests.',
-    done: false,
-    sort_order: 1,
-    created_at: '2024-02-03T10:00:00.000Z',
-    updated_at: '2024-02-03T10:00:00.000Z',
-  },
-  {
-    id: 'roadmap-ai-tags',
-    title: 'AI Tag Suggestions',
-    description:
-      'Add a lightweight vision LLM that analyzes uploaded miniature photos and automatically suggests matching tags.',
-    done: false,
-    sort_order: 2,
-    created_at: '2024-02-04T10:00:00.000Z',
-    updated_at: '2024-02-04T10:00:00.000Z',
-  },
-];

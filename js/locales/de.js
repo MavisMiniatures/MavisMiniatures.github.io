@@ -167,7 +167,8 @@ export const de = {
     description: 'Setze einige Filter zurück oder füge eine neue Miniatur zum Kompendium hinzu.',
   },
   footer: {
-    roadmap: 'Roadmap & Wünsche',
+    faq: 'FAQ & Haftungsausschluss',
+    feedback: 'Bug / Feedback melden',
     github: 'GitHub-Repository',
   },
   availability: {
@@ -359,41 +360,99 @@ export const de = {
     addedToast: '„{name}“ zum Kompendium hinzugefügt!',
     saveFailed: 'Miniatur konnte nicht gespeichert werden.',
   },
-  roadmap: {
-    title: 'Roadmap & Wünsche',
-    subtitle: 'Geplante Verbesserungen & Wünsche der Mitwirkenden',
-    shareLabel: 'Roadmap',
-    copyLinkAria: 'Link zur Roadmap kopieren',
-    closeAria: 'Roadmap-Dialog schließen',
+  faq: {
+    title: 'FAQ, Haftungsausschluss & Feedback',
+    subtitle: 'KI-Nutzung, Fototipps, Ausleih-Haftung und Fehlermeldungen',
+    shareLabel: 'FAQ & Haftungsausschluss',
+    copyLinkAria: 'Link zur FAQ kopieren',
+    closeAria: 'FAQ-Dialog schließen',
+    tabsAria: 'Hilfebereiche',
+    tabFaq: 'FAQ & Fototipps',
+    tabDisclaimer: 'Haftungsausschluss',
+    tabFeedback: 'Feedback & Bugs',
+    aiQuestion: 'Wie funktioniert KI-Autofill und welche Daten werden gesendet?',
+    aiIntro:
+      'KI-Autofill ist eine optionale Hilfe, die das kostenlose Kontingent von Google Gemini über eine sichere Supabase Edge Function nutzt, um Miniaturen-Daten beim Hochladen eines Fotos vorab auszufüllen.',
+    aiSent:
+      'Was gesendet wird: Nur das verkleinerte Foto (max. 1024 px), dein optionaler Namens-Hinweis und die bestehende Tag-Liste des Kompendiums. Es werden keine E-Mail-Adressen, Benutzernamen oder persönlichen Daten übermittelt.',
+    aiPrivacy:
+      'Hinweis zum Modelltraining: Da der kostenlose Tarif von Google Gemini genutzt wird, können übermittelte Bilder und Prompts von Google zur Modellverbesserung verwendet werden. Lade bitte keine Fotos mit Gesichtern, Dokumenten oder privaten Inhalten hoch.',
+    aiReview:
+      'Vorschläge immer prüfen: Die KI kann sich bei Anzahl, Kreaturentyp, Größe oder Tags irren. Alle Felder bleiben vor dem Speichern bearbeitbar und können per 1-Klick rückgängig gemacht werden.',
+    aiOptional:
+      'Vollständig optional: Du kannst die automatische Analyse bei der Fotoauswahl jederzeit deaktivieren und Felder manuell ausfüllen.',
+    photoQuestion: 'Wie mache ich bessere Fotos von Miniaturen?',
+    photoTipLight:
+      'Weiches, indirektes Licht nutzen: Tageslicht am Fenster oder eine diffuse Lampe schräg von vorne/oben vermeidet harte Blitz-Reflexe und tiefe Schatten.',
+    photoTipBg:
+      'Ruhiger Hintergrund: Stelle die Miniatur auf ein Blatt Papier, Karton oder eine neutrale Schneidematte, damit die Silhouette gut erkennbar ist.',
+    photoTipFocus:
+      'Etwas Abstand halten: Geh mit dem Handy etwas weiter zurück und schneide das Bild zu (oder nutze 2×-Zoom), statt zu nah und unscharf zu fotografieren.',
+    photoTipAngle:
+      'Auf Augenhöhe fotografieren: Ein leicht erhöhter Winkel zeigt Gesicht, Waffen und Base am klarsten.',
+    photoTipGroup:
+      'Mehrere Figuren trennen: Lasse bei Gruppenfotos kleine Abstände zwischen den Miniaturen, damit andere und das KI-Autofill sie genau zählen können.',
+    borrowQuestion: 'Wie funktionieren Ausleihen und der Leihbeutel?',
+    borrowBody:
+      'Freigegebene Mitwirkende können mehrere ausleihbare Miniaturen über + Beutel sammeln und eine gebündelte Anfrage pro Besitzer senden (1 Sammel-E-Mail statt einer pro Figur). Besitzer prüfen, genehmigen, lehnen ab oder markieren Rückgaben im Verleih-Buch und können persönliche Übergaben direkt eintragen.',
+    borrowPrivacy:
+      'Aus Datenschutzgründen zeigt die öffentliche Galerie nur die Verfügbarkeit – niemals, wer eine Figur aktuell ausgeliehen hat. Nur Besitzer, Entleiher und Admins sehen Details im Verleih-Buch.',
+    accountQuestion: 'Wie funktionieren Konten, Freigaben und E-Mails?',
+    accountBody:
+      'Stöbern ist für alle offen. Um Miniaturen hinzuzufügen oder auszuleihen, registriere dich, bestätige deine E-Mail-Adresse und warte auf die Admin-Freigabe. Benutzernamen, E-Mail, Passwort und Benachrichtigungen kannst du jederzeit in den Kontoeinstellungen ändern.',
+    disclaimerLiabilityTitle: 'Haftung beim Teilen & Ausleihen',
+    disclaimerLiabilityBody:
+      'Mavis’ Miniatures ist eine private, nicht-kommerzielle Hobby-Bibliothek. Alle Ausleihvereinbarungen erfolgen ausschließlich zwischen Besitzer und Entleiher. Mavis’ Miniatures und die Betreibenden übernehmen keine Verantwortung oder Haftung für verlorene, beschädigte oder nicht zurückgegebene Miniaturen sowie für Streitigkeiten zwischen Beteiligten.',
+    disclaimerCareTitle: 'Sorgfalt & Umgang mit Leihgaben',
+    disclaimerCareBody:
+      'Bitte fasse geliehene Modelle an der Base an, transportiere sie gepolstert und gib sie zum vereinbarten Termin zurück. Resin- und 3D-Druck-Miniaturen sind besonders zerbrechlich – melde Schäden oder Verlust sofort dem Besitzer, um gemeinsam eine Reparatur oder einen Ersatz zu vereinbaren.',
+    disclaimerContentTitle: 'Hochgeladene Inhalte & KI-Vorschläge',
+    disclaimerContentBody:
+      'Mitwirkende sind für hochgeladene Fotos, Titel und Notizen selbst verantwortlich. Bitte lade nur Bilder hoch, die du selbst aufgenommen hast oder teilen darfst. KI-Autofill-Vorschläge sind automatisierte Schätzungen ohne Genauigkeitsgarantie – prüfe sie vor dem Speichern.',
+    disclaimerServiceTitle: 'Verfügbarkeit & Drittanbieter-Dienste',
+    disclaimerServiceBody:
+      'Diese Website wird „wie besehen“ ohne Verfügbarkeits- oder Gewährleistungsgarantie bereitgestellt. Sie nutzt GitHub Pages für das Hosting und Supabase für Datenbank, Authentifizierung und Bildspeicher sowie optional Google Gemini für die Fotoanalyse.',
+  },
+  feedback: {
     setupNotice:
-      'Es werden Standard-Einträge angezeigt. Führe die aktualisierte {schemaFile} im Supabase SQL Editor aus, um Änderungen dauerhaft zu speichern.',
-    addRequest: '+ Wunsch hinzufügen',
-    titleLabel: 'Titel *',
-    titlePlaceholder: 'z. B. KI-Tag-Vorschläge',
-    descLabel: 'Beschreibung',
-    descPlaceholder: 'Beschreibe die geplante Verbesserung...',
-    saveItem: 'Eintrag speichern',
-    updateItem: 'Eintrag aktualisieren',
-    addItem: 'Eintrag hinzufügen',
-    empty: 'Noch keine geplanten Verbesserungen.',
-    loading: 'Roadmap wird geladen...',
-    done: 'Erledigt',
+      'Zum Speichern von Feedback ist die neueste Supabase-Migration (Tabelle feedback_submissions) erforderlich.',
+    signInGate:
+      'Bitte melde dich mit einem freigegebenen Konto an, um einen Bug oder Feature-Wunsch zu senden.',
+    pendingApprovalGate:
+      'Dein Konto wartet noch auf Admin-Freigabe. Danach kannst du hier Bugs melden und Feature-Wünsche senden.',
+    signInBtn: 'Anmelden',
+    categoryLabel: 'Typ',
+    typeBug: 'Bug-Meldung',
+    typeFeature: 'Feature-Wunsch',
+    titleLabel: 'Zusammenfassung *',
+    titlePlaceholderBug: 'z. B. Kamera-Button öffnet sich in Safari nicht',
+    titlePlaceholderFeature: 'z. B. Nach Base-Größe filtern',
+    descLabel: 'Details *',
+    descPlaceholderBug:
+      'Was ist passiert, was hast du erwartet und wie lässt sich der Fehler reproduzieren?',
+    descPlaceholderFeature:
+      'Beschreibe deine Idee und wie sie dir oder deiner Spielgruppe hilft...',
+    contextHint:
+      'Dein Benutzername wird mitgesendet und Admins erhalten eine E-Mail-Benachrichtigung. Bei Bug-Meldungen werden zusätzlich die aktuelle Seiten-URL und Browser-Infos angehängt.',
+    submitBtn: 'Feedback senden',
+    submitting: 'Wird gesendet...',
+    submittedNotice:
+      'Danke! Dein Eintrag wurde gespeichert und die Admins werden per E-Mail benachrichtigt.',
+    submittedToast: 'Feedback gesendet – vielen Dank!',
+    submitFailed: 'Feedback konnte nicht gesendet werden.',
+    adminListTitle: 'Eingereichtes Feedback',
+    adminLoading: 'Feedback wird geladen...',
+    adminEmpty: 'Noch keine Bug-Meldungen oder Feature-Wünsche vorhanden.',
+    adminLoadFailed: 'Feedback-Einträge konnten nicht geladen werden.',
+    statusOpen: 'Offen',
+    statusReviewed: 'Geprüft',
+    markReviewed: 'Als geprüft',
     reopen: 'Wieder öffnen',
-    markDone: 'Als erledigt',
-    markedDoneToast: '„{title}“ als erledigt markiert.',
-    reopenedToast: '„{title}“ wieder geöffnet.',
-    updateFailed: 'Eintrag konnte nicht aktualisiert werden.',
-    deleteConfirmTitle: 'Roadmap-Eintrag löschen',
-    deleteConfirmMessage: '„{title}“ aus der Roadmap löschen?',
-    removedToast: '„{title}“ entfernt.',
-    deleteFailed: 'Eintrag konnte nicht gelöscht werden.',
-    adminsOnlyEdit: 'Nur Admins können Roadmap-Einträge bearbeiten.',
-    approvedOnlyAdd: 'Nur freigegebene Mitwirkende können Wünsche hinzufügen.',
-    loadFailed: 'Roadmap konnte nicht geladen werden.',
-    titleRequired: 'Bitte gib einen Titel ein.',
-    updatedToast: '„{title}“ aktualisiert.',
-    addedToast: '„{title}“ zur Roadmap hinzugefügt.',
-    saveFailed: 'Roadmap-Eintrag konnte nicht gespeichert werden.',
+    markedReviewedToast: 'Feedback als geprüft markiert.',
+    reopenedToast: 'Feedback wieder geöffnet.',
+    updateFailed: 'Feedback-Status konnte nicht aktualisiert werden.',
+    submittedBy: 'Von {name}',
+    pageLabel: 'Seite: {url}',
   },
   camera: {
     title: 'Miniatur fotografieren',
@@ -583,6 +642,9 @@ export const de = {
     resetUnconfirmed:
       'Das Zurücksetzen des Passworts ist erst nach Bestätigung deiner E-Mail-Adresse möglich. Melde dich mit deinem aktuellen Passwort an und bestätige deine E-Mail in den Kontoeinstellungen oder bitte einen Admin um Hilfe.',
     resetNotFound: 'Kein Konto mit diesem Benutzernamen oder dieser bestätigten E-Mail gefunden.',
+    feedbackCategory: 'Bitte wähle Bug-Meldung oder Feature-Wunsch.',
+    feedbackTitleLength: 'Bitte gib eine Zusammenfassung zwischen 3 und 120 Zeichen ein.',
+    feedbackDescLength: 'Bitte gib Details zwischen 10 und 2000 Zeichen ein.',
   },
   image: {
     readError: 'Die ausgewählte Bilddatei konnte nicht gelesen werden.',
@@ -611,13 +673,13 @@ export const de = {
     imageRequired: 'Bitte lade ein Bild hoch oder gib eine Bild-URL an.',
     miniatureNotFound: 'Miniatur nicht gefunden.',
     editOwnOnly: 'Du kannst nur eigene Miniaturen bearbeiten oder löschen.',
-    roadmapApprovedOnly: 'Nur freigegebene Mitwirkende können Roadmap-Wünsche hinzufügen.',
-    roadmapAdminsOnlyEdit: 'Nur Admins können Roadmap-Einträge bearbeiten.',
-    roadmapAdminsOnlyDelete: 'Nur Admins können Roadmap-Einträge löschen.',
-    roadmapTitleRequired: 'Ein Titel ist erforderlich.',
-    roadmapNotFound: 'Roadmap-Eintrag nicht gefunden.',
-    roadmapMigrationRequired:
-      'Bitte führe zuerst die aktualisierte supabase/schema.sql im Supabase SQL Editor aus, um die Tabelle roadmap_items anzulegen.',
+    feedbackSignInRequired: 'Bitte melde dich an, um Feedback zu senden.',
+    feedbackApprovedOnly:
+      'Nur freigegebene Mitwirkende können Bugs melden oder Feature-Wünsche senden.',
+    feedbackAdminsOnlyUpdate: 'Nur Admins können den Feedback-Status ändern.',
+    feedbackNotFound: 'Feedback-Eintrag nicht gefunden.',
+    feedbackMigrationRequired:
+      'Bitte führe zuerst die neueste Supabase-Migration aus, um Feedback zu aktivieren.',
     loansApprovedOnly: 'Nur freigegebene Mitwirkende können Miniaturen ausleihen.',
     loansDisplayOnly: 'Diese Miniatur ist als „Nur Ausstellung“ markiert.',
     loansNamedDisplayOnly: '„{name}“ ist als „Nur Ausstellung“ markiert.',

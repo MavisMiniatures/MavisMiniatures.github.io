@@ -17,7 +17,7 @@ A collaborative D&D tabletop miniature compendium hosted on **GitHub Pages** wit
   - One-click **My Miniatures** quick filter for signed-in contributors.
   - Collapsible **Collection Stats** bar showing total entries & units, painted percentage, lendable/display-only breakdown, and active loans (with clickable stat cards to jump straight into matching filters).
 - **Detail Stat-Block Modal & Deep Links:**
-  - Full-size image lightbox, Prev/Next keyboard & button navigation across the visible page, and canonical share links (`?mini=<id>`, `?modal=loans&tab=incoming`, `?modal=roadmap`, `?modal=users`, `?modal=account`).
+  - Full-size image lightbox, Prev/Next keyboard & button navigation across the visible page, and canonical share links (`?mini=<id>`, `?modal=loans&tab=incoming`, `?modal=faq`, `?modal=faq&tab=disclaimer`, `?modal=faq&tab=feedback`, `?modal=users`, `?modal=account`).
 
 ![Detail Stat-Block Modal](docs/screenshots/detail-modal.png)
 
@@ -69,7 +69,7 @@ js/
     editor.js               Add/Edit Miniature modal & AI Auto-Fill UI
     account.js              Login, Request Access, Password Recovery & Account Settings
     users.js                Admin contributor approval panel
-    roadmap.js              Public roadmap & contributor feature requests
+    faq.js                  FAQ, AI usage info, photo tips, Disclaimer & Bug/Feature Feedback
     confirm.js              Styled stat-block confirmation dialog
 scripts/
   notification-templates.mjs  Branded parchment HTML & plain-text email templates

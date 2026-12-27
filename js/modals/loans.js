@@ -140,7 +140,7 @@ function buildLoanRow(loan, mini, tab) {
   row.appendChild(meta);
 
   const actions = document.createElement('div');
-  actions.className = 'roadmap-item-actions';
+  actions.className = 'item-actions';
 
   if (tab === 'incoming') {
     const approveBtn = document.createElement('button');
@@ -325,7 +325,7 @@ export function renderLoansModal() {
       header.appendChild(meta);
 
       const actions = document.createElement('div');
-      actions.className = 'roadmap-item-actions';
+      actions.className = 'item-actions';
 
       const approveAllBtn = document.createElement('button');
       approveAllBtn.type = 'button';

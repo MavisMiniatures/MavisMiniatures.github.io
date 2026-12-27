@@ -39,26 +39,40 @@ export function sanitizeProfileRecord(raw) {
   };
 }
 
-export function sanitizeRoadmapItem(raw) {
+export function sanitizeFeedbackRecord(raw) {
   return {
     id: raw.id,
+    user_id: raw.user_id || null,
+    author_name: String(raw.author_name ?? '').trim() || t('common.adventurer'),
+    category:
+      String(raw.category ?? 'feature')
+        .trim()
+        .toLowerCase() === 'bug'
+        ? 'bug'
+        : 'feature',
     title: String(raw.title ?? '').trim(),
     description: String(raw.description ?? '').trim(),
-    done: Boolean(raw.done),
-    sort_order: Number.isFinite(Number(raw.sort_order)) ? Number(raw.sort_order) : 0,
+    page_url: raw.page_url ? String(raw.page_url).trim() : null,
+    user_agent: raw.user_agent ? String(raw.user_agent).trim() : null,
+    status:
+      String(raw.status ?? 'open')
+        .trim()
+        .toLowerCase() === 'reviewed'
+        ? 'reviewed'
+        : 'open',
     created_at: raw.created_at || new Date().toISOString(),
     updated_at: raw.updated_at || new Date().toISOString(),
   };
 }
 
-export function isMissingRoadmapTableError(error) {
+export function isMissingFeedbackTableError(error) {
   if (!error) return false;
   const code = String(error.code ?? '');
   const msg = String(error.message ?? '').toLowerCase();
   return (
     code === '42P01' ||
     code === 'PGRST205' ||
-    (msg.includes('roadmap_items') &&
+    (msg.includes('feedback_submissions') &&
       (msg.includes('does not exist') || msg.includes('schema cache')))
   );
 }

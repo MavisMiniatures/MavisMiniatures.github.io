@@ -96,11 +96,12 @@ import {
   wireUsersEvents,
 } from './modals/users.js';
 import {
-  closeRoadmapModal,
-  openRoadmapModal,
-  renderRoadmapItems,
-  wireRoadmapEvents,
-} from './modals/roadmap.js';
+  closeFaqModal,
+  openFaqModal,
+  refreshFaqModalLanguage,
+  renderFaqModal,
+  wireFaqEvents,
+} from './modals/faq.js';
 
 function refreshLiveSubscription() {
   if (typeof state.liveUnsubscribe === 'function') {
@@ -168,6 +169,7 @@ function applyLanguageUI() {
   refreshUsersModalLanguage();
   refreshLoginModalLanguage();
   refreshEditorModalLanguage();
+  refreshFaqModalLanguage();
 }
 
 function renderAuth() {
@@ -244,8 +246,8 @@ function renderAuth() {
     renderDetailLoanSection(state.selectedMiniature);
   }
 
-  if (!els.roadmapModal.classList.contains('hidden')) {
-    renderRoadmapItems();
+  if (!els.faqModal.classList.contains('hidden')) {
+    renderFaqModal();
   }
 
   if (state.dataLoaded) {
@@ -264,7 +266,7 @@ function closeAllModals({ syncUrl = true } = {}) {
   closeLoansModal({ syncUrl: false });
   closeAccountModal({ syncUrl: false });
   closeEditorModal();
-  closeRoadmapModal({ syncUrl: false });
+  closeFaqModal({ syncUrl: false });
   if (syncUrl) {
     syncModalUrl(null, 'replace');
   }
@@ -295,8 +297,8 @@ function applyModalRoute(route, { fromPopstate = false } = {}) {
       }
       break;
     }
-    case 'roadmap':
-      openRoadmapModal({ historyMode: 'none' });
+    case 'faq':
+      openFaqModal({ tab: route.tab || 'faq', historyMode: 'none' });
       break;
     case 'loans':
       if (canContribute(state.profile)) {
@@ -385,7 +387,7 @@ function wireEvents() {
   });
   wireAccountEvents({ onRender: render });
   wireUsersEvents();
-  wireRoadmapEvents();
+  wireFaqEvents({ onRequireLogin: openLoginModal });
 
   if (els.langSelect) {
     els.langSelect.addEventListener('change', (e) => {
@@ -423,7 +425,7 @@ function wireEvents() {
         !els.loansModal.classList.contains('hidden') ||
         !els.accountModal.classList.contains('hidden') ||
         !els.recoveryModal.classList.contains('hidden') ||
-        !els.roadmapModal.classList.contains('hidden') ||
+        !els.faqModal.classList.contains('hidden') ||
         !els.cameraModal.classList.contains('hidden');
       if (blockedByOtherModal) return;
 

@@ -1,5 +1,5 @@
 import { AI_FORBIDDEN_TAGS, CONFIG, CREATURE_TYPES, SIZES } from '../config.js';
-import { SEED_LOANS, SEED_MINIATURES, SEED_ROADMAP_ITEMS } from '../seed-data.js';
+import { SEED_LOANS, SEED_MINIATURES } from '../seed-data.js';
 import {
   buildBorrowedQuantityMap,
   canEditMiniature,
@@ -14,22 +14,23 @@ import {
   sanitizeAiSuggestion,
   usernameToEmail,
   validateContactEmail,
+  validateFeedbackSubmission,
   validateUsername,
 } from '../filters.js';
 import { t } from '../i18n.js';
 import { blobToDataUrl, compressImage } from '../image-utils.js';
 import {
   formatDisplayUsername,
+  sanitizeFeedbackRecord,
   sanitizeLoanRecord,
   sanitizeMiniatureRecord,
   sanitizeProfileRecord,
-  sanitizeRoadmapItem,
 } from './shared.js';
 
 const DEMO_MINIATURES_KEY = 'mavis_demo_miniatures_v1';
 const DEMO_USER_KEY = 'mavis_demo_user_v1';
 const DEMO_PROFILES_KEY = 'mavis_demo_profiles_v1';
-const DEMO_ROADMAP_KEY = 'mavis_demo_roadmap_v1';
+const DEMO_FEEDBACK_KEY = 'mavis_demo_feedback_v1';
 const DEMO_LOANS_KEY = 'mavis_demo_loans_v1';
 
 const DEFAULT_DEMO_PROFILES = [
@@ -111,25 +112,23 @@ export function createDemoStore() {
     localStorage.setItem(DEMO_PROFILES_KEY, JSON.stringify(list));
   }
 
-  function loadRoadmapItems() {
+  function loadFeedbackItems() {
     try {
-      const raw = localStorage.getItem(DEMO_ROADMAP_KEY);
+      const raw = localStorage.getItem(DEMO_FEEDBACK_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
         if (Array.isArray(parsed)) {
-          return parsed.map(sanitizeRoadmapItem);
+          return parsed.map(sanitizeFeedbackRecord);
         }
       }
     } catch {
-      // Fall back to defaults
+      // Fall back to empty list
     }
-    const seeded = SEED_ROADMAP_ITEMS.map(sanitizeRoadmapItem);
-    saveRoadmapItems(seeded);
-    return seeded;
+    return [];
   }
 
-  function saveRoadmapItems(list) {
-    localStorage.setItem(DEMO_ROADMAP_KEY, JSON.stringify(list));
+  function saveFeedbackItems(list) {
+    localStorage.setItem(DEMO_FEEDBACK_KEY, JSON.stringify(list));
   }
 
   function loadLoans() {
@@ -470,64 +469,86 @@ export function createDemoStore() {
       saveMiniatures(next);
     },
 
-    async listRoadmapItems() {
-      return { items: loadRoadmapItems(), tableMissing: false };
+    async listFeedback() {
+      const user = getUser();
+      const profile = getProfile();
+      if (!user || !profile) {
+        return { items: [], tableMissing: false };
+      }
+      const list = loadFeedbackItems().sort(
+        (a, b) => (Date.parse(b.created_at) || 0) - (Date.parse(a.created_at) || 0)
+      );
+      if (profile.is_admin) {
+        return { items: list, tableMissing: false };
+      }
+      return { items: list.filter((entry) => entry.user_id === user.id), tableMissing: false };
     },
 
-    async saveRoadmapItem(item) {
+    async submitFeedback({ category, title, description, pageUrl = '', userAgent = '' }) {
+      const user = getUser();
       const profile = getProfile();
+      if (!user) {
+        throw new Error(t('store.feedbackSignInRequired'));
+      }
       if (!profile?.approved) {
-        throw new Error(t('store.roadmapApprovedOnly'));
+        throw new Error(t('store.feedbackApprovedOnly'));
       }
-      if (item.id && !profile.is_admin) {
-        throw new Error(t('store.roadmapAdminsOnlyEdit'));
+      const check = validateFeedbackSubmission({ category, title, description });
+      if (!check.valid) {
+        throw new Error(check.error);
       }
-      const title = String(item.title ?? '').trim();
-      if (!title) {
-        throw new Error(t('store.roadmapTitleRequired'));
-      }
-      const list = loadRoadmapItems();
+
       const now = new Date().toISOString();
-
-      if (item.id) {
-        const idx = list.findIndex((entry) => entry.id === item.id);
-        if (idx === -1) {
-          throw new Error(t('store.roadmapNotFound'));
-        }
-        const updated = sanitizeRoadmapItem({
-          ...list[idx],
-          title,
-          description: String(item.description ?? '').trim(),
-          done: item.done !== undefined ? Boolean(item.done) : list[idx].done,
-          updated_at: now,
-        });
-        list[idx] = updated;
-        saveRoadmapItems(list);
-        return updated;
-      }
-
-      const maxOrder = list.reduce((max, entry) => Math.max(max, Number(entry.sort_order) || 0), 0);
-      const created = sanitizeRoadmapItem({
-        id: `demo-roadmap-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-        title,
-        description: String(item.description ?? '').trim(),
-        done: false,
-        sort_order: maxOrder + 1,
+      const created = sanitizeFeedbackRecord({
+        id: `demo-feedback-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        user_id: user.id,
+        author_name: profile.username,
+        category: check.category,
+        title: check.title,
+        description: check.description,
+        page_url:
+          String(pageUrl ?? '')
+            .trim()
+            .slice(0, 500) || null,
+        user_agent:
+          String(userAgent ?? '')
+            .trim()
+            .slice(0, 300) || null,
+        status: 'open',
         created_at: now,
         updated_at: now,
       });
-      list.push(created);
-      saveRoadmapItems(list);
+
+      const list = loadFeedbackItems();
+      list.unshift(created);
+      saveFeedbackItems(list);
       return created;
     },
 
-    async deleteRoadmapItem(id) {
+    async updateFeedbackStatus(id, status) {
       const profile = getProfile();
       if (!profile?.is_admin) {
-        throw new Error(t('store.roadmapAdminsOnlyDelete'));
+        throw new Error(t('store.feedbackAdminsOnlyUpdate'));
       }
-      const list = loadRoadmapItems();
-      saveRoadmapItems(list.filter((entry) => entry.id !== id));
+      const cleanStatus =
+        String(status ?? '')
+          .trim()
+          .toLowerCase() === 'reviewed'
+          ? 'reviewed'
+          : 'open';
+      const list = loadFeedbackItems();
+      const idx = list.findIndex((entry) => entry.id === id);
+      if (idx === -1) {
+        throw new Error(t('store.feedbackNotFound'));
+      }
+      const updated = sanitizeFeedbackRecord({
+        ...list[idx],
+        status: cleanStatus,
+        updated_at: new Date().toISOString(),
+      });
+      list[idx] = updated;
+      saveFeedbackItems(list);
+      return updated;
     },
 
     async listAvailability() {
@@ -967,7 +988,7 @@ export function createDemoStore() {
       saveMiniatures(seeded);
       const defaultProfiles = DEFAULT_DEMO_PROFILES.map(sanitizeProfileRecord);
       saveProfiles(defaultProfiles);
-      saveRoadmapItems(SEED_ROADMAP_ITEMS.map(sanitizeRoadmapItem));
+      localStorage.removeItem(DEMO_FEEDBACK_KEY);
       saveLoans(SEED_LOANS.map(sanitizeLoanRecord));
       localStorage.removeItem(DEMO_USER_KEY);
       notifyAuth();

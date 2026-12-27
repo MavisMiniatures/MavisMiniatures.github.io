@@ -98,6 +98,12 @@ function shouldSendToProfile(profile, eventType) {
     }
     return { ok: true, reason: '' };
   }
+  if (eventType === 'feedback_submitted') {
+    if (profile.is_admin !== true) {
+      return { ok: false, reason: 'Recipient is not an admin.' };
+    }
+    return { ok: true, reason: '' };
+  }
   if (BORROW_EVENTS.has(eventType)) {
     if (profile.notify_borrow_requests === false) {
       return { ok: false, reason: 'Recipient opted out of borrow notifications.' };

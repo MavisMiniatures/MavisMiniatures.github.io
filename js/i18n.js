@@ -250,13 +250,6 @@ export function applyStaticTranslations(root = typeof document !== 'undefined' ?
     });
   }
 
-  const roadmapSetupNotice = document.getElementById('roadmapSetupNotice');
-  if (roadmapSetupNotice) {
-    renderRichText(roadmapSetupNotice, 'roadmap.setupNotice', {
-      schemaFile: createCodeEl('supabase/schema.sql'),
-    });
-  }
-
   const borrowBagEmpty = document.getElementById('borrowBagEmpty');
   if (borrowBagEmpty) {
     renderRichText(borrowBagEmpty, 'borrowBag.emptyHint', {

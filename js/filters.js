@@ -748,31 +748,51 @@ export function sortProfilesForAdmin(profiles) {
 }
 
 /**
- * Sorts roadmap items: incomplete (!done) first, then completed (done),
- * ordered by sort_order asc, created_at asc, and title asc.
- * @param {Array<object>} items
- * @returns {Array<object>}
+ * Validates a user-submitted bug report or feature request.
+ * @param {{ category?: string, title?: string, description?: string }} input
+ * @returns {{ valid: boolean, category: string, title: string, description: string, error: string }}
  */
-export function sortRoadmapItems(items) {
-  return (items || []).slice().sort((a, b) => {
-    const aDone = Boolean(a.done);
-    const bDone = Boolean(b.done);
-    if (aDone !== bDone) {
-      return aDone ? 1 : -1;
-    }
+export function validateFeedbackSubmission({ category = '', title = '', description = '' } = {}) {
+  const cleanCategory = String(category ?? '')
+    .trim()
+    .toLowerCase();
+  const cleanTitle = String(title ?? '').trim();
+  const cleanDescription = String(description ?? '').trim();
 
-    const orderA = Number.isFinite(Number(a.sort_order)) ? Number(a.sort_order) : 0;
-    const orderB = Number.isFinite(Number(b.sort_order)) ? Number(b.sort_order) : 0;
-    if (orderA !== orderB) return orderA - orderB;
-
-    const timeA = Date.parse(a.created_at || '') || 0;
-    const timeB = Date.parse(b.created_at || '') || 0;
-    if (timeA !== timeB) return timeA - timeB;
-
-    return String(a.title ?? '').localeCompare(String(b.title ?? ''), undefined, {
-      sensitivity: 'base',
-    });
-  });
+  if (cleanCategory !== 'bug' && cleanCategory !== 'feature') {
+    return {
+      valid: false,
+      category: cleanCategory,
+      title: cleanTitle,
+      description: cleanDescription,
+      error: t('validation.feedbackCategory'),
+    };
+  }
+  if (cleanTitle.length < 3 || cleanTitle.length > 120) {
+    return {
+      valid: false,
+      category: cleanCategory,
+      title: cleanTitle,
+      description: cleanDescription,
+      error: t('validation.feedbackTitleLength'),
+    };
+  }
+  if (cleanDescription.length < 10 || cleanDescription.length > 2000) {
+    return {
+      valid: false,
+      category: cleanCategory,
+      title: cleanTitle,
+      description: cleanDescription,
+      error: t('validation.feedbackDescLength'),
+    };
+  }
+  return {
+    valid: true,
+    category: cleanCategory,
+    title: cleanTitle,
+    description: cleanDescription,
+    error: '',
+  };
 }
 
 /**
@@ -1007,6 +1027,7 @@ export function buildFilterSearch(currentSearch = '', filters = {}, page = 1) {
 }
 
 const VALID_LOAN_TABS = new Set(['incoming', 'lent', 'mine', 'bag']);
+const VALID_FAQ_TABS = new Set(['faq', 'disclaimer', 'feedback']);
 
 /**
  * Computes previous/next navigation state for a miniature within the current visible list.
@@ -1042,7 +1063,7 @@ export function getDetailNavigationState(visibleMiniatures, currentId) {
 /**
  * Parses URL query parameters into a shareable modal route descriptor.
  * @param {string} search
- * @returns {{ type: 'mini', id: string } | { type: 'roadmap' } | { type: 'loans', tab: string|null } | { type: 'users' } | { type: 'account' } | { type: 'none' }}
+ * @returns {{ type: 'mini', id: string } | { type: 'faq', tab: string|null } | { type: 'loans', tab: string|null } | { type: 'users' } | { type: 'account' } | { type: 'none' }}
  */
 export function parseModalRoute(search) {
   const params = new URLSearchParams(String(search ?? ''));
@@ -1054,8 +1075,12 @@ export function parseModalRoute(search) {
   const modal = String(params.get('modal') ?? '')
     .trim()
     .toLowerCase();
-  if (modal === 'roadmap') {
-    return { type: 'roadmap' };
+  if (modal === 'faq') {
+    const rawTab = String(params.get('tab') ?? '')
+      .trim()
+      .toLowerCase();
+    const tab = VALID_FAQ_TABS.has(rawTab) ? rawTab : null;
+    return { type: 'faq', tab };
   }
   if (modal === 'loans') {
     const rawTab = String(params.get('tab') ?? '')
@@ -1088,8 +1113,14 @@ export function buildModalSearch(currentSearch, route) {
 
   if (route && route.type === 'mini' && route.id) {
     params.set('mini', String(route.id));
-  } else if (route && route.type === 'roadmap') {
-    params.set('modal', 'roadmap');
+  } else if (route && route.type === 'faq') {
+    params.set('modal', 'faq');
+    const tab = String(route.tab ?? '')
+      .trim()
+      .toLowerCase();
+    if (VALID_FAQ_TABS.has(tab) && tab !== 'faq') {
+      params.set('tab', tab);
+    }
   } else if (route && route.type === 'loans') {
     params.set('modal', 'loans');
     const tab = String(route.tab ?? '')

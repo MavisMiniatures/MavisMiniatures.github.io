@@ -281,6 +281,46 @@ export const NOTIFICATION_TEMPLATES = {
       }),
     };
   },
+
+  feedback_submitted({ payload, recipientProfile }) {
+    const categoryLabel = payload.category === 'bug' ? 'Bug Report' : 'Feature Request';
+    const title = String(payload.title ?? '').trim() || 'Untitled feedback';
+    const authorName = String(payload.author_name ?? '').trim() || 'A contributor';
+    const description = String(payload.description ?? '').trim();
+    const pageUrl = String(payload.page_url ?? '').trim();
+    const greet = greeting(recipientProfile);
+    const url = `${SITE_URL}/?modal=faq&tab=feedback`;
+    const introLine = `${authorName} submitted a new ${categoryLabel.toLowerCase()}:`;
+    const descLines = description ? description.split(/\r?\n/).filter((line) => line.trim()) : [];
+
+    return {
+      subject: `[${categoryLabel}] ${title}`,
+      text: [
+        greet,
+        '',
+        introLine,
+        `Type: ${categoryLabel}`,
+        `Title: ${title}`,
+        ...(pageUrl ? [`Page: ${pageUrl}`] : []),
+        ...(description ? ['', description] : []),
+        '',
+        'Open Feedback & FAQ:',
+        url,
+      ].join('\n'),
+      html: renderEmailHtml({
+        title: `[${categoryLabel}] ${title}`,
+        greetingLine: greet,
+        bodyLines: [introLine, ...descLines],
+        details: [
+          { label: 'Submitted by', value: authorName },
+          { label: 'Type', value: categoryLabel },
+          { label: 'Page', value: pageUrl },
+        ],
+        ctaLabel: 'Open Feedback & FAQ',
+        ctaUrl: url,
+      }),
+    };
+  },
 };
 
 export function renderNotificationEmail(item, recipientProfile) {
