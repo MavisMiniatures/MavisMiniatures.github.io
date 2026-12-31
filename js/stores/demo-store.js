@@ -59,6 +59,7 @@ const DEFAULT_DEMO_PROFILES = [
     bio: 'Collector, painter, and forever DM sharing tabletop miniatures with friends.',
     favorite_systems: ['Dungeons and Dragons'],
     specialties: ['painter', 'dm'],
+    badges: ['founder'],
     created_at: '2024-01-01T10:00:00.000Z',
   },
   {
@@ -71,6 +72,7 @@ const DEFAULT_DEMO_PROFILES = [
     notify_admin_approvals: true,
     approved: false,
     is_admin: false,
+    badges: ['founder'],
     created_at: '2024-01-10T10:00:00.000Z',
   },
 ];

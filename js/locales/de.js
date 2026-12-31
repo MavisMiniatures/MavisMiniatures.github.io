@@ -744,6 +744,8 @@ export const de = {
     favFailed: 'Favoriten konnten nicht aktualisiert werden.',
   },
   profile: {
+    backToCompendium: '← Zurück zum Kompendium',
+    editProfile: 'Profil bearbeiten',
     closeAria: 'Profil schließen',
     copyLinkAria: 'Link zum Profil kopieren',
     shareLabel: 'Profil',
@@ -771,6 +773,10 @@ export const de = {
       collector: 'Sammler:in',
     },
     badges: {
+      founder: {
+        label: 'Gründungsmitglied',
+        desc: "Frühes Gründungsmitglied von Mavis' Miniatures",
+      },
       compendium_builder: {
         label: 'Kompendium-Bauer',
         desc: '5+ Miniaturen im Kompendium',

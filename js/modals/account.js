@@ -235,7 +235,7 @@ export function closeAccountModal({ syncUrl = true } = {}) {
   }
   clearAccountErrors();
   els.accountPasswordForm.reset();
-  if (syncUrl) {
+  if (syncUrl && (!els.profilePage || els.profilePage.classList.contains('hidden'))) {
     syncModalUrl(null, 'replace');
   }
 }

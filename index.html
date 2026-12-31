@@ -46,14 +46,14 @@
   <body>
     <header class="site-header">
       <div class="container header-inner">
-        <div class="brand-group">
+        <div id="siteBrandGroup" class="brand-group">
           <h1 class="site-title" data-i18n="site.title">Mavis' Miniatures</h1>
           <p class="site-tagline" data-i18n="site.tagline">
             Collaborative D&amp;D Tabletop Miniature Compendium
           </p>
         </div>
         <div class="header-actions">
-          <span id="userBadge" class="user-badge hidden"></span>
+          <button id="userBadge" type="button" class="user-badge hidden"></button>
           <button id="loansOpenBtn" type="button" class="btn btn-secondary hidden">
             Loans
           </button>
@@ -168,7 +168,7 @@
     </div>
 
     <main class="main-content">
-      <div class="container">
+      <div id="compendiumView" class="container">
         <section
           class="filter-deck"
           data-i18n-aria-label="filters.regionAria"
@@ -509,6 +509,88 @@
           </button>
         </div>
       </div>
+
+      <section
+        id="profilePage"
+        class="container profile-page hidden"
+        aria-labelledby="profilePageTitle"
+      >
+        <div class="profile-page-topbar">
+          <button
+            id="profileBackBtn"
+            type="button"
+            class="btn btn-secondary btn-sm"
+            data-i18n="profile.backToCompendium"
+          >
+            &larr; Back to Compendium
+          </button>
+          <div class="profile-page-actions">
+            <button
+              id="profileEditBtn"
+              type="button"
+              class="btn btn-secondary btn-sm hidden"
+              data-i18n="profile.editProfile"
+            >
+              Edit Profile
+            </button>
+            <button
+              id="profileFilterOwnerBtn"
+              type="button"
+              class="btn btn-secondary btn-sm"
+              data-i18n="profile.showAllInGallery"
+            >
+              Show All in Gallery
+            </button>
+            <button
+              id="profileShareBtn"
+              type="button"
+              class="btn btn-primary btn-sm"
+              data-i18n="common.copyLink"
+              data-i18n-aria-label="profile.copyLinkAria"
+              aria-label="Copy link to contributor profile"
+            >
+              Copy Link
+            </button>
+          </div>
+        </div>
+
+        <article class="profile-hero-card">
+          <span class="orange-border"></span>
+          <div class="profile-hero-inner">
+            <div class="profile-hero-header">
+              <h2 id="profilePageTitle" class="profile-page-title"></h2>
+              <p id="profilePageSubtitle" class="mini-card-subtitle"></p>
+            </div>
+            <div id="profileBadgesWrap" class="profile-hero-section hidden"></div>
+            <div id="profileBioBox" class="profile-hero-section hidden"></div>
+
+            <svg
+              height="5"
+              width="100%"
+              class="tapered-rule"
+              viewBox="0 0 400 5"
+              preserveAspectRatio="none"
+            >
+              <polyline points="0,0 400,2.5 0,5"></polyline>
+            </svg>
+
+            <div class="profile-meta-grid">
+              <div id="profileLocationBox" class="profile-meta-block hidden"></div>
+              <div id="profileSpecialtiesWrap" class="profile-meta-block hidden"></div>
+              <div id="profileSystemsWrap" class="profile-meta-block hidden"></div>
+            </div>
+          </div>
+          <span class="orange-border"></span>
+        </article>
+
+        <section class="profile-collection-section">
+          <h3 class="profile-section-heading" data-i18n="profile.collectionHeading">
+            Miniatures
+          </h3>
+          <div id="profileStatsGrid" class="collection-stats-bar profile-stats-grid"></div>
+          <div id="profileMinisGrid" class="gallery-grid profile-gallery-grid"></div>
+        </section>
+      </section>
     </main>
 
     <footer class="site-footer">
@@ -1899,7 +1981,7 @@
       aria-modal="true"
       aria-labelledby="accountModalTitle"
     >
-      <div class="modal-card modal-sm">
+      <div class="modal-card">
         <span class="orange-border"></span>
         <div class="modal-inner">
           <div class="modal-header">
@@ -2524,73 +2606,6 @@
           <div class="account-section">
             <h3 class="account-section-title" data-i18n="libraries.listTitle">Your Libraries</h3>
             <div id="librariesList" class="users-list"></div>
-          </div>
-        </div>
-        <span class="orange-border"></span>
-      </div>
-    </div>
-
-    <!-- Contributor Profile Modal -->
-    <div id="profileModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
-      <div class="modal-card">
-        <span class="orange-border"></span>
-        <div class="modal-inner">
-          <div class="modal-header">
-            <div>
-              <h2 id="profileModalTitle" class="mini-card-title" style="font-size: 1.45rem"></h2>
-              <p id="profileModalSubtitle" class="mini-card-subtitle"></p>
-            </div>
-            <div class="facet-tools">
-              <button
-                id="profileShareBtn"
-                type="button"
-                class="btn btn-secondary btn-sm"
-                data-i18n="common.copyLink"
-                data-i18n-aria-label="profile.copyLinkAria"
-                aria-label="Copy link to contributor profile"
-              >
-                Copy Link
-              </button>
-              <button
-                id="profileCloseBtn"
-                type="button"
-                class="modal-close"
-                data-i18n-aria-label="profile.closeAria"
-                aria-label="Close contributor profile"
-              >
-                &times;
-              </button>
-            </div>
-          </div>
-
-          <svg height="5" width="100%" class="tapered-rule" viewBox="0 0 400 5" preserveAspectRatio="none">
-            <polyline points="0,0 400,2.5 0,5"></polyline>
-          </svg>
-
-          <div class="form-stack">
-            <div id="profileLocationBox" class="account-section hidden"></div>
-            <div id="profileBioBox" class="account-section hidden"></div>
-            <div id="profileBadgesWrap" class="account-section hidden"></div>
-            <div id="profileSpecialtiesWrap" class="account-section hidden"></div>
-            <div id="profileSystemsWrap" class="account-section hidden"></div>
-
-            <div class="account-section">
-              <h3 class="account-section-title" data-i18n="profile.collectionHeading">
-                Miniatures
-              </h3>
-              <div id="profileStatsGrid" class="collection-stats-bar profile-stats-grid"></div>
-              <div id="profileMinisGrid" class="profile-minis-grid"></div>
-              <div class="modal-footer-actions">
-                <button
-                  id="profileFilterOwnerBtn"
-                  type="button"
-                  class="btn btn-primary btn-sm"
-                  data-i18n="profile.showAllInGallery"
-                >
-                  Show All in Gallery
-                </button>
-              </div>
-            </div>
           </div>
         </div>
         <span class="orange-border"></span>

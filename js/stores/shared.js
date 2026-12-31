@@ -52,6 +52,9 @@ export function sanitizeProfileRecord(raw) {
     specialties: Array.isArray(raw.specialties)
       ? raw.specialties.map((v) => String(v ?? '').trim()).filter(Boolean)
       : [],
+    badges: Array.isArray(raw.badges)
+      ? Array.from(new Set(raw.badges.map((v) => String(v ?? '').trim()).filter(Boolean)))
+      : [],
     created_at: raw.created_at || new Date().toISOString(),
     error: raw.error ? String(raw.error) : null,
   };
@@ -75,6 +78,9 @@ export function sanitizePublicContributorRecord(raw) {
       : [],
     specialties: Array.isArray(raw.specialties)
       ? raw.specialties.map((v) => String(v ?? '').trim()).filter(Boolean)
+      : [],
+    badges: Array.isArray(raw.badges)
+      ? Array.from(new Set(raw.badges.map((v) => String(v ?? '').trim()).filter(Boolean)))
       : [],
     created_at: raw.created_at || null,
   };

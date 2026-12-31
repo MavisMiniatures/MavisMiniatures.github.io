@@ -42,6 +42,7 @@ create table if not exists public.profiles (
   bio text,
   favorite_systems text[] not null default '{}',
   specialties text[] not null default '{}',
+  badges text[] not null default '{}',
   created_at timestamptz not null default now()
 );
 
@@ -57,7 +58,8 @@ alter table public.profiles
   add column if not exists exchange_preferences text[] not null default '{}',
   add column if not exists bio text,
   add column if not exists favorite_systems text[] not null default '{}',
-  add column if not exists specialties text[] not null default '{}';
+  add column if not exists specialties text[] not null default '{}',
+  add column if not exists badges text[] not null default '{}';
 
 alter table public.profiles
   drop constraint if exists profiles_contact_email_format;
@@ -1894,6 +1896,7 @@ as $$
         'bio', p.bio,
         'favorite_systems', p.favorite_systems,
         'specialties', p.specialties,
+        'badges', p.badges,
         'created_at', p.created_at
       )
       order by lower(btrim(p.username)) asc

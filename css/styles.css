@@ -1300,6 +1300,26 @@ button.owner-badge:hover {
   font-weight: 700;
 }
 
+.hobby-badge-founder {
+  background: linear-gradient(135deg, var(--crimson) 0%, #9c2b12 100%);
+  border-color: var(--gold);
+  color: #fff3d6;
+  box-shadow: 0 1px 4px rgba(122, 32, 13, 0.25);
+}
+
+.hobby-badge-award {
+  background: linear-gradient(135deg, #fff4d6 0%, #f5dfb5 100%);
+  border-color: #c98a1f;
+  color: #5a3207;
+}
+
+.hobby-badge-art {
+  width: 16px;
+  height: 16px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
 .profile-check-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
@@ -1362,6 +1382,100 @@ button.owner-badge:hover {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+#siteBrandGroup {
+  cursor: pointer;
+}
+
+button.user-badge {
+  cursor: pointer;
+  font: inherit;
+  transition: filter 0.12s ease;
+}
+
+button.user-badge:hover {
+  filter: brightness(0.95);
+  text-decoration: underline;
+}
+
+.profile-page {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.profile-page-topbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.profile-page-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.profile-hero-card {
+  background: var(--bg-parchment);
+  box-shadow: 0 4px 18px var(--shadow-warm);
+  position: relative;
+}
+
+.profile-hero-inner {
+  padding: 20px 24px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.profile-hero-header {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.profile-page-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.9rem;
+  color: var(--crimson);
+  line-height: 1.15;
+}
+
+.profile-hero-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.profile-meta-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 16px;
+}
+
+.profile-meta-block {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.profile-collection-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.profile-section-heading {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  color: var(--crimson);
 }
 
 .library-popover-header {

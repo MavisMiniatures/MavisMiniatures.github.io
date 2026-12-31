@@ -95,6 +95,7 @@ export const state = {
 };
 
 export const els = {
+  siteBrandGroup: document.getElementById('siteBrandGroup'),
   userBadge: document.getElementById('userBadge'),
   loansOpenBtn: document.getElementById('loansOpenBtn'),
   manageUsersBtn: document.getElementById('manageUsersBtn'),
@@ -361,11 +362,13 @@ export const els = {
   accountFavSystemsGroup: document.getElementById('accountFavSystemsGroup'),
   accountProfileError: document.getElementById('accountProfileError'),
   accountProfileSubmitBtn: document.getElementById('accountProfileSubmitBtn'),
-  profileModal: document.getElementById('profileModal'),
-  profileModalTitle: document.getElementById('profileModalTitle'),
-  profileModalSubtitle: document.getElementById('profileModalSubtitle'),
+  compendiumView: document.getElementById('compendiumView'),
+  profilePage: document.getElementById('profilePage'),
+  profileBackBtn: document.getElementById('profileBackBtn'),
+  profileEditBtn: document.getElementById('profileEditBtn'),
+  profilePageTitle: document.getElementById('profilePageTitle'),
+  profilePageSubtitle: document.getElementById('profilePageSubtitle'),
   profileShareBtn: document.getElementById('profileShareBtn'),
-  profileCloseBtn: document.getElementById('profileCloseBtn'),
   profileLocationBox: document.getElementById('profileLocationBox'),
   profileBioBox: document.getElementById('profileBioBox'),
   profileBadgesWrap: document.getElementById('profileBadgesWrap'),

@@ -243,7 +243,7 @@ export function closeDetailModal({ syncUrl = true } = {}) {
     els.detailModal.classList.add('hidden');
     deactivateModal(els.detailModal);
   }
-  if (syncUrl) {
+  if (syncUrl && (!els.profilePage || els.profilePage.classList.contains('hidden'))) {
     syncModalUrl(null, 'replace');
   }
 }

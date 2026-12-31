@@ -115,10 +115,12 @@ import {
   wireLibrariesEvents,
 } from './modals/libraries.js';
 import {
-  closeProfileModal,
+  closeProfilePage,
+  isProfilePageOpen,
   loadPublicContributors,
-  openProfileModal,
-  refreshProfileModalLanguage,
+  openProfilePage,
+  refreshProfilePageLanguage,
+  renderProfilePage,
   wireProfileEvents,
 } from './modals/profile.js';
 
@@ -190,7 +192,7 @@ function applyLanguageUI() {
   refreshEditorModalLanguage();
   refreshFaqModalLanguage();
   refreshLibrariesModalLanguage();
-  refreshProfileModalLanguage();
+  refreshProfilePageLanguage();
 }
 
 function renderAuth() {
@@ -276,7 +278,7 @@ function renderAuth() {
   }
 }
 
-function closeAllModals({ syncUrl = true } = {}) {
+function closeAllModals({ syncUrl = true, includeProfilePage = false } = {}) {
   closeConfirmDialog(false);
   closeImageLightbox();
   closeCameraModal();
@@ -289,15 +291,17 @@ function closeAllModals({ syncUrl = true } = {}) {
   closeEditorModal();
   closeFaqModal({ syncUrl: false });
   closeLibrariesModal({ syncUrl: false });
-  closeProfileModal({ syncUrl: false });
-  if (syncUrl) {
+  if (includeProfilePage) {
+    closeProfilePage({ syncUrl: false });
+  }
+  if (syncUrl && !isProfilePageOpen()) {
     syncModalUrl(null, 'replace');
   }
 }
 
 function applyModalRoute(route, { fromPopstate = false } = {}) {
   if (fromPopstate) {
-    closeAllModals({ syncUrl: false });
+    closeAllModals({ syncUrl: false, includeProfilePage: true });
   }
   if (!route || route.type === 'none') return;
 
@@ -327,7 +331,7 @@ function applyModalRoute(route, { fromPopstate = false } = {}) {
       openLibrariesModal({ historyMode: 'none' });
       break;
     case 'profile':
-      openProfileModal(route.username, { historyMode: 'none' });
+      openProfilePage(route.username, { historyMode: 'none' });
       break;
     case 'loans':
       if (canContribute(state.profile)) {
@@ -370,6 +374,12 @@ function applyModalRoute(route, { fromPopstate = false } = {}) {
 function wireEvents() {
   wireModalFocusTrap();
   wireConfirmEvents();
+  const renderAndSync = (opts) => {
+    render(opts);
+    if (isProfilePageOpen()) {
+      renderProfilePage();
+    }
+  };
   wireGalleryEvents({
     onSelectMini: openDetailModal,
     onUpdateDetailNav: updateDetailNavigation,
@@ -388,14 +398,14 @@ function wireEvents() {
     onOpenLibraries: () => openLibrariesModal(),
     onShareActiveLibrary: handleShareLibrary,
     onClearSharedLibrary: clearSharedLibrary,
-    onOpenProfile: openProfileModal,
+    onOpenProfile: openProfilePage,
   });
   wireDetailEvents({
-    onRender: render,
+    onRender: renderAndSync,
     onEdit: openEditorModal,
     onLoansChanged: refreshLoans,
     onOpenBorrowBag: () => openLoansModal({ tab: 'bag' }),
-    onOpenProfile: openProfileModal,
+    onOpenProfile: openProfilePage,
   });
   wireBorrowBagEvents({
     onRender: render,
@@ -410,7 +420,7 @@ function wireEvents() {
     onCloseLoans: (opts) => closeLoansModal(opts),
   });
   wireEditorEvents({
-    onSaved: render,
+    onSaved: renderAndSync,
     onOpenCamera: openCameraModal,
     onRequireLogin: openLoginModal,
   });
@@ -420,7 +430,7 @@ function wireEvents() {
     onDetailRefresh: renderDetailLoanSection,
     onSelectMini: openDetailModal,
   });
-  wireAccountEvents({ onRender: render });
+  wireAccountEvents({ onRender: renderAndSync });
   wireUsersEvents();
   wireFaqEvents({ onRequireLogin: openLoginModal });
   wireLibrariesEvents({
@@ -435,7 +445,7 @@ function wireEvents() {
     onDetailRefresh: renderDetailCollections,
   });
   wireProfileEvents({
-    onSelectMini: openDetailModal,
+    onSelectMini: (mini) => openDetailModal(mini, { historyMode: 'none' }),
     onFilterOwner: (owner) => {
       clearSharedLibrary({ render: false });
       state.filters.owners = [owner];
@@ -446,6 +456,14 @@ function wireEvents() {
       state.currentPage = 1;
       render();
     },
+    onEditProfile: () => openAccountModal({ historyMode: 'none' }),
+  });
+
+  els.userBadge?.addEventListener('click', () => {
+    if (state.profile?.username) {
+      closeAllModals({ syncUrl: false });
+      openProfilePage(state.profile.username);
+    }
   });
 
   if (els.langSelect) {
@@ -486,7 +504,6 @@ function wireEvents() {
         !els.recoveryModal.classList.contains('hidden') ||
         !els.faqModal.classList.contains('hidden') ||
         !els.librariesModal?.classList.contains('hidden') ||
-        !els.profileModal?.classList.contains('hidden') ||
         !els.cameraModal.classList.contains('hidden');
       if (blockedByOtherModal) return;
 

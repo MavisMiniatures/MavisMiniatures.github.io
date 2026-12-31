@@ -446,46 +446,6 @@ export function validateProfileDetailsInput(input = {}) {
 }
 
 /**
- * Computes deterministic hobby badges for a contributor based on their miniatures and specialties.
- * @param {Array<object>} [miniatures=[]]
- * @param {object|null} [contributorProfile=null]
- * @returns {string[]}
- */
-export function computeContributorBadges(miniatures = [], contributorProfile = null) {
-  const list = Array.isArray(miniatures) ? miniatures : [];
-  const specialties = new Set(
-    Array.isArray(contributorProfile?.specialties) ? contributorProfile.specialties : []
-  );
-
-  let paintedCount = 0;
-  let lendableCount = 0;
-  let hasTerrain = false;
-  const distinctSystems = new Set();
-
-  for (const mini of list) {
-    if (!mini) continue;
-    const tags = normalizeTags(mini.tags);
-    if (tags.includes('painted')) paintedCount += 1;
-    if (mini.lendable !== false) lendableCount += 1;
-    if (String(mini.creature_type ?? '').trim() === 'Terrain') hasTerrain = true;
-    const sys = String(mini.system ?? '').trim();
-    if (sys) distinctSystems.add(sys);
-  }
-
-  const badges = [];
-  if (list.length >= 5) badges.push('compendium_builder');
-  if (paintedCount >= 5 || (list.length >= 3 && paintedCount / list.length >= 0.6)) {
-    badges.push('master_painter');
-  }
-  if (lendableCount >= 5) badges.push('generous_lender');
-  if (distinctSystems.size >= 2) badges.push('system_explorer');
-  if (specialties.has('3d_printer')) badges.push('print_smith');
-  if (specialties.has('dm')) badges.push('dungeon_master');
-  if (specialties.has('terrain_builder') || hasTerrain) badges.push('terrain_architect');
-  return badges;
-}
-
-/**
  * Collects counts for owners, tags, creatureTypes, sizes, systems, and locations across miniatures.
  * @param {Array<object>} miniatures
  * @param {Map<string, object>|null} [contributorsByName=null]
@@ -1444,6 +1404,10 @@ export function getDetailNavigationState(visibleMiniatures, currentId) {
  */
 export function parseModalRoute(search) {
   const params = new URLSearchParams(String(search ?? ''));
+  const profileUser = String(params.get('profile') ?? '').trim();
+  if (profileUser) {
+    return { type: 'profile', username: profileUser };
+  }
   const miniId = String(params.get('mini') ?? '').trim();
   if (miniId) {
     return { type: 'mini', id: miniId };
@@ -1493,6 +1457,7 @@ export function parseModalRoute(search) {
  */
 export function buildModalSearch(currentSearch, route) {
   const params = new URLSearchParams(String(currentSearch ?? ''));
+  params.delete('profile');
   params.delete('mini');
   params.delete('modal');
   params.delete('tab');
@@ -1523,8 +1488,7 @@ export function buildModalSearch(currentSearch, route) {
   } else if (route && route.type === 'libraries') {
     params.set('modal', 'libraries');
   } else if (route && route.type === 'profile' && route.username) {
-    params.set('modal', 'profile');
-    params.set('user', String(route.username));
+    params.set('profile', String(route.username));
   }
 
   const encoded = params.toString();

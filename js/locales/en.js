@@ -733,6 +733,8 @@ export const en = {
     favFailed: 'Could not update favourites.',
   },
   profile: {
+    backToCompendium: '← Back to Compendium',
+    editProfile: 'Edit Profile',
     closeAria: 'Close contributor profile',
     copyLinkAria: 'Copy link to contributor profile',
     shareLabel: 'Contributor Profile',
@@ -760,6 +762,10 @@ export const en = {
       collector: 'Collector',
     },
     badges: {
+      founder: {
+        label: 'Founder',
+        desc: "Early community founder of Mavis' Miniatures",
+      },
       compendium_builder: {
         label: 'Compendium Builder',
         desc: '5+ miniatures in the compendium',

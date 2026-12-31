@@ -1,6 +1,10 @@
-import { computeContributorBadges, getEffectiveMiniatureLocation } from '../filters.js';
-import { t, tp } from '../i18n.js';
-import { activateModal, deactivateModal } from '../modal-a11y.js';
+import { computeContributorBadges, getBadgeDisplay } from '../badges.js';
+import {
+  describeAvailability,
+  getEffectiveMiniatureLocation,
+  getMiniatureAvailability,
+} from '../filters.js';
+import { t, tp, translateCreatureType, translateSize } from '../i18n.js';
 import {
   copyShareUrl,
   els,
@@ -13,7 +17,18 @@ import {
 
 let onSelectMiniCb = () => {};
 let onFilterOwnerCb = () => {};
+let onEditProfileCb = () => {};
 let activeProfileUsername = '';
+
+export function isProfilePageOpen() {
+  return Boolean(
+    activeProfileUsername && els.profilePage && !els.profilePage.classList.contains('hidden')
+  );
+}
+
+export function getActiveProfileUsername() {
+  return activeProfileUsername;
+}
 
 export async function loadPublicContributors() {
   if (typeof store.listPublicContributorProfiles !== 'function') return;
@@ -53,8 +68,89 @@ function getContributorProfileByName(username) {
   return null;
 }
 
-export function renderProfileModal() {
-  if (!els.profileModal || !activeProfileUsername) return;
+function buildProfileMiniCard(mini) {
+  const card = document.createElement('article');
+  card.className = 'mini-card';
+  card.tabIndex = 0;
+  card.setAttribute('role', 'button');
+  card.setAttribute('aria-label', t('gallery.viewMiniAria', { name: mini.name }));
+  card.addEventListener('click', () => onSelectMiniCb(mini));
+  card.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      onSelectMiniCb(mini);
+    }
+  });
+
+  const topBar = document.createElement('span');
+  topBar.className = 'orange-border';
+  card.appendChild(topBar);
+
+  const media = document.createElement('div');
+  media.className = 'mini-card-media';
+  const img = document.createElement('img');
+  img.loading = 'lazy';
+  img.alt = mini.name;
+  const fullSrc = resolveImageUrl(mini.image_url);
+  const thumbSrc = mini.thumbnail_url ? resolveImageUrl(mini.thumbnail_url) : '';
+  img.src = thumbSrc || fullSrc;
+  img.addEventListener('error', () => {
+    if (thumbSrc && img.src === thumbSrc && fullSrc !== thumbSrc) {
+      img.src = fullSrc;
+      return;
+    }
+    const fallback = getFallbackSvgUrl();
+    if (img.src !== fallback) img.src = fallback;
+  });
+  media.appendChild(img);
+
+  if (mini.quantity > 1) {
+    const qty = document.createElement('span');
+    qty.className = 'qty-badge';
+    qty.textContent = `×${mini.quantity}`;
+    media.appendChild(qty);
+  }
+  card.appendChild(media);
+
+  const body = document.createElement('div');
+  body.className = 'mini-card-body';
+
+  const title = document.createElement('h4');
+  title.className = 'mini-card-title';
+  title.textContent = mini.name;
+  body.appendChild(title);
+
+  const subtitleText =
+    mini.subtitle ||
+    [translateSize(mini.size), translateCreatureType(mini.creature_type)]
+      .filter(Boolean)
+      .join(' ') ||
+    t('common.miniature');
+  const sub = document.createElement('p');
+  sub.className = 'mini-card-subtitle';
+  sub.textContent = subtitleText;
+  body.appendChild(sub);
+
+  const avail = getMiniatureAvailability(mini, state.availability);
+  const info = describeAvailability(avail);
+  const pill = document.createElement('span');
+  pill.className = `avail-pill ${info.cls}`;
+  pill.style.alignSelf = 'flex-start';
+  pill.style.marginTop = 'auto';
+  pill.textContent = info.text;
+  body.appendChild(pill);
+
+  card.appendChild(body);
+
+  const bottomBar = document.createElement('span');
+  bottomBar.className = 'orange-border';
+  card.appendChild(bottomBar);
+
+  return card;
+}
+
+export function renderProfilePage() {
+  if (!els.profilePage || !activeProfileUsername) return;
   const targetName = activeProfileUsername;
   const targetKey = targetName.trim().toLowerCase();
   const contrib = getContributorProfileByName(targetName);
@@ -67,14 +163,82 @@ export function renderProfileModal() {
     )
     .sort((a, b) => String(a.name ?? '').localeCompare(String(b.name ?? '')));
 
-  if (els.profileModalTitle) {
-    els.profileModalTitle.textContent = contrib?.username || targetName;
+  const isOwnProfile = Boolean(
+    state.user &&
+    state.profile?.username &&
+    String(state.profile.username).trim().toLowerCase() === targetKey
+  );
+  if (els.profileEditBtn) {
+    els.profileEditBtn.classList.toggle('hidden', !isOwnProfile);
   }
-  if (els.profileModalSubtitle) {
+
+  if (els.profilePageTitle) {
+    els.profilePageTitle.textContent = contrib?.username || targetName;
+  }
+  if (els.profilePageSubtitle) {
     const rawDate = String(contrib?.created_at ?? '');
-    els.profileModalSubtitle.textContent = rawDate
+    els.profilePageSubtitle.textContent = rawDate
       ? t('profile.subtitleWithDate', { date: rawDate.slice(0, 10) })
       : t('profile.subtitleDefault');
+  }
+
+  // Hobby Badges
+  if (els.profileBadgesWrap) {
+    els.profileBadgesWrap.replaceChildren();
+    const badges = computeContributorBadges(minis, contrib);
+    els.profileBadgesWrap.classList.toggle('hidden', badges.length === 0);
+    if (badges.length > 0) {
+      const heading = document.createElement('h3');
+      heading.className = 'account-section-title';
+      heading.textContent = t('profile.badgesHeading');
+      els.profileBadgesWrap.appendChild(heading);
+
+      const row = document.createElement('div');
+      row.className = 'profile-pills-row';
+      for (const badgeId of badges) {
+        const badge = getBadgeDisplay(badgeId);
+        const pill = document.createElement('span');
+        pill.className = badge.className;
+        if (badge.desc) {
+          pill.title = badge.desc;
+        }
+        if (badge.artUrl) {
+          const art = document.createElement('img');
+          art.className = 'hobby-badge-art';
+          art.src = badge.artUrl;
+          art.alt = '';
+          art.setAttribute('aria-hidden', 'true');
+          pill.appendChild(art);
+        } else if (badge.icon) {
+          const iconEl = document.createElement('span');
+          iconEl.setAttribute('aria-hidden', 'true');
+          iconEl.textContent = badge.icon;
+          pill.appendChild(iconEl);
+        }
+        const labelEl = document.createElement('span');
+        labelEl.textContent = badge.label;
+        pill.appendChild(labelEl);
+        row.appendChild(pill);
+      }
+      els.profileBadgesWrap.appendChild(row);
+    }
+  }
+
+  // Bio
+  if (els.profileBioBox) {
+    els.profileBioBox.replaceChildren();
+    const bio = String(contrib?.bio ?? '').trim();
+    els.profileBioBox.classList.toggle('hidden', !bio);
+    if (bio) {
+      const heading = document.createElement('h3');
+      heading.className = 'account-section-title';
+      heading.textContent = t('profile.bioHeading');
+      const p = document.createElement('p');
+      p.className = 'property-line';
+      p.textContent = bio;
+      els.profileBioBox.appendChild(heading);
+      els.profileBioBox.appendChild(p);
+    }
   }
 
   // Location & exchange preferences
@@ -115,47 +279,6 @@ export function renderProfileModal() {
         }
         els.profileLocationBox.appendChild(pills);
       }
-    }
-  }
-
-  // Bio
-  if (els.profileBioBox) {
-    els.profileBioBox.replaceChildren();
-    const bio = String(contrib?.bio ?? '').trim();
-    els.profileBioBox.classList.toggle('hidden', !bio);
-    if (bio) {
-      const heading = document.createElement('h3');
-      heading.className = 'account-section-title';
-      heading.textContent = t('profile.bioHeading');
-      const p = document.createElement('p');
-      p.className = 'property-line';
-      p.textContent = bio;
-      els.profileBioBox.appendChild(heading);
-      els.profileBioBox.appendChild(p);
-    }
-  }
-
-  // Hobby Badges
-  if (els.profileBadgesWrap) {
-    els.profileBadgesWrap.replaceChildren();
-    const badges = computeContributorBadges(minis, contrib);
-    els.profileBadgesWrap.classList.toggle('hidden', badges.length === 0);
-    if (badges.length > 0) {
-      const heading = document.createElement('h3');
-      heading.className = 'account-section-title';
-      heading.textContent = t('profile.badgesHeading');
-      els.profileBadgesWrap.appendChild(heading);
-
-      const row = document.createElement('div');
-      row.className = 'profile-pills-row';
-      for (const badgeId of badges) {
-        const pill = document.createElement('span');
-        pill.className = 'hobby-badge';
-        pill.title = t(`profile.badges.${badgeId}.desc`);
-        pill.textContent = `🏅 ${t(`profile.badges.${badgeId}.label`)}`;
-        row.appendChild(pill);
-      }
-      els.profileBadgesWrap.appendChild(row);
     }
   }
 
@@ -244,7 +367,7 @@ export function renderProfileModal() {
     );
   }
 
-  // Miniature preview grid
+  // Full miniature grid
   if (els.profileMinisGrid) {
     els.profileMinisGrid.replaceChildren();
     if (minis.length === 0) {
@@ -253,38 +376,8 @@ export function renderProfileModal() {
       empty.textContent = t('profile.emptyMinis');
       els.profileMinisGrid.appendChild(empty);
     } else {
-      for (const mini of minis.slice(0, 12)) {
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'profile-mini-thumb';
-        btn.title = mini.name;
-        btn.addEventListener('click', () => {
-          closeProfileModal({ syncUrl: false });
-          onSelectMiniCb(mini);
-        });
-
-        const img = document.createElement('img');
-        img.loading = 'lazy';
-        img.alt = mini.name;
-        const fullSrc = resolveImageUrl(mini.image_url);
-        const thumbSrc = mini.thumbnail_url ? resolveImageUrl(mini.thumbnail_url) : '';
-        img.src = thumbSrc || fullSrc;
-        img.addEventListener('error', () => {
-          if (thumbSrc && img.src === thumbSrc && fullSrc !== thumbSrc) {
-            img.src = fullSrc;
-            return;
-          }
-          const fallback = getFallbackSvgUrl();
-          if (img.src !== fallback) img.src = fallback;
-        });
-
-        const caption = document.createElement('span');
-        caption.className = 'profile-mini-name';
-        caption.textContent = mini.name;
-
-        btn.appendChild(img);
-        btn.appendChild(caption);
-        els.profileMinisGrid.appendChild(btn);
+      for (const mini of minis) {
+        els.profileMinisGrid.appendChild(buildProfileMiniCard(mini));
       }
     }
   }
@@ -294,50 +387,59 @@ export function renderProfileModal() {
   }
 }
 
-export function refreshProfileModalLanguage() {
-  if (!els.profileModal || els.profileModal.classList.contains('hidden')) return;
-  renderProfileModal();
+export function refreshProfilePageLanguage() {
+  if (!isProfilePageOpen()) return;
+  renderProfilePage();
 }
 
-export function openProfileModal(username, { historyMode = 'push' } = {}) {
+export function openProfilePage(username, { historyMode = 'push' } = {}) {
   const clean = String(username ?? '').trim();
-  if (!clean || !els.profileModal) return;
+  if (!clean || !els.profilePage) return;
   activeProfileUsername = clean;
-  renderProfileModal();
-  els.profileModal.classList.remove('hidden');
-  activateModal(els.profileModal);
+  els.compendiumView?.classList.add('hidden');
+  els.profilePage.classList.remove('hidden');
+  renderProfilePage();
   if (historyMode !== 'none') {
     syncModalUrl({ type: 'profile', username: clean }, historyMode);
   }
+  window.scrollTo?.({ top: 0, behavior: 'instant' });
 }
 
-export function closeProfileModal({ syncUrl = true } = {}) {
+export function closeProfilePage({ syncUrl = true } = {}) {
   activeProfileUsername = '';
-  if (els.profileModal && !els.profileModal.classList.contains('hidden')) {
-    els.profileModal.classList.add('hidden');
-    deactivateModal(els.profileModal);
+  if (els.profilePage && !els.profilePage.classList.contains('hidden')) {
+    els.profilePage.classList.add('hidden');
   }
+  els.compendiumView?.classList.remove('hidden');
   if (syncUrl) {
     syncModalUrl(null, 'replace');
   }
 }
 
-export function wireProfileEvents({ onSelectMini = () => {}, onFilterOwner = () => {} } = {}) {
+export function wireProfileEvents({
+  onSelectMini = () => {},
+  onFilterOwner = () => {},
+  onEditProfile = () => {},
+} = {}) {
   onSelectMiniCb = onSelectMini;
   onFilterOwnerCb = onFilterOwner;
-  if (!els.profileModal) return;
+  onEditProfileCb = onEditProfile;
+  if (!els.profilePage) return;
 
-  els.profileCloseBtn?.addEventListener('click', () => closeProfileModal());
+  els.profileBackBtn?.addEventListener('click', () => closeProfilePage());
+  els.siteBrandGroup?.addEventListener('click', () => {
+    if (isProfilePageOpen()) {
+      closeProfilePage();
+    }
+  });
+  els.profileEditBtn?.addEventListener('click', () => onEditProfileCb());
   els.profileShareBtn?.addEventListener('click', () => {
     if (!activeProfileUsername) return;
     copyShareUrl({ type: 'profile', username: activeProfileUsername }, t('profile.shareLabel'));
   });
-  els.profileModal.addEventListener('click', (e) => {
-    if (e.target === els.profileModal) closeProfileModal();
-  });
   els.profileFilterOwnerBtn?.addEventListener('click', () => {
     const owner = activeProfileUsername;
-    closeProfileModal({ syncUrl: false });
+    closeProfilePage({ syncUrl: false });
     if (owner) onFilterOwnerCb(owner);
   });
 }

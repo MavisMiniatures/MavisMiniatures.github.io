@@ -26,7 +26,6 @@ import {
   collectDistinctTags,
   collectFacets,
   computeCollectionStats,
-  computeContributorBadges,
   describeAvailability,
   displayNameFromUser,
   filterMiniatures,
@@ -2010,7 +2009,7 @@ test('location helpers, facets, filtering, and URL params support coarse locatio
   assert.equal(buildFilterSearch('', { location: 'Club Locker' }, 1), '?loc=Club+Locker');
 });
 
-test('profile validation, badges, and modal routing work correctly', () => {
+test('profile validation and modal routing work correctly', () => {
   const checked = validateProfileDetailsInput({
     location_country: ' Switzerland ',
     location_city: 'Zurich',
@@ -2026,36 +2025,20 @@ test('profile validation, badges, and modal routing work correctly', () => {
   assert.equal(checked.value.bio, 'Hello!');
   assert.equal(validateProfileDetailsInput({ bio: 'x'.repeat(301) }).valid, false);
 
-  const badges = computeContributorBadges(
-    [
-      { name: 'A', tags: ['painted'], lendable: true, system: 'Dungeons and Dragons' },
-      { name: 'B', tags: ['painted'], lendable: true, system: 'Pathfinder' },
-      { name: 'C', tags: ['painted'], lendable: true, system: 'Pathfinder' },
-      { name: 'D', tags: ['painted'], lendable: true, creature_type: 'Terrain' },
-      { name: 'E', tags: ['painted'], lendable: true },
-    ],
-    { specialties: ['3d_printer', 'dm'] }
-  );
-  assert.deepEqual(badges, [
-    'compendium_builder',
-    'master_painter',
-    'generous_lender',
-    'system_explorer',
-    'print_smith',
-    'dungeon_master',
-    'terrain_architect',
-  ]);
-
+  assert.deepEqual(parseModalRoute('?profile=Mavis'), {
+    type: 'profile',
+    username: 'Mavis',
+  });
   assert.deepEqual(parseModalRoute('?modal=profile&user=Mavis'), {
     type: 'profile',
     username: 'Mavis',
   });
   assert.equal(
     buildModalSearch('?q=dragon', { type: 'profile', username: 'Mavis' }),
-    '?q=dragon&modal=profile&user=Mavis'
+    '?q=dragon&profile=Mavis'
   );
   assert.equal(
     buildShareUrl('https://mavis.example', '/', { type: 'profile', username: 'Mavis' }),
-    'https://mavis.example/?modal=profile&user=Mavis'
+    'https://mavis.example/?profile=Mavis'
   );
 });
