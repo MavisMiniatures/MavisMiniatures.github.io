@@ -1478,6 +1478,240 @@ button.user-badge:hover {
   color: var(--crimson);
 }
 
+/* Profile Decorations (#54) */
+.profile-page[data-profile-theme='emerald'] {
+  --profile-accent: #1d5e3a;
+  --profile-accent-soft: #e3f2e8;
+}
+.profile-page[data-profile-theme='sapphire'] {
+  --profile-accent: #1d4477;
+  --profile-accent-soft: #e4edf8;
+}
+.profile-page[data-profile-theme='amber'] {
+  --profile-accent: #9b5b0a;
+  --profile-accent-soft: #fdf0d8;
+}
+.profile-page[data-profile-theme='obsidian'] {
+  --profile-accent: #2c2832;
+  --profile-accent-soft: #eceaf0;
+}
+.profile-page[data-profile-theme='crimson'],
+.profile-page {
+  --profile-accent: var(--crimson);
+  --profile-accent-soft: rgba(122, 32, 13, 0.08);
+}
+
+.profile-page .profile-page-title,
+.profile-page .profile-section-heading {
+  color: var(--profile-accent);
+}
+
+.profile-hero-card[data-backdrop='warm_tavern'] {
+  background: linear-gradient(135deg, #f8e3be 0%, #f2cfa0 52%, #e8bc84 100%);
+}
+.profile-hero-card[data-backdrop='dungeon_stone'] {
+  background:
+    repeating-linear-gradient(
+      90deg,
+      rgba(45, 42, 38, 0.04) 0 28px,
+      transparent 28px 56px
+    ),
+    linear-gradient(145deg, #e7e3dc 0%, #d9d3c9 100%);
+}
+.profile-hero-card[data-backdrop='elven_forest'] {
+  background: linear-gradient(135deg, #e7f1e3 0%, #d2e4c9 55%, #c1dab8 100%);
+}
+.profile-hero-card[data-backdrop='astral_starfield'] {
+  background:
+    radial-gradient(circle at 18% 24%, rgba(255, 255, 255, 0.65) 0 2px, transparent 3px),
+    radial-gradient(circle at 76% 32%, rgba(255, 255, 255, 0.55) 0 1.5px, transparent 3px),
+    radial-gradient(circle at 60% 72%, rgba(255, 232, 175, 0.5) 0 2px, transparent 4px),
+    linear-gradient(135deg, #dde4f4 0%, #cdd7ef 55%, #d6cbe8 100%);
+}
+.profile-hero-card[data-backdrop='forged_anvil'] {
+  background: linear-gradient(135deg, #eee2da 0%, #e1c7b8 55%, #d9b09a 100%);
+}
+
+.profile-hero-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 18px;
+}
+
+.profile-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.profile-title-flair {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 0.9rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--profile-accent);
+  opacity: 0.9;
+}
+
+.profile-avatar-wrap {
+  width: 84px;
+  height: 84px;
+  border-radius: 50%;
+  background: var(--bg-input);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  flex-shrink: 0;
+  font-family: var(--font-display);
+  font-size: 1.9rem;
+  font-weight: 700;
+  color: var(--profile-accent);
+  border: 3px solid var(--border-warm);
+  box-shadow: 0 3px 10px rgba(36, 28, 21, 0.18);
+}
+
+.profile-avatar-wrap img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.profile-avatar-wrap.frame-brass_compass {
+  border: 4px solid #c9922b;
+  box-shadow: 0 0 0 3px #5c3d0c, 0 4px 12px rgba(92, 61, 12, 0.35);
+}
+.profile-avatar-wrap.frame-crimson_seal {
+  border: 4px solid #7a200d;
+  box-shadow: 0 0 0 3px #d9a036, 0 4px 12px rgba(122, 32, 13, 0.35);
+}
+.profile-avatar-wrap.frame-arcane_rune {
+  border: 4px solid #2b5fa8;
+  box-shadow: 0 0 0 3px #8eb8ff, 0 0 14px rgba(43, 95, 168, 0.45);
+}
+.profile-avatar-wrap.frame-dragonscale {
+  border: 4px dashed #1d5e3a;
+  box-shadow: 0 0 0 3px #d59d3a, 0 4px 14px rgba(29, 94, 58, 0.35);
+}
+.profile-avatar-wrap.frame-gilded_laurels {
+  border: 5px double #e69a28;
+  box-shadow: 0 0 0 3px #7a200d, 0 0 16px rgba(230, 154, 40, 0.55);
+}
+
+.profile-showcase-grid {
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+}
+
+/* Moderation Badges (#52) */
+.status-pill.moderator {
+  background: #e4edf8;
+  color: #1d4477;
+  border: 1px solid #8ab0df;
+}
+.status-pill.blocked {
+  background: #2c2832;
+  color: #fde8e8;
+  border: 1px solid #7a200d;
+}
+.role-select {
+  padding: 4px 6px;
+  font-size: 0.78rem;
+  min-width: 120px;
+}
+
+.mini-card.is-deactivated {
+  opacity: 0.72;
+  filter: grayscale(0.2);
+}
+
+.deactivated-badge {
+  position: absolute;
+  bottom: 8px;
+  left: 8px;
+  background: rgba(44, 40, 50, 0.9);
+  color: #fde8e8;
+  border: 1px solid #d97777;
+  border-radius: 3px;
+  padding: 2px 7px;
+  font-family: var(--font-ui);
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+/* LFG Board (#49) */
+.lfg-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.lfg-toolbar .select {
+  width: auto;
+  min-width: 140px;
+}
+
+.lfg-check {
+  margin: 0;
+  font-size: 0.84rem;
+}
+
+.lfg-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  background: rgba(255, 252, 244, 0.85);
+  border: 1px solid var(--border-warm);
+  border-radius: 4px;
+}
+
+.lfg-card-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.lfg-card-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  color: var(--crimson);
+}
+
+.lfg-card-desc {
+  margin: 0;
+  font-size: 0.94rem;
+  color: var(--ink);
+}
+
+.lfg-signups-box {
+  margin-top: 6px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--border-warm);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.lfg-signup-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-family: var(--font-ui);
+  font-size: 0.82rem;
+}
+
 .library-popover-header {
   font-family: var(--font-ui);
   font-size: 0.78rem;

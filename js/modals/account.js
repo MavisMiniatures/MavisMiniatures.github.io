@@ -1,4 +1,13 @@
+import { computeContributorBadges, getBadgeDisplay } from '../badges.js';
 import { CONFIG, EXCHANGE_PREFERENCES, HOBBY_SPECIALTIES, SYSTEMS } from '../config.js';
+import {
+  AVATAR_FRAMES,
+  isDecorationUnlocked,
+  PROFILE_BACKDROPS,
+  PROFILE_THEMES,
+  PROFILE_TITLES,
+  validateProfileDecorationsInput,
+} from '../decorations.js';
 import {
   canContribute,
   displayNameFromUser,
@@ -114,6 +123,8 @@ function clearAccountErrors() {
   els.accountPasswordError.textContent = '';
   els.accountProfileError?.classList.add('hidden');
   if (els.accountProfileError) els.accountProfileError.textContent = '';
+  els.accountDecorationsError?.classList.add('hidden');
+  if (els.accountDecorationsError) els.accountDecorationsError.textContent = '';
 }
 
 function renderCheckboxGroup(container, options, selectedValues, getLabel = (v) => v) {
@@ -214,6 +225,119 @@ export function renderAccountModal() {
     (v) => t(`profile.specialties.${v}`)
   );
   renderCheckboxGroup(els.accountFavSystemsGroup, SYSTEMS, profile?.favorite_systems || []);
+
+  // Decorations form (#54)
+  if (els.accountDecorationsForm) {
+    const ownerKey = String(profile?.username ?? '')
+      .trim()
+      .toLowerCase();
+    const myMinis = state.miniatures
+      .filter(
+        (m) =>
+          String(m.owner ?? '')
+            .trim()
+            .toLowerCase() === ownerKey
+      )
+      .sort((a, b) => String(a.name ?? '').localeCompare(String(b.name ?? '')));
+    const earnedBadges = computeContributorBadges(myMinis, profile);
+
+    if (els.accountAvatarMiniSelect) {
+      els.accountAvatarMiniSelect.replaceChildren();
+      const noneOpt = document.createElement('option');
+      noneOpt.value = '';
+      noneOpt.textContent = t('account.avatarNoneOption');
+      els.accountAvatarMiniSelect.appendChild(noneOpt);
+      for (const m of myMinis) {
+        const opt = document.createElement('option');
+        opt.value = m.id;
+        opt.textContent = m.name;
+        els.accountAvatarMiniSelect.appendChild(opt);
+      }
+      els.accountAvatarMiniSelect.value = profile?.avatar_miniature_id || '';
+    }
+
+    const fillDecorSelect = (selectEl, items, labelPrefix, currentVal, allowEmpty = false) => {
+      if (!selectEl) return;
+      selectEl.replaceChildren();
+      for (const item of items) {
+        const opt = document.createElement('option');
+        opt.value = item.id;
+        if (allowEmpty && !item.id) {
+          opt.textContent = t('account.titleNoneOption');
+        } else {
+          const unlocked = isDecorationUnlocked(item, earnedBadges);
+          const baseLabel = t(`${labelPrefix}.${item.id}`);
+          opt.textContent = unlocked
+            ? baseLabel
+            : `${baseLabel}${t('account.lockedOptionSuffix', {
+                badge: getBadgeDisplay(item.requiredBadge).label,
+              })}`;
+          opt.disabled = !unlocked;
+        }
+        selectEl.appendChild(opt);
+      }
+      selectEl.value = currentVal;
+    };
+
+    fillDecorSelect(
+      els.accountAvatarFrameSelect,
+      AVATAR_FRAMES,
+      'decorations.frames',
+      profile?.avatar_frame || 'none'
+    );
+    fillDecorSelect(
+      els.accountBackdropSelect,
+      PROFILE_BACKDROPS,
+      'decorations.backdrops',
+      profile?.profile_backdrop || 'parchment_classic'
+    );
+    fillDecorSelect(
+      els.accountThemeSelect,
+      PROFILE_THEMES,
+      'decorations.themes',
+      profile?.profile_theme || 'crimson'
+    );
+    fillDecorSelect(
+      els.accountTitleSelect,
+      PROFILE_TITLES,
+      'decorations.titles',
+      profile?.profile_title || '',
+      true
+    );
+
+    if (els.accountFeaturedBadgeSelect) {
+      els.accountFeaturedBadgeSelect.replaceChildren();
+      const noneOpt = document.createElement('option');
+      noneOpt.value = '';
+      noneOpt.textContent = t('account.featuredBadgeNoneOption');
+      els.accountFeaturedBadgeSelect.appendChild(noneOpt);
+      for (const badgeId of earnedBadges) {
+        const badge = getBadgeDisplay(badgeId);
+        const opt = document.createElement('option');
+        opt.value = badgeId;
+        opt.textContent = `${badge.icon} ${badge.label}`;
+        els.accountFeaturedBadgeSelect.appendChild(opt);
+      }
+      els.accountFeaturedBadgeSelect.value = profile?.featured_badge || '';
+    }
+
+    if (els.accountFeaturedMinisGroup) {
+      els.accountFeaturedMinisGroup.replaceChildren();
+      if (myMinis.length === 0) {
+        const empty = document.createElement('span');
+        empty.className = 'upload-hint';
+        empty.textContent = t('account.featuredMinisEmpty');
+        els.accountFeaturedMinisGroup.appendChild(empty);
+      } else {
+        renderCheckboxGroup(
+          els.accountFeaturedMinisGroup,
+          myMinis.map((m) => m.id),
+          profile?.featured_miniature_ids || [],
+          (id) => myMinis.find((m) => m.id === id)?.name || id
+        );
+      }
+    }
+  }
 }
 
 export function openAccountModal({ historyMode = 'push' } = {}) {
@@ -545,6 +669,54 @@ export function wireAccountEvents({ onRender = () => {} } = {}) {
       if (els.accountProfileSubmitBtn) {
         els.accountProfileSubmitBtn.disabled = false;
         els.accountProfileSubmitBtn.textContent = t('account.saveProfile');
+      }
+    }
+  });
+
+  els.accountDecorationsForm?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    els.accountDecorationsError?.classList.add('hidden');
+    const ownerKey = String(state.profile?.username ?? '')
+      .trim()
+      .toLowerCase();
+    const myMinis = state.miniatures.filter(
+      (m) =>
+        String(m.owner ?? '')
+          .trim()
+          .toLowerCase() === ownerKey
+    );
+    const earnedBadges = computeContributorBadges(myMinis, state.profile);
+    const check = validateProfileDecorationsInput(
+      {
+        avatar_miniature_id: els.accountAvatarMiniSelect?.value || null,
+        avatar_frame: els.accountAvatarFrameSelect?.value || 'none',
+        profile_backdrop: els.accountBackdropSelect?.value || 'parchment_classic',
+        profile_theme: els.accountThemeSelect?.value || 'crimson',
+        profile_title: els.accountTitleSelect?.value || '',
+        featured_badge: els.accountFeaturedBadgeSelect?.value || '',
+        featured_miniature_ids: readCheckedValues(els.accountFeaturedMinisGroup),
+      },
+      earnedBadges
+    );
+    if (els.accountDecorationsSubmitBtn) {
+      els.accountDecorationsSubmitBtn.disabled = true;
+      els.accountDecorationsSubmitBtn.textContent = t('account.saving');
+    }
+    try {
+      await store.updateProfileDecorations(check.value);
+      await loadPublicContributors();
+      onRender();
+      renderAccountModal();
+      showToast(t('account.decorationsSavedToast'));
+    } catch (err) {
+      if (els.accountDecorationsError) {
+        els.accountDecorationsError.textContent = err?.message || t('account.decorationsFailed');
+        els.accountDecorationsError.classList.remove('hidden');
+      }
+    } finally {
+      if (els.accountDecorationsSubmitBtn) {
+        els.accountDecorationsSubmitBtn.disabled = false;
+        els.accountDecorationsSubmitBtn.textContent = t('account.saveDecorations');
       }
     }
   });

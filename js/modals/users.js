@@ -2,7 +2,9 @@ import { CONFIG } from '../config.js';
 import {
   getEmailConfirmationState,
   getRegisteredEmail,
+  getUserRole,
   isAdmin,
+  isModerator,
   sortProfilesForAdmin,
 } from '../filters.js';
 import { t } from '../i18n.js';
@@ -41,7 +43,7 @@ export function renderManageUsersButton() {
 }
 
 export async function refreshPendingCount() {
-  if (!isAdmin(state.profile)) {
+  if (!isModerator(state.profile)) {
     state.pendingCount = 0;
     return;
   }
@@ -142,11 +144,24 @@ function renderUsersList(profiles) {
     nameEl.textContent = profile.username;
     nameLine.appendChild(nameEl);
 
-    if (profile.is_admin) {
+    const role = getUserRole(profile);
+    if (role === 'admin') {
       const adminPill = document.createElement('span');
       adminPill.className = 'status-pill admin';
-      adminPill.textContent = t('users.roleAdmin');
+      adminPill.textContent = t('users.roleSuperAdmin');
       nameLine.appendChild(adminPill);
+    } else if (role === 'community_admin') {
+      const modPill = document.createElement('span');
+      modPill.className = 'status-pill moderator';
+      modPill.textContent = t('users.roleModerator');
+      nameLine.appendChild(modPill);
+    }
+
+    if (profile.is_blocked) {
+      const blockedPill = document.createElement('span');
+      blockedPill.className = 'status-pill blocked';
+      blockedPill.textContent = t('users.statusBlocked');
+      nameLine.appendChild(blockedPill);
     }
 
     const statusPill = document.createElement('span');
@@ -185,20 +200,61 @@ function renderUsersList(profiles) {
     row.appendChild(meta);
 
     const actions = document.createElement('div');
+    actions.className = 'item-actions';
+    const currentIsSuperAdmin = isAdmin(state.profile);
+    const targetIsSuperAdmin = role === 'admin';
     if (profile.id === currentUserId) {
       const selfTag = document.createElement('span');
       selfTag.className = 'user-sub';
       selfTag.textContent = t('users.you');
       actions.appendChild(selfTag);
+    } else if (targetIsSuperAdmin && !currentIsSuperAdmin) {
+      const protectedTag = document.createElement('span');
+      protectedTag.className = 'user-sub';
+      protectedTag.textContent = t('users.roleSuperAdmin');
+      actions.appendChild(protectedTag);
     } else {
+      if (currentIsSuperAdmin) {
+        const roleSelect = document.createElement('select');
+        roleSelect.className = 'select role-select';
+        roleSelect.setAttribute(
+          'aria-label',
+          t('users.roleSelectAria', { username: profile.username })
+        );
+        for (const [val, labelKey] of [
+          ['contributor', 'users.roleContributor'],
+          ['community_admin', 'users.roleModerator'],
+          ['admin', 'users.roleSuperAdmin'],
+        ]) {
+          const opt = document.createElement('option');
+          opt.value = val;
+          opt.textContent = t(labelKey);
+          roleSelect.appendChild(opt);
+        }
+        roleSelect.value = role;
+        roleSelect.addEventListener('change', async () => {
+          roleSelect.disabled = true;
+          try {
+            await store.moderateUser(profile.id, { role: roleSelect.value });
+            showToast(t('users.roleUpdatedToast', { username: profile.username }));
+            await loadAndRenderUsers();
+          } catch (err) {
+            showToast(err?.message || t('users.updateFailed'), true);
+            roleSelect.value = role;
+            roleSelect.disabled = false;
+          }
+        });
+        actions.appendChild(roleSelect);
+      }
+
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = profile.approved ? 'btn btn-danger btn-sm' : 'btn btn-primary btn-sm';
+      btn.className = profile.approved ? 'btn btn-secondary btn-sm' : 'btn btn-primary btn-sm';
       btn.textContent = profile.approved ? t('users.revoke') : t('users.approve');
       btn.addEventListener('click', async () => {
         btn.disabled = true;
         try {
-          await store.setUserApproval(profile.id, !profile.approved);
+          await store.moderateUser(profile.id, { approved: !profile.approved });
           showToast(
             profile.approved
               ? t('users.revokedToast', { username: profile.username })
@@ -211,6 +267,37 @@ function renderUsersList(profiles) {
         }
       });
       actions.appendChild(btn);
+
+      const blockBtn = document.createElement('button');
+      blockBtn.type = 'button';
+      blockBtn.className = profile.is_blocked
+        ? 'btn btn-secondary btn-sm'
+        : 'btn btn-danger btn-sm';
+      blockBtn.textContent = profile.is_blocked ? t('users.unblockBtn') : t('users.blockBtn');
+      blockBtn.addEventListener('click', async () => {
+        let reason = null;
+        if (!profile.is_blocked) {
+          reason = window.prompt(t('users.blockReasonPrompt', { username: profile.username }), '');
+          if (reason === null) return;
+        }
+        blockBtn.disabled = true;
+        try {
+          await store.moderateUser(profile.id, {
+            is_blocked: !profile.is_blocked,
+            blocked_reason: reason,
+          });
+          showToast(
+            profile.is_blocked
+              ? t('users.unblockedToast', { username: profile.username })
+              : t('users.blockedToast', { username: profile.username })
+          );
+          await loadAndRenderUsers();
+        } catch (err) {
+          showToast(err?.message || t('users.updateFailed'), true);
+          blockBtn.disabled = false;
+        }
+      });
+      actions.appendChild(blockBtn);
     }
     row.appendChild(actions);
 
@@ -274,7 +361,7 @@ export async function loadAndRenderUsers() {
 }
 
 export async function openUsersModal({ historyMode = 'push' } = {}) {
-  if (!isAdmin(state.profile)) return;
+  if (!isModerator(state.profile)) return;
   cancelUsersSearchTimer();
   usersSearchQuery = '';
   usersPage = 1;

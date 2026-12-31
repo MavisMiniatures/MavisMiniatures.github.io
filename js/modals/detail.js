@@ -5,6 +5,7 @@ import {
   getDetailNavigationState,
   getEffectiveMiniatureLocation,
   getMiniatureAvailability,
+  isModerator,
 } from '../filters.js';
 import { t, translateCreatureType, translateSize } from '../i18n.js';
 import { activateModal, deactivateModal } from '../modal-a11y.js';
@@ -222,6 +223,25 @@ export function openDetailModal(mini, { historyMode = 'push' } = {}) {
       onRenderCb();
     });
     els.detailTags.appendChild(pill);
+  }
+
+  if (els.detailDeactivatedNotice) {
+    const deactivated = mini.is_active === false;
+    els.detailDeactivatedNotice.classList.toggle('hidden', !deactivated);
+    if (deactivated) {
+      els.detailDeactivatedNotice.textContent = mini.deactivated_reason
+        ? t('detail.deactivatedNoticeWithReason', { reason: mini.deactivated_reason })
+        : t('detail.deactivatedNotice');
+    }
+  }
+
+  if (els.detailModerateBtn) {
+    const mod = isModerator(state.profile);
+    els.detailModerateBtn.classList.toggle('hidden', !mod);
+    if (mod) {
+      els.detailModerateBtn.textContent =
+        mini.is_active === false ? t('detail.reactivateUpload') : t('detail.deactivateUpload');
+    }
   }
 
   els.detailAuthActions.classList.toggle('hidden', !canEditMiniature(mini, state.profile));
@@ -443,6 +463,34 @@ export function wireDetailEvents({
     const mini = state.selectedMiniature;
     closeDetailModal();
     if (mini) onEditCb(mini);
+  });
+
+  els.detailModerateBtn?.addEventListener('click', async () => {
+    const mini = state.selectedMiniature;
+    if (!mini || !isModerator(state.profile)) return;
+    const activating = mini.is_active === false;
+    let reason = null;
+    if (!activating) {
+      reason = window.prompt(t('detail.deactivateReasonPrompt', { name: mini.name }), '');
+      if (reason === null) return;
+    }
+    els.detailModerateBtn.disabled = true;
+    try {
+      const updated = await store.setMiniatureActive(mini.id, activating, reason);
+      state.miniatures = state.miniatures.map((m) => (m.id === updated.id ? updated : m));
+      state.selectedMiniature = updated;
+      openDetailModal(updated, { historyMode: 'none' });
+      onRenderCb();
+      showToast(
+        activating
+          ? t('detail.reactivatedToast', { name: updated.name })
+          : t('detail.deactivatedToast', { name: updated.name })
+      );
+    } catch (err) {
+      showToast(err?.message || t('detail.moderateFailed'), true);
+    } finally {
+      els.detailModerateBtn.disabled = false;
+    }
   });
 
   els.detailDeleteBtn.addEventListener('click', async () => {

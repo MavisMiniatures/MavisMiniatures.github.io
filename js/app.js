@@ -4,7 +4,8 @@ import {
   canContribute,
   canEditMiniature,
   displayNameFromUser,
-  isAdmin,
+  isBlocked,
+  isModerator,
   parseModalRoute,
 } from './filters.js';
 import {
@@ -103,9 +104,9 @@ import {
   wireFaqEvents,
 } from './modals/faq.js';
 import {
+  closeLibrariesModal,
   applySharedLibraryFromUrl,
   clearSharedLibrary,
-  closeLibrariesModal,
   handleShareLibrary,
   handleToggleFavourite,
   loadCollections,
@@ -114,6 +115,12 @@ import {
   renderDetailCollections,
   wireLibrariesEvents,
 } from './modals/libraries.js';
+import {
+  closeLfgModal,
+  openLfgModal,
+  refreshLfgModalLanguage,
+  wireLfgEvents,
+} from './modals/lfg.js';
 import {
   closeProfilePage,
   isProfilePageOpen,
@@ -192,12 +199,14 @@ function applyLanguageUI() {
   refreshEditorModalLanguage();
   refreshFaqModalLanguage();
   refreshLibrariesModalLanguage();
+  refreshLfgModalLanguage();
   refreshProfilePageLanguage();
 }
 
 function renderAuth() {
   const approved = canContribute(state.profile);
-  const admin = isAdmin(state.profile);
+  const blocked = isBlocked(state.profile);
+  const admin = isModerator(state.profile);
   setMonitoringUser(state.profile);
 
   if (state.user) {
@@ -227,7 +236,18 @@ function renderAuth() {
     }
 
     if (!approved && els.pendingBannerText) {
-      if (state.profile?.error) {
+      if (blocked) {
+        const titleEl = document.createElement('strong');
+        titleEl.textContent = t('banners.blockedTitle');
+        if (state.profile?.blocked_reason) {
+          renderRichText(els.pendingBannerText, 'banners.blockedWithReason', {
+            title: titleEl,
+            reason: state.profile.blocked_reason,
+          });
+        } else {
+          renderRichText(els.pendingBannerText, 'banners.blockedText', { title: titleEl });
+        }
+      } else if (state.profile?.error) {
         els.pendingBannerText.textContent = t('banners.profileCheckFailed', {
           error: state.profile.error,
         });
@@ -291,6 +311,7 @@ function closeAllModals({ syncUrl = true, includeProfilePage = false } = {}) {
   closeEditorModal();
   closeFaqModal({ syncUrl: false });
   closeLibrariesModal({ syncUrl: false });
+  closeLfgModal({ syncUrl: false });
   if (includeProfilePage) {
     closeProfilePage({ syncUrl: false });
   }
@@ -346,7 +367,7 @@ function applyModalRoute(route, { fromPopstate = false } = {}) {
       }
       break;
     case 'users':
-      if (isAdmin(state.profile)) {
+      if (isModerator(state.profile)) {
         openUsersModal({ historyMode: 'none' });
       } else if (!state.user) {
         state.pendingModalRoute = route;
@@ -356,6 +377,9 @@ function applyModalRoute(route, { fromPopstate = false } = {}) {
         syncModalUrl(null, 'replace');
         showToast(t('auth.adminForUsers'), true);
       }
+      break;
+    case 'lfg':
+      openLfgModal({ historyMode: 'none' });
       break;
     case 'account':
       if (state.user) {
@@ -444,6 +468,9 @@ function wireEvents() {
     },
     onDetailRefresh: renderDetailCollections,
   });
+  wireLfgEvents({
+    onOpenProfile: openProfilePage,
+  });
   wireProfileEvents({
     onSelectMini: (mini) => openDetailModal(mini, { historyMode: 'none' }),
     onFilterOwner: (owner) => {
@@ -504,6 +531,7 @@ function wireEvents() {
         !els.recoveryModal.classList.contains('hidden') ||
         !els.faqModal.classList.contains('hidden') ||
         !els.librariesModal?.classList.contains('hidden') ||
+        !els.lfgModal?.classList.contains('hidden') ||
         !els.cameraModal.classList.contains('hidden');
       if (blockedByOtherModal) return;
 

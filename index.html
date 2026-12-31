@@ -54,6 +54,14 @@
         </div>
         <div class="header-actions">
           <button id="userBadge" type="button" class="user-badge hidden"></button>
+          <button
+            id="lfgOpenBtn"
+            type="button"
+            class="btn btn-secondary"
+            data-i18n="header.lfg"
+          >
+            LFG
+          </button>
           <button id="loansOpenBtn" type="button" class="btn btn-secondary hidden">
             Loans
           </button>
@@ -554,12 +562,19 @@
           </div>
         </div>
 
-        <article class="profile-hero-card">
+        <article id="profileHeroCard" class="profile-hero-card" data-backdrop="parchment_classic">
           <span class="orange-border"></span>
           <div class="profile-hero-inner">
-            <div class="profile-hero-header">
-              <h2 id="profilePageTitle" class="profile-page-title"></h2>
-              <p id="profilePageSubtitle" class="mini-card-subtitle"></p>
+            <div class="profile-hero-top">
+              <div id="profileAvatarWrap" class="profile-avatar-wrap frame-none"></div>
+              <div class="profile-hero-header">
+                <div class="profile-title-row">
+                  <h2 id="profilePageTitle" class="profile-page-title"></h2>
+                  <span id="profileFeaturedBadgeWrap"></span>
+                </div>
+                <p id="profileTitleFlair" class="profile-title-flair hidden"></p>
+                <p id="profilePageSubtitle" class="mini-card-subtitle"></p>
+              </div>
             </div>
             <div id="profileBadgesWrap" class="profile-hero-section hidden"></div>
             <div id="profileBioBox" class="profile-hero-section hidden"></div>
@@ -582,6 +597,13 @@
           </div>
           <span class="orange-border"></span>
         </article>
+
+        <section id="profileShowcaseSection" class="profile-collection-section hidden">
+          <h3 class="profile-section-heading" data-i18n="profile.showcaseHeading">
+            Featured Showcase
+          </h3>
+          <div id="profileShowcaseGrid" class="gallery-grid profile-showcase-grid"></div>
+        </section>
 
         <section class="profile-collection-section">
           <h3 class="profile-section-heading" data-i18n="profile.collectionHeading">
@@ -709,6 +731,7 @@
             <strong data-i18n="detail.quantityLabel">Quantity:</strong>
             <span id="detailQuantity"></span>
           </p>
+          <div id="detailDeactivatedNotice" class="info-box form-error hidden"></div>
           <div id="detailNotesWrap" class="detail-notes hidden"></div>
 
           <div id="detailLoanSection" class="detail-loan-box">
@@ -872,6 +895,11 @@
               </svg>
               <span data-i18n="detail.share">Share</span>
             </button>
+            <button
+              id="detailModerateBtn"
+              type="button"
+              class="btn btn-secondary btn-sm hidden"
+            ></button>
             <div id="detailAuthActions" class="detail-auth-actions hidden">
               <button
                 id="detailDeleteBtn"
@@ -2227,6 +2255,99 @@
               </button>
             </form>
 
+            <form id="accountDecorationsForm" class="account-section form-stack">
+              <div class="account-section-header">
+                <h3 class="account-section-title" data-i18n="account.decorationsSection">
+                  Profile Decorations
+                </h3>
+              </div>
+              <p class="upload-hint" data-i18n="account.decorationsHint">
+                Customize your public profile page with avatar frames, backdrops, accent themes,
+                titles, and a featured miniature showcase.
+              </p>
+              <div class="form-grid-2">
+                <div class="field-group">
+                  <label
+                    class="field-label"
+                    for="accountAvatarMiniSelect"
+                    data-i18n="account.avatarMiniLabel"
+                  >
+                    Profile Picture (from your miniatures)
+                  </label>
+                  <select id="accountAvatarMiniSelect" class="select"></select>
+                </div>
+                <div class="field-group">
+                  <label
+                    class="field-label"
+                    for="accountAvatarFrameSelect"
+                    data-i18n="account.avatarFrameLabel"
+                  >
+                    Avatar Frame
+                  </label>
+                  <select id="accountAvatarFrameSelect" class="select"></select>
+                </div>
+              </div>
+              <div class="form-grid-2">
+                <div class="field-group">
+                  <label
+                    class="field-label"
+                    for="accountBackdropSelect"
+                    data-i18n="account.backdropLabel"
+                  >
+                    Profile Backdrop
+                  </label>
+                  <select id="accountBackdropSelect" class="select"></select>
+                </div>
+                <div class="field-group">
+                  <label
+                    class="field-label"
+                    for="accountThemeSelect"
+                    data-i18n="account.themeLabel"
+                  >
+                    Stat-Block Accent Theme
+                  </label>
+                  <select id="accountThemeSelect" class="select"></select>
+                </div>
+              </div>
+              <div class="form-grid-2">
+                <div class="field-group">
+                  <label
+                    class="field-label"
+                    for="accountTitleSelect"
+                    data-i18n="account.titleLabel"
+                  >
+                    Profile Title
+                  </label>
+                  <select id="accountTitleSelect" class="select"></select>
+                </div>
+                <div class="field-group">
+                  <label
+                    class="field-label"
+                    for="accountFeaturedBadgeSelect"
+                    data-i18n="account.featuredBadgeLabel"
+                  >
+                    Pinned Featured Badge
+                  </label>
+                  <select id="accountFeaturedBadgeSelect" class="select"></select>
+                </div>
+              </div>
+              <div class="field-group">
+                <span class="field-label" data-i18n="account.featuredMinisLabel">
+                  Featured Showcase (up to 3 miniatures)
+                </span>
+                <div id="accountFeaturedMinisGroup" class="profile-check-grid"></div>
+              </div>
+              <div id="accountDecorationsError" class="form-error hidden"></div>
+              <button
+                id="accountDecorationsSubmitBtn"
+                type="submit"
+                class="btn btn-primary btn-sm"
+                data-i18n="account.saveDecorations"
+              >
+                Save Decorations
+              </button>
+            </form>
+
             <form id="accountNotificationsForm" class="account-section form-stack">
               <div class="account-section-header">
                 <h3 class="account-section-title" data-i18n="account.notificationsSection">
@@ -2607,6 +2728,203 @@
             <h3 class="account-section-title" data-i18n="libraries.listTitle">Your Libraries</h3>
             <div id="librariesList" class="users-list"></div>
           </div>
+        </div>
+        <span class="orange-border"></span>
+      </div>
+    </div>
+
+    <!-- Looking for Group (LFG) Board Modal -->
+    <div id="lfgModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+      <div class="modal-card">
+        <span class="orange-border"></span>
+        <div class="modal-inner">
+          <div class="modal-header">
+            <div>
+              <h2 class="mini-card-title" style="font-size: 1.35rem" data-i18n="lfg.title">
+                Looking for Group (LFG)
+              </h2>
+              <p class="mini-card-subtitle" data-i18n="lfg.subtitle">
+                Find upcoming one-shots and campaigns or recruit players for your table
+              </p>
+            </div>
+            <div class="facet-tools">
+              <button
+                id="lfgShareBtn"
+                type="button"
+                class="btn btn-secondary btn-sm"
+                data-i18n="common.copyLink"
+                data-i18n-aria-label="lfg.copyLinkAria"
+                aria-label="Copy link to LFG board"
+              >
+                Copy Link
+              </button>
+              <button
+                id="lfgRefreshBtn"
+                type="button"
+                class="btn btn-secondary btn-sm"
+                data-i18n="common.refresh"
+              >
+                Refresh
+              </button>
+              <button
+                id="lfgCloseBtn"
+                type="button"
+                class="modal-close"
+                data-i18n-aria-label="lfg.closeAria"
+                aria-label="Close LFG board"
+              >
+                &times;
+              </button>
+            </div>
+          </div>
+
+          <svg height="5" width="100%" class="tapered-rule" viewBox="0 0 400 5" preserveAspectRatio="none">
+            <polyline points="0,0 400,2.5 0,5"></polyline>
+          </svg>
+
+          <div id="lfgSetupNotice" class="info-box hidden" data-i18n="lfg.setupNotice">
+            LFG requires the latest Supabase migration (game_listings &amp; game_signups tables).
+          </div>
+
+          <div class="lfg-toolbar">
+            <select id="lfgFilterSystem" class="select"></select>
+            <select id="lfgFilterMode" class="select">
+              <option value="" data-i18n="lfg.modeAll">All Modes</option>
+              <option value="in_person" data-i18n="lfg.modeInPerson">In-Person</option>
+              <option value="online" data-i18n="lfg.modeOnline">Online</option>
+              <option value="hybrid" data-i18n="lfg.modeHybrid">Hybrid</option>
+            </select>
+            <label class="checkbox-row lfg-check">
+              <input id="lfgFilterOpenOnly" type="checkbox" checked />
+              <span data-i18n="lfg.openOnly">Open games only</span>
+            </label>
+            <label class="checkbox-row lfg-check">
+              <input id="lfgFilterBeginner" type="checkbox" />
+              <span data-i18n="lfg.beginnerFriendly">Beginner-friendly</span>
+            </label>
+            <button
+              id="lfgPostToggleBtn"
+              type="button"
+              class="btn btn-primary btn-sm hidden"
+              data-i18n="lfg.postGameBtn"
+            >
+              + Post a Game
+            </button>
+          </div>
+
+          <form id="lfgCreateForm" class="account-section form-stack hidden">
+            <div class="form-grid-2">
+              <div class="field-group">
+                <label class="field-label" for="lfgTitleInput" data-i18n="lfg.titleLabel">
+                  Game Title *
+                </label>
+                <input
+                  id="lfgTitleInput"
+                  type="text"
+                  class="input"
+                  maxlength="100"
+                  required
+                  data-i18n-placeholder="lfg.titlePlaceholder"
+                  placeholder="e.g. Friday One-Shot: Tomb of Horrors"
+                />
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="lfgSystemInput" data-i18n="lfg.systemLabel">
+                  Game System *
+                </label>
+                <select id="lfgSystemInput" class="select" required></select>
+              </div>
+            </div>
+            <div class="form-grid-2">
+              <div class="field-group">
+                <label class="field-label" for="lfgFormatSelect" data-i18n="lfg.formatLabel">
+                  Format
+                </label>
+                <select id="lfgFormatSelect" class="select">
+                  <option value="one_shot" data-i18n="lfg.formatOneShot">One-Shot</option>
+                  <option value="campaign" data-i18n="lfg.formatCampaign">Campaign</option>
+                </select>
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="lfgModeSelect" data-i18n="lfg.modeLabel">
+                  Play Mode
+                </label>
+                <select id="lfgModeSelect" class="select">
+                  <option value="in_person" data-i18n="lfg.modeInPerson">In-Person</option>
+                  <option value="online" data-i18n="lfg.modeOnline">Online</option>
+                  <option value="hybrid" data-i18n="lfg.modeHybrid">Hybrid</option>
+                </select>
+              </div>
+            </div>
+            <div class="form-grid-2">
+              <div class="field-group">
+                <label class="field-label" for="lfgScheduleInput" data-i18n="lfg.scheduleLabel">
+                  Date / Schedule *
+                </label>
+                <input
+                  id="lfgScheduleInput"
+                  type="text"
+                  class="input"
+                  maxlength="120"
+                  required
+                  data-i18n-placeholder="lfg.schedulePlaceholder"
+                  placeholder="e.g. Fridays 19:00 or Jan 15"
+                />
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="lfgLocationInput" data-i18n="lfg.locationLabel">
+                  Region / LGS / Platform
+                </label>
+                <input
+                  id="lfgLocationInput"
+                  type="text"
+                  class="input"
+                  maxlength="120"
+                  data-i18n-placeholder="lfg.locationPlaceholder"
+                  placeholder="e.g. Zurich LGS or Roll20 + Discord"
+                />
+              </div>
+            </div>
+            <div class="form-grid-2">
+              <div class="field-group">
+                <label class="field-label" for="lfgSeatsInput" data-i18n="lfg.seatsLabel">
+                  Open Seats
+                </label>
+                <input id="lfgSeatsInput" type="number" class="input" min="1" max="20" value="4" />
+              </div>
+              <label class="checkbox-row" style="align-self: end; padding-bottom: 8px">
+                <input id="lfgBeginnerCheck" type="checkbox" checked />
+                <span data-i18n="lfg.beginnerFriendly">Beginner-friendly</span>
+              </label>
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="lfgDescInput" data-i18n="lfg.descLabel">
+                Description (optional)
+              </label>
+              <textarea
+                id="lfgDescInput"
+                class="textarea"
+                maxlength="1000"
+                rows="3"
+                data-i18n-placeholder="lfg.descPlaceholder"
+                placeholder="Level range, vibe, whether miniatures are provided..."
+              ></textarea>
+            </div>
+            <div id="lfgFormError" class="form-error hidden"></div>
+            <div>
+              <button
+                id="lfgCreateSubmitBtn"
+                type="submit"
+                class="btn btn-primary btn-sm"
+                data-i18n="lfg.createBtn"
+              >
+                Publish Game
+              </button>
+            </div>
+          </form>
+
+          <div id="lfgError" class="form-error hidden"></div>
+          <div id="lfgList" class="users-list"></div>
         </div>
         <span class="orange-border"></span>
       </div>

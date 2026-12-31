@@ -28,6 +28,7 @@ import {
   computeCollectionStats,
   describeAvailability,
   displayNameFromUser,
+  filterGameListings,
   filterMiniatures,
   filterProfilesByQuery,
   formatCoarseLocation,
@@ -38,9 +39,13 @@ import {
   getPaginationRange,
   getPasswordResetEligibilityMessage,
   getRegisteredEmail,
+  getUserRole,
   groupBorrowBagByOwner,
   isAdmin,
+  isBlocked,
+  isCommunityAdmin,
   isMiniatureOwner,
+  isModerator,
   isMyMiniaturesFilterActive,
   isRealEmail,
   normalizeTag,
@@ -58,6 +63,7 @@ import {
   usernameToEmail,
   validateContactEmail,
   validateFeedbackSubmission,
+  validateGameListingInput,
   validateLibraryInput,
   validatePasswordChange,
   validateProfileDetailsInput,
@@ -2040,5 +2046,198 @@ test('profile validation and modal routing work correctly', () => {
   assert.equal(
     buildShareUrl('https://mavis.example', '/', { type: 'profile', username: 'Mavis' }),
     'https://mavis.example/?profile=Mavis'
+  );
+});
+
+test('role and blocking helpers enforce contributor, community_admin, admin, and blocked rules', () => {
+  const superAdmin = { approved: true, is_admin: true, role: 'admin', is_blocked: false };
+  const legacyAdmin = { approved: true, is_admin: true, is_blocked: false };
+  const communityAdmin = {
+    approved: true,
+    is_admin: false,
+    role: 'community_admin',
+    is_blocked: false,
+  };
+  const contributor = {
+    approved: true,
+    is_admin: false,
+    role: 'contributor',
+    is_blocked: false,
+  };
+  const blockedAdmin = { approved: true, is_admin: true, role: 'admin', is_blocked: true };
+  const blockedMod = {
+    approved: true,
+    is_admin: false,
+    role: 'community_admin',
+    is_blocked: true,
+  };
+  const blockedUser = {
+    approved: true,
+    is_admin: false,
+    role: 'contributor',
+    is_blocked: true,
+  };
+
+  assert.equal(getUserRole(null), 'contributor');
+  assert.equal(getUserRole(superAdmin), 'admin');
+  assert.equal(getUserRole(legacyAdmin), 'admin');
+  assert.equal(getUserRole(communityAdmin), 'community_admin');
+  assert.equal(getUserRole(contributor), 'contributor');
+
+  assert.equal(isBlocked(contributor), false);
+  assert.equal(isBlocked(blockedUser), true);
+
+  assert.equal(isAdmin(superAdmin), true);
+  assert.equal(isAdmin(communityAdmin), false);
+  assert.equal(isAdmin(blockedAdmin), false);
+
+  assert.equal(isCommunityAdmin(communityAdmin), true);
+  assert.equal(isCommunityAdmin(superAdmin), false);
+  assert.equal(isCommunityAdmin(blockedMod), false);
+
+  assert.equal(isModerator(superAdmin), true);
+  assert.equal(isModerator(communityAdmin), true);
+  assert.equal(isModerator(contributor), false);
+  assert.equal(isModerator(blockedAdmin), false);
+  assert.equal(isModerator(blockedMod), false);
+
+  assert.equal(canContribute(contributor), true);
+  assert.equal(canContribute(communityAdmin), true);
+  assert.equal(canContribute(blockedUser), false);
+  assert.equal(canContribute(blockedAdmin), false);
+});
+
+test('validateGameListingInput, filterGameListings, and LFG modal routing work properly', () => {
+  const valid = validateGameListingInput({
+    title: '  Curse of Strahd One-Shot  ',
+    game_system: '  D&D 5e  ',
+    play_format: 'campaign',
+    mode: 'hybrid',
+    schedule_text: '  Fridays 19:00  ',
+    location_text: '  Zurich LGS  ',
+    open_seats: '5',
+    beginner_friendly: true,
+    description: '  Bring a level 3 character.  ',
+  });
+  assert.equal(valid.valid, true);
+  assert.deepEqual(valid.value, {
+    title: 'Curse of Strahd One-Shot',
+    game_system: 'D&D 5e',
+    play_format: 'campaign',
+    mode: 'hybrid',
+    schedule_text: 'Fridays 19:00',
+    location_text: 'Zurich LGS',
+    open_seats: 5,
+    beginner_friendly: true,
+    description: 'Bring a level 3 character.',
+  });
+
+  // Defaults invalid play_format/mode safely
+  const defaults = validateGameListingInput({
+    title: 'Goblin Hunt',
+    game_system: 'Pathfinder 2e',
+    play_format: 'invalid',
+    mode: 'invalid',
+    schedule_text: 'Saturday',
+  });
+  assert.equal(defaults.valid, true);
+  assert.equal(defaults.value.play_format, 'one_shot');
+  assert.equal(defaults.value.mode, 'in_person');
+  assert.equal(defaults.value.open_seats, 4);
+
+  assert.equal(
+    validateGameListingInput({ title: 'Hi', game_system: '5e', schedule_text: 'Fri' }).valid,
+    false
+  );
+  assert.equal(
+    validateGameListingInput({ title: 'Valid Title', game_system: '', schedule_text: 'Fri' }).valid,
+    false
+  );
+  assert.equal(
+    validateGameListingInput({ title: 'Valid Title', game_system: '5e', schedule_text: 'x' }).valid,
+    false
+  );
+  assert.equal(
+    validateGameListingInput({
+      title: 'Valid Title',
+      game_system: '5e',
+      schedule_text: 'Fri',
+      location_text: 'a'.repeat(121),
+    }).valid,
+    false
+  );
+  assert.equal(
+    validateGameListingInput({
+      title: 'Valid Title',
+      game_system: '5e',
+      schedule_text: 'Fri',
+      open_seats: 21,
+    }).valid,
+    false
+  );
+  assert.equal(
+    validateGameListingInput({
+      title: 'Valid Title',
+      game_system: '5e',
+      schedule_text: 'Fri',
+      description: 'a'.repeat(1001),
+    }).valid,
+    false
+  );
+
+  const listings = [
+    {
+      id: 'g1',
+      title: 'Tomb of Annihilation',
+      game_system: 'D&D 5e',
+      mode: 'in_person',
+      status: 'open',
+      beginner_friendly: true,
+      host_name: 'Mavis',
+      location_text: 'Zurich',
+    },
+    {
+      id: 'g2',
+      title: 'Call of Cthulhu',
+      game_system: 'CoC',
+      mode: 'online',
+      status: 'full',
+      beginner_friendly: false,
+      host_name: 'Alex',
+      location_text: 'Discord',
+    },
+  ];
+  const snapshot = listings.map((l) => l.id);
+
+  assert.deepEqual(
+    filterGameListings(listings, { openOnly: true }).map((l) => l.id),
+    ['g1']
+  );
+  assert.deepEqual(
+    filterGameListings(listings, { beginnerOnly: true }).map((l) => l.id),
+    ['g1']
+  );
+  assert.deepEqual(
+    filterGameListings(listings, { system: 'coc' }).map((l) => l.id),
+    ['g2']
+  );
+  assert.deepEqual(
+    filterGameListings(listings, { mode: 'online' }).map((l) => l.id),
+    ['g2']
+  );
+  assert.deepEqual(
+    filterGameListings(listings, { query: 'zurich' }).map((l) => l.id),
+    ['g1']
+  );
+  assert.deepEqual(
+    listings.map((l) => l.id),
+    snapshot
+  );
+
+  assert.deepEqual(parseModalRoute('?modal=lfg'), { type: 'lfg' });
+  assert.equal(buildModalSearch('?q=goblin', { type: 'lfg' }), '?q=goblin&modal=lfg');
+  assert.equal(
+    buildShareUrl('https://mavis.example', '/', { type: 'lfg' }),
+    'https://mavis.example/?modal=lfg'
   );
 });

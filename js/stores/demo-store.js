@@ -8,6 +8,7 @@ import {
   getMiniatureAvailability,
   getPasswordResetEligibilityMessage,
   isAdmin,
+  isModerator,
   isRealEmail,
   normalizeTags,
   paginateItems,
@@ -18,6 +19,7 @@ import {
   usernameToEmail,
   validateContactEmail,
   validateFeedbackSubmission,
+  validateGameListingInput,
   validateProfileDetailsInput,
   validateUsername,
 } from '../filters.js';
@@ -27,6 +29,8 @@ import {
   createLocalCollectionsAdapter,
   formatDisplayUsername,
   sanitizeFeedbackRecord,
+  sanitizeGameListingRecord,
+  sanitizeGameSignupRecord,
   sanitizeLoanRecord,
   sanitizeMiniatureRecord,
   sanitizeProfileRecord,
@@ -39,6 +43,47 @@ const DEMO_PROFILES_KEY = 'mavis_demo_profiles_v1';
 const DEMO_FEEDBACK_KEY = 'mavis_demo_feedback_v1';
 const DEMO_LOANS_KEY = 'mavis_demo_loans_v1';
 const DEMO_COLLECTIONS_KEY = 'mavis_demo_collections_v1';
+const DEMO_LFG_KEY = 'mavis_demo_lfg_v1';
+
+const SEED_DEMO_LFG = [
+  {
+    id: 'demo-lfg-1',
+    host_id: 'demo-mavis',
+    host_name: 'Mavis',
+    title: 'One-Shot: Crypt of the Brass Lantern',
+    game_system: 'Dungeons and Dragons',
+    play_format: 'one_shot',
+    mode: 'in_person',
+    schedule_text: 'Next Friday, 19:00',
+    location_text: 'Zurich — Local Game Store',
+    open_seats: 4,
+    beginner_friendly: true,
+    description:
+      'Level 3 dungeon crawl with pre-painted minis from the compendium. Beginners welcome — pregens available!',
+    status: 'open',
+    signups: [],
+    created_at: '2026-12-20T18:00:00.000Z',
+    updated_at: '2026-12-20T18:00:00.000Z',
+  },
+  {
+    id: 'demo-lfg-2',
+    host_id: 'demo-mavis',
+    host_name: 'Mavis',
+    title: 'Skirmish Night: Warhammer AoS',
+    game_system: 'Warhammer Age of Sigmar',
+    play_format: 'campaign',
+    mode: 'in_person',
+    schedule_text: 'Bi-weekly Sundays, 14:00',
+    location_text: 'Zurich',
+    open_seats: 2,
+    beginner_friendly: true,
+    description: 'Casual narrative Path to Glory matches — proxy minis from the library welcome.',
+    status: 'open',
+    signups: [],
+    created_at: '2026-12-18T12:00:00.000Z',
+    updated_at: '2026-12-18T12:00:00.000Z',
+  },
+];
 
 const DEFAULT_DEMO_PROFILES = [
   {
@@ -51,6 +96,7 @@ const DEFAULT_DEMO_PROFILES = [
     notify_admin_approvals: true,
     approved: true,
     is_admin: true,
+    role: 'admin',
     location_country: 'Switzerland',
     location_region: 'Zurich',
     location_city: 'Zurich',
@@ -60,6 +106,11 @@ const DEFAULT_DEMO_PROFILES = [
     favorite_systems: ['Dungeons and Dragons'],
     specialties: ['painter', 'dm'],
     badges: ['founder'],
+    avatar_frame: 'brass_compass',
+    profile_backdrop: 'warm_tavern',
+    profile_theme: 'crimson',
+    profile_title: 'founder_title',
+    featured_badge: 'founder',
     created_at: '2024-01-01T10:00:00.000Z',
   },
   {
@@ -1119,6 +1170,200 @@ export function createDemoStore() {
       return profiles[idx];
     },
 
+    async updateProfileDecorations(decorations) {
+      const current = getProfile();
+      if (!current) {
+        throw new Error(t('store.accountSignInUsername'));
+      }
+      const profiles = loadProfiles();
+      const idx = profiles.findIndex((p) => p.id === current.id);
+      if (idx === -1) {
+        throw new Error(t('store.accountProfileNotFound'));
+      }
+      profiles[idx] = sanitizeProfileRecord({
+        ...profiles[idx],
+        avatar_miniature_id: decorations.avatar_miniature_id || null,
+        avatar_frame: decorations.avatar_frame || 'none',
+        profile_backdrop: decorations.profile_backdrop || 'parchment_classic',
+        profile_theme: decorations.profile_theme || 'crimson',
+        profile_title: decorations.profile_title || '',
+        featured_miniature_ids: Array.isArray(decorations.featured_miniature_ids)
+          ? decorations.featured_miniature_ids.slice(0, 3)
+          : [],
+        featured_badge: decorations.featured_badge || '',
+      });
+      saveProfiles(profiles);
+      notifyAuth();
+      return profiles[idx];
+    },
+
+    async moderateUser(
+      profileId,
+      { approved = null, is_blocked = null, blocked_reason = null, role = null } = {}
+    ) {
+      const current = getProfile();
+      if (!isModerator(current)) {
+        throw new Error(t('store.adminsOnlyApproveContributors'));
+      }
+      const profiles = loadProfiles();
+      const idx = profiles.findIndex((p) => p.id === profileId);
+      if (idx === -1) throw new Error(t('store.contributorNotFound'));
+      const target = profiles[idx];
+      if ((target.is_admin || target.role === 'admin') && !isAdmin(current)) {
+        throw new Error(t('store.cannotModerateSuperAdmin'));
+      }
+      if (role !== null && !isAdmin(current)) {
+        throw new Error(t('store.onlySuperAdminRoles'));
+      }
+      const nextRole = role ?? target.role;
+      profiles[idx] = sanitizeProfileRecord({
+        ...target,
+        approved: approved === null ? target.approved : Boolean(approved),
+        role: nextRole,
+        is_admin: nextRole === 'admin',
+        is_blocked: is_blocked === null ? target.is_blocked : Boolean(is_blocked),
+        blocked_at:
+          is_blocked === true
+            ? new Date().toISOString()
+            : is_blocked === false
+              ? null
+              : target.blocked_at,
+        blocked_reason:
+          is_blocked === true
+            ? String(blocked_reason ?? '').trim()
+            : is_blocked === false
+              ? ''
+              : target.blocked_reason,
+      });
+      saveProfiles(profiles);
+      notifyAuth();
+      return profiles[idx];
+    },
+
+    async setMiniatureActive(miniatureId, isActive, reason = null) {
+      const current = getProfile();
+      if (!isModerator(current)) {
+        throw new Error(t('store.adminsOnlyApproveContributors'));
+      }
+      const list = loadMiniatures();
+      const idx = list.findIndex((m) => m.id === miniatureId);
+      if (idx === -1) throw new Error(t('store.miniatureNotFound'));
+      list[idx] = sanitizeMiniatureRecord({
+        ...list[idx],
+        is_active: Boolean(isActive),
+        deactivated_at: isActive ? null : new Date().toISOString(),
+        deactivated_reason: isActive ? '' : String(reason ?? '').trim(),
+      });
+      saveMiniatures(list);
+      return list[idx];
+    },
+
+    async listGameListings() {
+      let list;
+      try {
+        const raw = localStorage.getItem(DEMO_LFG_KEY);
+        list = raw ? JSON.parse(raw) : SEED_DEMO_LFG;
+      } catch {
+        list = SEED_DEMO_LFG;
+      }
+      return {
+        listings: (Array.isArray(list) ? list : SEED_DEMO_LFG).map(sanitizeGameListingRecord),
+        tableMissing: false,
+      };
+    },
+
+    async createGameListing(payload) {
+      const current = getProfile();
+      const user = getUser();
+      if (!user || !current?.approved || current?.is_blocked) {
+        throw new Error(t('store.lfgApprovedOnly'));
+      }
+      const check = validateGameListingInput(payload);
+      if (!check.valid) throw new Error(check.error);
+      const { listings } = await this.listGameListings();
+      const now = new Date().toISOString();
+      const created = sanitizeGameListingRecord({
+        id: `demo-lfg-${Date.now()}`,
+        host_id: user.id,
+        host_name: current.username,
+        ...check.value,
+        status: 'open',
+        signups: [],
+        created_at: now,
+        updated_at: now,
+      });
+      listings.unshift(created);
+      localStorage.setItem(DEMO_LFG_KEY, JSON.stringify(listings));
+      return created;
+    },
+
+    async updateGameListingStatus(listingId, status) {
+      const { listings } = await this.listGameListings();
+      const idx = listings.findIndex((l) => l.id === listingId);
+      if (idx === -1) throw new Error(t('store.lfgNotFound'));
+      listings[idx] = sanitizeGameListingRecord({
+        ...listings[idx],
+        status,
+        updated_at: new Date().toISOString(),
+      });
+      localStorage.setItem(DEMO_LFG_KEY, JSON.stringify(listings));
+      return listings[idx];
+    },
+
+    async deleteGameListing(listingId) {
+      const { listings } = await this.listGameListings();
+      localStorage.setItem(
+        DEMO_LFG_KEY,
+        JSON.stringify(listings.filter((l) => l.id !== listingId))
+      );
+    },
+
+    async joinGameListing(listingId, note = '') {
+      const current = getProfile();
+      const user = getUser();
+      if (!user || !current?.approved || current?.is_blocked) {
+        throw new Error(t('store.lfgApprovedOnly'));
+      }
+      const { listings } = await this.listGameListings();
+      const idx = listings.findIndex((l) => l.id === listingId);
+      if (idx === -1) throw new Error(t('store.lfgNotFound'));
+      const signup = sanitizeGameSignupRecord({
+        id: `demo-signup-${Date.now()}`,
+        listing_id: listingId,
+        user_id: user.id,
+        player_name: current.username,
+        note,
+        status: 'interested',
+      });
+      const existing = listings[idx].signups.filter((s) => s.user_id !== user.id);
+      listings[idx].signups = [...existing, signup];
+      localStorage.setItem(DEMO_LFG_KEY, JSON.stringify(listings));
+      return signup;
+    },
+
+    async leaveGameListing(listingId) {
+      const user = getUser();
+      if (!user) return;
+      const { listings } = await this.listGameListings();
+      const idx = listings.findIndex((l) => l.id === listingId);
+      if (idx === -1) return;
+      listings[idx].signups = listings[idx].signups.filter((s) => s.user_id !== user.id);
+      localStorage.setItem(DEMO_LFG_KEY, JSON.stringify(listings));
+    },
+
+    async updateGameSignupStatus(signupId, status) {
+      const { listings } = await this.listGameListings();
+      for (const l of listings) {
+        const s = l.signups.find((x) => x.id === signupId);
+        if (s) {
+          s.status = status;
+          localStorage.setItem(DEMO_LFG_KEY, JSON.stringify(listings));
+          return s;
+        }
+      }
+      throw new Error(t('store.lfgNotFound'));
+    },
+
     resetDemoData() {
       const seeded = SEED_MINIATURES.map(sanitizeMiniatureRecord);
       saveMiniatures(seeded);
@@ -1126,6 +1371,7 @@ export function createDemoStore() {
       saveProfiles(defaultProfiles);
       localStorage.removeItem(DEMO_FEEDBACK_KEY);
       localStorage.removeItem(DEMO_COLLECTIONS_KEY);
+      localStorage.removeItem(DEMO_LFG_KEY);
       saveLoans(SEED_LOANS.map(sanitizeLoanRecord));
       localStorage.removeItem(DEMO_USER_KEY);
       notifyAuth();

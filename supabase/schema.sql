@@ -43,6 +43,18 @@ create table if not exists public.profiles (
   favorite_systems text[] not null default '{}',
   specialties text[] not null default '{}',
   badges text[] not null default '{}',
+  avatar_miniature_id uuid,
+  avatar_frame text not null default 'none',
+  profile_backdrop text not null default 'parchment_classic',
+  profile_theme text not null default 'crimson',
+  profile_title text,
+  featured_miniature_ids uuid[] not null default '{}',
+  featured_badge text,
+  role text not null default 'contributor',
+  is_blocked boolean not null default false,
+  blocked_at timestamptz,
+  blocked_by uuid references auth.users(id) on delete set null,
+  blocked_reason text,
   created_at timestamptz not null default now()
 );
 
@@ -59,7 +71,52 @@ alter table public.profiles
   add column if not exists bio text,
   add column if not exists favorite_systems text[] not null default '{}',
   add column if not exists specialties text[] not null default '{}',
-  add column if not exists badges text[] not null default '{}';
+  add column if not exists badges text[] not null default '{}',
+  add column if not exists avatar_miniature_id uuid,
+  add column if not exists avatar_frame text not null default 'none',
+  add column if not exists profile_backdrop text not null default 'parchment_classic',
+  add column if not exists profile_theme text not null default 'crimson',
+  add column if not exists profile_title text,
+  add column if not exists featured_miniature_ids uuid[] not null default '{}',
+  add column if not exists featured_badge text,
+  add column if not exists role text not null default 'contributor',
+  add column if not exists is_blocked boolean not null default false,
+  add column if not exists blocked_at timestamptz,
+  add column if not exists blocked_by uuid references auth.users(id) on delete set null,
+  add column if not exists blocked_reason text;
+
+alter table public.profiles
+  drop constraint if exists profiles_avatar_frame_check,
+  drop constraint if exists profiles_profile_backdrop_check,
+  drop constraint if exists profiles_profile_theme_check,
+  drop constraint if exists profiles_profile_title_check,
+  drop constraint if exists profiles_featured_badge_len,
+  drop constraint if exists profiles_role_check;
+
+alter table public.profiles
+  add constraint profiles_avatar_frame_check check (
+    avatar_frame in ('none', 'brass_compass', 'crimson_seal', 'dragonscale', 'arcane_rune', 'gilded_laurels')
+  ),
+  add constraint profiles_profile_backdrop_check check (
+    profile_backdrop in ('parchment_classic', 'warm_tavern', 'dungeon_stone', 'astral_starfield', 'elven_forest', 'forged_anvil')
+  ),
+  add constraint profiles_profile_theme_check check (
+    profile_theme in ('crimson', 'emerald', 'sapphire', 'amber', 'obsidian')
+  ),
+  add constraint profiles_profile_title_check check (
+    profile_title is null or profile_title in (
+      'hoard_keeper', 'brush_virtuoso', 'quartermaster', 'forever_dm', 'terrain_smith', 'founder_title'
+    )
+  ),
+  add constraint profiles_featured_badge_len check (
+    featured_badge is null or length(btrim(featured_badge)) between 1 and 64
+  ),
+  add constraint profiles_role_check check (role in ('contributor', 'community_admin', 'admin'));
+
+update public.profiles
+set role = 'admin'
+where is_admin = true
+  and role <> 'admin';
 
 alter table public.profiles
   drop constraint if exists profiles_contact_email_format;
@@ -99,6 +156,7 @@ as $$
     from public.profiles
     where id = (select auth.uid())
       and approved = true
+      and is_blocked = false
   );
 $$;
 
@@ -113,7 +171,24 @@ as $$
     select 1
     from public.profiles
     where id = (select auth.uid())
-      and is_admin = true
+      and (is_admin = true or role = 'admin')
+      and is_blocked = false
+  );
+$$;
+
+create or replace function public.is_community_admin_or_above()
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select exists (
+    select 1
+    from public.profiles
+    where id = (select auth.uid())
+      and (is_admin = true or role in ('community_admin', 'admin'))
+      and is_blocked = false
   );
 $$;
 
@@ -303,7 +378,7 @@ create policy "Users can view own profile or admins view all"
   on public.profiles
   for select
   to authenticated
-  using ((select auth.uid()) = id or public.is_admin_user());
+  using ((select auth.uid()) = id or public.is_community_admin_or_above());
 
 drop policy if exists "Admins can update profiles" on public.profiles;
 create policy "Admins can update profiles"
@@ -511,6 +586,10 @@ create table if not exists public.miniatures (
   thumbnail_path text,
   owner_id uuid references public.profiles(id) on delete set null,
   location_override text,
+  is_active boolean not null default true,
+  deactivated_at timestamptz,
+  deactivated_by uuid references auth.users(id) on delete set null,
+  deactivated_reason text,
   created_by uuid references auth.users(id) on delete set null,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
@@ -522,7 +601,14 @@ alter table public.miniatures
   add column if not exists thumbnail_url text,
   add column if not exists thumbnail_path text,
   add column if not exists owner_id uuid references public.profiles(id) on delete set null,
-  add column if not exists location_override text;
+  add column if not exists location_override text,
+  add column if not exists is_active boolean not null default true,
+  add column if not exists deactivated_at timestamptz,
+  add column if not exists deactivated_by uuid references auth.users(id) on delete set null,
+  add column if not exists deactivated_reason text;
+
+create index if not exists idx_miniatures_is_active
+  on public.miniatures (is_active);
 
 create index if not exists idx_miniatures_owner_id
   on public.miniatures (owner_id)
@@ -582,7 +668,11 @@ drop policy if exists "Public can view miniatures" on public.miniatures;
 create policy "Public can view miniatures"
   on public.miniatures
   for select
-  using (true);
+  using (
+    is_active = true
+    or public.is_community_admin_or_above()
+    or public.can_manage_miniature(created_by, owner, owner_id)
+  );
 
 drop policy if exists "Authenticated users can add miniatures" on public.miniatures;
 drop policy if exists "Approved users can add miniatures" on public.miniatures;
@@ -1897,6 +1987,13 @@ as $$
         'favorite_systems', p.favorite_systems,
         'specialties', p.specialties,
         'badges', p.badges,
+        'avatar_miniature_id', p.avatar_miniature_id,
+        'avatar_frame', p.avatar_frame,
+        'profile_backdrop', p.profile_backdrop,
+        'profile_theme', p.profile_theme,
+        'profile_title', p.profile_title,
+        'featured_miniature_ids', p.featured_miniature_ids,
+        'featured_badge', p.featured_badge,
         'created_at', p.created_at
       )
       order by lower(btrim(p.username)) asc
@@ -1904,11 +2001,415 @@ as $$
     '[]'::jsonb
   )
   from public.profiles p
-  where p.approved = true;
+  where p.approved = true
+    and coalesce(p.is_blocked, false) = false;
 $$;
 
 revoke all on function public.get_public_contributor_profiles() from public, anon, authenticated;
 grant execute on function public.get_public_contributor_profiles() to anon, authenticated;
+
+do $$
+begin
+  if not exists (
+    select 1
+    from pg_constraint
+    where conname = 'profiles_avatar_miniature_id_fkey'
+      and conrelid = 'public.profiles'::regclass
+  ) then
+    alter table public.profiles
+      add constraint profiles_avatar_miniature_id_fkey
+      foreign key (avatar_miniature_id) references public.miniatures(id) on delete set null;
+  end if;
+end $$;
+
+create or replace function public.update_own_profile_decorations(
+  p_avatar_miniature_id uuid default null,
+  p_avatar_frame text default 'none',
+  p_profile_backdrop text default 'parchment_classic',
+  p_profile_theme text default 'crimson',
+  p_profile_title text default null,
+  p_featured_miniature_ids uuid[] default '{}',
+  p_featured_badge text default null
+)
+returns public.profiles
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_frame text := coalesce(nullif(btrim(p_avatar_frame), ''), 'none');
+  v_backdrop text := coalesce(nullif(btrim(p_profile_backdrop), ''), 'parchment_classic');
+  v_theme text := coalesce(nullif(btrim(p_profile_theme), ''), 'crimson');
+  v_title text := nullif(btrim(coalesce(p_profile_title, '')), '');
+  v_badge text := nullif(btrim(coalesce(p_featured_badge, '')), '');
+  v_featured uuid[];
+  v_profile public.profiles;
+begin
+  if v_uid is null then
+    raise exception 'Authentication required.' using errcode = '42501';
+  end if;
+
+  if v_frame not in ('none', 'brass_compass', 'crimson_seal', 'dragonscale', 'arcane_rune', 'gilded_laurels') then
+    raise exception 'Invalid avatar frame.' using errcode = '22023';
+  end if;
+
+  if v_backdrop not in ('parchment_classic', 'warm_tavern', 'dungeon_stone', 'astral_starfield', 'elven_forest', 'forged_anvil') then
+    raise exception 'Invalid profile backdrop.' using errcode = '22023';
+  end if;
+
+  if v_theme not in ('crimson', 'emerald', 'sapphire', 'amber', 'obsidian') then
+    raise exception 'Invalid profile theme.' using errcode = '22023';
+  end if;
+
+  if v_title is not null and v_title not in ('hoard_keeper', 'brush_virtuoso', 'quartermaster', 'forever_dm', 'terrain_smith', 'founder_title') then
+    raise exception 'Invalid profile title.' using errcode = '22023';
+  end if;
+
+  if v_badge is not null and length(v_badge) > 64 then
+    raise exception 'Featured badge ID is too long.' using errcode = '22023';
+  end if;
+
+  select coalesce(array_agg(sub.id), '{}')
+  into v_featured
+  from (
+    select distinct unnest(coalesce(p_featured_miniature_ids, '{}')) as id
+    limit 3
+  ) sub
+  where sub.id is not null;
+
+  update public.profiles
+  set
+    avatar_miniature_id = p_avatar_miniature_id,
+    avatar_frame = v_frame,
+    profile_backdrop = v_backdrop,
+    profile_theme = v_theme,
+    profile_title = v_title,
+    featured_miniature_ids = v_featured,
+    featured_badge = v_badge
+  where id = v_uid
+  returning * into v_profile;
+
+  if not found then
+    raise exception 'Profile not found.' using errcode = 'P0002';
+  end if;
+
+  return v_profile;
+end;
+$$;
+
+revoke all on function public.update_own_profile_decorations(uuid, text, text, text, text, uuid[], text) from public, anon, authenticated;
+grant execute on function public.update_own_profile_decorations(uuid, text, text, text, text, uuid[], text) to authenticated;
+
+do $$
+begin
+  if to_regclass('public.feedback_submissions') is not null then
+    drop policy if exists "Users see own feedback and admins see all" on public.feedback_submissions;
+    create policy "Users see own feedback and admins see all"
+      on public.feedback_submissions
+      for select
+      to authenticated
+      using (
+        user_id = (select auth.uid())
+        or public.is_community_admin_or_above()
+      );
+
+    drop policy if exists "Admins can update feedback submissions" on public.feedback_submissions;
+    create policy "Admins can update feedback submissions"
+      on public.feedback_submissions
+      for update
+      to authenticated
+      using (public.is_community_admin_or_above())
+      with check (public.is_community_admin_or_above());
+  end if;
+end $$;
+
+create or replace function public.moderate_user_account(
+  p_profile_id uuid,
+  p_approved boolean default null,
+  p_is_blocked boolean default null,
+  p_blocked_reason text default null,
+  p_role text default null
+)
+returns public.profiles
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_is_super boolean := public.is_admin_user();
+  v_is_mod boolean := public.is_community_admin_or_above();
+  v_target public.profiles;
+  v_clean_reason text := nullif(btrim(coalesce(p_blocked_reason, '')), '');
+begin
+  if v_uid is null or not v_is_mod then
+    raise exception 'Moderator or admin privileges required.' using errcode = '42501';
+  end if;
+
+  if p_profile_id = v_uid then
+    raise exception 'You cannot moderate your own account.' using errcode = '22023';
+  end if;
+
+  select *
+  into v_target
+  from public.profiles
+  where id = p_profile_id
+  for update;
+
+  if not found then
+    raise exception 'Profile not found.' using errcode = 'P0002';
+  end if;
+
+  if (v_target.is_admin or v_target.role = 'admin') and not v_is_super then
+    raise exception 'Community Admins cannot modify Super Admins.' using errcode = '42501';
+  end if;
+
+  if p_role is not null then
+    if not v_is_super then
+      raise exception 'Only Super Admins can change user roles.' using errcode = '42501';
+    end if;
+    if p_role not in ('contributor', 'community_admin', 'admin') then
+      raise exception 'Invalid role value.' using errcode = '22023';
+    end if;
+  end if;
+
+  update public.profiles
+  set
+    approved = coalesce(p_approved, approved),
+    role = coalesce(p_role, role),
+    is_admin = case
+      when p_role is not null then (p_role = 'admin')
+      else is_admin
+    end,
+    is_blocked = coalesce(p_is_blocked, is_blocked),
+    blocked_at = case
+      when p_is_blocked = true then now()
+      when p_is_blocked = false then null
+      else blocked_at
+    end,
+    blocked_by = case
+      when p_is_blocked = true then v_uid
+      when p_is_blocked = false then null
+      else blocked_by
+    end,
+    blocked_reason = case
+      when p_is_blocked = true then v_clean_reason
+      when p_is_blocked = false then null
+      else blocked_reason
+    end
+  where id = p_profile_id
+  returning * into v_target;
+
+  return v_target;
+end;
+$$;
+
+revoke all on function public.moderate_user_account(uuid, boolean, boolean, text, text) from public, anon, authenticated;
+grant execute on function public.moderate_user_account(uuid, boolean, boolean, text, text) to authenticated;
+
+create or replace function public.set_miniature_active(
+  p_miniature_id uuid,
+  p_is_active boolean,
+  p_reason text default null
+)
+returns public.miniatures
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_clean_reason text := nullif(btrim(coalesce(p_reason, '')), '');
+  v_mini public.miniatures;
+begin
+  if v_uid is null or not public.is_community_admin_or_above() then
+    raise exception 'Moderator or admin privileges required.' using errcode = '42501';
+  end if;
+
+  update public.miniatures
+  set
+    is_active = coalesce(p_is_active, is_active),
+    deactivated_at = case when p_is_active = false then now() else null end,
+    deactivated_by = case when p_is_active = false then v_uid else null end,
+    deactivated_reason = case when p_is_active = false then v_clean_reason else null end
+  where id = p_miniature_id
+  returning * into v_mini;
+
+  if not found then
+    raise exception 'Miniature not found.' using errcode = 'P0002';
+  end if;
+
+  return v_mini;
+end;
+$$;
+
+revoke all on function public.set_miniature_active(uuid, boolean, text) from public, anon, authenticated;
+grant execute on function public.set_miniature_active(uuid, boolean, text) to authenticated;
+
+-- 8. Looking for Group (LFG) & Tabletop Game Board (#49)
+create table if not exists public.game_listings (
+  id uuid primary key default gen_random_uuid(),
+  host_id uuid not null references auth.users(id) on delete cascade,
+  host_name text not null,
+  title text not null check (char_length(btrim(title)) between 3 and 100),
+  game_system text not null check (char_length(btrim(game_system)) between 1 and 80),
+  play_format text not null default 'one_shot' check (play_format in ('one_shot', 'campaign')),
+  mode text not null default 'in_person' check (mode in ('in_person', 'online', 'hybrid')),
+  schedule_text text not null check (char_length(btrim(schedule_text)) between 2 and 120),
+  location_text text not null default '' check (char_length(location_text) <= 120),
+  open_seats integer not null default 4 check (open_seats between 1 and 20),
+  beginner_friendly boolean not null default true,
+  description text not null default '' check (char_length(description) <= 1000),
+  status text not null default 'open' check (status in ('open', 'full', 'archived')),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists idx_game_listings_status_created_at
+  on public.game_listings (status, created_at desc);
+
+create index if not exists idx_game_listings_host_id
+  on public.game_listings (host_id);
+
+drop trigger if exists trg_game_listings_updated_at on public.game_listings;
+create trigger trg_game_listings_updated_at
+  before update on public.game_listings
+  for each row
+  execute function public.set_updated_at();
+
+alter table public.game_listings enable row level security;
+
+drop policy if exists "Public can view active game listings" on public.game_listings;
+create policy "Public can view active game listings"
+  on public.game_listings
+  for select
+  using (
+    status <> 'archived'
+    or host_id = (select auth.uid())
+    or public.is_community_admin_or_above()
+  );
+
+drop policy if exists "Approved contributors can create game listings" on public.game_listings;
+create policy "Approved contributors can create game listings"
+  on public.game_listings
+  for insert
+  to authenticated
+  with check (
+    public.is_approved_user()
+    and host_id = (select auth.uid())
+  );
+
+drop policy if exists "Hosts and moderators can update game listings" on public.game_listings;
+create policy "Hosts and moderators can update game listings"
+  on public.game_listings
+  for update
+  to authenticated
+  using (
+    host_id = (select auth.uid())
+    or public.is_community_admin_or_above()
+  )
+  with check (
+    host_id = (select auth.uid())
+    or public.is_community_admin_or_above()
+  );
+
+drop policy if exists "Hosts and moderators can delete game listings" on public.game_listings;
+create policy "Hosts and moderators can delete game listings"
+  on public.game_listings
+  for delete
+  to authenticated
+  using (
+    host_id = (select auth.uid())
+    or public.is_community_admin_or_above()
+  );
+
+create table if not exists public.game_signups (
+  id uuid primary key default gen_random_uuid(),
+  listing_id uuid not null references public.game_listings(id) on delete cascade,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  player_name text not null,
+  note text not null default '' check (char_length(note) <= 300),
+  status text not null default 'interested' check (status in ('interested', 'confirmed', 'declined')),
+  created_at timestamptz not null default now(),
+  unique (listing_id, user_id)
+);
+
+create index if not exists idx_game_signups_listing_id
+  on public.game_signups (listing_id);
+
+alter table public.game_signups enable row level security;
+
+drop policy if exists "Players hosts and moderators view signups" on public.game_signups;
+create policy "Players hosts and moderators view signups"
+  on public.game_signups
+  for select
+  to authenticated
+  using (
+    user_id = (select auth.uid())
+    or public.is_community_admin_or_above()
+    or exists (
+      select 1
+      from public.game_listings l
+      where l.id = listing_id
+        and l.host_id = (select auth.uid())
+    )
+  );
+
+drop policy if exists "Approved contributors can express interest in games" on public.game_signups;
+create policy "Approved contributors can express interest in games"
+  on public.game_signups
+  for insert
+  to authenticated
+  with check (
+    public.is_approved_user()
+    and user_id = (select auth.uid())
+    and status = 'interested'
+  );
+
+drop policy if exists "Hosts can update signup statuses" on public.game_signups;
+create policy "Hosts can update signup statuses"
+  on public.game_signups
+  for update
+  to authenticated
+  using (
+    exists (
+      select 1
+      from public.game_listings l
+      where l.id = listing_id
+        and l.host_id = (select auth.uid())
+    )
+  )
+  with check (
+    exists (
+      select 1
+      from public.game_listings l
+      where l.id = listing_id
+        and l.host_id = (select auth.uid())
+    )
+  );
+
+drop policy if exists "Players hosts and moderators can remove signups" on public.game_signups;
+create policy "Players hosts and moderators can remove signups"
+  on public.game_signups
+  for delete
+  to authenticated
+  using (
+    user_id = (select auth.uid())
+    or public.is_community_admin_or_above()
+    or exists (
+      select 1
+      from public.game_listings l
+      where l.id = listing_id
+        and l.host_id = (select auth.uid())
+    )
+  );
+
+revoke all on public.game_listings from public;
+grant select on public.game_listings to anon, authenticated;
+grant insert, update, delete on public.game_listings to authenticated;
+revoke all on public.game_signups from public, anon;
+grant select, insert, update, delete on public.game_signups to authenticated;
 
 create or replace function public.update_own_profile_details(
   p_location_country text default null,
@@ -2002,7 +2503,7 @@ grant select on public.loans to anon, authenticated;
 grant insert, update, delete on public.loans to authenticated;
 revoke all on public.miniature_availability from public, anon, authenticated;
 grant select on public.miniature_availability to anon, authenticated;
-grant execute on function public.is_approved_user(), public.is_admin_user(), public.can_manage_miniature(uuid, text), public.can_manage_miniature(uuid, text, uuid), public.can_manage_loan_miniature(uuid) to anon, authenticated;
+grant execute on function public.is_approved_user(), public.is_admin_user(), public.is_community_admin_or_above(), public.can_manage_miniature(uuid, text), public.can_manage_miniature(uuid, text, uuid), public.can_manage_loan_miniature(uuid) to anon, authenticated;
 revoke all on function public.update_own_username(text) from public, anon, authenticated;
 grant execute on function public.update_own_username(text) to authenticated;
 revoke all on function public.request_loan_batch(jsonb, date, text) from public, anon, authenticated;

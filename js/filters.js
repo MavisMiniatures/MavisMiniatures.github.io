@@ -796,21 +796,60 @@ export function filterMiniatures(miniatures, state = {}, loans = [], collections
 }
 
 /**
- * Returns true when a contributor profile has been approved by an admin.
+ * Returns true when a contributor profile has been approved and is not blocked.
  * @param {object|null|undefined} profile
  * @returns {boolean}
  */
 export function canContribute(profile) {
-  return Boolean(profile && profile.approved === true);
+  return Boolean(profile && profile.approved === true && !profile.is_blocked);
 }
 
 /**
- * Returns true when a contributor profile has admin privileges.
+ * Returns true when a contributor profile is blocked by a moderator or admin.
+ * @param {object|null|undefined} profile
+ * @returns {boolean}
+ */
+export function isBlocked(profile) {
+  return Boolean(profile && profile.is_blocked === true);
+}
+
+/**
+ * Returns the normalized role string for a contributor profile.
+ * @param {object|null|undefined} profile
+ * @returns {'admin'|'community_admin'|'contributor'}
+ */
+export function getUserRole(profile) {
+  if (!profile) return 'contributor';
+  if (profile.is_admin === true || profile.role === 'admin') return 'admin';
+  if (profile.role === 'community_admin') return 'community_admin';
+  return 'contributor';
+}
+
+/**
+ * Returns true when a contributor profile has Super Admin privileges and is not blocked.
  * @param {object|null|undefined} profile
  * @returns {boolean}
  */
 export function isAdmin(profile) {
-  return Boolean(profile && profile.is_admin === true);
+  return Boolean(profile && getUserRole(profile) === 'admin' && !profile.is_blocked);
+}
+
+/**
+ * Returns true when a contributor profile has Community Admin (moderator) privileges and is not blocked.
+ * @param {object|null|undefined} profile
+ * @returns {boolean}
+ */
+export function isCommunityAdmin(profile) {
+  return Boolean(profile && getUserRole(profile) === 'community_admin' && !profile.is_blocked);
+}
+
+/**
+ * Returns true when a contributor profile can moderate users and deactivate uploads.
+ * @param {object|null|undefined} profile
+ * @returns {boolean}
+ */
+export function isModerator(profile) {
+  return isAdmin(profile) || isCommunityAdmin(profile);
 }
 
 /**
@@ -903,10 +942,15 @@ export function sortProfilesForAdmin(profiles) {
       const timeB = Date.parse(b.created_at || '') || 0;
       if (timeB !== timeA) return timeB - timeA;
     } else {
-      const aAdmin = Boolean(a.is_admin);
-      const bAdmin = Boolean(b.is_admin);
-      if (aAdmin !== bAdmin) {
-        return aAdmin ? -1 : 1;
+      const roleRank = (p) => {
+        const role = getUserRole(p);
+        if (role === 'admin') return 0;
+        if (role === 'community_admin') return 1;
+        return 2;
+      };
+      const rankDiff = roleRank(a) - roleRank(b);
+      if (rankDiff !== 0) {
+        return rankDiff;
       }
     }
 
@@ -1055,6 +1099,116 @@ export function sanitizePostgrestSearchTerm(raw) {
     .replace(/\s+/g, ' ')
     .trim()
     .slice(0, 80);
+}
+
+/**
+ * Validates a Looking for Group (LFG) tabletop game listing submission.
+ * @param {object} [input={}]
+ * @returns {{ valid: boolean, value: object|null, error: string }}
+ */
+export function validateGameListingInput(input = {}) {
+  const title = String(input.title ?? '').trim();
+  const game_system = String(input.game_system ?? '').trim();
+  const play_format = input.play_format === 'campaign' ? 'campaign' : 'one_shot';
+  const mode = ['in_person', 'online', 'hybrid'].includes(input.mode) ? input.mode : 'in_person';
+  const schedule_text = String(input.schedule_text ?? '').trim();
+  const location_text = String(input.location_text ?? '').trim();
+  const description = String(input.description ?? '').trim();
+  const parsedSeats = Number.parseInt(String(input.open_seats ?? 4), 10);
+  const open_seats = Number.isFinite(parsedSeats) ? parsedSeats : 0;
+  const beginner_friendly = Boolean(input.beginner_friendly);
+
+  if (title.length < 3 || title.length > 100) {
+    return { valid: false, value: null, error: t('validation.lfgTitleLength') };
+  }
+  if (!game_system || game_system.length > 80) {
+    return { valid: false, value: null, error: t('validation.lfgSystemRequired') };
+  }
+  if (schedule_text.length < 2 || schedule_text.length > 120) {
+    return { valid: false, value: null, error: t('validation.lfgScheduleLength') };
+  }
+  if (location_text.length > 120) {
+    return { valid: false, value: null, error: t('validation.lfgLocationLength') };
+  }
+  if (open_seats < 1 || open_seats > 20) {
+    return { valid: false, value: null, error: t('validation.lfgSeatsRange') };
+  }
+  if (description.length > 1000) {
+    return { valid: false, value: null, error: t('validation.lfgDescLength') };
+  }
+
+  return {
+    valid: true,
+    value: {
+      title,
+      game_system,
+      play_format,
+      mode,
+      schedule_text,
+      location_text,
+      open_seats,
+      beginner_friendly,
+      description,
+    },
+    error: '',
+  };
+}
+
+/**
+ * Filters LFG game listings without mutating the input array.
+ * @param {Array<object>} [listings=[]]
+ * @param {{ system?: string, mode?: string, openOnly?: boolean, beginnerOnly?: boolean, query?: string }} [filters={}]
+ * @returns {Array<object>}
+ */
+export function filterGameListings(listings = [], filters = {}) {
+  const sys = String(filters.system ?? '')
+    .trim()
+    .toLowerCase();
+  const mode = String(filters.mode ?? '')
+    .trim()
+    .toLowerCase();
+  const openOnly = Boolean(filters.openOnly);
+  const beginnerOnly = Boolean(filters.beginnerOnly);
+  const q = String(filters.query ?? '')
+    .trim()
+    .toLowerCase();
+
+  return (Array.isArray(listings) ? listings : []).filter((listing) => {
+    if (!listing) return false;
+    if (openOnly && listing.status !== 'open') return false;
+    if (beginnerOnly && !listing.beginner_friendly) return false;
+    if (
+      sys &&
+      String(listing.game_system ?? '')
+        .trim()
+        .toLowerCase() !== sys
+    ) {
+      return false;
+    }
+    if (
+      mode &&
+      String(listing.mode ?? '')
+        .trim()
+        .toLowerCase() !== mode
+    ) {
+      return false;
+    }
+    if (q) {
+      const hay = [
+        listing.title,
+        listing.game_system,
+        listing.host_name,
+        listing.location_text,
+        listing.schedule_text,
+        listing.description,
+      ]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
 }
 
 /**
@@ -1439,6 +1593,9 @@ export function parseModalRoute(search) {
   if (modal === 'libraries') {
     return { type: 'libraries' };
   }
+  if (modal === 'lfg') {
+    return { type: 'lfg' };
+  }
   if (modal === 'profile') {
     const username = String(params.get('user') ?? '').trim();
     if (username) {
@@ -1487,6 +1644,8 @@ export function buildModalSearch(currentSearch, route) {
     params.set('modal', 'account');
   } else if (route && route.type === 'libraries') {
     params.set('modal', 'libraries');
+  } else if (route && route.type === 'lfg') {
+    params.set('modal', 'lfg');
   } else if (route && route.type === 'profile' && route.username) {
     params.set('profile', String(route.username));
   }

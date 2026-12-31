@@ -463,7 +463,7 @@ function buildAvailabilityPill(avail) {
 
 function buildMiniatureCard(mini) {
   const card = document.createElement('article');
-  card.className = 'mini-card';
+  card.className = mini.is_active === false ? 'mini-card is-deactivated' : 'mini-card';
   card.tabIndex = 0;
   card.setAttribute('role', 'button');
   card.setAttribute('aria-label', t('gallery.viewMiniAria', { name: mini.name }));
@@ -521,6 +521,12 @@ function buildMiniatureCard(mini) {
     qty.className = 'qty-badge';
     qty.textContent = `×${mini.quantity}`;
     media.appendChild(qty);
+  }
+  if (mini.is_active === false) {
+    const decBadge = document.createElement('span');
+    decBadge.className = 'deactivated-badge';
+    decBadge.textContent = t('detail.deactivatedBadge');
+    media.appendChild(decBadge);
   }
   card.appendChild(media);
 

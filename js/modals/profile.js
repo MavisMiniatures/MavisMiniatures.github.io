@@ -175,6 +175,67 @@ export function renderProfilePage() {
   if (els.profilePageTitle) {
     els.profilePageTitle.textContent = contrib?.username || targetName;
   }
+  const theme = contrib?.profile_theme || 'crimson';
+  const backdrop = contrib?.profile_backdrop || 'parchment_classic';
+  const frame = contrib?.avatar_frame || 'none';
+  els.profilePage.setAttribute('data-profile-theme', theme);
+  els.profileHeroCard?.setAttribute('data-backdrop', backdrop);
+
+  if (els.profileAvatarWrap) {
+    els.profileAvatarWrap.className = `profile-avatar-wrap frame-${frame}`;
+    els.profileAvatarWrap.replaceChildren();
+    const avatarMini = contrib?.avatar_miniature_id
+      ? minis.find((m) => m.id === contrib.avatar_miniature_id) ||
+        state.miniatures.find((m) => m.id === contrib.avatar_miniature_id)
+      : null;
+    if (avatarMini) {
+      const img = document.createElement('img');
+      img.alt = contrib?.username || targetName;
+      img.src = resolveImageUrl(avatarMini.thumbnail_url || avatarMini.image_url);
+      els.profileAvatarWrap.appendChild(img);
+    } else {
+      const nameStr = String(contrib?.username || targetName).trim();
+      els.profileAvatarWrap.textContent = nameStr.slice(0, 2).toUpperCase() || 'MM';
+    }
+  }
+
+  const earnedBadges = computeContributorBadges(minis, contrib);
+  if (els.profileFeaturedBadgeWrap) {
+    els.profileFeaturedBadgeWrap.replaceChildren();
+    const pinnedId = String(contrib?.featured_badge ?? '').trim();
+    if (pinnedId && earnedBadges.includes(pinnedId)) {
+      const badge = getBadgeDisplay(pinnedId);
+      const pill = document.createElement('span');
+      pill.className = badge.className;
+      if (badge.desc) pill.title = badge.desc;
+      pill.textContent = `${badge.icon} ${badge.label}`;
+      els.profileFeaturedBadgeWrap.appendChild(pill);
+    }
+  }
+
+  if (els.profileTitleFlair) {
+    const titleId = String(contrib?.profile_title ?? '').trim();
+    els.profileTitleFlair.classList.toggle('hidden', !titleId);
+    if (titleId) {
+      els.profileTitleFlair.textContent = t(`decorations.titles.${titleId}`);
+    }
+  }
+
+  if (els.profileShowcaseSection && els.profileShowcaseGrid) {
+    const featuredIds = Array.isArray(contrib?.featured_miniature_ids)
+      ? contrib.featured_miniature_ids
+      : [];
+    const showcaseMinis = featuredIds
+      .map((id) => minis.find((m) => m.id === id))
+      .filter(Boolean)
+      .slice(0, 3);
+    els.profileShowcaseSection.classList.toggle('hidden', showcaseMinis.length === 0);
+    els.profileShowcaseGrid.replaceChildren();
+    for (const mini of showcaseMinis) {
+      els.profileShowcaseGrid.appendChild(buildProfileMiniCard(mini));
+    }
+  }
+
   if (els.profilePageSubtitle) {
     const rawDate = String(contrib?.created_at ?? '');
     els.profilePageSubtitle.textContent = rawDate
@@ -185,7 +246,7 @@ export function renderProfilePage() {
   // Hobby Badges
   if (els.profileBadgesWrap) {
     els.profileBadgesWrap.replaceChildren();
-    const badges = computeContributorBadges(minis, contrib);
+    const badges = earnedBadges;
     els.profileBadgesWrap.classList.toggle('hidden', badges.length === 0);
     if (badges.length > 0) {
       const heading = document.createElement('h3');

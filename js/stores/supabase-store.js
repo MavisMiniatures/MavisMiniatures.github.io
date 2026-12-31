@@ -13,6 +13,7 @@ import {
   usernameToEmail,
   validateContactEmail,
   validateFeedbackSubmission,
+  validateGameListingInput,
   validateProfileDetailsInput,
   validateUsername,
 } from '../filters.js';
@@ -31,14 +32,19 @@ import {
   isMissingAccountRpcError,
   isMissingAvailabilityTableError,
   isMissingCollectionsTableError,
+  isMissingDecorationsSchemaError,
   isMissingFeedbackTableError,
+  isMissingLfgTableError,
   isMissingLoanBatchRpcError,
   isMissingLoansTableError,
   isMissingLocationOverrideColumnError,
+  isMissingModerationSchemaError,
   isMissingProfileDetailsSchemaError,
   isMissingSharedLibrarySchemaError,
   isMissingThumbnailColumnError,
   sanitizeFeedbackRecord,
+  sanitizeGameListingRecord,
+  sanitizeGameSignupRecord,
   sanitizeLibraryRecord,
   sanitizeLoanRecord,
   sanitizeMiniatureRecord,
@@ -1457,6 +1463,232 @@ export function createSupabaseStore() {
       currentProfile = sanitizeProfileRecord(data);
       emitAuth();
       return currentProfile;
+    },
+
+    async updateProfileDecorations(decorations) {
+      const supabase = await getClient();
+      const user = currentUser || (await supabase.auth.getUser()).data?.user;
+      if (!user) {
+        throw new Error(t('store.accountSignInUsername'));
+      }
+      const { data, error } = await supabase.rpc('update_own_profile_decorations', {
+        p_avatar_miniature_id: decorations.avatar_miniature_id || null,
+        p_avatar_frame: decorations.avatar_frame || 'none',
+        p_profile_backdrop: decorations.profile_backdrop || 'parchment_classic',
+        p_profile_theme: decorations.profile_theme || 'crimson',
+        p_profile_title: decorations.profile_title || null,
+        p_featured_miniature_ids: Array.isArray(decorations.featured_miniature_ids)
+          ? decorations.featured_miniature_ids
+          : [],
+        p_featured_badge: decorations.featured_badge || null,
+      });
+      if (error) {
+        if (isMissingDecorationsSchemaError(error)) {
+          throw new Error(t('store.accountMigrationDecorations'));
+        }
+        throw error;
+      }
+      currentProfile = sanitizeProfileRecord(data);
+      emitAuth();
+      return currentProfile;
+    },
+
+    async moderateUser(
+      profileId,
+      { approved = null, is_blocked = null, blocked_reason = null, role = null } = {}
+    ) {
+      const supabase = await getClient();
+      const { data, error } = await supabase.rpc('moderate_user_account', {
+        p_profile_id: profileId,
+        p_approved: approved,
+        p_is_blocked: is_blocked,
+        p_blocked_reason: blocked_reason || null,
+        p_role: role || null,
+      });
+      if (error) {
+        if (isMissingModerationSchemaError(error)) {
+          if (approved !== null && is_blocked === null && role === null) {
+            return this.setUserApproval(profileId, approved);
+          }
+          throw new Error(t('store.moderationMigrationRequired'));
+        }
+        throw error;
+      }
+      return sanitizeProfileRecord(data);
+    },
+
+    async setMiniatureActive(miniatureId, isActive, reason = null) {
+      const supabase = await getClient();
+      const { data, error } = await supabase.rpc('set_miniature_active', {
+        p_miniature_id: miniatureId,
+        p_is_active: Boolean(isActive),
+        p_reason: reason || null,
+      });
+      if (error) {
+        if (isMissingModerationSchemaError(error)) {
+          throw new Error(t('store.moderationMigrationRequired'));
+        }
+        throw error;
+      }
+      return sanitizeMiniatureRecord(data);
+    },
+
+    async listGameListings() {
+      const supabase = await getClient();
+      const { data: listings, error } = await supabase
+        .from('game_listings')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .limit(100);
+      if (error) {
+        if (isMissingLfgTableError(error)) {
+          return { listings: [], tableMissing: true };
+        }
+        throw error;
+      }
+      const signupsByListing = new Map();
+      if (currentUser && listings && listings.length > 0) {
+        const { data: signups } = await supabase
+          .from('game_signups')
+          .select('*')
+          .in(
+            'listing_id',
+            listings.map((l) => l.id)
+          )
+          .order('created_at', { ascending: true });
+        for (const row of signups || []) {
+          if (!signupsByListing.has(row.listing_id)) {
+            signupsByListing.set(row.listing_id, []);
+          }
+          signupsByListing.get(row.listing_id).push(sanitizeGameSignupRecord(row));
+        }
+      }
+      return {
+        listings: (listings || []).map((row) =>
+          sanitizeGameListingRecord({
+            ...row,
+            signups: signupsByListing.get(row.id) || [],
+          })
+        ),
+        tableMissing: false,
+      };
+    },
+
+    async createGameListing(payload) {
+      const check = validateGameListingInput(payload);
+      if (!check.valid) throw new Error(check.error);
+      const supabase = await getClient();
+      const user = currentUser || (await supabase.auth.getUser()).data?.user;
+      if (!user || !currentProfile?.approved || currentProfile?.is_blocked) {
+        throw new Error(t('store.lfgApprovedOnly'));
+      }
+      const { data, error } = await supabase
+        .from('game_listings')
+        .insert({
+          host_id: user.id,
+          host_name: currentProfile.username || displayNameFromUser(user),
+          ...check.value,
+          status: 'open',
+        })
+        .select()
+        .single();
+      if (error) {
+        if (isMissingLfgTableError(error)) {
+          throw new Error(t('store.lfgMigrationRequired'));
+        }
+        throw error;
+      }
+      return sanitizeGameListingRecord({ ...data, signups: [] });
+    },
+
+    async updateGameListingStatus(listingId, status) {
+      const supabase = await getClient();
+      const { data, error } = await supabase
+        .from('game_listings')
+        .update({ status })
+        .eq('id', listingId)
+        .select()
+        .single();
+      if (error) {
+        if (isMissingLfgTableError(error)) {
+          throw new Error(t('store.lfgMigrationRequired'));
+        }
+        throw error;
+      }
+      return sanitizeGameListingRecord(data);
+    },
+
+    async deleteGameListing(listingId) {
+      const supabase = await getClient();
+      const { error } = await supabase.from('game_listings').delete().eq('id', listingId);
+      if (error) {
+        if (isMissingLfgTableError(error)) {
+          throw new Error(t('store.lfgMigrationRequired'));
+        }
+        throw error;
+      }
+    },
+
+    async joinGameListing(listingId, note = '') {
+      const supabase = await getClient();
+      const user = currentUser || (await supabase.auth.getUser()).data?.user;
+      if (!user || !currentProfile?.approved || currentProfile?.is_blocked) {
+        throw new Error(t('store.lfgApprovedOnly'));
+      }
+      const { data, error } = await supabase
+        .from('game_signups')
+        .insert({
+          listing_id: listingId,
+          user_id: user.id,
+          player_name: currentProfile.username || displayNameFromUser(user),
+          note: String(note ?? '')
+            .trim()
+            .slice(0, 300),
+          status: 'interested',
+        })
+        .select()
+        .single();
+      if (error) {
+        if (isMissingLfgTableError(error)) {
+          throw new Error(t('store.lfgMigrationRequired'));
+        }
+        throw error;
+      }
+      return sanitizeGameSignupRecord(data);
+    },
+
+    async leaveGameListing(listingId) {
+      const supabase = await getClient();
+      const user = currentUser || (await supabase.auth.getUser()).data?.user;
+      if (!user) throw new Error(t('store.lfgApprovedOnly'));
+      const { error } = await supabase
+        .from('game_signups')
+        .delete()
+        .eq('listing_id', listingId)
+        .eq('user_id', user.id);
+      if (error) {
+        if (isMissingLfgTableError(error)) {
+          throw new Error(t('store.lfgMigrationRequired'));
+        }
+        throw error;
+      }
+    },
+
+    async updateGameSignupStatus(signupId, status) {
+      const supabase = await getClient();
+      const { data, error } = await supabase
+        .from('game_signups')
+        .update({ status })
+        .eq('id', signupId)
+        .select()
+        .single();
+      if (error) {
+        if (isMissingLfgTableError(error)) {
+          throw new Error(t('store.lfgMigrationRequired'));
+        }
+        throw error;
+      }
+      return sanitizeGameSignupRecord(data);
     },
   };
 }

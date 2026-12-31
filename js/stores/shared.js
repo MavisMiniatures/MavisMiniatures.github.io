@@ -20,6 +20,9 @@ export function sanitizeMiniatureRecord(raw) {
     thumbnail_path: raw.thumbnail_path || null,
     owner_id: raw.owner_id || null,
     location_override: String(raw.location_override ?? '').trim(),
+    is_active: raw.is_active !== false,
+    deactivated_at: raw.deactivated_at || null,
+    deactivated_reason: String(raw.deactivated_reason ?? '').trim(),
     created_by: raw.created_by || null,
     created_at: raw.created_at || new Date().toISOString(),
     updated_at: raw.updated_at || new Date().toISOString(),
@@ -38,6 +41,14 @@ export function sanitizeProfileRecord(raw) {
     notify_admin_approvals: raw.notify_admin_approvals !== false,
     approved: Boolean(raw.approved),
     is_admin: Boolean(raw.is_admin),
+    role: ['contributor', 'community_admin', 'admin'].includes(raw.role)
+      ? raw.role
+      : raw.is_admin
+        ? 'admin'
+        : 'contributor',
+    is_blocked: Boolean(raw.is_blocked),
+    blocked_at: raw.blocked_at || null,
+    blocked_reason: String(raw.blocked_reason ?? '').trim(),
     location_country: String(raw.location_country ?? '').trim(),
     location_region: String(raw.location_region ?? '').trim(),
     location_city: String(raw.location_city ?? '').trim(),
@@ -55,6 +66,18 @@ export function sanitizeProfileRecord(raw) {
     badges: Array.isArray(raw.badges)
       ? Array.from(new Set(raw.badges.map((v) => String(v ?? '').trim()).filter(Boolean)))
       : [],
+    avatar_miniature_id: raw.avatar_miniature_id || null,
+    avatar_frame: String(raw.avatar_frame ?? 'none').trim() || 'none',
+    profile_backdrop:
+      String(raw.profile_backdrop ?? 'parchment_classic').trim() || 'parchment_classic',
+    profile_theme: String(raw.profile_theme ?? 'crimson').trim() || 'crimson',
+    profile_title: String(raw.profile_title ?? '').trim(),
+    featured_miniature_ids: Array.isArray(raw.featured_miniature_ids)
+      ? Array.from(
+          new Set(raw.featured_miniature_ids.map((v) => String(v ?? '').trim()).filter(Boolean))
+        ).slice(0, 3)
+      : [],
+    featured_badge: String(raw.featured_badge ?? '').trim(),
     created_at: raw.created_at || new Date().toISOString(),
     error: raw.error ? String(raw.error) : null,
   };
@@ -82,8 +105,90 @@ export function sanitizePublicContributorRecord(raw) {
     badges: Array.isArray(raw.badges)
       ? Array.from(new Set(raw.badges.map((v) => String(v ?? '').trim()).filter(Boolean)))
       : [],
+    avatar_miniature_id: raw.avatar_miniature_id || null,
+    avatar_frame: String(raw.avatar_frame ?? 'none').trim() || 'none',
+    profile_backdrop:
+      String(raw.profile_backdrop ?? 'parchment_classic').trim() || 'parchment_classic',
+    profile_theme: String(raw.profile_theme ?? 'crimson').trim() || 'crimson',
+    profile_title: String(raw.profile_title ?? '').trim(),
+    featured_miniature_ids: Array.isArray(raw.featured_miniature_ids)
+      ? Array.from(
+          new Set(raw.featured_miniature_ids.map((v) => String(v ?? '').trim()).filter(Boolean))
+        ).slice(0, 3)
+      : [],
+    featured_badge: String(raw.featured_badge ?? '').trim(),
     created_at: raw.created_at || null,
   };
+}
+
+export function isMissingDecorationsSchemaError(error) {
+  if (!error) return false;
+  const code = String(error.code ?? '');
+  const msg = String(error.message ?? '').toLowerCase();
+  return (
+    (code === '42703' || code === '42883' || code === 'PGRST202' || code === 'PGRST204') &&
+    (msg.includes('update_own_profile_decorations') || msg.includes('avatar_frame'))
+  );
+}
+
+export function isMissingModerationSchemaError(error) {
+  if (!error) return false;
+  const code = String(error.code ?? '');
+  const msg = String(error.message ?? '').toLowerCase();
+  return (
+    (code === '42703' || code === '42883' || code === 'PGRST202' || code === 'PGRST204') &&
+    (msg.includes('moderate_user_account') ||
+      msg.includes('set_miniature_active') ||
+      msg.includes('is_blocked') ||
+      msg.includes('is_active'))
+  );
+}
+
+export function sanitizeGameSignupRecord(raw) {
+  return {
+    id: String(raw?.id ?? ''),
+    listing_id: String(raw?.listing_id ?? ''),
+    user_id: raw?.user_id || null,
+    player_name: String(raw?.player_name ?? '').trim() || t('common.adventurer'),
+    note: String(raw?.note ?? '').trim(),
+    status: ['interested', 'confirmed', 'declined'].includes(raw?.status)
+      ? raw.status
+      : 'interested',
+    created_at: raw?.created_at || new Date().toISOString(),
+  };
+}
+
+export function sanitizeGameListingRecord(raw) {
+  return {
+    id: String(raw?.id ?? ''),
+    host_id: raw?.host_id || null,
+    host_name: String(raw?.host_name ?? '').trim() || t('common.adventurer'),
+    title: String(raw?.title ?? '').trim(),
+    game_system: String(raw?.game_system ?? '').trim(),
+    play_format: raw?.play_format === 'campaign' ? 'campaign' : 'one_shot',
+    mode: ['in_person', 'online', 'hybrid'].includes(raw?.mode) ? raw.mode : 'in_person',
+    schedule_text: String(raw?.schedule_text ?? '').trim(),
+    location_text: String(raw?.location_text ?? '').trim(),
+    open_seats: Math.max(1, Number.parseInt(raw?.open_seats, 10) || 4),
+    beginner_friendly: raw?.beginner_friendly !== false,
+    description: String(raw?.description ?? '').trim(),
+    status: ['open', 'full', 'archived'].includes(raw?.status) ? raw.status : 'open',
+    signups: Array.isArray(raw?.signups) ? raw.signups.map(sanitizeGameSignupRecord) : [],
+    created_at: raw?.created_at || new Date().toISOString(),
+    updated_at: raw?.updated_at || new Date().toISOString(),
+  };
+}
+
+export function isMissingLfgTableError(error) {
+  if (!error) return false;
+  const code = String(error.code ?? '');
+  const msg = String(error.message ?? '').toLowerCase();
+  return (
+    code === '42P01' ||
+    code === 'PGRST205' ||
+    ((msg.includes('game_listings') || msg.includes('game_signups')) &&
+      (msg.includes('does not exist') || msg.includes('schema cache')))
+  );
 }
 
 export function isMissingProfileDetailsSchemaError(error) {

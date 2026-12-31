@@ -1,4 +1,4 @@
-import { canContribute, isAdmin, validateFeedbackSubmission } from '../filters.js';
+import { canContribute, isModerator, validateFeedbackSubmission } from '../filters.js';
 import { t } from '../i18n.js';
 import { activateModal, deactivateModal } from '../modal-a11y.js';
 import { copyShareUrl, els, showToast, state, store, syncModalUrl } from '../state.js';
@@ -79,7 +79,7 @@ export function renderFeedbackList() {
 
     header.appendChild(titleRow);
 
-    if (isAdmin(state.profile)) {
+    if (isModerator(state.profile)) {
       const actions = document.createElement('div');
       actions.className = 'item-actions';
 
@@ -141,7 +141,7 @@ export function renderFeedbackList() {
 }
 
 export async function loadFeedbackSubmissions() {
-  if (!isAdmin(state.profile)) return;
+  if (!isModerator(state.profile)) return;
   els.feedbackAdminList.replaceChildren();
   const loading = document.createElement('li');
   loading.className = 'upload-hint';
@@ -183,7 +183,7 @@ export function renderFaqModal() {
   els.faqPanelFeedback.classList.toggle('hidden', !isFeedback);
 
   const contributor = canContribute(state.profile);
-  const admin = isAdmin(state.profile);
+  const admin = isModerator(state.profile);
 
   els.feedbackAuthGate.classList.toggle('hidden', contributor);
   els.feedbackForm.classList.toggle('hidden', !contributor);
@@ -222,7 +222,7 @@ export function openFaqModal({ tab = 'faq', historyMode = 'push' } = {}) {
     syncModalUrl({ type: 'faq', tab: state.faqTab }, historyMode);
   }
 
-  if (state.faqTab === 'feedback' && isAdmin(state.profile)) {
+  if (state.faqTab === 'feedback' && isModerator(state.profile)) {
     loadFeedbackSubmissions();
   }
 }
@@ -243,7 +243,7 @@ function switchFaqTab(tab) {
   els.feedbackSuccess.classList.add('hidden');
   renderFaqModal();
   syncModalUrl({ type: 'faq', tab: state.faqTab }, 'replace');
-  if (state.faqTab === 'feedback' && isAdmin(state.profile)) {
+  if (state.faqTab === 'feedback' && isModerator(state.profile)) {
     loadFeedbackSubmissions();
   }
 }
@@ -311,7 +311,7 @@ export function wireFaqEvents({ onRequireLogin } = {}) {
       els.feedbackSuccess.classList.remove('hidden');
       showToast(t('feedback.submittedToast'));
 
-      if (isAdmin(state.profile)) {
+      if (isModerator(state.profile)) {
         state.feedbackItems = [saved, ...state.feedbackItems];
         renderFeedbackList();
       }
