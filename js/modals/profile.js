@@ -1,5 +1,5 @@
 import { renderFramedAvatar } from '../avatar.js';
-import { computeAllEarnedBadges, computeContributorBadges, getBadgeDisplay } from '../badges.js';
+import { computeAllEarnedBadges, computeContributorBadges, createBadgeElement } from '../badges.js';
 import { getProfileBackdropDefinition, getProfileTitleLabel } from '../decorations.js';
 import {
   canContribute,
@@ -230,12 +230,7 @@ export function renderProfilePage() {
     els.profileFeaturedBadgeWrap.replaceChildren();
     const pinnedId = String(contrib?.featured_badge ?? '').trim();
     if (pinnedId && allEarnedBadges.includes(pinnedId)) {
-      const badge = getBadgeDisplay(pinnedId);
-      const pill = document.createElement('span');
-      pill.className = badge.className;
-      if (badge.desc) pill.title = badge.desc;
-      pill.textContent = `${badge.icon} ${badge.label}`;
-      els.profileFeaturedBadgeWrap.appendChild(pill);
+      els.profileFeaturedBadgeWrap.appendChild(createBadgeElement(pinnedId));
     }
   }
 
@@ -283,29 +278,7 @@ export function renderProfilePage() {
       const row = document.createElement('div');
       row.className = 'profile-pills-row';
       for (const badgeId of badges) {
-        const badge = getBadgeDisplay(badgeId);
-        const pill = document.createElement('span');
-        pill.className = badge.className;
-        if (badge.desc) {
-          pill.title = badge.desc;
-        }
-        if (badge.artUrl) {
-          const art = document.createElement('img');
-          art.className = 'hobby-badge-art';
-          art.src = badge.artUrl;
-          art.alt = '';
-          art.setAttribute('aria-hidden', 'true');
-          pill.appendChild(art);
-        } else if (badge.icon) {
-          const iconEl = document.createElement('span');
-          iconEl.setAttribute('aria-hidden', 'true');
-          iconEl.textContent = badge.icon;
-          pill.appendChild(iconEl);
-        }
-        const labelEl = document.createElement('span');
-        labelEl.textContent = badge.label;
-        pill.appendChild(labelEl);
-        row.appendChild(pill);
+        row.appendChild(createBadgeElement(badgeId));
       }
       els.profileBadgesWrap.appendChild(row);
     }

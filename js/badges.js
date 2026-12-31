@@ -15,8 +15,20 @@ import { t } from './i18n.js';
  * @property {string|null} artUrl
  * @property {string} [group]
  * @property {number} [level]
+ * @property {'pill'|'rolled_scroll'|'ribbon_banner'|'spindle_scroll'} [shape]
  * @property {((ctx: object) => boolean)|null} check
  */
+
+/**
+ * Supported badge silhouette shapes.
+ * `spindle_scroll` is implemented and saved in CSS for future badges.
+ */
+export const BADGE_SHAPES = Object.freeze([
+  'pill',
+  'rolled_scroll',
+  'ribbon_banner',
+  'spindle_scroll',
+]);
 
 /** @type {BadgeDefinition[]} */
 export const BADGE_DEFINITIONS = [
@@ -44,6 +56,7 @@ export const BADGE_DEFINITIONS = [
     tier: 'hobby',
     group: 'compendium_builder',
     level: 1,
+    shape: 'rolled_scroll',
     icon: '🥉',
     artUrl: null,
     check: (ctx) => ctx.totalCount >= 5,
@@ -54,6 +67,7 @@ export const BADGE_DEFINITIONS = [
     tier: 'hobby',
     group: 'compendium_builder',
     level: 2,
+    shape: 'rolled_scroll',
     icon: '🥈',
     artUrl: null,
     check: (ctx) => ctx.totalCount >= 20,
@@ -64,6 +78,7 @@ export const BADGE_DEFINITIONS = [
     tier: 'hobby',
     group: 'compendium_builder',
     level: 3,
+    shape: 'rolled_scroll',
     icon: '🥇',
     artUrl: null,
     check: (ctx) => ctx.totalCount >= 50,
@@ -74,6 +89,7 @@ export const BADGE_DEFINITIONS = [
     tier: 'hobby',
     group: 'compendium_builder',
     level: 4,
+    shape: 'rolled_scroll',
     icon: '💎',
     artUrl: null,
     check: (ctx) => ctx.totalCount >= 100,
@@ -84,6 +100,7 @@ export const BADGE_DEFINITIONS = [
     tier: 'prestige',
     group: 'compendium_builder',
     level: 5,
+    shape: 'rolled_scroll',
     icon: '👑',
     artUrl: null,
     check: (ctx) => ctx.totalCount >= 200,
@@ -158,6 +175,7 @@ export const BADGE_DEFINITIONS = [
     tier: 'hobby',
     group: 'dungeon_master',
     level: 1,
+    shape: 'ribbon_banner',
     icon: '🎲',
     artUrl: null,
     check: (ctx) => ctx.lfgGamesCount >= 1,
@@ -168,6 +186,7 @@ export const BADGE_DEFINITIONS = [
     tier: 'hobby',
     group: 'dungeon_master',
     level: 2,
+    shape: 'ribbon_banner',
     icon: '🥉',
     artUrl: null,
     check: (ctx) => ctx.lfgGamesCount >= 5,
@@ -178,6 +197,7 @@ export const BADGE_DEFINITIONS = [
     tier: 'hobby',
     group: 'dungeon_master',
     level: 3,
+    shape: 'ribbon_banner',
     icon: '🥈',
     artUrl: null,
     check: (ctx) => ctx.lfgGamesCount >= 10,
@@ -188,6 +208,7 @@ export const BADGE_DEFINITIONS = [
     tier: 'hobby',
     group: 'dungeon_master',
     level: 4,
+    shape: 'ribbon_banner',
     icon: '🥇',
     artUrl: null,
     check: (ctx) => ctx.lfgGamesCount >= 20,
@@ -198,6 +219,7 @@ export const BADGE_DEFINITIONS = [
     tier: 'prestige',
     group: 'dungeon_master',
     level: 5,
+    shape: 'ribbon_banner',
     icon: '👑',
     artUrl: null,
     check: (ctx) => ctx.lfgGamesCount >= 50,
@@ -272,7 +294,7 @@ export function getBadgeDefinition(badgeId) {
  * Returns localized display metadata and CSS classes for a badge ID.
  * Falls back gracefully for future custom/contest badge IDs not yet in locales.
  * @param {string} badgeId
- * @returns {{ id: string, label: string, desc: string, icon: string, artUrl: string|null, tier: string, className: string }}
+ * @returns {{ id: string, label: string, desc: string, icon: string, artUrl: string|null, tier: string, level: number|null, shape: string, className: string }}
  */
 export function getBadgeDisplay(badgeId) {
   const id = String(badgeId ?? '').trim();
@@ -282,6 +304,7 @@ export function getBadgeDisplay(badgeId) {
   const rawLabel = t(labelKey);
   const rawDesc = t(descKey);
   const tier = def?.tier || 'hobby';
+  const shape = def?.shape || 'pill';
 
   const classes = ['hobby-badge'];
   if (id === 'founder') {
@@ -297,6 +320,10 @@ export function getBadgeDisplay(badgeId) {
     classes.push(`hobby-badge-level-${level}`);
   }
 
+  if (shape !== 'pill') {
+    classes.push('hobby-badge-shaped', `hobby-badge-shape-${shape.replace(/_/g, '-')}`);
+  }
+
   return {
     id,
     label: rawLabel !== labelKey ? rawLabel : id,
@@ -305,8 +332,66 @@ export function getBadgeDisplay(badgeId) {
     artUrl: def?.artUrl || null,
     tier,
     level,
+    shape,
     className: classes.join(' '),
   };
+}
+
+/**
+ * Builds the DOM element for a badge, adding end-cap and body wrappers for
+ * non-pill shapes (`rolled_scroll`, `ribbon_banner`, `spindle_scroll`).
+ * @param {string} badgeId
+ * @param {Document} [doc=document]
+ * @returns {HTMLSpanElement}
+ */
+export function createBadgeElement(badgeId, doc = document) {
+  const badge = getBadgeDisplay(badgeId);
+  const el = doc.createElement('span');
+  el.className = badge.className;
+  if (badge.desc) {
+    el.title = badge.desc;
+  }
+
+  const appendContent = (target) => {
+    if (badge.artUrl) {
+      const art = doc.createElement('img');
+      art.className = 'hobby-badge-art';
+      art.src = badge.artUrl;
+      art.alt = '';
+      art.setAttribute('aria-hidden', 'true');
+      target.appendChild(art);
+    } else if (badge.icon) {
+      const iconEl = doc.createElement('span');
+      iconEl.setAttribute('aria-hidden', 'true');
+      iconEl.textContent = badge.icon;
+      target.appendChild(iconEl);
+    }
+    const labelEl = doc.createElement('span');
+    labelEl.textContent = badge.label;
+    target.appendChild(labelEl);
+  };
+
+  if (badge.shape === 'pill') {
+    appendContent(el);
+    return el;
+  }
+
+  const endLeft = doc.createElement('span');
+  endLeft.className = 'hobby-badge-end hobby-badge-end-l';
+  endLeft.setAttribute('aria-hidden', 'true');
+  el.appendChild(endLeft);
+
+  const body = doc.createElement('span');
+  body.className = 'hobby-badge-body';
+  appendContent(body);
+  el.appendChild(body);
+
+  const endRight = doc.createElement('span');
+  endRight.className = 'hobby-badge-end hobby-badge-end-r';
+  endRight.setAttribute('aria-hidden', 'true');
+  el.appendChild(endRight);
+
+  return el;
 }
 
 /**

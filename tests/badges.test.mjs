@@ -3,8 +3,10 @@ import assert from 'node:assert/strict';
 
 import {
   BADGE_DEFINITIONS,
+  BADGE_SHAPES,
   computeAllEarnedBadges,
   computeContributorBadges,
+  createBadgeElement,
   getBadgeDefinition,
   getBadgeDisplay,
 } from '../js/badges.js';
@@ -144,4 +146,95 @@ test('getBadgeDisplay returns localized labels, prestige classes, and graceful f
   assert.ok(getBadgeDisplay('terrain_architect_100').className.includes('hobby-badge-level-4'));
   assert.equal(getBadgeDisplay('dungeon_master_50').level, 5);
   assert.ok(getBadgeDisplay('dungeon_master_50').className.includes('hobby-badge-level-5'));
+});
+
+test('badge shapes assign rolled_scroll to Compendium Builder, ribbon_banner to DM, and reserve spindle_scroll', () => {
+  assert.deepEqual(BADGE_SHAPES, ['pill', 'rolled_scroll', 'ribbon_banner', 'spindle_scroll']);
+
+  for (const id of [
+    'compendium_builder_5',
+    'compendium_builder_20',
+    'compendium_builder_50',
+    'compendium_builder_100',
+    'compendium_builder_200',
+  ]) {
+    const display = getBadgeDisplay(id);
+    assert.equal(display.shape, 'rolled_scroll');
+    assert.ok(display.className.includes('hobby-badge-shaped'));
+    assert.ok(display.className.includes('hobby-badge-shape-rolled-scroll'));
+  }
+
+  for (const id of [
+    'dungeon_master_1',
+    'dungeon_master_5',
+    'dungeon_master_10',
+    'dungeon_master_20',
+    'dungeon_master_50',
+  ]) {
+    const display = getBadgeDisplay(id);
+    assert.equal(display.shape, 'ribbon_banner');
+    assert.ok(display.className.includes('hobby-badge-shaped'));
+    assert.ok(display.className.includes('hobby-badge-shape-ribbon-banner'));
+  }
+
+  for (const id of [
+    'founder',
+    'contest_winner',
+    'system_explorer',
+    'lender_20',
+    'terrain_architect_100',
+    'custom_future_badge',
+  ]) {
+    const display = getBadgeDisplay(id);
+    assert.equal(display.shape, 'pill');
+    assert.equal(display.className.includes('hobby-badge-shaped'), false);
+  }
+});
+
+test('createBadgeElement builds flat DOM for pills and end/body/end DOM for shaped badges', () => {
+  const mockDoc = {
+    createElement(tag) {
+      const attrs = {};
+      return {
+        tagName: tag.toUpperCase(),
+        className: '',
+        title: '',
+        textContent: '',
+        src: '',
+        alt: '',
+        children: [],
+        attrs,
+        setAttribute(name, value) {
+          attrs[name] = value;
+        },
+        appendChild(child) {
+          this.children.push(child);
+        },
+      };
+    },
+  };
+
+  const pillEl = createBadgeElement('founder', mockDoc);
+  assert.equal(pillEl.className, 'hobby-badge hobby-badge-founder');
+  assert.equal(pillEl.children.length, 2);
+  assert.equal(pillEl.children[0].textContent, '👑');
+  assert.equal(pillEl.children[1].textContent, 'Founder');
+
+  const scrollEl = createBadgeElement('compendium_builder_5', mockDoc);
+  assert.ok(scrollEl.className.includes('hobby-badge-shape-rolled-scroll'));
+  assert.equal(scrollEl.children.length, 3);
+  assert.equal(scrollEl.children[0].className, 'hobby-badge-end hobby-badge-end-l');
+  assert.equal(scrollEl.children[1].className, 'hobby-badge-body');
+  assert.equal(scrollEl.children[1].children[0].textContent, '🥉');
+  assert.equal(scrollEl.children[1].children[1].textContent, 'Compendium Builder');
+  assert.equal(scrollEl.children[2].className, 'hobby-badge-end hobby-badge-end-r');
+
+  const bannerEl = createBadgeElement('dungeon_master_50', mockDoc);
+  assert.ok(bannerEl.className.includes('hobby-badge-shape-ribbon-banner'));
+  assert.equal(bannerEl.children.length, 3);
+  assert.equal(bannerEl.children[0].className, 'hobby-badge-end hobby-badge-end-l');
+  assert.equal(bannerEl.children[1].className, 'hobby-badge-body');
+  assert.equal(bannerEl.children[1].children[0].textContent, '👑');
+  assert.equal(bannerEl.children[1].children[1].textContent, 'Forever DM');
+  assert.equal(bannerEl.children[2].className, 'hobby-badge-end hobby-badge-end-r');
 });
