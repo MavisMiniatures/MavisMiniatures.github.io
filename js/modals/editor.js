@@ -17,6 +17,7 @@ const AI_AUTO_PREF_KEY = 'mavis_ai_autofill_auto';
 let onSavedCb = () => {};
 let onOpenCameraCb = () => {};
 let onRequireLoginCb = () => {};
+let editorSubmitMode = 'close';
 
 function renderEditorTags() {
   els.editorActiveTags.replaceChildren();
@@ -36,6 +37,17 @@ function renderEditorTags() {
     chip.appendChild(text);
     chip.appendChild(removeBtn);
     els.editorActiveTags.appendChild(chip);
+  }
+  if (state.editorTags.length > 0) {
+    const clearBtn = document.createElement('button');
+    clearBtn.type = 'button';
+    clearBtn.className = 'btn-link editor-clear-tags-btn';
+    clearBtn.textContent = t('editor.clearTags');
+    clearBtn.addEventListener('click', () => {
+      state.editorTags = [];
+      renderEditorTags();
+    });
+    els.editorActiveTags.appendChild(clearBtn);
   }
 
   const allSuggestions = new Set(SUGGESTED_TAGS);
@@ -268,9 +280,16 @@ export function refreshEditorModalLanguage() {
   }
   const admin = isAdmin(state.profile);
   els.editorOwner.title = admin ? '' : t('editor.ownerLockedTitle');
-  els.editorSubmitBtn.textContent = els.editorSubmitBtn.disabled
-    ? t('editor.savingBtn')
-    : t('editor.saveBtn');
+  els.editorSubmitBtn.textContent =
+    els.editorSubmitBtn.disabled && editorSubmitMode !== 'add-another'
+      ? t('editor.savingBtn')
+      : t('editor.saveBtn');
+  if (els.editorSaveAddAnotherBtn) {
+    els.editorSaveAddAnotherBtn.textContent =
+      els.editorSaveAddAnotherBtn.disabled && editorSubmitMode === 'add-another'
+        ? t('editor.savingBtn')
+        : t('editor.saveAndAddAnotherBtn');
+  }
   updateAiAutofillButtonState();
   renderEditorTags();
 }
@@ -296,9 +315,13 @@ export function openEditorModal(mini = null) {
   els.editorError.classList.add('hidden');
   els.editorError.textContent = '';
   els.editorFileInput.value = '';
+  editorSubmitMode = 'close';
   state.editorFile = null;
   state.aiAnalyzing = false;
   state.aiUndoSnapshot = null;
+  if (els.editorSaveAddAnotherBtn) {
+    els.editorSaveAddAnotherBtn.classList.toggle('hidden', Boolean(mini));
+  }
   if (els.editorAiAutoToggle) {
     els.editorAiAutoToggle.checked = loadAiAutoPref();
   }
@@ -320,6 +343,8 @@ export function openEditorModal(mini = null) {
     els.editorImageUrl.value =
       mini.image_url && !mini.image_url.startsWith('data:') ? mini.image_url : '';
     state.editorExistingImagePath = mini.image_path || null;
+    state.editorExistingThumbnailUrl = mini.thumbnail_url || null;
+    state.editorExistingThumbnailPath = mini.thumbnail_path || null;
     state.editorTags = [...mini.tags];
     showEditorPreview(mini.image_url);
   } else {
@@ -330,6 +355,8 @@ export function openEditorModal(mini = null) {
     els.editorQuantity.value = '1';
     els.editorLendable.checked = true;
     state.editorExistingImagePath = null;
+    state.editorExistingThumbnailUrl = null;
+    state.editorExistingThumbnailPath = null;
     state.editorTags = [];
     showEditorPreview('');
   }
@@ -444,6 +471,17 @@ export function wireEditorEvents({
     els.editorTagInput.value = '';
   });
 
+  if (els.editorSaveAddAnotherBtn) {
+    els.editorSaveAddAnotherBtn.addEventListener('click', () => {
+      editorSubmitMode = 'add-another';
+      if (typeof els.editorForm.requestSubmit === 'function') {
+        els.editorForm.requestSubmit();
+      } else if (els.editorForm.reportValidity()) {
+        els.editorForm.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+      }
+    });
+  }
+
   els.editorForm.addEventListener('submit', async (e) => {
     e.preventDefault();
     els.editorError.classList.add('hidden');
@@ -454,6 +492,8 @@ export function wireEditorEvents({
     }
 
     const existingId = els.editorId.value || null;
+    const addAnother = !existingId && editorSubmitMode === 'add-another';
+    editorSubmitMode = 'close';
     const existingMini = existingId ? state.miniatures.find((m) => m.id === existingId) : null;
 
     const imageUrlInput = els.editorImageUrl.value.trim();
@@ -472,9 +512,22 @@ export function wireEditorEvents({
     }
 
     els.editorSubmitBtn.disabled = true;
-    els.editorSubmitBtn.textContent = t('editor.savingBtn');
+    if (els.editorSaveAddAnotherBtn) {
+      els.editorSaveAddAnotherBtn.disabled = true;
+    }
+    if (addAnother && els.editorSaveAddAnotherBtn) {
+      editorSubmitMode = 'add-another';
+      els.editorSaveAddAnotherBtn.textContent = t('editor.savingBtn');
+    } else {
+      els.editorSubmitBtn.textContent = t('editor.savingBtn');
+    }
 
     try {
+      const replacedExternalUrl =
+        !state.editorFile &&
+        Boolean(imageUrlInput) &&
+        Boolean(existingMini) &&
+        imageUrlInput !== existingMini.image_url;
       const saved = await store.saveMiniature(
         {
           id: existingId,
@@ -489,7 +542,9 @@ export function wireEditorEvents({
           tags: state.editorTags,
           notes: els.editorNotes.value.trim(),
           image_url: effectiveUrl,
-          image_path: state.editorExistingImagePath,
+          image_path: replacedExternalUrl ? null : state.editorExistingImagePath,
+          thumbnail_url: replacedExternalUrl ? null : state.editorExistingThumbnailUrl,
+          thumbnail_path: replacedExternalUrl ? null : state.editorExistingThumbnailPath,
         },
         state.editorFile
       );
@@ -497,20 +552,55 @@ export function wireEditorEvents({
       if (existingId) {
         state.miniatures = state.miniatures.map((m) => (m.id === saved.id ? saved : m));
         showToast(t('editor.updatedToast', { name: saved.name }));
+        closeEditorModal();
+        onSavedCb();
+      } else if (addAnother) {
+        state.miniatures.push(saved);
+        showToast(t('editor.addedReadyNextToast', { name: saved.name }));
+        const preservedOwner = els.editorOwner.value.trim() || saved.owner;
+        const preservedSystem = els.editorSystem.value;
+        const preservedLendable = els.editorLendable.checked;
+        const preservedTags = [...state.editorTags];
+
+        els.editorForm.reset();
+        els.editorId.value = '';
+        els.editorOwner.value = preservedOwner;
+        els.editorSystem.value = preservedSystem;
+        els.editorLendable.checked = preservedLendable;
+        els.editorQuantity.value = '1';
+        els.editorFileInput.value = '';
+        state.editorFile = null;
+        state.editorExistingImagePath = null;
+        state.editorExistingThumbnailUrl = null;
+        state.editorExistingThumbnailPath = null;
+        state.aiAnalyzing = false;
+        state.aiUndoSnapshot = null;
+        state.editorTags = preservedTags;
+        setAiStatus('');
+        showEditorPreview('');
+        renderEditorTags();
+        updateAiAutofillButtonState();
+        onSavedCb();
+        els.editorModal.querySelector('.modal-card')?.scrollTo?.({ top: 0 });
+        els.editorName.focus();
       } else {
         state.miniatures.push(saved);
         showToast(t('editor.addedToast', { name: saved.name }));
+        closeEditorModal();
+        onSavedCb();
       }
-
-      closeEditorModal();
-      onSavedCb();
     } catch (err) {
       captureError(err, { area: 'editor', op: existingId ? 'update' : 'create' });
       els.editorError.textContent = err?.message || t('editor.saveFailed');
       els.editorError.classList.remove('hidden');
     } finally {
+      editorSubmitMode = 'close';
       els.editorSubmitBtn.disabled = false;
       els.editorSubmitBtn.textContent = t('editor.saveBtn');
+      if (els.editorSaveAddAnotherBtn) {
+        els.editorSaveAddAnotherBtn.disabled = false;
+        els.editorSaveAddAnotherBtn.textContent = t('editor.saveAndAddAnotherBtn');
+      }
     }
   });
 }

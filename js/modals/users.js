@@ -9,7 +9,22 @@ import { t } from '../i18n.js';
 import { activateModal, deactivateModal } from '../modal-a11y.js';
 import { els, showToast, state, store, syncModalUrl } from '../state.js';
 
+const USERS_SEARCH_DEBOUNCE_MS = 200;
+
 let lastLoadedProfiles = null;
+let usersSearchQuery = '';
+let usersPage = 1;
+let usersTotalPages = 1;
+let usersTotalCount = 0;
+let usersSearchTimer = null;
+let usersRequestSeq = 0;
+
+function cancelUsersSearchTimer() {
+  if (usersSearchTimer !== null) {
+    clearTimeout(usersSearchTimer);
+    usersSearchTimer = null;
+  }
+}
 
 export function renderManageUsersButton() {
   els.manageUsersBtn.replaceChildren();
@@ -31,12 +46,74 @@ export async function refreshPendingCount() {
     return;
   }
   try {
-    const profiles = await store.listProfiles();
-    state.pendingCount = profiles.filter((p) => !p.approved).length;
+    state.pendingCount = await store.countPendingProfiles();
     renderManageUsersButton();
   } catch {
-    // Non-fatal if profile list cannot load yet
+    // Non-fatal if profile count cannot load yet
   }
+}
+
+function renderUsersSummary() {
+  if (!els.usersSummary) return;
+  if (usersTotalCount === 0) {
+    els.usersSummary.textContent = '';
+    return;
+  }
+  if (usersTotalPages > 1) {
+    const start = (usersPage - 1) * CONFIG.USERS_PAGE_SIZE + 1;
+    const end = Math.min(usersTotalCount, usersPage * CONFIG.USERS_PAGE_SIZE);
+    els.usersSummary.textContent = t('users.summaryPaged', {
+      start,
+      end,
+      total: usersTotalCount,
+      page: usersPage,
+      totalPages: usersTotalPages,
+    });
+  } else {
+    els.usersSummary.textContent = t('users.summaryCount', { total: usersTotalCount });
+  }
+}
+
+function renderUsersPagination() {
+  if (!els.usersPagination) return;
+  els.usersPagination.replaceChildren();
+  if (usersTotalPages <= 1) {
+    els.usersPagination.classList.add('hidden');
+    return;
+  }
+  els.usersPagination.classList.remove('hidden');
+
+  const prevBtn = document.createElement('button');
+  prevBtn.type = 'button';
+  prevBtn.className = 'pagination-btn';
+  prevBtn.textContent = t('gallery.prevPage');
+  prevBtn.setAttribute('aria-label', t('gallery.prevPageAria'));
+  prevBtn.disabled = usersPage <= 1;
+  prevBtn.addEventListener('click', () => {
+    if (usersPage <= 1) return;
+    usersPage -= 1;
+    loadAndRenderUsers();
+  });
+
+  const info = document.createElement('span');
+  info.className = 'modal-pagination-summary';
+  info.textContent = `${usersPage} / ${usersTotalPages}`;
+
+  const nextBtn = document.createElement('button');
+  nextBtn.type = 'button';
+  nextBtn.className = 'pagination-btn';
+  nextBtn.textContent = t('gallery.nextPage');
+  nextBtn.setAttribute('aria-label', t('gallery.nextPageAria'));
+  nextBtn.disabled = usersPage >= usersTotalPages;
+  nextBtn.addEventListener('click', () => {
+    if (usersPage >= usersTotalPages) return;
+    usersPage += 1;
+    loadAndRenderUsers();
+  });
+
+  els.usersPagination.appendChild(prevBtn);
+  els.usersPagination.appendChild(info);
+  els.usersPagination.appendChild(nextBtn);
 }
 
 function renderUsersList(profiles) {
@@ -44,7 +121,7 @@ function renderUsersList(profiles) {
   if (profiles.length === 0) {
     const empty = document.createElement('p');
     empty.className = 'upload-hint';
-    empty.textContent = t('users.empty');
+    empty.textContent = usersSearchQuery.trim() ? t('users.emptySearch') : t('users.empty');
     els.usersList.appendChild(empty);
     return;
   }
@@ -143,12 +220,15 @@ function renderUsersList(profiles) {
 
 export function refreshUsersModalLanguage() {
   if (els.usersModal.classList.contains('hidden')) return;
+  renderUsersSummary();
+  renderUsersPagination();
   if (Array.isArray(lastLoadedProfiles)) {
     renderUsersList(lastLoadedProfiles);
   }
 }
 
 export async function loadAndRenderUsers() {
+  const seq = ++usersRequestSeq;
   els.usersError.classList.add('hidden');
   els.usersList.replaceChildren();
 
@@ -158,14 +238,36 @@ export async function loadAndRenderUsers() {
   els.usersList.appendChild(loading);
 
   try {
-    const rawProfiles = await store.listProfiles();
-    const profiles = sortProfilesForAdmin(rawProfiles);
+    const [result, pendingCount] = await Promise.all([
+      store.listProfiles({
+        query: usersSearchQuery,
+        page: usersPage,
+        pageSize: CONFIG.USERS_PAGE_SIZE,
+      }),
+      store.countPendingProfiles(),
+    ]);
+    if (seq !== usersRequestSeq) return;
+
+    const totalPages = Math.max(1, result.totalPages || 1);
+    if (usersPage > totalPages) {
+      usersPage = totalPages;
+      await loadAndRenderUsers();
+      return;
+    }
+
+    const profiles = sortProfilesForAdmin(result.profiles || []);
     lastLoadedProfiles = profiles;
-    state.pendingCount = profiles.filter((p) => !p.approved).length;
+    usersTotalCount = result.totalCount ?? profiles.length;
+    usersTotalPages = totalPages;
+    state.pendingCount = pendingCount;
     renderManageUsersButton();
+    renderUsersSummary();
     renderUsersList(profiles);
+    renderUsersPagination();
   } catch (err) {
+    if (seq !== usersRequestSeq) return;
     els.usersList.replaceChildren();
+    els.usersPagination?.classList.add('hidden');
     els.usersError.textContent = err?.message || t('users.loadFailed');
     els.usersError.classList.remove('hidden');
   }
@@ -173,6 +275,12 @@ export async function loadAndRenderUsers() {
 
 export async function openUsersModal({ historyMode = 'push' } = {}) {
   if (!isAdmin(state.profile)) return;
+  cancelUsersSearchTimer();
+  usersSearchQuery = '';
+  usersPage = 1;
+  if (els.usersSearchInput) {
+    els.usersSearchInput.value = '';
+  }
   els.usersModal.classList.remove('hidden');
   activateModal(els.usersModal);
   if (historyMode !== 'none') {
@@ -182,6 +290,7 @@ export async function openUsersModal({ historyMode = 'push' } = {}) {
 }
 
 export function closeUsersModal({ syncUrl = true } = {}) {
+  cancelUsersSearchTimer();
   if (!els.usersModal.classList.contains('hidden')) {
     els.usersModal.classList.add('hidden');
     deactivateModal(els.usersModal);
@@ -198,4 +307,23 @@ export function wireUsersEvents() {
   els.usersModal.addEventListener('click', (e) => {
     if (e.target === els.usersModal) closeUsersModal();
   });
+
+  if (els.usersSearchInput) {
+    els.usersSearchInput.addEventListener('input', (e) => {
+      usersSearchQuery = e.target.value;
+      usersPage = 1;
+      cancelUsersSearchTimer();
+      usersSearchTimer = setTimeout(() => {
+        usersSearchTimer = null;
+        loadAndRenderUsers();
+      }, USERS_SEARCH_DEBOUNCE_MS);
+    });
+
+    els.usersSearchInput.addEventListener('search', (e) => {
+      usersSearchQuery = e.target.value;
+      usersPage = 1;
+      cancelUsersSearchTimer();
+      loadAndRenderUsers();
+    });
+  }
 }

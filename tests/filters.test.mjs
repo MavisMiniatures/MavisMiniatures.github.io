@@ -28,6 +28,7 @@ import {
   describeAvailability,
   displayNameFromUser,
   filterMiniatures,
+  filterProfilesByQuery,
   getDetailNavigationState,
   getEmailConfirmationState,
   getMiniatureAvailability,
@@ -47,14 +48,17 @@ import {
   parseModalRoute,
   sanitizeAiNameHint,
   sanitizeAiSuggestion,
+  sanitizePostgrestSearchTerm,
   sortProfilesForAdmin,
   summarizeBorrowBag,
   usernameToEmail,
   validateContactEmail,
   validateFeedbackSubmission,
+  validateLibraryInput,
   validatePasswordChange,
   validateUsername,
 } from '../js/filters.js';
+import { buildStorageImagePaths } from '../js/image-utils.js';
 import { buildSentryEnvelope, parseSentryDsn, scrubUrlForTelemetry } from '../js/telemetry.js';
 
 test('isSupabaseConfigured returns true with clean base Supabase URL and key', () => {
@@ -1356,6 +1360,8 @@ test('parseFilterParams parses defaults, multi-value owners/tags, and ignores in
       tags: [],
       tagMode: 'and',
       sortBy: 'name-asc',
+      favouritesOnly: false,
+      libraryId: '',
     },
     page: 1,
   });
@@ -1374,6 +1380,8 @@ test('parseFilterParams parses defaults, multi-value owners/tags, and ignores in
       tags: ['boss', 'flying', 'painted'],
       tagMode: 'or',
       sortBy: 'newest',
+      favouritesOnly: false,
+      libraryId: '',
     },
     page: 3,
   });
@@ -1770,4 +1778,122 @@ test('telemetry helpers parse DSN, scrub sensitive URL params, and build Sentry 
   assert.equal(JSON.parse(lines[0]).event_id, 'evt123');
   assert.equal(JSON.parse(lines[1]).type, 'event');
   assert.equal(JSON.parse(lines[2]).message, 'boom');
+});
+
+test('modal route helpers support loans history tab', () => {
+  assert.deepEqual(parseModalRoute('?modal=loans&tab=history'), {
+    type: 'loans',
+    tab: 'history',
+  });
+  assert.equal(
+    buildModalSearch('?q=dragon', { type: 'loans', tab: 'history' }),
+    '?q=dragon&modal=loans&tab=history'
+  );
+  assert.equal(
+    buildShareUrl('https://mavis.example', '/', { type: 'loans', tab: 'history' }),
+    'https://mavis.example/?modal=loans&tab=history'
+  );
+});
+
+test('filterProfilesByQuery matches username or email case-insensitively without mutating input', () => {
+  const input = [
+    { id: '1', username: 'Mavis', email: 'mavis@example.com' },
+    { id: '2', username: 'Alex', email: 'alex@tabletop.org' },
+    { id: '3', username: 'Clara', email: 'clara@mavis.local' },
+  ];
+  const snapshot = input.map((p) => p.id);
+
+  assert.deepEqual(
+    filterProfilesByQuery(input, '').map((p) => p.id),
+    ['1', '2', '3']
+  );
+  assert.deepEqual(
+    filterProfilesByQuery(input, '  ALEX ').map((p) => p.id),
+    ['2']
+  );
+  assert.deepEqual(
+    filterProfilesByQuery(input, 'tabletop.org').map((p) => p.id),
+    ['2']
+  );
+  assert.deepEqual(
+    filterProfilesByQuery(input, 'mavis').map((p) => p.id),
+    ['1', '3']
+  );
+  assert.deepEqual(
+    input.map((p) => p.id),
+    snapshot
+  );
+});
+
+test('sanitizePostgrestSearchTerm strips PostgREST filter chars, collapses whitespace, and caps length', () => {
+  assert.equal(sanitizePostgrestSearchTerm('  mavis,%_(*\\)  test  '), 'mavis test');
+  assert.equal(sanitizePostgrestSearchTerm(null), '');
+  assert.equal(sanitizePostgrestSearchTerm('   '), '');
+  assert.equal(sanitizePostgrestSearchTerm('x'.repeat(120)).length, 80);
+});
+
+test('buildStorageImagePaths creates deterministic full and thumbnail paths', () => {
+  assert.deepEqual(buildStorageImagePaths('user-1', 'red-dragon', 'webp', 'webp', 1700000000000), {
+    imagePath: 'user-1/1700000000000-red-dragon.webp',
+    thumbnailPath: 'user-1/thumbs/1700000000000-red-dragon.webp',
+  });
+  assert.deepEqual(buildStorageImagePaths('user-2', '', '.jpg', '.webp', 42), {
+    imagePath: 'user-2/42-miniature.jpg',
+    thumbnailPath: 'user-2/thumbs/42-miniature.webp',
+  });
+});
+
+test('validateLibraryInput validates trimmed name and optional description bounds', () => {
+  assert.deepEqual(validateLibraryInput({ name: '  Friday Bosses  ', description: '  Act 2  ' }), {
+    valid: true,
+    name: 'Friday Bosses',
+    description: 'Act 2',
+    error: '',
+  });
+  assert.equal(validateLibraryInput({ name: '   ' }).valid, false);
+  assert.equal(validateLibraryInput({ name: 'A'.repeat(81) }).valid, false);
+  assert.equal(validateLibraryInput({ name: 'Valid', description: 'D'.repeat(301) }).valid, false);
+});
+
+test('filterMiniatures, filter URL params, and modal routes support favourites and libraries', () => {
+  const minis = [
+    { id: 'm1', name: 'Goblin', owner: 'Mavis', tags: ['minion'] },
+    { id: 'm2', name: 'Dragon', owner: 'Alex', tags: ['boss'] },
+    { id: 'm3', name: 'Mimic', owner: 'Mavis', tags: ['trap'] },
+  ];
+  const collections = {
+    favouriteIds: new Set(['m2', 'm3']),
+    libraries: [{ id: 'lib-1', name: 'Dungeon', miniatureIds: ['m1', 'm2'] }],
+  };
+
+  assert.deepEqual(
+    filterMiniatures(minis, { favouritesOnly: true }, [], collections).map((m) => m.id),
+    ['m2', 'm3']
+  );
+  assert.deepEqual(
+    filterMiniatures(minis, { libraryId: 'lib-1' }, [], collections).map((m) => m.id),
+    ['m2', 'm1']
+  );
+  assert.deepEqual(
+    filterMiniatures(minis, { favouritesOnly: true, libraryId: 'lib-1' }, [], collections).map(
+      (m) => m.id
+    ),
+    ['m2']
+  );
+
+  const parsed = parseFilterParams('?fav=1&lib=lib-1&q=dragon');
+  assert.equal(parsed.filters.favouritesOnly, true);
+  assert.equal(parsed.filters.libraryId, 'lib-1');
+  assert.equal(parsed.filters.query, 'dragon');
+
+  assert.equal(
+    buildFilterSearch('?modal=libraries', parsed.filters, 1),
+    '?modal=libraries&q=dragon&fav=1&lib=lib-1'
+  );
+  assert.deepEqual(parseModalRoute('?modal=libraries'), { type: 'libraries' });
+  assert.equal(buildModalSearch('?fav=1', { type: 'libraries' }), '?fav=1&modal=libraries');
+  assert.equal(
+    buildShareUrl('https://mavis.example', '/', { type: 'libraries' }),
+    'https://mavis.example/?modal=libraries'
+  );
 });

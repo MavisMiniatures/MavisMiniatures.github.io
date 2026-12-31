@@ -374,6 +374,28 @@
               My Miniatures
             </button>
             <button
+              id="favFilterBtn"
+              type="button"
+              class="filter-chip fav-chip"
+              aria-pressed="false"
+              data-i18n="gallery.favourites"
+            >
+              &#9733; Favourites
+            </button>
+            <button
+              id="librariesOpenBtn"
+              type="button"
+              class="filter-chip library-chip"
+              data-i18n="gallery.libraries"
+            >
+              Libraries
+            </button>
+            <button
+              id="activeLibraryChip"
+              type="button"
+              class="filter-chip library-chip active hidden"
+            ></button>
+            <button
               id="statsToggleBtn"
               type="button"
               class="btn-link summary-toggle-btn"
@@ -661,6 +683,32 @@
             <polyline points="0,0 400,2.5 0,5"></polyline>
           </svg>
 
+          <div class="detail-collections-row">
+            <button
+              id="detailFavBtn"
+              type="button"
+              class="btn btn-secondary btn-sm detail-fav-btn"
+              aria-pressed="false"
+              data-i18n="detail.addFavourite"
+            >
+              &#9734; Favourite
+            </button>
+            <div id="detailLibrariesList" class="detail-libraries-list"></div>
+            <div class="detail-library-picker">
+              <button
+                id="detailLibrariesBtn"
+                type="button"
+                class="btn btn-secondary btn-sm"
+                aria-expanded="false"
+                aria-controls="detailLibrariesPopover"
+                data-i18n="detail.manageLibrariesBtn"
+              >
+                + Library
+              </button>
+              <div id="detailLibrariesPopover" class="detail-libraries-popover hidden"></div>
+            </div>
+          </div>
+
           <div id="detailTags" class="mini-card-tags"></div>
 
           <div class="modal-footer-actions detail-footer-actions">
@@ -939,8 +987,27 @@
             <polyline points="0,0 400,2.5 0,5"></polyline>
           </svg>
 
+          <div class="modal-search-row">
+            <input
+              id="usersSearchInput"
+              type="search"
+              class="input"
+              data-i18n-placeholder="users.searchPlaceholder"
+              data-i18n-aria-label="users.searchAria"
+              placeholder="Search by username or email..."
+              aria-label="Search contributors"
+            />
+            <span id="usersSummary" class="modal-pagination-summary"></span>
+          </div>
+
           <div id="usersError" class="form-error hidden"></div>
           <div id="usersList" class="users-list"></div>
+          <div
+            id="usersPagination"
+            class="pagination-bar modal-pagination hidden"
+            data-i18n-aria-label="users.paginationAria"
+            aria-label="Contributors pagination"
+          ></div>
         </div>
         <span class="orange-border"></span>
       </div>
@@ -1221,6 +1288,14 @@
                 data-i18n="common.cancel"
               >
                 Cancel
+              </button>
+              <button
+                id="editorSaveAddAnotherBtn"
+                type="button"
+                class="btn btn-secondary"
+                data-i18n="editor.saveAndAddAnotherBtn"
+              >
+                Save &amp; Add Another
               </button>
               <button
                 id="editorSubmitBtn"
@@ -1605,7 +1680,7 @@
           </div>
 
           <div
-            class="modal-tabs modal-tabs-4"
+            class="modal-tabs modal-tabs-5"
             role="tablist"
             data-i18n-aria-label="loans.tabsAria"
             aria-label="Loan categories"
@@ -1641,6 +1716,16 @@
               My Borrows
             </button>
             <button
+              id="tabLoansHistory"
+              type="button"
+              class="modal-tab"
+              role="tab"
+              aria-selected="false"
+              data-i18n="loans.tabHistory"
+            >
+              History
+            </button>
+            <button
               id="tabLoansBag"
               type="button"
               class="modal-tab"
@@ -1654,6 +1739,12 @@
 
           <div id="loansError" class="form-error hidden"></div>
           <div id="loansList" class="users-list"></div>
+          <div
+            id="loansHistoryPagination"
+            class="pagination-bar modal-pagination hidden"
+            data-i18n-aria-label="loans.historyPaginationAria"
+            aria-label="Loan history pagination"
+          ></div>
 
           <div id="loansBagPanel" class="hidden">
             <div class="bag-panel-header">
@@ -2140,6 +2231,99 @@
       <div class="lightbox-content">
         <img id="lightboxImg" class="lightbox-img" alt="" />
         <p id="lightboxCaption" class="lightbox-caption"></p>
+      </div>
+    </div>
+
+    <!-- Favourites & Custom Libraries Modal -->
+    <div id="librariesModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+      <div class="modal-card">
+        <span class="orange-border"></span>
+        <div class="modal-inner">
+          <div class="modal-header">
+            <div>
+              <h2 class="mini-card-title" style="font-size: 1.35rem" data-i18n="libraries.title">
+                Favourites &amp; Libraries
+              </h2>
+              <p class="mini-card-subtitle" data-i18n="libraries.subtitle">
+                Organize miniatures into custom lists for campaigns, encounters, or painting queues
+              </p>
+            </div>
+            <button
+              id="librariesCloseBtn"
+              type="button"
+              class="modal-close"
+              data-i18n-aria-label="libraries.closeAria"
+              aria-label="Close libraries dialog"
+            >
+              &times;
+            </button>
+          </div>
+
+          <svg height="5" width="100%" class="tapered-rule" viewBox="0 0 400 5" preserveAspectRatio="none">
+            <polyline points="0,0 400,2.5 0,5"></polyline>
+          </svg>
+
+          <div
+            id="librariesSyncNote"
+            class="info-box hidden"
+            data-i18n="libraries.syncNoteLocal"
+          >
+            Stored locally in this browser. Sign in once the latest Supabase migration is deployed
+            to sync across devices.
+          </div>
+
+          <form id="libraryCreateForm" class="form-stack account-section">
+            <h3 class="account-section-title" data-i18n="libraries.createTitle">
+              Create New Library
+            </h3>
+            <div class="form-grid-2">
+              <div class="field-group">
+                <label class="field-label" for="libraryNameInput" data-i18n="libraries.nameLabel">
+                  Library Name *
+                </label>
+                <input
+                  id="libraryNameInput"
+                  type="text"
+                  class="input"
+                  maxlength="80"
+                  required
+                  data-i18n-placeholder="libraries.namePlaceholder"
+                  placeholder="e.g. Friday Dungeon Bosses"
+                />
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="libraryDescInput" data-i18n="libraries.descLabel">
+                  Description (optional)
+                </label>
+                <input
+                  id="libraryDescInput"
+                  type="text"
+                  class="input"
+                  maxlength="300"
+                  data-i18n-placeholder="libraries.descPlaceholder"
+                  placeholder="Short note about this collection..."
+                />
+              </div>
+            </div>
+            <div id="libraryFormError" class="form-error hidden"></div>
+            <div>
+              <button
+                id="libraryCreateSubmitBtn"
+                type="submit"
+                class="btn btn-primary btn-sm"
+                data-i18n="libraries.createBtn"
+              >
+                Create Library
+              </button>
+            </div>
+          </form>
+
+          <div class="account-section">
+            <h3 class="account-section-title" data-i18n="libraries.listTitle">Your Libraries</h3>
+            <div id="librariesList" class="users-list"></div>
+          </div>
+        </div>
+        <span class="orange-border"></span>
       </div>
     </div>
 

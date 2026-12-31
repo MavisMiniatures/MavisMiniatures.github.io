@@ -98,6 +98,50 @@ export async function compressImage(file, options = {}) {
 }
 
 /**
+ * Builds immutable storage paths for the full-size image and its gallery thumbnail.
+ * @param {string} userId
+ * @param {string} slug
+ * @param {string} extension
+ * @param {string} [thumbExtension]
+ * @param {number} [timestamp]
+ * @returns {{ imagePath: string, thumbnailPath: string }}
+ */
+export function buildStorageImagePaths(
+  userId,
+  slug,
+  extension,
+  thumbExtension = extension,
+  timestamp = Date.now()
+) {
+  const safeUser = String(userId ?? '').trim();
+  const safeSlug = String(slug ?? '').trim() || 'miniature';
+  const safeExt = String(extension ?? 'webp')
+    .trim()
+    .replace(/^\.+/, '');
+  const safeThumbExt =
+    String(thumbExtension ?? safeExt)
+      .trim()
+      .replace(/^\.+/, '') || safeExt;
+  return {
+    imagePath: `${safeUser}/${timestamp}-${safeSlug}.${safeExt}`,
+    thumbnailPath: `${safeUser}/thumbs/${timestamp}-${safeSlug}.${safeThumbExt}`,
+  };
+}
+
+/**
+ * Generates a compact gallery thumbnail from an image file in the browser.
+ * @param {File|Blob} file
+ * @param {{ maxDimension?: number, quality?: number }} [options]
+ * @returns {Promise<{ blob: Blob, contentType: string, extension: string, width: number, height: number }>}
+ */
+export async function createGalleryThumbnail(file, options = {}) {
+  return compressImage(file, {
+    maxDimension: options.maxDimension || 400,
+    quality: options.quality || 0.78,
+  });
+}
+
+/**
  * Reads a Blob into a Base64 Data URL for previews and Demo Mode persistence.
  * @param {Blob} blob
  * @returns {Promise<string>}

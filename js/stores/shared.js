@@ -16,6 +16,8 @@ export function sanitizeMiniatureRecord(raw) {
     notes: String(raw.notes ?? '').trim(),
     image_url: String(raw.image_url ?? '').trim(),
     image_path: raw.image_path || null,
+    thumbnail_url: String(raw.thumbnail_url ?? '').trim(),
+    thumbnail_path: raw.thumbnail_path || null,
     created_by: raw.created_by || null,
     created_at: raw.created_at || new Date().toISOString(),
     updated_at: raw.updated_at || new Date().toISOString(),
@@ -152,6 +154,183 @@ export function getAuthRedirectUrl(authAction) {
     return authAction ? `${base}?auth=${encodeURIComponent(authAction)}` : base;
   }
   return 'https://mavisminiatures.github.io/';
+}
+
+export function isMissingThumbnailColumnError(error) {
+  if (!error) return false;
+  const code = String(error.code ?? '');
+  const msg = String(error.message ?? '').toLowerCase();
+  return (
+    (code === '42703' || code === 'PGRST204') &&
+    (msg.includes('thumbnail_url') || msg.includes('thumbnail_path'))
+  );
+}
+
+export function sanitizeLibraryRecord(raw) {
+  const rawIds = Array.isArray(raw?.miniatureIds)
+    ? raw.miniatureIds
+    : Array.isArray(raw?.miniature_ids)
+      ? raw.miniature_ids
+      : [];
+  const seen = new Set();
+  const miniatureIds = [];
+  for (const id of rawIds) {
+    const clean = String(id ?? '').trim();
+    if (clean && !seen.has(clean)) {
+      seen.add(clean);
+      miniatureIds.push(clean);
+    }
+  }
+  const now = new Date().toISOString();
+  return {
+    id: String(raw?.id ?? ''),
+    name: String(raw?.name ?? '').trim(),
+    description: String(raw?.description ?? '').trim(),
+    miniatureIds,
+    created_at: raw?.created_at || now,
+    updated_at: raw?.updated_at || now,
+  };
+}
+
+export function isMissingCollectionsTableError(error) {
+  if (!error) return false;
+  const code = String(error.code ?? '');
+  const msg = String(error.message ?? '').toLowerCase();
+  return (
+    code === '42P01' ||
+    code === 'PGRST205' ||
+    ((msg.includes('user_favourites') ||
+      msg.includes('user_libraries') ||
+      msg.includes('user_library_items')) &&
+      (msg.includes('does not exist') || msg.includes('schema cache')))
+  );
+}
+
+/**
+ * LocalStorage-backed adapter for favourites and custom libraries.
+ * Used in Demo Mode, for signed-out visitors, and as fallback before migrations deploy.
+ * @param {string} [storageKey='mavis_collections_v1']
+ */
+export function createLocalCollectionsAdapter(storageKey = 'mavis_collections_v1') {
+  function readState() {
+    try {
+      const raw = localStorage.getItem(storageKey);
+      if (!raw) return { favouriteIds: [], libraries: [] };
+      const parsed = JSON.parse(raw);
+      const favs = Array.isArray(parsed?.favouriteIds)
+        ? [...new Set(parsed.favouriteIds.map((id) => String(id ?? '').trim()).filter(Boolean))]
+        : [];
+      const libs = Array.isArray(parsed?.libraries)
+        ? parsed.libraries.map(sanitizeLibraryRecord).filter((l) => l.id && l.name)
+        : [];
+      return { favouriteIds: favs, libraries: libs };
+    } catch {
+      return { favouriteIds: [], libraries: [] };
+    }
+  }
+
+  function writeState(next) {
+    localStorage.setItem(storageKey, JSON.stringify(next));
+  }
+
+  function generateId() {
+    if (typeof crypto !== 'undefined' && crypto.randomUUID) {
+      return crypto.randomUUID();
+    }
+    return `lib-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  }
+
+  return {
+    async loadCollections() {
+      const data = readState();
+      return {
+        favouriteIds: data.favouriteIds,
+        libraries: data.libraries,
+        source: 'local',
+      };
+    },
+
+    async toggleFavourite(miniatureId, nextValue) {
+      const id = String(miniatureId ?? '').trim();
+      const data = readState();
+      const set = new Set(data.favouriteIds);
+      const shouldFav = typeof nextValue === 'boolean' ? nextValue : !set.has(id);
+      if (id) {
+        if (shouldFav) {
+          set.add(id);
+        } else {
+          set.delete(id);
+        }
+      }
+      data.favouriteIds = Array.from(set);
+      writeState(data);
+      return shouldFav;
+    },
+
+    async createLibrary({ name, description = '' }) {
+      const data = readState();
+      const now = new Date().toISOString();
+      const created = sanitizeLibraryRecord({
+        id: generateId(),
+        name,
+        description,
+        miniatureIds: [],
+        created_at: now,
+        updated_at: now,
+      });
+      data.libraries.unshift(created);
+      writeState(data);
+      return created;
+    },
+
+    async updateLibrary(libraryId, { name, description = '' }) {
+      const data = readState();
+      const idx = data.libraries.findIndex((l) => l.id === libraryId);
+      if (idx === -1) {
+        throw new Error(t('store.libraryNotFound'));
+      }
+      const updated = sanitizeLibraryRecord({
+        ...data.libraries[idx],
+        name,
+        description,
+        updated_at: new Date().toISOString(),
+      });
+      data.libraries[idx] = updated;
+      writeState(data);
+      return updated;
+    },
+
+    async deleteLibrary(libraryId) {
+      const data = readState();
+      data.libraries = data.libraries.filter((l) => l.id !== libraryId);
+      writeState(data);
+    },
+
+    async setLibraryMiniature(libraryId, miniatureId, included) {
+      const data = readState();
+      const idx = data.libraries.findIndex((l) => l.id === libraryId);
+      if (idx === -1) {
+        throw new Error(t('store.libraryNotFound'));
+      }
+      const miniId = String(miniatureId ?? '').trim();
+      const set = new Set(data.libraries[idx].miniatureIds);
+      if (miniId) {
+        if (included) {
+          set.add(miniId);
+        } else {
+          set.delete(miniId);
+        }
+      }
+      const updated = sanitizeLibraryRecord({
+        ...data.libraries[idx],
+        miniatureIds: Array.from(set),
+        updated_at: new Date().toISOString(),
+      });
+      data.libraries[idx] = updated;
+      writeState(data);
+      return updated;
+    },
+  };
 }
 
 export function formatDisplayUsername(input) {

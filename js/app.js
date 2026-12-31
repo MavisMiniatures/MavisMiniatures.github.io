@@ -102,6 +102,15 @@ import {
   renderFaqModal,
   wireFaqEvents,
 } from './modals/faq.js';
+import {
+  closeLibrariesModal,
+  handleToggleFavourite,
+  loadCollections,
+  openLibrariesModal,
+  refreshLibrariesModalLanguage,
+  renderDetailCollections,
+  wireLibrariesEvents,
+} from './modals/libraries.js';
 
 function refreshLiveSubscription() {
   if (typeof state.liveUnsubscribe === 'function') {
@@ -170,6 +179,7 @@ function applyLanguageUI() {
   refreshLoginModalLanguage();
   refreshEditorModalLanguage();
   refreshFaqModalLanguage();
+  refreshLibrariesModalLanguage();
 }
 
 function renderAuth() {
@@ -267,6 +277,7 @@ function closeAllModals({ syncUrl = true } = {}) {
   closeAccountModal({ syncUrl: false });
   closeEditorModal();
   closeFaqModal({ syncUrl: false });
+  closeLibrariesModal({ syncUrl: false });
   if (syncUrl) {
     syncModalUrl(null, 'replace');
   }
@@ -299,6 +310,9 @@ function applyModalRoute(route, { fromPopstate = false } = {}) {
     }
     case 'faq':
       openFaqModal({ tab: route.tab || 'faq', historyMode: 'none' });
+      break;
+    case 'libraries':
+      openLibrariesModal({ historyMode: 'none' });
       break;
     case 'loans':
       if (canContribute(state.profile)) {
@@ -355,6 +369,8 @@ function wireEvents() {
         showToast(t('gallery.addedToBagToast', { name: mini.name }));
       }
     },
+    onToggleFavourite: handleToggleFavourite,
+    onOpenLibraries: () => openLibrariesModal(),
   });
   wireDetailEvents({
     onRender: render,
@@ -388,6 +404,16 @@ function wireEvents() {
   wireAccountEvents({ onRender: render });
   wireUsersEvents();
   wireFaqEvents({ onRequireLogin: openLoginModal });
+  wireLibrariesEvents({
+    onRender: render,
+    onFilterLibrary: (libraryId) => {
+      state.filters.libraryId = libraryId || '';
+      state.currentPage = 1;
+      closeDetailModal({ syncUrl: false });
+      render();
+    },
+    onDetailRefresh: renderDetailCollections,
+  });
 
   if (els.langSelect) {
     els.langSelect.addEventListener('change', (e) => {
@@ -426,6 +452,7 @@ function wireEvents() {
         !els.accountModal.classList.contains('hidden') ||
         !els.recoveryModal.classList.contains('hidden') ||
         !els.faqModal.classList.contains('hidden') ||
+        !els.librariesModal?.classList.contains('hidden') ||
         !els.cameraModal.classList.contains('hidden');
       if (blockedByOtherModal) return;
 
@@ -478,6 +505,7 @@ async function init() {
       refreshPendingCount();
       if (state.dataLoaded) {
         refreshLoans();
+        loadCollections();
         refreshLiveSubscription();
       }
 
@@ -523,6 +551,7 @@ async function init() {
       store.listLoans(),
       store.listAvailability(),
     ]);
+    await loadCollections();
     state.miniatures = minis;
     state.loans = loanResult.loans;
     state.loansTableMissing = Boolean(loanResult.tableMissing);

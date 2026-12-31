@@ -10,6 +10,12 @@ import { activateModal, deactivateModal } from '../modal-a11y.js';
 import { addToBorrowBag, getBorrowBagQuantity } from './borrow-bag.js';
 import { openConfirmDialog } from './confirm.js';
 import {
+  closeDetailLibrariesPopover,
+  handleToggleFavourite,
+  renderDetailCollections,
+  toggleDetailLibrariesPopover,
+} from './libraries.js';
+import {
   copyShareUrl,
   els,
   getFallbackSvgUrl,
@@ -122,6 +128,7 @@ export function refreshDetailModalLanguage() {
   els.detailSize.textContent = mini.size ? translateSize(mini.size) : t('common.noneDash');
   els.detailSystem.textContent = mini.system || t('common.noneDash');
   renderDetailLoanSection(mini);
+  renderDetailCollections(mini);
   if (!els.detailBorrowForm.classList.contains('hidden')) {
     els.detailBorrowSubmitBtn.textContent =
       state.detailBorrowMode === 'handoff' ? t('detail.logHandOff') : t('detail.sendRequest');
@@ -132,6 +139,7 @@ export function refreshDetailModalLanguage() {
 export function openDetailModal(mini, { historyMode = 'push' } = {}) {
   state.selectedMiniature = mini;
   closeDetailBorrowForm();
+  closeDetailLibrariesPopover();
   els.detailName.textContent = mini.name;
   els.detailSubtitle.textContent =
     mini.subtitle ||
@@ -162,6 +170,7 @@ export function openDetailModal(mini, { historyMode = 'push' } = {}) {
   }
 
   renderDetailLoanSection(mini);
+  renderDetailCollections(mini);
 
   els.detailTags.replaceChildren();
   for (const tag of mini.tags) {
@@ -193,6 +202,7 @@ export function openDetailModal(mini, { historyMode = 'push' } = {}) {
 export function closeDetailModal({ syncUrl = true } = {}) {
   closeImageLightbox();
   closeDetailBorrowForm();
+  closeDetailLibrariesPopover();
   state.selectedMiniature = null;
   if (!els.detailModal.classList.contains('hidden')) {
     els.detailModal.classList.add('hidden');
@@ -282,6 +292,25 @@ export function wireDetailEvents({
     });
   }
   els.detailRequestBorrowBtn.addEventListener('click', () => openDetailBorrowForm('request'));
+  els.detailFavBtn?.addEventListener('click', () => {
+    const mini = state.selectedMiniature;
+    if (mini) handleToggleFavourite(mini);
+  });
+  els.detailLibrariesBtn?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const mini = state.selectedMiniature;
+    if (mini) toggleDetailLibrariesPopover(mini);
+  });
+  document.addEventListener('click', (e) => {
+    if (
+      els.detailLibrariesPopover &&
+      !els.detailLibrariesPopover.classList.contains('hidden') &&
+      !els.detailLibrariesPopover.contains(e.target) &&
+      e.target !== els.detailLibrariesBtn
+    ) {
+      closeDetailLibrariesPopover();
+    }
+  });
   els.detailLogHandOffBtn.addEventListener('click', () => openDetailBorrowForm('handoff'));
   els.detailBorrowCancelBtn.addEventListener('click', closeDetailBorrowForm);
   els.detailBorrowForm.addEventListener('submit', async (e) => {

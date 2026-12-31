@@ -9,22 +9,33 @@ import {
   parseAuthCallbackParams,
   sanitizeAiNameHint,
   sanitizeAiSuggestion,
+  sanitizePostgrestSearchTerm,
   usernameToEmail,
   validateContactEmail,
   validateFeedbackSubmission,
   validateUsername,
 } from '../filters.js';
 import { t } from '../i18n.js';
-import { blobToDataUrl, compressImage, slugifyFilename } from '../image-utils.js';
+import {
+  blobToDataUrl,
+  buildStorageImagePaths,
+  compressImage,
+  createGalleryThumbnail,
+  slugifyFilename,
+} from '../image-utils.js';
 import { captureError } from '../telemetry.js';
 import {
+  createLocalCollectionsAdapter,
   getAuthRedirectUrl,
   isMissingAccountRpcError,
   isMissingAvailabilityTableError,
+  isMissingCollectionsTableError,
   isMissingFeedbackTableError,
   isMissingLoanBatchRpcError,
   isMissingLoansTableError,
+  isMissingThumbnailColumnError,
   sanitizeFeedbackRecord,
+  sanitizeLibraryRecord,
   sanitizeLoanRecord,
   sanitizeMiniatureRecord,
   sanitizeProfileRecord,
@@ -36,6 +47,8 @@ export function createSupabaseStore() {
   let currentProfile = null;
   let authCallback = null;
   let authSyncSeq = 0;
+  let collectionsUseLocal = false;
+  const localCollections = createLocalCollectionsAdapter('mavis_local_collections_v1');
 
   async function getClient() {
     if (!clientPromise) {
@@ -97,7 +110,11 @@ export function createSupabaseStore() {
 
   async function syncUserAndProfile(supabase, user, event = 'AUTH_SYNC', initialCallback = null) {
     const seq = ++authSyncSeq;
+    const prevId = currentUser?.id || null;
     currentUser = user ?? null;
+    if ((currentUser?.id || null) !== prevId) {
+      collectionsUseLocal = false;
+    }
     const profile = await fetchProfileForUser(supabase, currentUser);
     if (seq !== authSyncSeq) return currentProfile;
     currentProfile = profile;
@@ -313,14 +330,45 @@ export function createSupabaseStore() {
       emitAuth();
     },
 
-    async listProfiles() {
+    async countPendingProfiles() {
       const supabase = await getClient();
-      const { data, error } = await supabase
+      const { count, error } = await supabase
         .from('profiles')
-        .select('*')
-        .order('created_at', { ascending: false });
+        .select('id', { count: 'exact', head: true })
+        .eq('approved', false);
       if (error) throw error;
-      return (data || []).map(sanitizeProfileRecord);
+      return count || 0;
+    },
+
+    async listProfiles({ query = '', page = 1, pageSize = CONFIG.USERS_PAGE_SIZE } = {}) {
+      const supabase = await getClient();
+      const safeSize = Math.max(1, Number.parseInt(pageSize, 10) || CONFIG.USERS_PAGE_SIZE);
+      const safePage = Math.max(1, Number.parseInt(page, 10) || 1);
+      const from = (safePage - 1) * safeSize;
+      const to = from + safeSize - 1;
+
+      let req = supabase
+        .from('profiles')
+        .select('*', { count: 'exact' })
+        .order('approved', { ascending: true })
+        .order('is_admin', { ascending: false })
+        .order('created_at', { ascending: false });
+
+      const cleanTerm = sanitizePostgrestSearchTerm(query);
+      if (cleanTerm) {
+        req = req.or(`username.ilike.%${cleanTerm}%,email.ilike.%${cleanTerm}%`);
+      }
+
+      const { data, count, error } = await req.range(from, to);
+      if (error) throw error;
+      const totalCount = count ?? (data ? data.length : 0);
+      return {
+        profiles: (data || []).map(sanitizeProfileRecord),
+        totalCount,
+        page: safePage,
+        pageSize: safeSize,
+        totalPages: Math.max(1, Math.ceil(totalCount / safeSize)),
+      };
     },
 
     async setUserApproval(profileId, approved) {
@@ -359,30 +407,70 @@ export function createSupabaseStore() {
 
       let imageUrl = String(data.image_url ?? '').trim();
       let imagePath = data.image_path || null;
+      let thumbnailUrl = String(data.thumbnail_url ?? '').trim() || null;
+      let thumbnailPath = data.thumbnail_path || null;
       const oldImagePath = data.image_path || null;
+      const oldThumbnailPath = data.thumbnail_path || null;
+      const uploadedPaths = [];
+      let newThumbPath = null;
 
       if (imageFile) {
-        const compressed = await compressImage(imageFile, {
-          maxDimension: CONFIG.IMAGE_MAX_DIMENSION,
-          quality: CONFIG.IMAGE_QUALITY,
-        });
-        const slug = slugifyFilename(data.name);
-        const newPath = `${user.id}/${Date.now()}-${slug}.${compressed.extension}`;
+        const [compressed, thumb] = await Promise.all([
+          compressImage(imageFile, {
+            maxDimension: CONFIG.IMAGE_MAX_DIMENSION,
+            quality: CONFIG.IMAGE_QUALITY,
+          }),
+          createGalleryThumbnail(imageFile, {
+            maxDimension: CONFIG.THUMBNAIL_MAX_DIMENSION,
+            quality: CONFIG.THUMBNAIL_QUALITY,
+          }),
+        ]);
+        const paths = buildStorageImagePaths(
+          user.id,
+          slugifyFilename(data.name),
+          compressed.extension,
+          thumb.extension
+        );
 
         const { error: uploadError } = await supabase.storage
           .from(CONFIG.STORAGE_BUCKET)
-          .upload(newPath, compressed.blob, {
+          .upload(paths.imagePath, compressed.blob, {
             contentType: compressed.contentType,
+            cacheControl: CONFIG.IMAGE_CACHE_CONTROL,
             upsert: false,
           });
         if (uploadError) throw uploadError;
+        uploadedPaths.push(paths.imagePath);
+
+        const { error: thumbError } = await supabase.storage
+          .from(CONFIG.STORAGE_BUCKET)
+          .upload(paths.thumbnailPath, thumb.blob, {
+            contentType: thumb.contentType,
+            cacheControl: CONFIG.IMAGE_CACHE_CONTROL,
+            upsert: false,
+          });
+        if (thumbError) {
+          try {
+            await supabase.storage.from(CONFIG.STORAGE_BUCKET).remove(uploadedPaths);
+          } catch {
+            // Best-effort cleanup
+          }
+          throw thumbError;
+        }
+        uploadedPaths.push(paths.thumbnailPath);
+        newThumbPath = paths.thumbnailPath;
 
         const { data: pubData } = supabase.storage
           .from(CONFIG.STORAGE_BUCKET)
-          .getPublicUrl(newPath);
+          .getPublicUrl(paths.imagePath);
+        const { data: thumbPubData } = supabase.storage
+          .from(CONFIG.STORAGE_BUCKET)
+          .getPublicUrl(paths.thumbnailPath);
 
         imageUrl = pubData.publicUrl;
-        imagePath = newPath;
+        imagePath = paths.imagePath;
+        thumbnailUrl = thumbPubData.publicUrl;
+        thumbnailPath = paths.thumbnailPath;
       }
 
       if (!imageUrl) {
@@ -406,33 +494,85 @@ export function createSupabaseStore() {
         notes: String(data.notes ?? '').trim() || null,
         image_url: imageUrl,
         image_path: imagePath,
+        thumbnail_url: thumbnailUrl || null,
+        thumbnail_path: thumbnailPath || null,
       };
 
-      let saved;
-      if (data.id) {
-        const res = await supabase
-          .from('miniatures')
-          .update(payload)
-          .eq('id', data.id)
-          .select()
-          .single();
-        if (res.error) throw res.error;
-        saved = sanitizeMiniatureRecord(res.data);
-
-        if (imageFile && oldImagePath && oldImagePath !== imagePath) {
-          await supabase.storage.from(CONFIG.STORAGE_BUCKET).remove([oldImagePath]);
+      const persistRow = async (rowPayload) => {
+        if (data.id) {
+          const res = await supabase
+            .from('miniatures')
+            .update(rowPayload)
+            .eq('id', data.id)
+            .select()
+            .single();
+          if (res.error) throw res.error;
+          return res.data;
         }
-      } else {
         const res = await supabase
           .from('miniatures')
           .insert({
-            ...payload,
+            ...rowPayload,
             created_by: user.id,
           })
           .select()
           .single();
         if (res.error) throw res.error;
-        saved = sanitizeMiniatureRecord(res.data);
+        return res.data;
+      };
+
+      let savedRow;
+      try {
+        savedRow = await persistRow(payload);
+      } catch (err) {
+        if (isMissingThumbnailColumnError(err)) {
+          const fallbackPayload = { ...payload };
+          delete fallbackPayload.thumbnail_url;
+          delete fallbackPayload.thumbnail_path;
+          try {
+            savedRow = await persistRow(fallbackPayload);
+          } catch (retryErr) {
+            if (uploadedPaths.length > 0) {
+              try {
+                await supabase.storage.from(CONFIG.STORAGE_BUCKET).remove(uploadedPaths);
+              } catch {
+                // Best-effort cleanup
+              }
+            }
+            throw retryErr;
+          }
+          if (newThumbPath) {
+            try {
+              await supabase.storage.from(CONFIG.STORAGE_BUCKET).remove([newThumbPath]);
+            } catch {
+              // Best-effort cleanup of unused thumbnail
+            }
+          }
+        } else {
+          if (uploadedPaths.length > 0) {
+            try {
+              await supabase.storage.from(CONFIG.STORAGE_BUCKET).remove(uploadedPaths);
+            } catch {
+              // Best-effort cleanup of orphaned uploads
+            }
+          }
+          throw err;
+        }
+      }
+
+      const saved = sanitizeMiniatureRecord(savedRow);
+
+      if (data.id && imageFile) {
+        const stalePaths = [oldImagePath, oldThumbnailPath].filter(
+          (p) => p && p !== imagePath && p !== thumbnailPath
+        );
+        if (stalePaths.length > 0) {
+          try {
+            await supabase.storage.from(CONFIG.STORAGE_BUCKET).remove(stalePaths);
+          } catch {
+            // Non-fatal cleanup error
+          }
+        }
       }
 
       return saved;
@@ -443,8 +583,9 @@ export function createSupabaseStore() {
       const { error } = await supabase.from('miniatures').delete().eq('id', mini.id);
       if (error) throw error;
 
-      if (mini.image_path) {
-        await supabase.storage.from(CONFIG.STORAGE_BUCKET).remove([mini.image_path]);
+      const paths = [mini.image_path, mini.thumbnail_path].filter(Boolean);
+      if (paths.length > 0) {
+        await supabase.storage.from(CONFIG.STORAGE_BUCKET).remove(paths);
       }
     },
 
@@ -572,6 +713,7 @@ export function createSupabaseStore() {
       const { data, error } = await supabase
         .from('loans')
         .select('*')
+        .in('status', ['pending', 'active'])
         .order('created_at', { ascending: false });
 
       if (error) {
@@ -582,6 +724,55 @@ export function createSupabaseStore() {
       }
       return {
         loans: (data || []).map(sanitizeLoanRecord),
+        tableMissing: false,
+      };
+    },
+
+    async listLoanHistory({ page = 1, pageSize = CONFIG.LOAN_HISTORY_PAGE_SIZE } = {}) {
+      const safeSize = Math.max(1, Number.parseInt(pageSize, 10) || CONFIG.LOAN_HISTORY_PAGE_SIZE);
+      const safePage = Math.max(1, Number.parseInt(page, 10) || 1);
+      if (!currentUser) {
+        return {
+          loans: [],
+          totalCount: 0,
+          page: 1,
+          pageSize: safeSize,
+          totalPages: 1,
+          tableMissing: false,
+        };
+      }
+
+      const from = (safePage - 1) * safeSize;
+      const to = from + safeSize - 1;
+      const supabase = await getClient();
+      const { data, count, error } = await supabase
+        .from('loans')
+        .select('*', { count: 'exact' })
+        .in('status', ['returned', 'declined', 'cancelled'])
+        .order('updated_at', { ascending: false })
+        .range(from, to);
+
+      if (error) {
+        if (isMissingLoansTableError(error)) {
+          return {
+            loans: [],
+            totalCount: 0,
+            page: safePage,
+            pageSize: safeSize,
+            totalPages: 1,
+            tableMissing: true,
+          };
+        }
+        throw error;
+      }
+
+      const totalCount = count ?? (data ? data.length : 0);
+      return {
+        loans: (data || []).map(sanitizeLoanRecord),
+        totalCount,
+        page: safePage,
+        pageSize: safeSize,
+        totalPages: Math.max(1, Math.ceil(totalCount / safeSize)),
         tableMissing: false,
       };
     },
@@ -987,6 +1178,187 @@ export function createSupabaseStore() {
         usedNameHint: Boolean(data?.used_name_hint ?? cleanNameHint),
         demo: false,
       };
+    },
+
+    async loadCollections() {
+      if (!currentUser || collectionsUseLocal) {
+        return localCollections.loadCollections();
+      }
+      const supabase = await getClient();
+      try {
+        const [favRes, libRes, itemRes] = await Promise.all([
+          supabase.from('user_favourites').select('miniature_id').eq('user_id', currentUser.id),
+          supabase
+            .from('user_libraries')
+            .select('*')
+            .eq('user_id', currentUser.id)
+            .order('created_at', { ascending: false }),
+          supabase.from('user_library_items').select('library_id, miniature_id'),
+        ]);
+        if (favRes.error) throw favRes.error;
+        if (libRes.error) throw libRes.error;
+        if (itemRes.error) throw itemRes.error;
+
+        const itemsByLib = new Map();
+        for (const row of itemRes.data || []) {
+          if (!itemsByLib.has(row.library_id)) {
+            itemsByLib.set(row.library_id, []);
+          }
+          itemsByLib.get(row.library_id).push(row.miniature_id);
+        }
+
+        const libraries = (libRes.data || []).map((lib) =>
+          sanitizeLibraryRecord({
+            ...lib,
+            miniatureIds: itemsByLib.get(lib.id) || [],
+          })
+        );
+        return {
+          favouriteIds: (favRes.data || []).map((row) => row.miniature_id).filter(Boolean),
+          libraries,
+          source: 'supabase',
+        };
+      } catch (err) {
+        if (isMissingCollectionsTableError(err)) {
+          collectionsUseLocal = true;
+          return localCollections.loadCollections();
+        }
+        throw err;
+      }
+    },
+
+    async toggleFavourite(miniatureId, nextValue) {
+      if (!currentUser || collectionsUseLocal) {
+        return localCollections.toggleFavourite(miniatureId, nextValue);
+      }
+      const supabase = await getClient();
+      try {
+        if (nextValue) {
+          const { error } = await supabase
+            .from('user_favourites')
+            .upsert(
+              { user_id: currentUser.id, miniature_id: miniatureId },
+              { onConflict: 'user_id,miniature_id', ignoreDuplicates: true }
+            );
+          if (error) throw error;
+          return true;
+        }
+        const { error } = await supabase
+          .from('user_favourites')
+          .delete()
+          .eq('user_id', currentUser.id)
+          .eq('miniature_id', miniatureId);
+        if (error) throw error;
+        return false;
+      } catch (err) {
+        if (isMissingCollectionsTableError(err)) {
+          collectionsUseLocal = true;
+          return localCollections.toggleFavourite(miniatureId, nextValue);
+        }
+        throw err;
+      }
+    },
+
+    async createLibrary({ name, description = '' }) {
+      if (!currentUser || collectionsUseLocal) {
+        return localCollections.createLibrary({ name, description });
+      }
+      const supabase = await getClient();
+      try {
+        const { data, error } = await supabase
+          .from('user_libraries')
+          .insert({
+            user_id: currentUser.id,
+            name,
+            description,
+          })
+          .select()
+          .single();
+        if (error) throw error;
+        return sanitizeLibraryRecord({ ...data, miniatureIds: [] });
+      } catch (err) {
+        if (isMissingCollectionsTableError(err)) {
+          collectionsUseLocal = true;
+          return localCollections.createLibrary({ name, description });
+        }
+        throw err;
+      }
+    },
+
+    async updateLibrary(libraryId, { name, description = '' }) {
+      if (!currentUser || collectionsUseLocal) {
+        return localCollections.updateLibrary(libraryId, { name, description });
+      }
+      const supabase = await getClient();
+      try {
+        const { data, error } = await supabase
+          .from('user_libraries')
+          .update({ name, description })
+          .eq('id', libraryId)
+          .eq('user_id', currentUser.id)
+          .select()
+          .single();
+        if (error) throw error;
+        return sanitizeLibraryRecord(data);
+      } catch (err) {
+        if (isMissingCollectionsTableError(err)) {
+          collectionsUseLocal = true;
+          return localCollections.updateLibrary(libraryId, { name, description });
+        }
+        throw err;
+      }
+    },
+
+    async deleteLibrary(libraryId) {
+      if (!currentUser || collectionsUseLocal) {
+        return localCollections.deleteLibrary(libraryId);
+      }
+      const supabase = await getClient();
+      try {
+        const { error } = await supabase
+          .from('user_libraries')
+          .delete()
+          .eq('id', libraryId)
+          .eq('user_id', currentUser.id);
+        if (error) throw error;
+      } catch (err) {
+        if (isMissingCollectionsTableError(err)) {
+          collectionsUseLocal = true;
+          return localCollections.deleteLibrary(libraryId);
+        }
+        throw err;
+      }
+    },
+
+    async setLibraryMiniature(libraryId, miniatureId, included) {
+      if (!currentUser || collectionsUseLocal) {
+        return localCollections.setLibraryMiniature(libraryId, miniatureId, included);
+      }
+      const supabase = await getClient();
+      try {
+        if (included) {
+          const { error } = await supabase
+            .from('user_library_items')
+            .upsert(
+              { library_id: libraryId, miniature_id: miniatureId },
+              { onConflict: 'library_id,miniature_id', ignoreDuplicates: true }
+            );
+          if (error) throw error;
+        } else {
+          const { error } = await supabase
+            .from('user_library_items')
+            .delete()
+            .eq('library_id', libraryId)
+            .eq('miniature_id', miniatureId);
+          if (error) throw error;
+        }
+      } catch (err) {
+        if (isMissingCollectionsTableError(err)) {
+          collectionsUseLocal = true;
+          return localCollections.setLibraryMiniature(libraryId, miniatureId, included);
+        }
+        throw err;
+      }
     },
   };
 }

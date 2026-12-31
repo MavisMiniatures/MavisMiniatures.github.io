@@ -1,3 +1,4 @@
+import { CONFIG } from '../config.js';
 import {
   buildBorrowedQuantityMap,
   buildLoansStateFingerprint,
@@ -22,6 +23,13 @@ let onRenderCb = () => {};
 let onDetailRefreshCb = () => {};
 let onSelectMiniCb = () => {};
 let inFlightRefreshPromise = null;
+let historyLoans = [];
+let historyPage = 1;
+let historyTotalPages = 1;
+let historyTotalCount = 0;
+let historyLoading = false;
+let historyLoaded = false;
+let historyRequestSeq = 0;
 
 export function renderLoansButton() {
   els.loansOpenBtn.replaceChildren();
@@ -65,6 +73,7 @@ export async function refreshLoans({ silent = false, forceRender = true } = {}) 
       state.loans = nextLoans;
       state.loansTableMissing = Boolean(loanResult.tableMissing);
       state.availability = nextAvail;
+      historyLoaded = false;
 
       const changed = prevFingerprint !== nextFingerprint;
       if (!forceRender && !changed) {
@@ -79,6 +88,9 @@ export async function refreshLoans({ silent = false, forceRender = true } = {}) 
       }
       if (!els.loansModal.classList.contains('hidden')) {
         renderLoansModal();
+        if (state.loansTab === 'history') {
+          loadLoanHistory(historyPage);
+        }
       }
     } catch {
       // Non-fatal if loans fail to load
@@ -88,6 +100,93 @@ export async function refreshLoans({ silent = false, forceRender = true } = {}) 
   })();
 
   return inFlightRefreshPromise;
+}
+
+async function loadLoanHistory(page = historyPage) {
+  if (!canContribute(state.profile)) return;
+  const seq = ++historyRequestSeq;
+  historyPage = Math.max(1, page);
+  historyLoading = true;
+  if (!els.loansModal.classList.contains('hidden') && state.loansTab === 'history') {
+    renderLoansModal();
+  }
+
+  try {
+    const result = await store.listLoanHistory({
+      page: historyPage,
+      pageSize: CONFIG.LOAN_HISTORY_PAGE_SIZE,
+    });
+    if (seq !== historyRequestSeq) return;
+
+    const totalPages = Math.max(1, result.totalPages || 1);
+    if (historyPage > totalPages) {
+      historyPage = totalPages;
+      await loadLoanHistory(totalPages);
+      return;
+    }
+
+    historyLoans = result.loans || [];
+    historyTotalCount = result.totalCount ?? historyLoans.length;
+    historyTotalPages = totalPages;
+    historyLoaded = true;
+    state.loansTableMissing = state.loansTableMissing || Boolean(result.tableMissing);
+    historyLoading = false;
+    if (!els.loansModal.classList.contains('hidden')) {
+      renderLoansModal();
+    }
+  } catch (err) {
+    if (seq !== historyRequestSeq) return;
+    historyLoading = false;
+    if (!els.loansModal.classList.contains('hidden') && state.loansTab === 'history') {
+      els.loansError.textContent = err?.message || t('loans.historyLoadFailed');
+      els.loansError.classList.remove('hidden');
+      renderLoansModal();
+    }
+  }
+}
+
+function renderLoansHistoryPagination() {
+  if (!els.loansHistoryPagination) return;
+  els.loansHistoryPagination.replaceChildren();
+  if (state.loansTab !== 'history' || historyTotalPages <= 1) {
+    els.loansHistoryPagination.classList.add('hidden');
+    return;
+  }
+  els.loansHistoryPagination.classList.remove('hidden');
+
+  const prevBtn = document.createElement('button');
+  prevBtn.type = 'button';
+  prevBtn.className = 'pagination-btn';
+  prevBtn.textContent = t('gallery.prevPage');
+  prevBtn.setAttribute('aria-label', t('gallery.prevPageAria'));
+  prevBtn.disabled = historyPage <= 1 || historyLoading;
+  prevBtn.addEventListener('click', () => {
+    if (historyPage <= 1) return;
+    loadLoanHistory(historyPage - 1);
+  });
+
+  const info = document.createElement('span');
+  info.className = 'modal-pagination-summary';
+  info.textContent = t('loans.historySummaryPaged', {
+    page: historyPage,
+    totalPages: historyTotalPages,
+    total: historyTotalCount,
+  });
+
+  const nextBtn = document.createElement('button');
+  nextBtn.type = 'button';
+  nextBtn.className = 'pagination-btn';
+  nextBtn.textContent = t('gallery.nextPage');
+  nextBtn.setAttribute('aria-label', t('gallery.nextPageAria'));
+  nextBtn.disabled = historyPage >= historyTotalPages || historyLoading;
+  nextBtn.addEventListener('click', () => {
+    if (historyPage >= historyTotalPages) return;
+    loadLoanHistory(historyPage + 1);
+  });
+
+  els.loansHistoryPagination.appendChild(prevBtn);
+  els.loansHistoryPagination.appendChild(info);
+  els.loansHistoryPagination.appendChild(nextBtn);
 }
 
 function buildLoanRow(loan, mini, tab) {
@@ -117,19 +216,53 @@ function buildLoanRow(loan, mini, tab) {
   }
 
   const statusPill = document.createElement('span');
-  statusPill.className = loan.status === 'active' ? 'status-pill approved' : 'status-pill pending';
-  statusPill.textContent =
-    loan.status === 'active' ? t('loans.statusBorrowed') : t('loans.statusPending');
+  if (tab === 'history') {
+    if (loan.status === 'returned') {
+      statusPill.className = 'status-pill approved';
+      statusPill.textContent = t('loans.statusReturned');
+    } else if (loan.status === 'declined') {
+      statusPill.className = 'status-pill pending';
+      statusPill.textContent = t('loans.statusDeclined');
+    } else {
+      statusPill.className = 'status-pill unconfirmed';
+      statusPill.textContent = t('loans.statusCancelled');
+    }
+  } else {
+    statusPill.className =
+      loan.status === 'active' ? 'status-pill approved' : 'status-pill pending';
+    statusPill.textContent =
+      loan.status === 'active' ? t('loans.statusBorrowed') : t('loans.statusPending');
+  }
   nameLine.appendChild(statusPill);
   meta.appendChild(nameLine);
 
+  const profileId = state.profile?.id || null;
+  const profileName = String(state.profile?.username ?? '')
+    .trim()
+    .toLowerCase();
+  const isBorrower = Boolean(
+    (loan.borrower_id && profileId && loan.borrower_id === profileId) ||
+    (!loan.borrower_id &&
+      profileName &&
+      String(loan.borrower_name ?? '')
+        .trim()
+        .toLowerCase() === profileName)
+  );
+
   const details = [];
-  if (tab === 'mine') {
+  if (tab === 'mine' || (tab === 'history' && isBorrower)) {
     details.push(t('loans.ownerDetail', { owner: mini?.owner || t('common.unknown') }));
   } else {
     details.push(t('loans.borrowerDetail', { name: loan.borrower_name }));
   }
-  if (loan.needed_by) details.push(t('loans.neededByDetail', { date: loan.needed_by }));
+  if (tab === 'history') {
+    const rawDate = String(loan.returned_at || loan.updated_at || loan.created_at || '');
+    if (rawDate) {
+      details.push(t('loans.historyDateDetail', { date: rawDate.slice(0, 10) }));
+    }
+  } else if (loan.needed_by) {
+    details.push(t('loans.neededByDetail', { date: loan.needed_by }));
+  }
   if (loan.note) details.push(loan.note);
 
   const sub = document.createElement('span');
@@ -230,6 +363,11 @@ export function renderLoansModal() {
   });
   els.tabLoansLent.textContent = t('loans.tabLentCount', { count: categorized.lentOut.length });
   els.tabLoansMine.textContent = t('loans.tabMineCount', { count: categorized.myBorrows.length });
+  if (els.tabLoansHistory) {
+    els.tabLoansHistory.textContent = historyLoaded
+      ? t('loans.tabHistoryCount', { count: historyTotalCount })
+      : t('loans.tabHistory');
+  }
   els.tabLoansBag.textContent = t('loans.tabBagCount', { count: bagCount });
 
   els.tabLoansIncoming.classList.toggle('active', state.loansTab === 'incoming');
@@ -238,17 +376,50 @@ export function renderLoansModal() {
   els.tabLoansLent.setAttribute('aria-selected', String(state.loansTab === 'lent'));
   els.tabLoansMine.classList.toggle('active', state.loansTab === 'mine');
   els.tabLoansMine.setAttribute('aria-selected', String(state.loansTab === 'mine'));
+  if (els.tabLoansHistory) {
+    els.tabLoansHistory.classList.toggle('active', state.loansTab === 'history');
+    els.tabLoansHistory.setAttribute('aria-selected', String(state.loansTab === 'history'));
+  }
   els.tabLoansBag.classList.toggle('active', state.loansTab === 'bag');
   els.tabLoansBag.setAttribute('aria-selected', String(state.loansTab === 'bag'));
 
   const isBagTab = state.loansTab === 'bag';
+  const isHistoryTab = state.loansTab === 'history';
   els.loansList.classList.toggle('hidden', isBagTab);
   els.loansBagPanel.classList.toggle('hidden', !isBagTab);
 
   if (isBagTab) {
+    els.loansHistoryPagination?.classList.add('hidden');
     renderBorrowBagPanel();
     return;
   }
+
+  if (isHistoryTab) {
+    els.loansList.replaceChildren();
+    if (historyLoading && historyLoans.length === 0) {
+      const loading = document.createElement('p');
+      loading.className = 'upload-hint';
+      loading.textContent = t('loans.loadingHistory');
+      els.loansList.appendChild(loading);
+      els.loansHistoryPagination?.classList.add('hidden');
+      return;
+    }
+    if (historyLoans.length === 0) {
+      const empty = document.createElement('p');
+      empty.className = 'upload-hint';
+      empty.textContent = t('loans.emptyHistory');
+      els.loansList.appendChild(empty);
+      els.loansHistoryPagination?.classList.add('hidden');
+      return;
+    }
+    for (const loan of historyLoans) {
+      els.loansList.appendChild(buildLoanRow(loan, minisById.get(loan.miniature_id), 'history'));
+    }
+    renderLoansHistoryPagination();
+    return;
+  }
+
+  els.loansHistoryPagination?.classList.add('hidden');
 
   let activeList = categorized.incoming;
   let emptyText = t('loans.emptyIncoming');
@@ -401,7 +572,7 @@ export async function openLoansModal({ tab = null, historyMode = 'push' } = {}) 
   reconcileBorrowBag({ notify: tab === 'bag' });
   const { incoming } = categorizeLoansForUser(state.loans, getMiniaturesMap(), state.profile);
   const { itemCount: bagCount } = summarizeBorrowBag(state.borrowBag);
-  if (tab && ['incoming', 'lent', 'mine', 'bag'].includes(tab)) {
+  if (tab && ['incoming', 'lent', 'mine', 'history', 'bag'].includes(tab)) {
     state.loansTab = tab;
   } else {
     state.loansTab =
@@ -414,6 +585,9 @@ export async function openLoansModal({ tab = null, historyMode = 'push' } = {}) 
     syncModalUrl({ type: 'loans', tab: state.loansTab }, historyMode);
   }
   await refreshLoans();
+  if (state.loansTab === 'history' && !historyLoaded) {
+    await loadLoanHistory(1);
+  }
 }
 
 export function closeLoansModal({ syncUrl = true } = {}) {
@@ -460,6 +634,14 @@ export function wireLoansEvents({
     renderLoansModal();
     syncModalUrl({ type: 'loans', tab: state.loansTab }, 'replace');
   });
+  if (els.tabLoansHistory) {
+    els.tabLoansHistory.addEventListener('click', () => {
+      state.loansTab = 'history';
+      renderLoansModal();
+      syncModalUrl({ type: 'loans', tab: state.loansTab }, 'replace');
+      loadLoanHistory(historyLoaded ? historyPage : 1);
+    });
+  }
   els.tabLoansBag.addEventListener('click', () => {
     state.loansTab = 'bag';
     reconcileBorrowBag({ notify: true });

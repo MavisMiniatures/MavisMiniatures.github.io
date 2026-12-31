@@ -500,9 +500,10 @@ export function describeAvailability(avail) {
  * @param {Array<object>} miniatures
  * @param {object} [state]
  * @param {Array<object>|Map<string, number>} [loans=[]]
+ * @param {{ favouriteIds?: Set<string>|Array<string>, libraries?: Array<object> }|null} [collections=null]
  * @returns {Array<object>}
  */
-export function filterMiniatures(miniatures, state = {}, loans = []) {
+export function filterMiniatures(miniatures, state = {}, loans = [], collections = null) {
   const {
     query = '',
     owners = [],
@@ -513,6 +514,8 @@ export function filterMiniatures(miniatures, state = {}, loans = []) {
     tags = [],
     tagMode = 'and',
     sortBy = 'name-asc',
+    favouritesOnly = false,
+    libraryId = '',
   } = state;
 
   const q = String(query).trim().toLowerCase();
@@ -524,8 +527,31 @@ export function filterMiniatures(miniatures, state = {}, loans = []) {
   const selectedSystem = String(system).trim().toLowerCase();
   const selectedAvailability = String(availability).trim().toLowerCase();
   const selectedTags = normalizeTags(tags);
+  const selectedLibraryId = String(libraryId ?? '').trim();
+
+  let favouriteSet = null;
+  if (favouritesOnly) {
+    const rawFavs = collections?.favouriteIds;
+    if (rawFavs instanceof Set) {
+      favouriteSet = rawFavs;
+    } else if (Array.isArray(rawFavs)) {
+      favouriteSet = new Set(rawFavs);
+    } else {
+      favouriteSet = new Set();
+    }
+  }
+
+  let libraryItemSet = null;
+  if (selectedLibraryId) {
+    const libs = Array.isArray(collections?.libraries) ? collections.libraries : [];
+    const targetLib = libs.find((lib) => lib && lib.id === selectedLibraryId);
+    libraryItemSet = new Set(Array.isArray(targetLib?.miniatureIds) ? targetLib.miniatureIds : []);
+  }
 
   const filtered = (miniatures || []).filter((mini) => {
+    if (favouriteSet && !favouriteSet.has(mini.id)) return false;
+    if (libraryItemSet && !libraryItemSet.has(mini.id)) return false;
+
     if (selectedOwners.size > 0) {
       const miniOwner = String(mini.owner ?? '')
         .trim()
@@ -748,6 +774,71 @@ export function sortProfilesForAdmin(profiles) {
 }
 
 /**
+ * Validates a custom library name and description.
+ * @param {{ name?: string, description?: string }} [input={}]
+ * @returns {{ valid: boolean, name: string, description: string, error: string }}
+ */
+export function validateLibraryInput({ name = '', description = '' } = {}) {
+  const cleanName = String(name ?? '').trim();
+  const cleanDescription = String(description ?? '').trim();
+  if (cleanName.length < 1 || cleanName.length > 80) {
+    return {
+      valid: false,
+      name: cleanName,
+      description: cleanDescription,
+      error: t('validation.libraryNameLength'),
+    };
+  }
+  if (cleanDescription.length > 300) {
+    return {
+      valid: false,
+      name: cleanName,
+      description: cleanDescription,
+      error: t('validation.libraryDescLength'),
+    };
+  }
+  return {
+    valid: true,
+    name: cleanName,
+    description: cleanDescription,
+    error: '',
+  };
+}
+
+/**
+ * Filters contributor profiles case-insensitively by username or email without mutating input.
+ * @param {Array<object>} profiles
+ * @param {string} [query='']
+ * @returns {Array<object>}
+ */
+export function filterProfilesByQuery(profiles, query = '') {
+  const list = Array.isArray(profiles) ? profiles.slice() : [];
+  const q = String(query ?? '')
+    .trim()
+    .toLowerCase();
+  if (!q) return list;
+  return list.filter((profile) => {
+    const username = String(profile?.username ?? '').toLowerCase();
+    const email = String(profile?.email ?? '').toLowerCase();
+    return username.includes(q) || email.includes(q);
+  });
+}
+
+/**
+ * Sanitizes a user-typed search term before interpolating into a PostgREST `ilike` filter.
+ * Strips filter syntax and wildcard characters, collapses whitespace, and caps length.
+ * @param {unknown} raw
+ * @returns {string}
+ */
+export function sanitizePostgrestSearchTerm(raw) {
+  return String(raw ?? '')
+    .replace(/[,()%_*\\]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 80);
+}
+
+/**
  * Validates a user-submitted bug report or feature request.
  * @param {{ category?: string, title?: string, description?: string }} input
  * @returns {{ valid: boolean, category: string, title: string, description: string, error: string }}
@@ -913,6 +1004,12 @@ export function parseFilterParams(search = '') {
     .toLowerCase();
   const sortBy = VALID_SORT_OPTIONS.has(rawSort) ? rawSort : 'name-asc';
 
+  const rawFav = String(params.get('fav') ?? '')
+    .trim()
+    .toLowerCase();
+  const favouritesOnly = rawFav === '1' || rawFav === 'true';
+  const libraryId = String(params.get('lib') ?? '').trim();
+
   const rawPage = Number.parseInt(params.get('page') ?? '', 10);
   const page = Number.isFinite(rawPage) && rawPage >= 1 ? rawPage : 1;
 
@@ -927,6 +1024,8 @@ export function parseFilterParams(search = '') {
       tags,
       tagMode,
       sortBy,
+      favouritesOnly,
+      libraryId,
     },
     page,
   };
@@ -952,6 +1051,8 @@ export function buildFilterSearch(currentSearch = '', filters = {}, page = 1) {
     'tags',
     'tagMode',
     'sort',
+    'fav',
+    'lib',
     'page',
   ]) {
     params.delete(key);
@@ -1017,6 +1118,15 @@ export function buildFilterSearch(currentSearch = '', filters = {}, page = 1) {
     params.set('sort', sortBy);
   }
 
+  if (filters?.favouritesOnly) {
+    params.set('fav', '1');
+  }
+
+  const libraryId = String(filters?.libraryId ?? '').trim();
+  if (libraryId) {
+    params.set('lib', libraryId);
+  }
+
   const parsedPage = Number.parseInt(page, 10);
   if (Number.isFinite(parsedPage) && parsedPage > 1) {
     params.set('page', String(parsedPage));
@@ -1026,7 +1136,7 @@ export function buildFilterSearch(currentSearch = '', filters = {}, page = 1) {
   return encoded ? `?${encoded}` : '';
 }
 
-const VALID_LOAN_TABS = new Set(['incoming', 'lent', 'mine', 'bag']);
+const VALID_LOAN_TABS = new Set(['incoming', 'lent', 'mine', 'history', 'bag']);
 const VALID_FAQ_TABS = new Set(['faq', 'disclaimer', 'feedback']);
 
 /**
@@ -1095,6 +1205,9 @@ export function parseModalRoute(search) {
   if (modal === 'account') {
     return { type: 'account' };
   }
+  if (modal === 'libraries') {
+    return { type: 'libraries' };
+  }
 
   return { type: 'none' };
 }
@@ -1133,6 +1246,8 @@ export function buildModalSearch(currentSearch, route) {
     params.set('modal', 'users');
   } else if (route && route.type === 'account') {
     params.set('modal', 'account');
+  } else if (route && route.type === 'libraries') {
+    params.set('modal', 'libraries');
   }
 
   const encoded = params.toString();

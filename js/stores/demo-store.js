@@ -3,23 +3,27 @@ import { SEED_LOANS, SEED_MINIATURES } from '../seed-data.js';
 import {
   buildBorrowedQuantityMap,
   canEditMiniature,
+  filterProfilesByQuery,
   getEmailConfirmationState,
   getMiniatureAvailability,
   getPasswordResetEligibilityMessage,
   isAdmin,
   isRealEmail,
   normalizeTags,
+  paginateItems,
   parseAuthCallbackParams,
   sanitizeAiNameHint,
   sanitizeAiSuggestion,
+  sortProfilesForAdmin,
   usernameToEmail,
   validateContactEmail,
   validateFeedbackSubmission,
   validateUsername,
 } from '../filters.js';
 import { t } from '../i18n.js';
-import { blobToDataUrl, compressImage } from '../image-utils.js';
+import { blobToDataUrl, compressImage, createGalleryThumbnail } from '../image-utils.js';
 import {
+  createLocalCollectionsAdapter,
   formatDisplayUsername,
   sanitizeFeedbackRecord,
   sanitizeLoanRecord,
@@ -32,6 +36,7 @@ const DEMO_USER_KEY = 'mavis_demo_user_v1';
 const DEMO_PROFILES_KEY = 'mavis_demo_profiles_v1';
 const DEMO_FEEDBACK_KEY = 'mavis_demo_feedback_v1';
 const DEMO_LOANS_KEY = 'mavis_demo_loans_v1';
+const DEMO_COLLECTIONS_KEY = 'mavis_demo_collections_v1';
 
 const DEFAULT_DEMO_PROFILES = [
   {
@@ -62,6 +67,7 @@ const DEFAULT_DEMO_PROFILES = [
 
 export function createDemoStore() {
   let authCallback = null;
+  const collections = createLocalCollectionsAdapter(DEMO_COLLECTIONS_KEY);
 
   function loadMiniatures() {
     try {
@@ -338,12 +344,29 @@ export function createDemoStore() {
       notifyAuth();
     },
 
-    async listProfiles() {
+    async countPendingProfiles() {
+      const current = getProfile();
+      if (!current?.is_admin) {
+        return 0;
+      }
+      return loadProfiles().filter((p) => !p.approved).length;
+    },
+
+    async listProfiles({ query = '', page = 1, pageSize = CONFIG.USERS_PAGE_SIZE } = {}) {
       const current = getProfile();
       if (!current?.is_admin) {
         throw new Error(t('store.adminsOnlyViewContributors'));
       }
-      return loadProfiles();
+      const filtered = filterProfilesByQuery(loadProfiles(), query);
+      const sorted = sortProfilesForAdmin(filtered);
+      const paged = paginateItems(sorted, page, pageSize);
+      return {
+        profiles: paged.items,
+        totalCount: paged.totalItems,
+        page: paged.currentPage,
+        pageSize: paged.pageSize,
+        totalPages: paged.totalPages,
+      };
     },
 
     async setUserApproval(profileId, approved) {
@@ -383,13 +406,23 @@ export function createDemoStore() {
 
       const list = loadMiniatures();
       let imageUrl = String(data.image_url ?? '').trim();
+      let thumbnailUrl = String(data.thumbnail_url ?? '').trim();
 
       if (imageFile) {
-        const compressed = await compressImage(imageFile, {
-          maxDimension: CONFIG.IMAGE_MAX_DIMENSION,
-          quality: CONFIG.IMAGE_QUALITY,
-        });
-        imageUrl = await blobToDataUrl(compressed.blob);
+        const [compressed, thumb] = await Promise.all([
+          compressImage(imageFile, {
+            maxDimension: CONFIG.IMAGE_MAX_DIMENSION,
+            quality: CONFIG.IMAGE_QUALITY,
+          }),
+          createGalleryThumbnail(imageFile, {
+            maxDimension: CONFIG.THUMBNAIL_MAX_DIMENSION,
+            quality: CONFIG.THUMBNAIL_QUALITY,
+          }),
+        ]);
+        [imageUrl, thumbnailUrl] = await Promise.all([
+          blobToDataUrl(compressed.blob),
+          blobToDataUrl(thumb.blob),
+        ]);
       }
 
       if (!imageUrl) {
@@ -418,6 +451,8 @@ export function createDemoStore() {
           tags,
           quantity,
           image_url: imageUrl,
+          thumbnail_url: imageFile ? thumbnailUrl : thumbnailUrl || list[idx].thumbnail_url,
+          thumbnail_path: null,
           updated_at: now,
         });
         list[idx] = updated;
@@ -438,6 +473,8 @@ export function createDemoStore() {
         quantity,
         image_url: imageUrl,
         image_path: null,
+        thumbnail_url: thumbnailUrl,
+        thumbnail_path: null,
         created_by: user.id,
         created_at: now,
         updated_at: now,
@@ -567,6 +604,7 @@ export function createDemoStore() {
 
       const minisById = new Map(loadMiniatures().map((m) => [m.id, m]));
       const visibleLoans = loadLoans().filter((loan) => {
+        if (loan.status !== 'pending' && loan.status !== 'active') return false;
         const mini = minisById.get(loan.miniature_id);
         return Boolean(
           (mini && canEditMiniature(mini, profile)) ||
@@ -574,6 +612,49 @@ export function createDemoStore() {
         );
       });
       return { loans: visibleLoans, tableMissing: false };
+    },
+
+    async listLoanHistory({ page = 1, pageSize = CONFIG.LOAN_HISTORY_PAGE_SIZE } = {}) {
+      const user = getUser();
+      const profile = getProfile();
+      const safeSize = Math.max(1, Number.parseInt(pageSize, 10) || CONFIG.LOAN_HISTORY_PAGE_SIZE);
+      if (!user || !profile?.approved) {
+        return {
+          loans: [],
+          totalCount: 0,
+          page: 1,
+          pageSize: safeSize,
+          totalPages: 1,
+          tableMissing: false,
+        };
+      }
+
+      const minisById = new Map(loadMiniatures().map((m) => [m.id, m]));
+      const historyStatuses = new Set(['returned', 'declined', 'cancelled']);
+      const visibleHistory = loadLoans()
+        .filter((loan) => {
+          if (!historyStatuses.has(loan.status)) return false;
+          const mini = minisById.get(loan.miniature_id);
+          return Boolean(
+            (mini && canEditMiniature(mini, profile)) ||
+            (loan.borrower_id && loan.borrower_id === user.id)
+          );
+        })
+        .sort((a, b) => {
+          const timeA = Date.parse(a.updated_at || a.returned_at || a.created_at || '') || 0;
+          const timeB = Date.parse(b.updated_at || b.returned_at || b.created_at || '') || 0;
+          return timeB - timeA;
+        });
+
+      const paged = paginateItems(visibleHistory, page, safeSize);
+      return {
+        loans: paged.items,
+        totalCount: paged.totalItems,
+        page: paged.currentPage,
+        pageSize: paged.pageSize,
+        totalPages: paged.totalPages,
+        tableMissing: false,
+      };
     },
 
     async requestLoan({ miniature_id, quantity, note, needed_by }) {
@@ -983,12 +1064,22 @@ export function createDemoStore() {
       };
     },
 
+    loadCollections: () => collections.loadCollections(),
+    toggleFavourite: (miniatureId, nextValue) =>
+      collections.toggleFavourite(miniatureId, nextValue),
+    createLibrary: (payload) => collections.createLibrary(payload),
+    updateLibrary: (libraryId, payload) => collections.updateLibrary(libraryId, payload),
+    deleteLibrary: (libraryId) => collections.deleteLibrary(libraryId),
+    setLibraryMiniature: (libraryId, miniatureId, included) =>
+      collections.setLibraryMiniature(libraryId, miniatureId, included),
+
     resetDemoData() {
       const seeded = SEED_MINIATURES.map(sanitizeMiniatureRecord);
       saveMiniatures(seeded);
       const defaultProfiles = DEFAULT_DEMO_PROFILES.map(sanitizeProfileRecord);
       saveProfiles(defaultProfiles);
       localStorage.removeItem(DEMO_FEEDBACK_KEY);
+      localStorage.removeItem(DEMO_COLLECTIONS_KEY);
       saveLoans(SEED_LOANS.map(sanitizeLoanRecord));
       localStorage.removeItem(DEMO_USER_KEY);
       notifyAuth();

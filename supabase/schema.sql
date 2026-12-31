@@ -4,6 +4,7 @@
 -- by GitHub Actions on push to `master` (see `SETUP.md` Step 6).
 
 create extension if not exists pgcrypto;
+create extension if not exists pg_trgm;
 
 create schema if not exists private;
 revoke all on schema private from public, anon, authenticated;
@@ -64,6 +65,9 @@ alter table public.profiles
 create unique index if not exists idx_profiles_username_lower
   on public.profiles (lower(btrim(username)));
 
+create index if not exists idx_profiles_approved_created_at
+  on public.profiles (approved, created_at desc);
+
 -- Security-definer helpers prevent recursive RLS lookups on public.profiles
 create or replace function public.is_approved_user()
 returns boolean
@@ -75,7 +79,7 @@ as $$
   select exists (
     select 1
     from public.profiles
-    where id = auth.uid()
+    where id = (select auth.uid())
       and approved = true
   );
 $$;
@@ -90,7 +94,7 @@ as $$
   select exists (
     select 1
     from public.profiles
-    where id = auth.uid()
+    where id = (select auth.uid())
       and is_admin = true
   );
 $$;
@@ -105,11 +109,11 @@ as $$
   select exists (
     select 1
     from public.profiles
-    where id = auth.uid()
+    where id = (select auth.uid())
       and approved = true
       and (
         is_admin = true
-        or (mini_created_by is not null and mini_created_by = auth.uid())
+        or (mini_created_by is not null and mini_created_by = (select auth.uid()))
         or (
           mini_owner is not null
           and lower(trim(username)) = lower(trim(mini_owner))
@@ -469,6 +473,8 @@ create table if not exists public.miniatures (
   notes text,
   image_url text not null,
   image_path text,
+  thumbnail_url text,
+  thumbnail_path text,
   created_by uuid references auth.users(id) on delete set null,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
@@ -476,12 +482,39 @@ create table if not exists public.miniatures (
 
 alter table public.miniatures
   add column if not exists system text,
-  add column if not exists lendable boolean not null default true;
+  add column if not exists lendable boolean not null default true,
+  add column if not exists thumbnail_url text,
+  add column if not exists thumbnail_path text;
 
 create index if not exists idx_miniatures_owner on public.miniatures (owner);
+create index if not exists idx_miniatures_owner_lower on public.miniatures (lower(btrim(owner)));
+create index if not exists idx_miniatures_created_by on public.miniatures (created_by);
+create index if not exists idx_miniatures_name on public.miniatures (name);
+create index if not exists idx_miniatures_created_at_desc on public.miniatures (created_at desc);
 create index if not exists idx_miniatures_tags on public.miniatures using gin (tags);
 create index if not exists idx_miniatures_creature_type on public.miniatures (creature_type);
 create index if not exists idx_miniatures_system on public.miniatures (system);
+create index if not exists idx_miniatures_name_trgm
+  on public.miniatures using gin (name gin_trgm_ops);
+create index if not exists idx_miniatures_subtitle_trgm
+  on public.miniatures using gin (subtitle gin_trgm_ops)
+  where subtitle is not null;
+create index if not exists idx_miniatures_notes_trgm
+  on public.miniatures using gin (notes gin_trgm_ops)
+  where notes is not null;
+create index if not exists idx_miniatures_fts
+  on public.miniatures using gin (
+    to_tsvector(
+      'simple',
+      coalesce(name, '') || ' ' ||
+      coalesce(owner, '') || ' ' ||
+      coalesce(creature_type, '') || ' ' ||
+      coalesce(size, '') || ' ' ||
+      coalesce(system, '') || ' ' ||
+      coalesce(subtitle, '') || ' ' ||
+      coalesce(notes, '')
+    )
+  );
 
 -- Keep updated_at current on every update
 create or replace function public.set_updated_at()
@@ -517,7 +550,7 @@ create policy "Approved users can add miniatures"
   to authenticated
   with check (
     public.is_approved_user()
-    and (public.is_admin_user() or created_by = auth.uid())
+    and (public.is_admin_user() or created_by = (select auth.uid()))
   );
 
 drop policy if exists "Authenticated users can update miniatures" on public.miniatures;
@@ -565,7 +598,7 @@ create policy "Approved users can upload miniature images"
     and public.is_approved_user()
     and (
       public.is_admin_user()
-      or (storage.foldername(name))[1] = auth.uid()::text
+      or (storage.foldername(name))[1] = ((select auth.uid()))::text
     )
   );
 
@@ -580,7 +613,7 @@ create policy "Approved users can update miniature images"
     and public.is_approved_user()
     and (
       public.is_admin_user()
-      or (storage.foldername(name))[1] = auth.uid()::text
+      or (storage.foldername(name))[1] = ((select auth.uid()))::text
     )
   );
 
@@ -595,7 +628,7 @@ create policy "Approved users can delete miniature images"
     and public.is_approved_user()
     and (
       public.is_admin_user()
-      or (storage.foldername(name))[1] = auth.uid()::text
+      or (storage.foldername(name))[1] = ((select auth.uid()))::text
     )
   );
 
@@ -687,8 +720,11 @@ alter table public.loans
   add column if not exists request_group_id uuid;
 
 create index if not exists idx_loans_miniature_id on public.loans (miniature_id);
+create index if not exists idx_loans_miniature_id_status on public.loans (miniature_id, status);
 create index if not exists idx_loans_borrower_id on public.loans (borrower_id);
+create index if not exists idx_loans_borrower_id_status on public.loans (borrower_id, status);
 create index if not exists idx_loans_status on public.loans (status);
+create index if not exists idx_loans_status_updated_at_desc on public.loans (status, updated_at desc);
 create index if not exists idx_loans_request_group_id on public.loans (request_group_id) where request_group_id is not null;
 
 drop trigger if exists trg_loans_updated_at on public.loans;
@@ -829,6 +865,77 @@ create trigger trg_loans_sync_availability
   for each row
   execute function private.trg_sync_miniature_availability();
 
+create or replace function private.enforce_loan_availability()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_mini public.miniatures;
+  v_borrowed integer;
+  v_available integer;
+  v_should_check boolean := false;
+begin
+  if tg_op = 'INSERT' and new.status in ('pending', 'active') then
+    v_should_check := true;
+  elsif tg_op = 'UPDATE'
+    and new.status = 'active'
+    and (
+      old.status is distinct from 'active'
+      or old.quantity is distinct from new.quantity
+      or old.miniature_id is distinct from new.miniature_id
+    )
+  then
+    v_should_check := true;
+  end if;
+
+  if not v_should_check then
+    return new;
+  end if;
+
+  if new.quantity is null or new.quantity < 1 then
+    raise exception 'Loan quantity must be at least 1.' using errcode = '22023';
+  end if;
+
+  select *
+  into v_mini
+  from public.miniatures
+  where id = new.miniature_id
+  for update;
+
+  if not found then
+    raise exception 'Miniature not found (%).', new.miniature_id using errcode = '22023';
+  end if;
+
+  if v_mini.lendable = false then
+    raise exception '"%" is marked as Display Only.', v_mini.name using errcode = '22023';
+  end if;
+
+  select coalesce(sum(l.quantity), 0)::integer
+  into v_borrowed
+  from public.loans l
+  where l.miniature_id = new.miniature_id
+    and l.status = 'active'
+    and (tg_op <> 'UPDATE' or l.id <> old.id);
+
+  v_available := greatest(0, v_mini.quantity - v_borrowed);
+  if new.quantity > v_available then
+    raise exception 'Only % of "%" available to borrow.', v_available, v_mini.name using errcode = '22023';
+  end if;
+
+  return new;
+end;
+$$;
+
+revoke execute on function private.enforce_loan_availability() from public, anon, authenticated;
+
+drop trigger if exists trg_loans_enforce_availability on public.loans;
+create trigger trg_loans_enforce_availability
+  before insert or update of miniature_id, quantity, status on public.loans
+  for each row
+  execute function private.enforce_loan_availability();
+
 delete from public.miniature_availability;
 insert into public.miniature_availability (miniature_id, borrowed_quantity)
 select miniature_id, sum(quantity)::integer
@@ -846,7 +953,7 @@ create policy "Approved users can request loans and owners can log handoffs"
     (
       public.is_approved_user()
       and status = 'pending'
-      and borrower_id = auth.uid()
+      and borrower_id = (select auth.uid())
     )
     or (
       public.can_manage_loan_miniature(miniature_id)
@@ -867,8 +974,8 @@ create policy "Borrowers can cancel their pending loan requests"
   on public.loans
   for update
   to authenticated
-  using (borrower_id = auth.uid() and status = 'pending')
-  with check (borrower_id = auth.uid() and status = 'cancelled');
+  using (borrower_id = (select auth.uid()) and status = 'pending')
+  with check (borrower_id = (select auth.uid()) and status = 'cancelled');
 
 drop policy if exists "Admins can delete loans" on public.loans;
 create policy "Admins can delete loans"
@@ -1261,14 +1368,19 @@ begin
   ) on commit drop;
   truncate table _borrow_bag_stage;
 
-  for v_req_row in select key, value from jsonb_each_text(v_requested) loop
+  for v_req_row in
+    select key, value
+    from jsonb_each_text(v_requested)
+    order by key::uuid asc
+  loop
     v_mini_id := v_req_row.key::uuid;
     v_qty := v_req_row.value::integer;
 
     select *
     into v_mini
     from public.miniatures
-    where id = v_mini_id;
+    where id = v_mini_id
+    for update;
 
     if not found then
       raise exception 'Miniature not found (%).', v_mini_id using errcode = '22023';
@@ -1480,6 +1592,143 @@ begin
 end
 $$;
 
+-- Private per-user favourites and custom miniature libraries.
+create table if not exists public.user_favourites (
+  user_id uuid not null references auth.users(id) on delete cascade,
+  miniature_id uuid not null references public.miniatures(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (user_id, miniature_id)
+);
+
+create index if not exists idx_user_favourites_miniature_id
+  on public.user_favourites (miniature_id);
+
+alter table public.user_favourites enable row level security;
+
+drop policy if exists "Users can view own favourites" on public.user_favourites;
+create policy "Users can view own favourites"
+  on public.user_favourites
+  for select
+  to authenticated
+  using (user_id = (select auth.uid()));
+
+drop policy if exists "Users can add own favourites" on public.user_favourites;
+create policy "Users can add own favourites"
+  on public.user_favourites
+  for insert
+  to authenticated
+  with check (user_id = (select auth.uid()));
+
+drop policy if exists "Users can remove own favourites" on public.user_favourites;
+create policy "Users can remove own favourites"
+  on public.user_favourites
+  for delete
+  to authenticated
+  using (user_id = (select auth.uid()));
+
+create table if not exists public.user_libraries (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  name text not null check (char_length(btrim(name)) between 1 and 80),
+  description text not null default '' check (char_length(description) <= 300),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists idx_user_libraries_user_created_at
+  on public.user_libraries (user_id, created_at desc);
+
+drop trigger if exists trg_user_libraries_updated_at on public.user_libraries;
+create trigger trg_user_libraries_updated_at
+  before update on public.user_libraries
+  for each row
+  execute function public.set_updated_at();
+
+alter table public.user_libraries enable row level security;
+
+drop policy if exists "Users can view own libraries" on public.user_libraries;
+create policy "Users can view own libraries"
+  on public.user_libraries
+  for select
+  to authenticated
+  using (user_id = (select auth.uid()));
+
+drop policy if exists "Users can create own libraries" on public.user_libraries;
+create policy "Users can create own libraries"
+  on public.user_libraries
+  for insert
+  to authenticated
+  with check (user_id = (select auth.uid()));
+
+drop policy if exists "Users can update own libraries" on public.user_libraries;
+create policy "Users can update own libraries"
+  on public.user_libraries
+  for update
+  to authenticated
+  using (user_id = (select auth.uid()))
+  with check (user_id = (select auth.uid()));
+
+drop policy if exists "Users can delete own libraries" on public.user_libraries;
+create policy "Users can delete own libraries"
+  on public.user_libraries
+  for delete
+  to authenticated
+  using (user_id = (select auth.uid()));
+
+create table if not exists public.user_library_items (
+  library_id uuid not null references public.user_libraries(id) on delete cascade,
+  miniature_id uuid not null references public.miniatures(id) on delete cascade,
+  added_at timestamptz not null default now(),
+  primary key (library_id, miniature_id)
+);
+
+create index if not exists idx_user_library_items_miniature_id
+  on public.user_library_items (miniature_id);
+
+alter table public.user_library_items enable row level security;
+
+drop policy if exists "Users can view own library items" on public.user_library_items;
+create policy "Users can view own library items"
+  on public.user_library_items
+  for select
+  to authenticated
+  using (
+    exists (
+      select 1
+      from public.user_libraries l
+      where l.id = library_id
+        and l.user_id = (select auth.uid())
+    )
+  );
+
+drop policy if exists "Users can add items to own libraries" on public.user_library_items;
+create policy "Users can add items to own libraries"
+  on public.user_library_items
+  for insert
+  to authenticated
+  with check (
+    exists (
+      select 1
+      from public.user_libraries l
+      where l.id = library_id
+        and l.user_id = (select auth.uid())
+    )
+  );
+
+drop policy if exists "Users can remove items from own libraries" on public.user_library_items;
+create policy "Users can remove items from own libraries"
+  on public.user_library_items
+  for delete
+  to authenticated
+  using (
+    exists (
+      select 1
+      from public.user_libraries l
+      where l.id = library_id
+        and l.user_id = (select auth.uid())
+    )
+  );
+
 -- 7. Explicit Role Grants & Schema Cache Reload
 grant usage on schema public to anon, authenticated;
 grant usage on schema public to service_role;
@@ -1488,6 +1737,12 @@ grant select on public.profiles to service_role;
 grant select, insert, update, delete on public.notification_queue to service_role;
 grant select on public.miniatures to anon, authenticated;
 grant insert, update, delete on public.miniatures to authenticated;
+revoke all on public.user_favourites from public, anon;
+revoke all on public.user_libraries from public, anon;
+revoke all on public.user_library_items from public, anon;
+grant select, insert, delete on public.user_favourites to authenticated;
+grant select, insert, update, delete on public.user_libraries to authenticated;
+grant select, insert, delete on public.user_library_items to authenticated;
 grant select on public.roadmap_items to anon, authenticated;
 grant insert, update, delete on public.roadmap_items to authenticated;
 grant select on public.loans to anon, authenticated;
