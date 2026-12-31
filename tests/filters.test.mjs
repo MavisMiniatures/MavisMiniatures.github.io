@@ -17,6 +17,7 @@ import {
   buildFilterSearch,
   buildLoansStateFingerprint,
   buildModalSearch,
+  buildSharedLibraryUrl,
   buildShareUrl,
   canContribute,
   canEditMiniature,
@@ -46,6 +47,7 @@ import {
   parseAuthCallbackParams,
   parseFilterParams,
   parseModalRoute,
+  parseSharedLibraryParams,
   sanitizeAiNameHint,
   sanitizeAiSuggestion,
   sanitizePostgrestSearchTerm,
@@ -1895,5 +1897,55 @@ test('filterMiniatures, filter URL params, and modal routes support favourites a
   assert.equal(
     buildShareUrl('https://mavis.example', '/', { type: 'libraries' }),
     'https://mavis.example/?modal=libraries'
+  );
+});
+
+test('parseSharedLibraryParams, buildSharedLibraryUrl, and filterMiniatures support shared libraries', () => {
+  assert.equal(parseSharedLibraryParams(''), null);
+  assert.deepEqual(parseSharedLibraryParams('?sharedLib=uuid-123'), {
+    type: 'live',
+    id: 'uuid-123',
+  });
+  assert.deepEqual(
+    parseSharedLibraryParams('?libName=Friday+Bosses&libDesc=Act+2&libItems=m2,m1,m2,'),
+    {
+      type: 'snapshot',
+      name: 'Friday Bosses',
+      description: 'Act 2',
+      miniatureIds: ['m2', 'm1'],
+    }
+  );
+
+  const lib = {
+    id: 'lib-abc',
+    name: 'Undead Crew',
+    description: 'Halloween',
+    miniatureIds: ['m3', 'm1', 'm3'],
+  };
+  assert.equal(
+    buildSharedLibraryUrl('https://mavis.example', '/', lib, { live: true }),
+    'https://mavis.example/?sharedLib=lib-abc'
+  );
+  assert.equal(
+    buildSharedLibraryUrl('https://mavis.example', '/', lib, { live: false }),
+    'https://mavis.example/?libName=Undead+Crew&libDesc=Halloween&libItems=m3%2Cm1'
+  );
+
+  const minis = [
+    { id: 'm1', name: 'Skeleton', owner: 'Mavis', tags: [] },
+    { id: 'm2', name: 'Dragon', owner: 'Alex', tags: [] },
+    { id: 'm3', name: 'Ghoul', owner: 'Mavis', tags: [] },
+  ];
+  assert.deepEqual(
+    filterMiniatures(minis, {}, [], { sharedLibrary: { miniatureIds: ['m3', 'm1'] } }).map(
+      (m) => m.id
+    ),
+    ['m3', 'm1']
+  );
+  assert.deepEqual(
+    filterMiniatures(minis, { query: 'skel' }, [], {
+      sharedLibrary: { miniatureIds: ['m3', 'm1'] },
+    }).map((m) => m.id),
+    ['m1']
   );
 });

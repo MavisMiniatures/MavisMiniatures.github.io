@@ -33,6 +33,7 @@ import {
   isMissingFeedbackTableError,
   isMissingLoanBatchRpcError,
   isMissingLoansTableError,
+  isMissingSharedLibrarySchemaError,
   isMissingThumbnailColumnError,
   sanitizeFeedbackRecord,
   sanitizeLibraryRecord,
@@ -1356,6 +1357,47 @@ export function createSupabaseStore() {
         if (isMissingCollectionsTableError(err)) {
           collectionsUseLocal = true;
           return localCollections.setLibraryMiniature(libraryId, miniatureId, included);
+        }
+        throw err;
+      }
+    },
+
+    async setLibraryPublic(libraryId, isPublic) {
+      if (!currentUser || collectionsUseLocal) {
+        const updated = await localCollections.setLibraryPublic(libraryId, isPublic);
+        return { library: updated, supported: false };
+      }
+      const supabase = await getClient();
+      try {
+        const { data, error } = await supabase
+          .from('user_libraries')
+          .update({ is_public: Boolean(isPublic) })
+          .eq('id', libraryId)
+          .eq('user_id', currentUser.id)
+          .select()
+          .single();
+        if (error) throw error;
+        return { library: sanitizeLibraryRecord(data), supported: true };
+      } catch (err) {
+        if (isMissingSharedLibrarySchemaError(err) || isMissingCollectionsTableError(err)) {
+          return { library: null, supported: false };
+        }
+        throw err;
+      }
+    },
+
+    async getSharedLibrary(libraryId) {
+      if (!libraryId) return null;
+      const supabase = await getClient();
+      try {
+        const { data, error } = await supabase.rpc('get_shared_library', {
+          p_library_id: libraryId,
+        });
+        if (error) throw error;
+        return data ? sanitizeLibraryRecord(data) : null;
+      } catch (err) {
+        if (isMissingSharedLibrarySchemaError(err) || isMissingCollectionsTableError(err)) {
+          return null;
         }
         throw err;
       }

@@ -60,6 +60,7 @@ export const state = {
   favouriteIds: new Set(),
   libraries: [],
   collectionsSource: 'local',
+  sharedLibrary: null,
   filtersSectionOpen: false,
   ownerAutocompleteOpen: false,
   ownerAutocompleteQuery: '',
@@ -134,6 +135,14 @@ export const els = {
   favFilterBtn: document.getElementById('favFilterBtn'),
   librariesOpenBtn: document.getElementById('librariesOpenBtn'),
   activeLibraryChip: document.getElementById('activeLibraryChip'),
+  shareActiveLibraryBtn: document.getElementById('shareActiveLibraryBtn'),
+  sharedLibraryBanner: document.getElementById('sharedLibraryBanner'),
+  sharedLibraryTitle: document.getElementById('sharedLibraryTitle'),
+  sharedLibraryMeta: document.getElementById('sharedLibraryMeta'),
+  sharedLibraryDesc: document.getElementById('sharedLibraryDesc'),
+  sharedLibrarySaveBtn: document.getElementById('sharedLibrarySaveBtn'),
+  sharedLibraryCopyBtn: document.getElementById('sharedLibraryCopyBtn'),
+  sharedLibraryCloseBtn: document.getElementById('sharedLibraryCloseBtn'),
   statsToggleBtn: document.getElementById('statsToggleBtn'),
   clearFiltersBtn: document.getElementById('clearFiltersBtn'),
   collectionStatsBar: document.getElementById('collectionStatsBar'),
@@ -415,8 +424,7 @@ export function syncFilterUrl(filters, page = 1, mode = 'replace') {
   }
 }
 
-export async function copyShareUrl(route, label) {
-  const url = buildShareUrl(window.location.origin, window.location.pathname, route);
+export async function copyTextToClipboard(url, toastMessage) {
   let copied = false;
 
   if (navigator.clipboard?.writeText) {
@@ -448,10 +456,32 @@ export async function copyShareUrl(route, label) {
 
   if (!copied) {
     window.prompt(t('share.copyPrompt'), url);
-    return;
+    return false;
   }
 
-  showToast(t('share.copied', { label }));
+  showToast(toastMessage);
+  return true;
+}
+
+export async function copyShareUrl(route, label) {
+  const url = buildShareUrl(window.location.origin, window.location.pathname, route);
+  return copyTextToClipboard(url, t('share.copied', { label }));
+}
+
+export function clearSharedLibraryUrl() {
+  if (typeof window === 'undefined' || !window.history || !window.location) return;
+  const params = new URLSearchParams(window.location.search);
+  let changed = false;
+  for (const key of ['sharedLib', 'libName', 'libDesc', 'libItems']) {
+    if (params.has(key)) {
+      params.delete(key);
+      changed = true;
+    }
+  }
+  if (!changed) return;
+  const search = params.toString();
+  const nextUrl = `${window.location.pathname}${search ? `?${search}` : ''}${window.location.hash}`;
+  window.history.replaceState(window.history.state, '', nextUrl);
 }
 
 export function cleanAuthCallbackUrl() {

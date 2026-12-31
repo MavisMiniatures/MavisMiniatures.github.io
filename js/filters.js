@@ -546,6 +546,8 @@ export function filterMiniatures(miniatures, state = {}, loans = [], collections
     const libs = Array.isArray(collections?.libraries) ? collections.libraries : [];
     const targetLib = libs.find((lib) => lib && lib.id === selectedLibraryId);
     libraryItemSet = new Set(Array.isArray(targetLib?.miniatureIds) ? targetLib.miniatureIds : []);
+  } else if (collections?.sharedLibrary && Array.isArray(collections.sharedLibrary.miniatureIds)) {
+    libraryItemSet = new Set(collections.sharedLibrary.miniatureIds);
   }
 
   const filtered = (miniatures || []).filter((mini) => {
@@ -771,6 +773,82 @@ export function sortProfilesForAdmin(profiles) {
       sensitivity: 'base',
     });
   });
+}
+
+/**
+ * Parses URL query parameters for a live shared library (`?sharedLib=<id>`) or a
+ * self-contained snapshot library (`?libName=...&libDesc=...&libItems=id1,id2`).
+ * @param {string} [search='']
+ * @returns {{ type: 'live', id: string } | { type: 'snapshot', name: string, description: string, miniatureIds: string[] } | null}
+ */
+export function parseSharedLibraryParams(search = '') {
+  const params = new URLSearchParams(String(search ?? ''));
+  const liveId = String(params.get('sharedLib') ?? '').trim();
+  if (liveId) {
+    return { type: 'live', id: liveId };
+  }
+
+  const rawItems = params.get('libItems');
+  if (rawItems !== null) {
+    const seen = new Set();
+    const miniatureIds = [];
+    for (const part of String(rawItems).split(',')) {
+      const clean = part.trim();
+      if (clean && !seen.has(clean)) {
+        seen.add(clean);
+        miniatureIds.push(clean);
+        if (miniatureIds.length >= 200) break;
+      }
+    }
+    const name =
+      String(params.get('libName') ?? '')
+        .trim()
+        .slice(0, 80) || 'Shared Library';
+    const description = String(params.get('libDesc') ?? '')
+      .trim()
+      .slice(0, 300);
+    return { type: 'snapshot', name, description, miniatureIds };
+  }
+
+  return null;
+}
+
+/**
+ * Builds a shareable URL for a custom library. Uses a short live link when backed by
+ * a public Supabase library row, or a self-contained snapshot link otherwise.
+ * @param {string} origin
+ * @param {string} pathname
+ * @param {{ id?: string, name?: string, description?: string, miniatureIds?: string[] }} library
+ * @param {{ live?: boolean }} [options]
+ * @returns {string}
+ */
+export function buildSharedLibraryUrl(origin, pathname, library, { live = false } = {}) {
+  const base = `${String(origin ?? '')}${String(pathname ?? '')}`;
+  if (live && library?.id) {
+    return `${base}?sharedLib=${encodeURIComponent(String(library.id))}`;
+  }
+
+  const params = new URLSearchParams();
+  const name = String(library?.name ?? '')
+    .trim()
+    .slice(0, 80);
+  const desc = String(library?.description ?? '')
+    .trim()
+    .slice(0, 300);
+  const seen = new Set();
+  const ids = [];
+  for (const id of Array.isArray(library?.miniatureIds) ? library.miniatureIds : []) {
+    const clean = String(id ?? '').trim();
+    if (clean && !seen.has(clean)) {
+      seen.add(clean);
+      ids.push(clean);
+      if (ids.length >= 200) break;
+    }
+  }
+  if (name) params.set('libName', name);
+  if (desc) params.set('libDesc', desc);
+  params.set('libItems', ids.join(','));
+  return `${base}?${params.toString()}`;
 }
 
 /**

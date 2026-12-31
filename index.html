@@ -396,6 +396,14 @@
               class="filter-chip library-chip active hidden"
             ></button>
             <button
+              id="shareActiveLibraryBtn"
+              type="button"
+              class="btn-link hidden"
+              data-i18n="libraries.shareBtn"
+            >
+              Share
+            </button>
+            <button
               id="statsToggleBtn"
               type="button"
               class="btn-link summary-toggle-btn"
@@ -414,6 +422,46 @@
             </button>
           </div>
         </div>
+
+        <section
+          id="sharedLibraryBanner"
+          class="shared-library-banner hidden"
+          role="region"
+          data-i18n-aria-label="libraries.sharedBannerAria"
+          aria-label="Shared library view"
+        >
+          <div class="shared-library-banner-info">
+            <h2 id="sharedLibraryTitle" class="shared-library-title"></h2>
+            <span id="sharedLibraryMeta" class="shared-library-meta"></span>
+            <p id="sharedLibraryDesc" class="shared-library-desc hidden"></p>
+          </div>
+          <div class="shared-library-actions">
+            <button
+              id="sharedLibrarySaveBtn"
+              type="button"
+              class="btn btn-primary btn-sm"
+              data-i18n="libraries.saveCopyBtn"
+            >
+              Save Copy
+            </button>
+            <button
+              id="sharedLibraryCopyBtn"
+              type="button"
+              class="btn btn-secondary btn-sm"
+              data-i18n="common.copyLink"
+            >
+              Copy Link
+            </button>
+            <button
+              id="sharedLibraryCloseBtn"
+              type="button"
+              class="btn btn-secondary btn-sm"
+              data-i18n="libraries.exitSharedView"
+            >
+              Exit
+            </button>
+          </div>
+        </section>
 
         <section
           id="collectionStatsBar"

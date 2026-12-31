@@ -1139,6 +1139,7 @@ a:hover {
 
 .detail-collections-row {
   position: relative;
+  z-index: 10;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -1164,18 +1165,70 @@ a:hover {
 
 .detail-libraries-popover {
   position: absolute;
-  top: calc(100% + 6px);
+  bottom: calc(100% + 6px);
+  top: auto;
   left: 0;
-  z-index: 25;
+  z-index: 60;
   min-width: 220px;
   max-width: 300px;
+  max-height: 260px;
+  overflow-y: auto;
   padding: 10px;
-  background: var(--parchment);
+  background: var(--bg-input);
   border: 1px solid var(--border-warm);
   border-radius: 4px;
-  box-shadow: 0 8px 20px rgba(36, 28, 21, 0.22);
+  box-shadow: 0 10px 26px rgba(36, 28, 21, 0.28);
   display: flex;
   flex-direction: column;
+  gap: 8px;
+}
+
+.shared-library-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 0 14px;
+  padding: 12px 16px;
+  background: var(--bg-parchment);
+  border: 1px solid var(--gold);
+  border-left: 4px solid var(--crimson);
+  border-radius: 4px;
+  box-shadow: 0 2px 10px var(--shadow-warm);
+}
+
+.shared-library-banner-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 200px;
+  flex: 1 1 260px;
+}
+
+.shared-library-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  color: var(--crimson);
+}
+
+.shared-library-meta {
+  font-family: var(--font-ui);
+  font-size: 0.78rem;
+  color: var(--ink-muted);
+}
+
+.shared-library-desc {
+  margin: 2px 0 0;
+  font-size: 0.92rem;
+  color: var(--ink);
+}
+
+.shared-library-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: 8px;
 }
 

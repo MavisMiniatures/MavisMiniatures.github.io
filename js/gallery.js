@@ -33,6 +33,8 @@ let onRefreshLoansCb = () => {};
 let onToggleBagCb = () => {};
 let onToggleFavouriteCb = () => {};
 let onOpenLibrariesCb = () => {};
+let onShareActiveLibraryCb = () => {};
+let onClearSharedLibraryCb = () => {};
 let searchDebounceTimer = null;
 let lastFacets = { owners: [], tags: [], creatureTypes: [], sizes: [], systems: [] };
 
@@ -169,7 +171,8 @@ function hasActiveFilters() {
     f.availability ||
     f.tags.length > 0 ||
     f.favouritesOnly ||
-    f.libraryId
+    f.libraryId ||
+    state.sharedLibrary
   );
 }
 
@@ -210,6 +213,9 @@ export function clearAllFilters() {
   state.filters.sortBy = 'name-asc';
   state.filters.favouritesOnly = false;
   state.filters.libraryId = '';
+  if (state.sharedLibrary) {
+    onClearSharedLibraryCb({ render: false });
+  }
   state.ownerAutocompleteOpen = false;
   state.ownerAutocompleteDirty = false;
   state.ownerAutocompleteQuery = '';
@@ -769,6 +775,9 @@ export function render({ syncUrl = true } = {}) {
       ? state.libraries.find((lib) => lib.id === state.filters.libraryId)
       : null;
     els.activeLibraryChip.classList.toggle('hidden', !activeLib);
+    if (els.shareActiveLibraryBtn) {
+      els.shareActiveLibraryBtn.classList.toggle('hidden', !activeLib);
+    }
     if (activeLib) {
       els.activeLibraryChip.textContent = t('gallery.activeLibraryChip', { name: activeLib.name });
       els.activeLibraryChip.setAttribute(
@@ -782,6 +791,7 @@ export function render({ syncUrl = true } = {}) {
   const filtered = filterMiniatures(state.miniatures, state.filters, state.availability, {
     favouriteIds: state.favouriteIds,
     libraries: state.libraries,
+    sharedLibrary: state.sharedLibrary,
   });
   const pageInfo = paginateItems(filtered, state.currentPage, CONFIG.PAGE_SIZE);
   state.currentPage = pageInfo.currentPage;
@@ -844,6 +854,8 @@ export function wireGalleryEvents({
   onToggleBag = () => {},
   onToggleFavourite = () => {},
   onOpenLibraries = () => {},
+  onShareActiveLibrary = () => {},
+  onClearSharedLibrary = () => {},
 } = {}) {
   onSelectMiniCb = onSelectMini;
   onUpdateDetailNavCb = onUpdateDetailNav;
@@ -851,6 +863,8 @@ export function wireGalleryEvents({
   onToggleBagCb = onToggleBag;
   onToggleFavouriteCb = onToggleFavourite;
   onOpenLibrariesCb = onOpenLibraries;
+  onShareActiveLibraryCb = onShareActiveLibrary;
+  onClearSharedLibraryCb = onClearSharedLibrary;
 
   state.statsBarOpen = loadStatsOpenPref();
 
@@ -871,6 +885,17 @@ export function wireGalleryEvents({
       state.filters.libraryId = '';
       state.currentPage = 1;
       render();
+    });
+  }
+
+  if (els.shareActiveLibraryBtn) {
+    els.shareActiveLibraryBtn.addEventListener('click', () => {
+      const activeLib = state.filters.libraryId
+        ? state.libraries.find((lib) => lib.id === state.filters.libraryId)
+        : null;
+      if (activeLib) {
+        onShareActiveLibraryCb(activeLib);
+      }
     });
   }
 

@@ -103,7 +103,10 @@ import {
   wireFaqEvents,
 } from './modals/faq.js';
 import {
+  applySharedLibraryFromUrl,
+  clearSharedLibrary,
   closeLibrariesModal,
+  handleShareLibrary,
   handleToggleFavourite,
   loadCollections,
   openLibrariesModal,
@@ -371,6 +374,8 @@ function wireEvents() {
     },
     onToggleFavourite: handleToggleFavourite,
     onOpenLibraries: () => openLibrariesModal(),
+    onShareActiveLibrary: handleShareLibrary,
+    onClearSharedLibrary: clearSharedLibrary,
   });
   wireDetailEvents({
     onRender: render,
@@ -407,6 +412,7 @@ function wireEvents() {
   wireLibrariesEvents({
     onRender: render,
     onFilterLibrary: (libraryId) => {
+      clearSharedLibrary({ render: false });
       state.filters.libraryId = libraryId || '';
       state.currentPage = 1;
       closeDetailModal({ syncUrl: false });
@@ -464,6 +470,7 @@ function wireEvents() {
   window.addEventListener('popstate', () => {
     if (!state.dataLoaded) return;
     applyFiltersFromUrl(window.location.search);
+    applySharedLibraryFromUrl(window.location.search);
     render({ syncUrl: false });
     applyModalRoute(parseModalRoute(window.location.search), {
       fromPopstate: true,
@@ -561,6 +568,7 @@ async function init() {
         : buildBorrowedQuantityMap(loanResult.loans);
     state.dataLoaded = true;
     state.lastLiveRefreshAt = Date.now();
+    await applySharedLibraryFromUrl(window.location.search);
     reconcileBorrowBag();
     renderAuth();
     refreshLiveSubscription();

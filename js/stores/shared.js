@@ -187,9 +187,21 @@ export function sanitizeLibraryRecord(raw) {
     name: String(raw?.name ?? '').trim(),
     description: String(raw?.description ?? '').trim(),
     miniatureIds,
+    is_public: Boolean(raw?.is_public),
+    owner_name: String(raw?.owner_name ?? '').trim(),
     created_at: raw?.created_at || now,
     updated_at: raw?.updated_at || now,
   };
+}
+
+export function isMissingSharedLibrarySchemaError(error) {
+  if (!error) return false;
+  const code = String(error.code ?? '');
+  const msg = String(error.message ?? '').toLowerCase();
+  return (
+    (code === '42703' || code === '42883' || code === 'PGRST202' || code === 'PGRST204') &&
+    (msg.includes('is_public') || msg.includes('get_shared_library'))
+  );
 }
 
 export function isMissingCollectionsTableError(error) {
@@ -329,6 +341,28 @@ export function createLocalCollectionsAdapter(storageKey = 'mavis_collections_v1
       data.libraries[idx] = updated;
       writeState(data);
       return updated;
+    },
+
+    async setLibraryPublic(libraryId, isPublic) {
+      const data = readState();
+      const idx = data.libraries.findIndex((l) => l.id === libraryId);
+      if (idx === -1) {
+        throw new Error(t('store.libraryNotFound'));
+      }
+      const updated = sanitizeLibraryRecord({
+        ...data.libraries[idx],
+        is_public: Boolean(isPublic),
+        updated_at: new Date().toISOString(),
+      });
+      data.libraries[idx] = updated;
+      writeState(data);
+      return updated;
+    },
+
+    async getSharedLibrary(libraryId) {
+      const data = readState();
+      const found = data.libraries.find((l) => l.id === libraryId && l.is_public);
+      return found || null;
     },
   };
 }

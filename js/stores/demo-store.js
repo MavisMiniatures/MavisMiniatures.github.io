@@ -1072,6 +1072,11 @@ export function createDemoStore() {
     deleteLibrary: (libraryId) => collections.deleteLibrary(libraryId),
     setLibraryMiniature: (libraryId, miniatureId, included) =>
       collections.setLibraryMiniature(libraryId, miniatureId, included),
+    setLibraryPublic: async (libraryId, isPublic) => ({
+      library: await collections.setLibraryPublic(libraryId, isPublic),
+      supported: false,
+    }),
+    getSharedLibrary: (libraryId) => collections.getSharedLibrary(libraryId),
 
     resetDemoData() {
       const seeded = SEED_MINIATURES.map(sanitizeMiniatureRecord);

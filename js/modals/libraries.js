@@ -1,7 +1,19 @@
-import { validateLibraryInput } from '../filters.js';
+import {
+  buildSharedLibraryUrl,
+  parseSharedLibraryParams,
+  validateLibraryInput,
+} from '../filters.js';
 import { t, tp } from '../i18n.js';
 import { activateModal, deactivateModal } from '../modal-a11y.js';
-import { els, showToast, state, store, syncModalUrl } from '../state.js';
+import {
+  clearSharedLibraryUrl,
+  copyTextToClipboard,
+  els,
+  showToast,
+  state,
+  store,
+  syncModalUrl,
+} from '../state.js';
 import { openConfirmDialog } from './confirm.js';
 
 let onRenderCb = () => {};
@@ -215,6 +227,144 @@ export function toggleDetailLibrariesPopover(mini) {
   renderDetailCollections(mini);
 }
 
+export async function handleShareLibrary(lib) {
+  if (!lib) return;
+  const origin = window.location.origin;
+  const pathname = window.location.pathname;
+  let useLive = false;
+
+  if (
+    state.collectionsSource === 'supabase' &&
+    lib.id &&
+    lib.id !== 'snapshot' &&
+    typeof store.setLibraryPublic === 'function'
+  ) {
+    if (lib.is_public) {
+      useLive = true;
+    } else {
+      try {
+        const res = await store.setLibraryPublic(lib.id, true);
+        if (res?.supported) {
+          lib.is_public = true;
+          useLive = true;
+          if (els.librariesModal && !els.librariesModal.classList.contains('hidden')) {
+            renderLibrariesModal();
+          }
+          onRenderCb();
+        }
+      } catch (err) {
+        showToast(err?.message || t('libraries.saveFailed'), true);
+        return;
+      }
+    }
+  }
+
+  const url = buildSharedLibraryUrl(origin, pathname, lib, { live: useLive });
+  const msg = useLive
+    ? t('libraries.sharedLiveCopiedToast', { name: lib.name })
+    : t('libraries.sharedSnapshotCopiedToast', { name: lib.name });
+  await copyTextToClipboard(url, msg);
+}
+
+export function renderSharedLibraryBanner() {
+  if (!els.sharedLibraryBanner) return;
+  const shared = state.sharedLibrary;
+  els.sharedLibraryBanner.classList.toggle('hidden', !shared);
+  if (!shared) return;
+
+  if (els.sharedLibraryTitle) {
+    els.sharedLibraryTitle.textContent = t('libraries.sharedBannerTitle', { name: shared.name });
+  }
+
+  if (els.sharedLibraryMeta) {
+    const miniIdSet = new Set(state.miniatures.map((m) => m.id));
+    const count = (Array.isArray(shared.miniatureIds) ? shared.miniatureIds : []).filter((id) =>
+      miniIdSet.size > 0 ? miniIdSet.has(id) : true
+    ).length;
+    const parts = [];
+    if (shared.owner_name) {
+      parts.push(t('libraries.sharedBannerBy', { owner: shared.owner_name }));
+    }
+    parts.push(tp('libraries.miniCount', count));
+    parts.push(
+      shared.isLive ? t('libraries.sharedBannerLiveHint') : t('libraries.sharedBannerSnapshotHint')
+    );
+    els.sharedLibraryMeta.textContent = parts.join(' • ');
+  }
+
+  if (els.sharedLibraryDesc) {
+    const desc = String(shared.description ?? '').trim();
+    els.sharedLibraryDesc.textContent = desc;
+    els.sharedLibraryDesc.classList.toggle('hidden', !desc);
+  }
+}
+
+export function clearSharedLibrary({ render = true } = {}) {
+  state.sharedLibrary = null;
+  clearSharedLibraryUrl();
+  renderSharedLibraryBanner();
+  if (render) {
+    onRenderCb();
+  }
+}
+
+export async function applySharedLibraryFromUrl(search = window.location.search) {
+  const parsed = parseSharedLibraryParams(search);
+  if (!parsed) {
+    state.sharedLibrary = null;
+    renderSharedLibraryBanner();
+    return false;
+  }
+
+  if (parsed.type === 'snapshot') {
+    state.sharedLibrary = {
+      id: 'snapshot',
+      name: parsed.name,
+      description: parsed.description,
+      owner_name: '',
+      miniatureIds: parsed.miniatureIds,
+      isLive: false,
+    };
+    state.filters.libraryId = '';
+    state.currentPage = 1;
+    renderSharedLibraryBanner();
+    onRenderCb();
+    return true;
+  }
+
+  if (typeof store.getSharedLibrary !== 'function') {
+    state.sharedLibrary = null;
+    renderSharedLibraryBanner();
+    return false;
+  }
+
+  try {
+    const found = await store.getSharedLibrary(parsed.id);
+    if (!found) {
+      state.sharedLibrary = null;
+      clearSharedLibraryUrl();
+      renderSharedLibraryBanner();
+      showToast(t('libraries.sharedNotFoundToast'), true);
+      return false;
+    }
+    state.sharedLibrary = {
+      ...found,
+      isLive: true,
+    };
+    state.filters.libraryId = '';
+    state.currentPage = 1;
+    renderSharedLibraryBanner();
+    onRenderCb();
+    return true;
+  } catch {
+    state.sharedLibrary = null;
+    clearSharedLibraryUrl();
+    renderSharedLibraryBanner();
+    showToast(t('libraries.sharedNotFoundToast'), true);
+    return false;
+  }
+}
+
 export function renderLibrariesModal() {
   if (!els.librariesModal || !els.librariesList) return;
   if (els.librariesSyncNote) {
@@ -342,6 +492,14 @@ export function renderLibrariesModal() {
     countPill.className = 'status-pill unconfirmed';
     countPill.textContent = tp('libraries.miniCount', existingCount);
     titleLine.appendChild(countPill);
+
+    if (lib.is_public && state.collectionsSource === 'supabase') {
+      const sharedPill = document.createElement('span');
+      sharedPill.className = 'status-pill approved';
+      sharedPill.textContent = t('libraries.sharedBadge');
+      titleLine.appendChild(sharedPill);
+    }
+
     meta.appendChild(titleLine);
 
     if (lib.description) {
@@ -364,6 +522,12 @@ export function renderLibrariesModal() {
       closeLibrariesModal({ syncUrl: false });
       onFilterLibraryCb(lib.id);
     });
+
+    const shareBtn = document.createElement('button');
+    shareBtn.type = 'button';
+    shareBtn.className = 'btn btn-secondary btn-sm';
+    shareBtn.textContent = t('libraries.shareBtn');
+    shareBtn.addEventListener('click', () => handleShareLibrary(lib));
 
     const editBtn = document.createElement('button');
     editBtn.type = 'button';
@@ -408,6 +572,31 @@ export function renderLibrariesModal() {
     });
 
     actions.appendChild(filterBtn);
+    actions.appendChild(shareBtn);
+    if (lib.is_public && state.collectionsSource === 'supabase') {
+      const privateBtn = document.createElement('button');
+      privateBtn.type = 'button';
+      privateBtn.className = 'btn btn-secondary btn-sm';
+      privateBtn.textContent = t('libraries.makePrivateBtn');
+      privateBtn.addEventListener('click', async () => {
+        privateBtn.disabled = true;
+        try {
+          const res = await store.setLibraryPublic(lib.id, false);
+          if (res?.supported) {
+            lib.is_public = false;
+            renderLibrariesModal();
+            onRenderCb();
+            showToast(t('libraries.madePrivateToast', { name: lib.name }));
+          } else {
+            privateBtn.disabled = false;
+          }
+        } catch (err) {
+          showToast(err?.message || t('libraries.saveFailed'), true);
+          privateBtn.disabled = false;
+        }
+      });
+      actions.appendChild(privateBtn);
+    }
     actions.appendChild(editBtn);
     actions.appendChild(deleteBtn);
     row.appendChild(actions);
@@ -418,6 +607,7 @@ export function renderLibrariesModal() {
 }
 
 export function refreshLibrariesModalLanguage() {
+  renderSharedLibraryBanner();
   if (!els.librariesModal || els.librariesModal.classList.contains('hidden')) return;
   renderLibrariesModal();
 }
@@ -459,6 +649,56 @@ export function wireLibrariesEvents({
   els.librariesCloseBtn?.addEventListener('click', () => closeLibrariesModal());
   els.librariesModal.addEventListener('click', (e) => {
     if (e.target === els.librariesModal) closeLibrariesModal();
+  });
+
+  els.sharedLibraryCloseBtn?.addEventListener('click', () => clearSharedLibrary());
+  els.sharedLibraryCopyBtn?.addEventListener('click', async () => {
+    const shared = state.sharedLibrary;
+    if (!shared) return;
+    const url = buildSharedLibraryUrl(window.location.origin, window.location.pathname, shared, {
+      live: Boolean(shared.isLive),
+    });
+    await copyTextToClipboard(
+      url,
+      shared.isLive
+        ? t('libraries.sharedLiveCopiedToast', { name: shared.name })
+        : t('libraries.sharedSnapshotCopiedToast', { name: shared.name })
+    );
+  });
+  els.sharedLibrarySaveBtn?.addEventListener('click', async () => {
+    const shared = state.sharedLibrary;
+    if (!shared) return;
+    if (els.sharedLibrarySaveBtn) els.sharedLibrarySaveBtn.disabled = true;
+    try {
+      const check = validateLibraryInput({
+        name: shared.name,
+        description: shared.description || '',
+      });
+      const created = await store.createLibrary({
+        name: check.valid ? check.name : 'Shared Library',
+        description: check.valid ? check.description : '',
+      });
+      const miniIdSet = new Set(state.miniatures.map((m) => m.id));
+      const validIds = (Array.isArray(shared.miniatureIds) ? shared.miniatureIds : []).filter(
+        (id) => miniIdSet.has(id)
+      );
+      for (const miniId of validIds) {
+        await store.setLibraryMiniature(created.id, miniId, true);
+      }
+      created.miniatureIds = validIds;
+      state.libraries.unshift(created);
+      state.sharedLibrary = null;
+      clearSharedLibraryUrl();
+      renderSharedLibraryBanner();
+      state.filters.libraryId = created.id;
+      state.currentPage = 1;
+      onRenderCb();
+      showToast(t('libraries.savedCopyToast', { name: created.name }));
+    } catch (err) {
+      showToast(err?.message || t('libraries.saveFailed'), true);
+    } finally {
+      if (els.sharedLibrarySaveBtn) els.sharedLibrarySaveBtn.disabled = false;
+    }
   });
 
   els.libraryCreateForm?.addEventListener('submit', async (e) => {
