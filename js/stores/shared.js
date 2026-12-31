@@ -18,6 +18,8 @@ export function sanitizeMiniatureRecord(raw) {
     image_path: raw.image_path || null,
     thumbnail_url: String(raw.thumbnail_url ?? '').trim(),
     thumbnail_path: raw.thumbnail_path || null,
+    owner_id: raw.owner_id || null,
+    location_override: String(raw.location_override ?? '').trim(),
     created_by: raw.created_by || null,
     created_at: raw.created_at || new Date().toISOString(),
     updated_at: raw.updated_at || new Date().toISOString(),
@@ -36,9 +38,66 @@ export function sanitizeProfileRecord(raw) {
     notify_admin_approvals: raw.notify_admin_approvals !== false,
     approved: Boolean(raw.approved),
     is_admin: Boolean(raw.is_admin),
+    location_country: String(raw.location_country ?? '').trim(),
+    location_region: String(raw.location_region ?? '').trim(),
+    location_city: String(raw.location_city ?? '').trim(),
+    pickup_hubs: String(raw.pickup_hubs ?? '').trim(),
+    exchange_preferences: Array.isArray(raw.exchange_preferences)
+      ? raw.exchange_preferences.map((v) => String(v ?? '').trim()).filter(Boolean)
+      : [],
+    bio: String(raw.bio ?? '').trim(),
+    favorite_systems: Array.isArray(raw.favorite_systems)
+      ? raw.favorite_systems.map((v) => String(v ?? '').trim()).filter(Boolean)
+      : [],
+    specialties: Array.isArray(raw.specialties)
+      ? raw.specialties.map((v) => String(v ?? '').trim()).filter(Boolean)
+      : [],
     created_at: raw.created_at || new Date().toISOString(),
     error: raw.error ? String(raw.error) : null,
   };
+}
+
+export function sanitizePublicContributorRecord(raw) {
+  if (!raw) return null;
+  return {
+    id: raw.id || null,
+    username: String(raw.username ?? '').trim() || t('common.adventurer'),
+    location_country: String(raw.location_country ?? '').trim(),
+    location_region: String(raw.location_region ?? '').trim(),
+    location_city: String(raw.location_city ?? '').trim(),
+    pickup_hubs: String(raw.pickup_hubs ?? '').trim(),
+    exchange_preferences: Array.isArray(raw.exchange_preferences)
+      ? raw.exchange_preferences.map((v) => String(v ?? '').trim()).filter(Boolean)
+      : [],
+    bio: String(raw.bio ?? '').trim(),
+    favorite_systems: Array.isArray(raw.favorite_systems)
+      ? raw.favorite_systems.map((v) => String(v ?? '').trim()).filter(Boolean)
+      : [],
+    specialties: Array.isArray(raw.specialties)
+      ? raw.specialties.map((v) => String(v ?? '').trim()).filter(Boolean)
+      : [],
+    created_at: raw.created_at || null,
+  };
+}
+
+export function isMissingProfileDetailsSchemaError(error) {
+  if (!error) return false;
+  const code = String(error.code ?? '');
+  const msg = String(error.message ?? '').toLowerCase();
+  return (
+    (code === '42703' || code === '42883' || code === 'PGRST202' || code === 'PGRST204') &&
+    (msg.includes('get_public_contributor_profiles') ||
+      msg.includes('update_own_profile_details') ||
+      msg.includes('location_country') ||
+      msg.includes('specialties'))
+  );
+}
+
+export function isMissingLocationOverrideColumnError(error) {
+  if (!error) return false;
+  const code = String(error.code ?? '');
+  const msg = String(error.message ?? '').toLowerCase();
+  return (code === '42703' || code === 'PGRST204') && msg.includes('location_override');
 }
 
 export function sanitizeFeedbackRecord(raw) {

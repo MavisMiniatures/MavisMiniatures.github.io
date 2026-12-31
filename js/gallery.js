@@ -5,6 +5,7 @@ import {
   computeCollectionStats,
   describeAvailability,
   filterMiniatures,
+  getEffectiveMiniatureLocation,
   getMiniatureAvailability,
   getPaginationRange,
   isMyMiniaturesFilterActive,
@@ -35,8 +36,9 @@ let onToggleFavouriteCb = () => {};
 let onOpenLibrariesCb = () => {};
 let onShareActiveLibraryCb = () => {};
 let onClearSharedLibraryCb = () => {};
+let onOpenProfileCb = () => {};
 let searchDebounceTimer = null;
-let lastFacets = { owners: [], tags: [], creatureTypes: [], sizes: [], systems: [] };
+let lastFacets = { owners: [], tags: [], creatureTypes: [], sizes: [], systems: [], locations: [] };
 
 function loadStatsOpenPref() {
   try {
@@ -139,6 +141,7 @@ export function applyFiltersFromUrl(search = window.location.search) {
   state.filters.creatureType = filters.creatureType;
   state.filters.size = filters.size;
   state.filters.system = filters.system;
+  state.filters.location = String(filters.location ?? '');
   state.filters.availability = filters.availability;
   state.filters.tags = filters.tags;
   state.filters.tagMode = filters.tagMode;
@@ -156,6 +159,7 @@ export function applyFiltersFromUrl(search = window.location.search) {
   els.typeSelect.value = filters.creatureType;
   els.sizeSelect.value = filters.size;
   els.systemSelect.value = filters.system;
+  if (els.locationSelect) els.locationSelect.value = filters.location || '';
   els.availabilitySelect.value = filters.availability;
   els.sortSelect.value = filters.sortBy;
 }
@@ -168,6 +172,7 @@ function hasActiveFilters() {
     f.creatureType ||
     f.size ||
     f.system ||
+    f.location ||
     f.availability ||
     f.tags.length > 0 ||
     f.favouritesOnly ||
@@ -207,6 +212,7 @@ export function clearAllFilters() {
   state.filters.creatureType = '';
   state.filters.size = '';
   state.filters.system = '';
+  state.filters.location = '';
   state.filters.availability = '';
   state.filters.tags = [];
   state.filters.tagMode = 'and';
@@ -226,6 +232,7 @@ export function clearAllFilters() {
   els.typeSelect.value = '';
   els.sizeSelect.value = '';
   els.systemSelect.value = '';
+  if (els.locationSelect) els.locationSelect.value = '';
   els.availabilitySelect.value = '';
   els.sortSelect.value = 'name-asc';
   els.ownerFilterInput.value = '';
@@ -339,9 +346,34 @@ function renderFiltersFacet(facets) {
   const activeFiltersCount =
     state.filters.owners.length +
     (state.filters.availability ? 1 : 0) +
-    (state.filters.system ? 1 : 0);
+    (state.filters.system ? 1 : 0) +
+    (state.filters.location ? 1 : 0);
   els.filtersActiveBadge.textContent = t('filters.activeCount', { count: activeFiltersCount });
   els.filtersActiveBadge.classList.toggle('hidden', activeFiltersCount === 0);
+
+  if (els.locationSelect) {
+    const prevVal = state.filters.location || '';
+    els.locationSelect.replaceChildren();
+    const defaultOpt = document.createElement('option');
+    defaultOpt.value = '';
+    defaultOpt.textContent = t('filters.allLocations');
+    els.locationSelect.appendChild(defaultOpt);
+    const seenLocs = new Set();
+    for (const item of facets.locations || []) {
+      seenLocs.add(item.value);
+      const opt = document.createElement('option');
+      opt.value = item.value;
+      opt.textContent = `${item.value} (${item.count})`;
+      els.locationSelect.appendChild(opt);
+    }
+    if (prevVal && !seenLocs.has(prevVal)) {
+      const opt = document.createElement('option');
+      opt.value = prevVal;
+      opt.textContent = prevVal;
+      els.locationSelect.appendChild(opt);
+    }
+    els.locationSelect.value = prevVal;
+  }
 
   if (!state.ownerAutocompleteDirty) {
     els.ownerFilterInput.value = state.filters.owners.join(', ');
@@ -515,13 +547,30 @@ function buildMiniatureCard(mini) {
 
   const ownerRow = document.createElement('div');
   ownerRow.className = 'mini-card-owner-row';
-  const ownerBadge = document.createElement('span');
+  const ownerBadge = document.createElement('button');
+  ownerBadge.type = 'button';
   ownerBadge.className = 'owner-badge';
   ownerBadge.textContent = t('gallery.ownerLabel', { owner: mini.owner || t('common.unknown') });
+  ownerBadge.setAttribute(
+    'aria-label',
+    t('detail.viewProfileAria', { name: mini.owner || t('common.unknown') })
+  );
+  ownerBadge.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (mini.owner) onOpenProfileCb(mini.owner);
+  });
   ownerRow.appendChild(ownerBadge);
   const avail = getMiniatureAvailability(mini, state.availability);
   ownerRow.appendChild(buildAvailabilityPill(avail));
   body.appendChild(ownerRow);
+
+  const effectiveLoc = getEffectiveMiniatureLocation(mini, state.contributorsByName);
+  if (effectiveLoc.label) {
+    const locLine = document.createElement('p');
+    locLine.className = 'card-location-line';
+    locLine.textContent = `📍 ${effectiveLoc.label}`;
+    body.appendChild(locLine);
+  }
 
   if (canRequestBorrow(mini, state.profile, avail)) {
     const queuedQty = getBorrowBagQuantity(mini.id);
@@ -730,7 +779,7 @@ function renderCollectionStatsBar(stats, isMyScope) {
 
 export function render({ syncUrl = true } = {}) {
   els.galleryGrid.removeAttribute('aria-busy');
-  lastFacets = collectFacets(state.miniatures);
+  lastFacets = collectFacets(state.miniatures, state.contributorsByName);
   renderFacets(lastFacets);
 
   const isMyScope = isMyMiniaturesFilterActive(state.filters, state.profile);
@@ -792,6 +841,7 @@ export function render({ syncUrl = true } = {}) {
     favouriteIds: state.favouriteIds,
     libraries: state.libraries,
     sharedLibrary: state.sharedLibrary,
+    contributorsByName: state.contributorsByName,
   });
   const pageInfo = paginateItems(filtered, state.currentPage, CONFIG.PAGE_SIZE);
   state.currentPage = pageInfo.currentPage;
@@ -856,6 +906,7 @@ export function wireGalleryEvents({
   onOpenLibraries = () => {},
   onShareActiveLibrary = () => {},
   onClearSharedLibrary = () => {},
+  onOpenProfile = () => {},
 } = {}) {
   onSelectMiniCb = onSelectMini;
   onUpdateDetailNavCb = onUpdateDetailNav;
@@ -865,6 +916,7 @@ export function wireGalleryEvents({
   onOpenLibrariesCb = onOpenLibraries;
   onShareActiveLibraryCb = onShareActiveLibrary;
   onClearSharedLibraryCb = onClearSharedLibrary;
+  onOpenProfileCb = onOpenProfile;
 
   state.statsBarOpen = loadStatsOpenPref();
 
@@ -989,6 +1041,12 @@ export function wireGalleryEvents({
 
   els.systemSelect.addEventListener('change', (e) => {
     state.filters.system = e.target.value;
+    state.currentPage = 1;
+    render();
+  });
+
+  els.locationSelect?.addEventListener('change', (e) => {
+    state.filters.location = e.target.value;
     state.currentPage = 1;
     render();
   });

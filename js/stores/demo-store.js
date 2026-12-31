@@ -18,6 +18,7 @@ import {
   usernameToEmail,
   validateContactEmail,
   validateFeedbackSubmission,
+  validateProfileDetailsInput,
   validateUsername,
 } from '../filters.js';
 import { t } from '../i18n.js';
@@ -29,6 +30,7 @@ import {
   sanitizeLoanRecord,
   sanitizeMiniatureRecord,
   sanitizeProfileRecord,
+  sanitizePublicContributorRecord,
 } from './shared.js';
 
 const DEMO_MINIATURES_KEY = 'mavis_demo_miniatures_v1';
@@ -49,6 +51,14 @@ const DEFAULT_DEMO_PROFILES = [
     notify_admin_approvals: true,
     approved: true,
     is_admin: true,
+    location_country: 'Switzerland',
+    location_region: 'Zurich',
+    location_city: 'Zurich',
+    pickup_hubs: 'Local game store meetup',
+    exchange_preferences: ['local_pickup'],
+    bio: 'Collector, painter, and forever DM sharing tabletop miniatures with friends.',
+    favorite_systems: ['Dungeons and Dragons'],
+    specialties: ['painter', 'dm'],
     created_at: '2024-01-01T10:00:00.000Z',
   },
   {
@@ -1077,6 +1087,35 @@ export function createDemoStore() {
       supported: false,
     }),
     getSharedLibrary: (libraryId) => collections.getSharedLibrary(libraryId),
+
+    async listPublicContributorProfiles() {
+      return loadProfiles()
+        .filter((p) => p.approved)
+        .map(sanitizePublicContributorRecord);
+    },
+
+    async updateProfileDetails(details) {
+      const current = getProfile();
+      if (!current) {
+        throw new Error(t('store.accountSignInUsername'));
+      }
+      const check = validateProfileDetailsInput(details);
+      if (!check.valid) {
+        throw new Error(check.error);
+      }
+      const profiles = loadProfiles();
+      const idx = profiles.findIndex((p) => p.id === current.id);
+      if (idx === -1) {
+        throw new Error(t('store.accountProfileNotFound'));
+      }
+      profiles[idx] = sanitizeProfileRecord({
+        ...profiles[idx],
+        ...check.value,
+      });
+      saveProfiles(profiles);
+      notifyAuth();
+      return profiles[idx];
+    },
 
     resetDemoData() {
       const seeded = SEED_MINIATURES.map(sanitizeMiniatureRecord);

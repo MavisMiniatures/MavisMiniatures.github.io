@@ -68,6 +68,17 @@ export const SYSTEMS = [
   'Other',
 ];
 
+export const EXCHANGE_PREFERENCES = ['local_pickup', 'willing_to_ship', 'known_players_only'];
+
+export const HOBBY_SPECIALTIES = [
+  'painter',
+  '3d_printer',
+  'dm',
+  'terrain_builder',
+  'sculptor',
+  'collector',
+];
+
 export const SUGGESTED_TAGS = [
   'painted',
   'unpainted',

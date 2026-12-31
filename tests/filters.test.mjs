@@ -26,11 +26,14 @@ import {
   collectDistinctTags,
   collectFacets,
   computeCollectionStats,
+  computeContributorBadges,
   describeAvailability,
   displayNameFromUser,
   filterMiniatures,
   filterProfilesByQuery,
+  formatCoarseLocation,
   getDetailNavigationState,
+  getEffectiveMiniatureLocation,
   getEmailConfirmationState,
   getMiniatureAvailability,
   getPaginationRange,
@@ -58,6 +61,7 @@ import {
   validateFeedbackSubmission,
   validateLibraryInput,
   validatePasswordChange,
+  validateProfileDetailsInput,
   validateUsername,
 } from '../js/filters.js';
 import { buildStorageImagePaths } from '../js/image-utils.js';
@@ -1358,6 +1362,7 @@ test('parseFilterParams parses defaults, multi-value owners/tags, and ignores in
       creatureType: '',
       size: '',
       system: '',
+      location: '',
       availability: '',
       tags: [],
       tagMode: 'and',
@@ -1378,6 +1383,7 @@ test('parseFilterParams parses defaults, multi-value owners/tags, and ignores in
       creatureType: 'Dragon',
       size: 'Large',
       system: 'Warhammer Age of Sigmar',
+      location: '',
       availability: 'available',
       tags: ['boss', 'flying', 'painted'],
       tagMode: 'or',
@@ -1947,5 +1953,109 @@ test('parseSharedLibraryParams, buildSharedLibraryUrl, and filterMiniatures supp
       sharedLibrary: { miniatureIds: ['m3', 'm1'] },
     }).map((m) => m.id),
     ['m1']
+  );
+});
+
+test('location helpers, facets, filtering, and URL params support coarse locations and overrides', () => {
+  const contributorsByName = new Map([
+    [
+      'mavis',
+      {
+        username: 'Mavis',
+        location_city: 'Zurich',
+        location_region: 'ZH',
+        location_country: 'Switzerland',
+        pickup_hubs: 'LGS Meetup',
+        exchange_preferences: ['local_pickup'],
+      },
+    ],
+  ]);
+
+  assert.equal(
+    formatCoarseLocation({ location_city: 'Zurich', location_country: 'Switzerland' }),
+    'Zurich, Switzerland'
+  );
+
+  const minis = [
+    { id: 'l1', name: 'Goblin', owner: 'Mavis', tags: [] },
+    { id: 'l2', name: 'Dragon', owner: 'Mavis', location_override: 'Club Locker', tags: [] },
+    { id: 'l3', name: 'Wolf', owner: 'Alex', tags: [] },
+  ];
+
+  assert.deepEqual(getEffectiveMiniatureLocation(minis[0], contributorsByName), {
+    label: 'Zurich, ZH, Switzerland',
+    isOverride: false,
+    pickupHubs: 'LGS Meetup',
+    exchangePreferences: ['local_pickup'],
+  });
+  assert.equal(getEffectiveMiniatureLocation(minis[1], contributorsByName).label, 'Club Locker');
+  assert.equal(getEffectiveMiniatureLocation(minis[1], contributorsByName).isOverride, true);
+
+  const facets = collectFacets(minis, contributorsByName);
+  assert.deepEqual(facets.locations, [
+    { value: 'Club Locker', count: 1 },
+    { value: 'Zurich, ZH, Switzerland', count: 1 },
+  ]);
+
+  assert.deepEqual(
+    filterMiniatures(minis, { location: 'zurich' }, [], { contributorsByName }).map((m) => m.id),
+    ['l1']
+  );
+  assert.deepEqual(
+    filterMiniatures(minis, { query: 'locker' }, [], { contributorsByName }).map((m) => m.id),
+    ['l2']
+  );
+
+  assert.equal(parseFilterParams('?loc=Zurich').filters.location, 'Zurich');
+  assert.equal(buildFilterSearch('', { location: 'Club Locker' }, 1), '?loc=Club+Locker');
+});
+
+test('profile validation, badges, and modal routing work correctly', () => {
+  const checked = validateProfileDetailsInput({
+    location_country: ' Switzerland ',
+    location_city: 'Zurich',
+    exchange_preferences: ['local_pickup', 'invalid_pref', 'local_pickup'],
+    specialties: ['painter', 'dm', 'unknown'],
+    favorite_systems: ['Dungeons and Dragons', ''],
+    bio: '  Hello!  ',
+  });
+  assert.equal(checked.valid, true);
+  assert.deepEqual(checked.value.exchange_preferences, ['local_pickup']);
+  assert.deepEqual(checked.value.specialties, ['dm', 'painter']);
+  assert.deepEqual(checked.value.favorite_systems, ['Dungeons and Dragons']);
+  assert.equal(checked.value.bio, 'Hello!');
+  assert.equal(validateProfileDetailsInput({ bio: 'x'.repeat(301) }).valid, false);
+
+  const badges = computeContributorBadges(
+    [
+      { name: 'A', tags: ['painted'], lendable: true, system: 'Dungeons and Dragons' },
+      { name: 'B', tags: ['painted'], lendable: true, system: 'Pathfinder' },
+      { name: 'C', tags: ['painted'], lendable: true, system: 'Pathfinder' },
+      { name: 'D', tags: ['painted'], lendable: true, creature_type: 'Terrain' },
+      { name: 'E', tags: ['painted'], lendable: true },
+    ],
+    { specialties: ['3d_printer', 'dm'] }
+  );
+  assert.deepEqual(badges, [
+    'compendium_builder',
+    'master_painter',
+    'generous_lender',
+    'system_explorer',
+    'print_smith',
+    'dungeon_master',
+    'terrain_architect',
+  ]);
+
+  assert.deepEqual(parseModalRoute('?modal=profile&user=Mavis'), {
+    type: 'profile',
+    username: 'Mavis',
+  });
+  assert.equal(
+    buildModalSearch('?q=dragon', { type: 'profile', username: 'Mavis' }),
+    '?q=dragon&modal=profile&user=Mavis'
+  );
+  assert.equal(
+    buildShareUrl('https://mavis.example', '/', { type: 'profile', username: 'Mavis' }),
+    'https://mavis.example/?modal=profile&user=Mavis'
   );
 });

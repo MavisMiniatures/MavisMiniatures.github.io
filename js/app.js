@@ -114,6 +114,13 @@ import {
   renderDetailCollections,
   wireLibrariesEvents,
 } from './modals/libraries.js';
+import {
+  closeProfileModal,
+  loadPublicContributors,
+  openProfileModal,
+  refreshProfileModalLanguage,
+  wireProfileEvents,
+} from './modals/profile.js';
 
 function refreshLiveSubscription() {
   if (typeof state.liveUnsubscribe === 'function') {
@@ -183,6 +190,7 @@ function applyLanguageUI() {
   refreshEditorModalLanguage();
   refreshFaqModalLanguage();
   refreshLibrariesModalLanguage();
+  refreshProfileModalLanguage();
 }
 
 function renderAuth() {
@@ -281,6 +289,7 @@ function closeAllModals({ syncUrl = true } = {}) {
   closeEditorModal();
   closeFaqModal({ syncUrl: false });
   closeLibrariesModal({ syncUrl: false });
+  closeProfileModal({ syncUrl: false });
   if (syncUrl) {
     syncModalUrl(null, 'replace');
   }
@@ -316,6 +325,9 @@ function applyModalRoute(route, { fromPopstate = false } = {}) {
       break;
     case 'libraries':
       openLibrariesModal({ historyMode: 'none' });
+      break;
+    case 'profile':
+      openProfileModal(route.username, { historyMode: 'none' });
       break;
     case 'loans':
       if (canContribute(state.profile)) {
@@ -376,12 +388,14 @@ function wireEvents() {
     onOpenLibraries: () => openLibrariesModal(),
     onShareActiveLibrary: handleShareLibrary,
     onClearSharedLibrary: clearSharedLibrary,
+    onOpenProfile: openProfileModal,
   });
   wireDetailEvents({
     onRender: render,
     onEdit: openEditorModal,
     onLoansChanged: refreshLoans,
     onOpenBorrowBag: () => openLoansModal({ tab: 'bag' }),
+    onOpenProfile: openProfileModal,
   });
   wireBorrowBagEvents({
     onRender: render,
@@ -419,6 +433,19 @@ function wireEvents() {
       render();
     },
     onDetailRefresh: renderDetailCollections,
+  });
+  wireProfileEvents({
+    onSelectMini: openDetailModal,
+    onFilterOwner: (owner) => {
+      clearSharedLibrary({ render: false });
+      state.filters.owners = [owner];
+      state.filters.libraryId = '';
+      state.ownerAutocompleteDirty = false;
+      state.ownerAutocompleteOpen = false;
+      state.ownerAutocompleteQuery = '';
+      state.currentPage = 1;
+      render();
+    },
   });
 
   if (els.langSelect) {
@@ -459,6 +486,7 @@ function wireEvents() {
         !els.recoveryModal.classList.contains('hidden') ||
         !els.faqModal.classList.contains('hidden') ||
         !els.librariesModal?.classList.contains('hidden') ||
+        !els.profileModal?.classList.contains('hidden') ||
         !els.cameraModal.classList.contains('hidden');
       if (blockedByOtherModal) return;
 
@@ -557,6 +585,7 @@ async function init() {
       store.listMiniatures(),
       store.listLoans(),
       store.listAvailability(),
+      loadPublicContributors(),
     ]);
     await loadCollections();
     state.miniatures = minis;

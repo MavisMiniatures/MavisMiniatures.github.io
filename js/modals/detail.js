@@ -3,6 +3,7 @@ import {
   canRequestBorrow,
   describeAvailability,
   getDetailNavigationState,
+  getEffectiveMiniatureLocation,
   getMiniatureAvailability,
 } from '../filters.js';
 import { t, translateCreatureType, translateSize } from '../i18n.js';
@@ -30,6 +31,30 @@ let onRenderCb = () => {};
 let onEditCb = () => {};
 let onLoansChangedCb = () => {};
 let onOpenBorrowBagCb = () => {};
+let onOpenProfileCb = () => {};
+
+function renderDetailLocation(mini) {
+  if (!els.detailLocationRow || !els.detailLocation || !els.detailExchangeWrap) return;
+  const loc = getEffectiveMiniatureLocation(mini, state.contributorsByName);
+  const parts = [];
+  if (loc.label) {
+    parts.push(loc.isOverride ? `${loc.label} (${t('detail.locationOverrideTag')})` : loc.label);
+  }
+  if (loc.pickupHubs) {
+    parts.push(t('detail.pickupHubsLabel', { hubs: loc.pickupHubs }));
+  }
+  els.detailLocation.textContent = parts.join(' • ');
+  els.detailLocationRow.classList.toggle('hidden', parts.length === 0);
+
+  els.detailExchangeWrap.replaceChildren();
+  els.detailExchangeWrap.classList.toggle('hidden', loc.exchangePreferences.length === 0);
+  for (const pref of loc.exchangePreferences) {
+    const pill = document.createElement('span');
+    pill.className = 'exchange-pill';
+    pill.textContent = t(`profile.exchange.${pref}`);
+    els.detailExchangeWrap.appendChild(pill);
+  }
+}
 
 export function closeDetailBorrowForm() {
   els.detailBorrowForm.reset();
@@ -122,6 +147,11 @@ export function refreshDetailModalLanguage() {
     mini.subtitle ||
     [translateSize(mini.size), translateCreatureType(mini.creature_type)].filter(Boolean).join(' ');
   els.detailOwner.textContent = mini.owner || t('common.unknown');
+  els.detailOwner.setAttribute(
+    'aria-label',
+    t('detail.viewProfileAria', { name: mini.owner || t('common.unknown') })
+  );
+  renderDetailLocation(mini);
   els.detailType.textContent = mini.creature_type
     ? translateCreatureType(mini.creature_type)
     : t('common.noneDash');
@@ -154,6 +184,11 @@ export function openDetailModal(mini, { historyMode = 'push' } = {}) {
   };
 
   els.detailOwner.textContent = mini.owner || t('common.unknown');
+  els.detailOwner.setAttribute(
+    'aria-label',
+    t('detail.viewProfileAria', { name: mini.owner || t('common.unknown') })
+  );
+  renderDetailLocation(mini);
   els.detailType.textContent = mini.creature_type
     ? translateCreatureType(mini.creature_type)
     : t('common.noneDash');
@@ -268,11 +303,21 @@ export function wireDetailEvents({
   onEdit = () => {},
   onLoansChanged = () => {},
   onOpenBorrowBag = () => {},
+  onOpenProfile = () => {},
 } = {}) {
   onRenderCb = onRender;
   onEditCb = onEdit;
   onLoansChangedCb = onLoansChanged;
   onOpenBorrowBagCb = onOpenBorrowBag;
+  onOpenProfileCb = onOpenProfile;
+
+  els.detailOwner?.addEventListener('click', () => {
+    const mini = state.selectedMiniature;
+    if (mini?.owner) {
+      closeDetailModal({ syncUrl: false });
+      onOpenProfileCb(mini.owner);
+    }
+  });
 
   // Detail modal borrow & hand-off forms
   if (els.detailAddToBagBtn) {

@@ -1,4 +1,4 @@
-import { CONFIG } from '../config.js';
+import { CONFIG, EXCHANGE_PREFERENCES, HOBBY_SPECIALTIES, SYSTEMS } from '../config.js';
 import {
   canContribute,
   displayNameFromUser,
@@ -6,12 +6,14 @@ import {
   isAdmin,
   validateContactEmail,
   validatePasswordChange,
+  validateProfileDetailsInput,
   validateUsername,
 } from '../filters.js';
 import { t } from '../i18n.js';
 import { activateModal, deactivateModal } from '../modal-a11y.js';
 import { cleanAuthCallbackUrl, els, showToast, state, store, syncModalUrl } from '../state.js';
 import { refreshLoans } from './loans.js';
+import { loadPublicContributors } from './profile.js';
 
 function showLoginNotice(message, resendEmail = '') {
   state.pendingConfirmEmail = resendEmail || '';
@@ -110,6 +112,34 @@ function clearAccountErrors() {
   els.accountNotificationsError.textContent = '';
   els.accountPasswordError.classList.add('hidden');
   els.accountPasswordError.textContent = '';
+  els.accountProfileError?.classList.add('hidden');
+  if (els.accountProfileError) els.accountProfileError.textContent = '';
+}
+
+function renderCheckboxGroup(container, options, selectedValues, getLabel = (v) => v) {
+  if (!container) return;
+  const selectedSet = new Set(Array.isArray(selectedValues) ? selectedValues : []);
+  container.replaceChildren();
+  for (const val of options) {
+    const label = document.createElement('label');
+    label.className = 'profile-check-item';
+    const cb = document.createElement('input');
+    cb.type = 'checkbox';
+    cb.value = val;
+    cb.checked = selectedSet.has(val);
+    const span = document.createElement('span');
+    span.textContent = getLabel(val);
+    label.appendChild(cb);
+    label.appendChild(span);
+    container.appendChild(label);
+  }
+}
+
+function readCheckedValues(container) {
+  if (!container) return [];
+  return Array.from(container.querySelectorAll('input[type="checkbox"]:checked')).map(
+    (cb) => cb.value
+  );
 }
 
 export function renderAccountModal() {
@@ -165,6 +195,25 @@ export function renderAccountModal() {
   els.notifyAdminApprovals.disabled = !admin || !emailState.canReceiveNotifications;
   els.accountNotificationsSubmitBtn.disabled = !emailState.canReceiveNotifications;
   els.accountNotificationsHint.classList.toggle('hidden', emailState.canReceiveNotifications);
+
+  if (els.accountCountryInput) els.accountCountryInput.value = profile?.location_country || '';
+  if (els.accountRegionInput) els.accountRegionInput.value = profile?.location_region || '';
+  if (els.accountCityInput) els.accountCityInput.value = profile?.location_city || '';
+  if (els.accountPickupHubsInput) els.accountPickupHubsInput.value = profile?.pickup_hubs || '';
+  if (els.accountBioInput) els.accountBioInput.value = profile?.bio || '';
+  renderCheckboxGroup(
+    els.accountExchangeGroup,
+    EXCHANGE_PREFERENCES,
+    profile?.exchange_preferences || [],
+    (v) => t(`profile.exchange.${v}`)
+  );
+  renderCheckboxGroup(
+    els.accountSpecialtiesGroup,
+    HOBBY_SPECIALTIES,
+    profile?.specialties || [],
+    (v) => t(`profile.specialties.${v}`)
+  );
+  renderCheckboxGroup(els.accountFavSystemsGroup, SYSTEMS, profile?.favorite_systems || []);
 }
 
 export function openAccountModal({ historyMode = 'push' } = {}) {
@@ -452,6 +501,51 @@ export function wireAccountEvents({ onRender = () => {} } = {}) {
     } finally {
       els.accountEmailResendBtn.disabled = false;
       els.accountEmailResendBtn.textContent = t('account.resendConfirmation');
+    }
+  });
+
+  els.accountProfileForm?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    els.accountProfileError?.classList.add('hidden');
+    const draft = {
+      location_country: els.accountCountryInput?.value || '',
+      location_region: els.accountRegionInput?.value || '',
+      location_city: els.accountCityInput?.value || '',
+      pickup_hubs: els.accountPickupHubsInput?.value || '',
+      exchange_preferences: readCheckedValues(els.accountExchangeGroup),
+      bio: els.accountBioInput?.value || '',
+      specialties: readCheckedValues(els.accountSpecialtiesGroup),
+      favorite_systems: readCheckedValues(els.accountFavSystemsGroup),
+    };
+    const check = validateProfileDetailsInput(draft);
+    if (!check.valid) {
+      if (els.accountProfileError) {
+        els.accountProfileError.textContent = check.error;
+        els.accountProfileError.classList.remove('hidden');
+      }
+      return;
+    }
+
+    if (els.accountProfileSubmitBtn) {
+      els.accountProfileSubmitBtn.disabled = true;
+      els.accountProfileSubmitBtn.textContent = t('account.saving');
+    }
+    try {
+      await store.updateProfileDetails(check.value);
+      await loadPublicContributors();
+      onRender();
+      renderAccountModal();
+      showToast(t('account.profileSavedToast'));
+    } catch (err) {
+      if (els.accountProfileError) {
+        els.accountProfileError.textContent = err?.message || t('account.profileFailed');
+        els.accountProfileError.classList.remove('hidden');
+      }
+    } finally {
+      if (els.accountProfileSubmitBtn) {
+        els.accountProfileSubmitBtn.disabled = false;
+        els.accountProfileSubmitBtn.textContent = t('account.saveProfile');
+      }
     }
   });
 

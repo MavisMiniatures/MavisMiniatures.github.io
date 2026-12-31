@@ -327,16 +327,177 @@ function sortFacetMap(map) {
 }
 
 /**
- * Collects counts for owners, tags, creatureTypes, sizes, and systems across miniatures.
- * @param {Array<object>} miniatures
- * @returns {{ owners: Array, tags: Array, creatureTypes: Array, sizes: Array, systems: Array }}
+ * Formats a contributor's coarse location label (City, Region, Country).
+ * @param {object|null|undefined} loc
+ * @returns {string}
  */
-export function collectFacets(miniatures) {
+export function formatCoarseLocation(loc) {
+  if (!loc) return '';
+  return [loc.location_city, loc.location_region, loc.location_country]
+    .map((part) => String(part ?? '').trim())
+    .filter(Boolean)
+    .join(', ');
+}
+
+/**
+ * Resolves the effective public location and exchange preferences for a miniature,
+ * preferring an optional per-miniature override over the owner's profile location.
+ * @param {object|null|undefined} mini
+ * @param {Map<string, object>|null|undefined} contributorsByName
+ * @returns {{ label: string, isOverride: boolean, pickupHubs: string, exchangePreferences: string[] }}
+ */
+export function getEffectiveMiniatureLocation(mini, contributorsByName = null) {
+  const ownerKey = String(mini?.owner ?? '')
+    .trim()
+    .toLowerCase();
+  const contrib =
+    contributorsByName && typeof contributorsByName.get === 'function' && ownerKey
+      ? contributorsByName.get(ownerKey) || null
+      : null;
+
+  const override = String(mini?.location_override ?? '').trim();
+  const profileLoc = formatCoarseLocation(contrib);
+  return {
+    label: override || profileLoc,
+    isOverride: Boolean(override),
+    pickupHubs: String(contrib?.pickup_hubs ?? '').trim(),
+    exchangePreferences: Array.isArray(contrib?.exchange_preferences)
+      ? contrib.exchange_preferences
+      : [],
+  };
+}
+
+const ALLOWED_EXCHANGE_PREFS = new Set(['local_pickup', 'willing_to_ship', 'known_players_only']);
+const ALLOWED_HOBBY_SPECIALTIES = new Set([
+  'painter',
+  '3d_printer',
+  'dm',
+  'terrain_builder',
+  'sculptor',
+  'collector',
+]);
+
+/**
+ * Validates and normalizes contributor location & hobby profile details.
+ * @param {object} [input={}]
+ * @returns {{ valid: boolean, value: object, error: string }}
+ */
+export function validateProfileDetailsInput(input = {}) {
+  const location_country = String(input.location_country ?? '').trim();
+  const location_region = String(input.location_region ?? '').trim();
+  const location_city = String(input.location_city ?? '').trim();
+  const pickup_hubs = String(input.pickup_hubs ?? '').trim();
+  const bio = String(input.bio ?? '').trim();
+
+  if (location_country.length > 60) {
+    return { valid: false, value: null, error: t('validation.countryLength') };
+  }
+  if (location_region.length > 80) {
+    return { valid: false, value: null, error: t('validation.regionLength') };
+  }
+  if (location_city.length > 80) {
+    return { valid: false, value: null, error: t('validation.cityLength') };
+  }
+  if (pickup_hubs.length > 160) {
+    return { valid: false, value: null, error: t('validation.pickupHubsLength') };
+  }
+  if (bio.length > 300) {
+    return { valid: false, value: null, error: t('validation.bioLength') };
+  }
+
+  const exchange_preferences = Array.from(
+    new Set(
+      (Array.isArray(input.exchange_preferences) ? input.exchange_preferences : [])
+        .map((v) => String(v ?? '').trim())
+        .filter((v) => ALLOWED_EXCHANGE_PREFS.has(v))
+    )
+  ).sort();
+
+  const specialties = Array.from(
+    new Set(
+      (Array.isArray(input.specialties) ? input.specialties : [])
+        .map((v) => String(v ?? '').trim())
+        .filter((v) => ALLOWED_HOBBY_SPECIALTIES.has(v))
+    )
+  ).sort();
+
+  const favorite_systems = Array.from(
+    new Set(
+      (Array.isArray(input.favorite_systems) ? input.favorite_systems : [])
+        .map((v) => String(v ?? '').trim())
+        .filter((v) => v && v.length <= 80)
+    )
+  ).sort((a, b) => a.localeCompare(b));
+
+  return {
+    valid: true,
+    value: {
+      location_country,
+      location_region,
+      location_city,
+      pickup_hubs,
+      exchange_preferences,
+      bio,
+      favorite_systems,
+      specialties,
+    },
+    error: '',
+  };
+}
+
+/**
+ * Computes deterministic hobby badges for a contributor based on their miniatures and specialties.
+ * @param {Array<object>} [miniatures=[]]
+ * @param {object|null} [contributorProfile=null]
+ * @returns {string[]}
+ */
+export function computeContributorBadges(miniatures = [], contributorProfile = null) {
+  const list = Array.isArray(miniatures) ? miniatures : [];
+  const specialties = new Set(
+    Array.isArray(contributorProfile?.specialties) ? contributorProfile.specialties : []
+  );
+
+  let paintedCount = 0;
+  let lendableCount = 0;
+  let hasTerrain = false;
+  const distinctSystems = new Set();
+
+  for (const mini of list) {
+    if (!mini) continue;
+    const tags = normalizeTags(mini.tags);
+    if (tags.includes('painted')) paintedCount += 1;
+    if (mini.lendable !== false) lendableCount += 1;
+    if (String(mini.creature_type ?? '').trim() === 'Terrain') hasTerrain = true;
+    const sys = String(mini.system ?? '').trim();
+    if (sys) distinctSystems.add(sys);
+  }
+
+  const badges = [];
+  if (list.length >= 5) badges.push('compendium_builder');
+  if (paintedCount >= 5 || (list.length >= 3 && paintedCount / list.length >= 0.6)) {
+    badges.push('master_painter');
+  }
+  if (lendableCount >= 5) badges.push('generous_lender');
+  if (distinctSystems.size >= 2) badges.push('system_explorer');
+  if (specialties.has('3d_printer')) badges.push('print_smith');
+  if (specialties.has('dm')) badges.push('dungeon_master');
+  if (specialties.has('terrain_builder') || hasTerrain) badges.push('terrain_architect');
+  return badges;
+}
+
+/**
+ * Collects counts for owners, tags, creatureTypes, sizes, systems, and locations across miniatures.
+ * @param {Array<object>} miniatures
+ * @param {Map<string, object>|null} [contributorsByName=null]
+ * @returns {{ owners: Array, tags: Array, creatureTypes: Array, sizes: Array, systems: Array, locations: Array }}
+ */
+export function collectFacets(miniatures, contributorsByName = null) {
   const ownerMap = new Map();
   const tagMap = new Map();
   const typeMap = new Map();
   const sizeMap = new Map();
   const systemMap = new Map();
+  const locationMap = new Map();
 
   for (const mini of miniatures || []) {
     const owner = String(mini.owner ?? '').trim();
@@ -359,6 +520,11 @@ export function collectFacets(miniatures) {
       systemMap.set(system, (systemMap.get(system) || 0) + 1);
     }
 
+    const loc = getEffectiveMiniatureLocation(mini, contributorsByName).label;
+    if (loc) {
+      locationMap.set(loc, (locationMap.get(loc) || 0) + 1);
+    }
+
     const tags = normalizeTags(mini.tags);
     for (const tag of tags) {
       tagMap.set(tag, (tagMap.get(tag) || 0) + 1);
@@ -371,6 +537,7 @@ export function collectFacets(miniatures) {
     creatureTypes: sortFacetMap(typeMap),
     sizes: sortFacetMap(sizeMap),
     systems: sortFacetMap(systemMap),
+    locations: sortFacetMap(locationMap),
   };
 }
 
@@ -510,6 +677,7 @@ export function filterMiniatures(miniatures, state = {}, loans = [], collections
     creatureType = '',
     size = '',
     system = '',
+    location = '',
     availability = '',
     tags = [],
     tagMode = 'and',
@@ -525,9 +693,11 @@ export function filterMiniatures(miniatures, state = {}, loans = [], collections
   const selectedType = String(creatureType).trim().toLowerCase();
   const selectedSize = String(size).trim().toLowerCase();
   const selectedSystem = String(system).trim().toLowerCase();
+  const selectedLocation = String(location).trim().toLowerCase();
   const selectedAvailability = String(availability).trim().toLowerCase();
   const selectedTags = normalizeTags(tags);
   const selectedLibraryId = String(libraryId ?? '').trim();
+  const contributorsByName = collections?.contributorsByName || null;
 
   let favouriteSet = null;
   if (favouritesOnly) {
@@ -582,6 +752,15 @@ export function filterMiniatures(miniatures, state = {}, loans = [], collections
       if (miniSystem !== selectedSystem) return false;
     }
 
+    const effectiveLocation =
+      selectedLocation || q
+        ? getEffectiveMiniatureLocation(mini, contributorsByName)
+        : { label: '', pickupHubs: '' };
+
+    if (selectedLocation) {
+      if (!effectiveLocation.label.toLowerCase().includes(selectedLocation)) return false;
+    }
+
     if (selectedAvailability) {
       const avail = getMiniatureAvailability(mini, loans);
       if (selectedAvailability === 'available') {
@@ -614,6 +793,8 @@ export function filterMiniatures(miniatures, state = {}, loans = [], collections
         mini.size,
         translateSize(mini.size),
         mini.system,
+        effectiveLocation.label,
+        effectiveLocation.pickupHubs,
         mini.subtitle,
         mini.notes,
         miniTags.join(' '),
@@ -1064,6 +1245,7 @@ export function parseFilterParams(search = '') {
   const creatureType = String(params.get('type') ?? '').trim();
   const size = String(params.get('size') ?? '').trim();
   const system = String(params.get('system') ?? '').trim();
+  const location = String(params.get('loc') ?? '').trim();
 
   const rawAvail = String(params.get('avail') ?? '')
     .trim()
@@ -1098,6 +1280,7 @@ export function parseFilterParams(search = '') {
       creatureType,
       size,
       system,
+      location,
       availability,
       tags,
       tagMode,
@@ -1125,6 +1308,7 @@ export function buildFilterSearch(currentSearch = '', filters = {}, page = 1) {
     'type',
     'size',
     'system',
+    'loc',
     'avail',
     'tags',
     'tagMode',
@@ -1168,6 +1352,11 @@ export function buildFilterSearch(currentSearch = '', filters = {}, page = 1) {
   const system = String(filters?.system ?? '').trim();
   if (system) {
     params.set('system', system);
+  }
+
+  const location = String(filters?.location ?? '').trim();
+  if (location) {
+    params.set('loc', location);
   }
 
   const avail = String(filters?.availability ?? '')
@@ -1286,6 +1475,12 @@ export function parseModalRoute(search) {
   if (modal === 'libraries') {
     return { type: 'libraries' };
   }
+  if (modal === 'profile') {
+    const username = String(params.get('user') ?? '').trim();
+    if (username) {
+      return { type: 'profile', username };
+    }
+  }
 
   return { type: 'none' };
 }
@@ -1301,6 +1496,7 @@ export function buildModalSearch(currentSearch, route) {
   params.delete('mini');
   params.delete('modal');
   params.delete('tab');
+  params.delete('user');
 
   if (route && route.type === 'mini' && route.id) {
     params.set('mini', String(route.id));
@@ -1326,6 +1522,9 @@ export function buildModalSearch(currentSearch, route) {
     params.set('modal', 'account');
   } else if (route && route.type === 'libraries') {
     params.set('modal', 'libraries');
+  } else if (route && route.type === 'profile' && route.username) {
+    params.set('modal', 'profile');
+    params.set('user', String(route.username));
   }
 
   const encoded = params.toString();

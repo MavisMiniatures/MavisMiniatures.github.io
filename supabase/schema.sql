@@ -34,6 +34,14 @@ create table if not exists public.profiles (
   notify_admin_approvals boolean not null default true,
   approved boolean not null default false,
   is_admin boolean not null default false,
+  location_country text,
+  location_region text,
+  location_city text,
+  pickup_hubs text,
+  exchange_preferences text[] not null default '{}',
+  bio text,
+  favorite_systems text[] not null default '{}',
+  specialties text[] not null default '{}',
   created_at timestamptz not null default now()
 );
 
@@ -41,7 +49,15 @@ alter table public.profiles
   add column if not exists email_confirmed_at timestamptz,
   add column if not exists pending_email text,
   add column if not exists notify_borrow_requests boolean not null default true,
-  add column if not exists notify_admin_approvals boolean not null default true;
+  add column if not exists notify_admin_approvals boolean not null default true,
+  add column if not exists location_country text,
+  add column if not exists location_region text,
+  add column if not exists location_city text,
+  add column if not exists pickup_hubs text,
+  add column if not exists exchange_preferences text[] not null default '{}',
+  add column if not exists bio text,
+  add column if not exists favorite_systems text[] not null default '{}',
+  add column if not exists specialties text[] not null default '{}';
 
 alter table public.profiles
   drop constraint if exists profiles_contact_email_format;
@@ -99,7 +115,11 @@ as $$
   );
 $$;
 
-create or replace function public.can_manage_miniature(mini_created_by uuid, mini_owner text)
+create or replace function public.can_manage_miniature(
+  mini_created_by uuid,
+  mini_owner text,
+  mini_owner_id uuid
+)
 returns boolean
 language sql
 stable
@@ -113,13 +133,25 @@ as $$
       and approved = true
       and (
         is_admin = true
+        or (mini_owner_id is not null and mini_owner_id = (select auth.uid()))
         or (mini_created_by is not null and mini_created_by = (select auth.uid()))
         or (
-          mini_owner is not null
+          mini_owner_id is null
+          and mini_owner is not null
           and lower(trim(username)) = lower(trim(mini_owner))
         )
       )
   );
+$$;
+
+create or replace function public.can_manage_miniature(mini_created_by uuid, mini_owner text)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select public.can_manage_miniature(mini_created_by, mini_owner, null::uuid);
 $$;
 
 -- Automatically create a profile row on sign-up.
@@ -475,6 +507,8 @@ create table if not exists public.miniatures (
   image_path text,
   thumbnail_url text,
   thumbnail_path text,
+  owner_id uuid references public.profiles(id) on delete set null,
+  location_override text,
   created_by uuid references auth.users(id) on delete set null,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
@@ -484,7 +518,13 @@ alter table public.miniatures
   add column if not exists system text,
   add column if not exists lendable boolean not null default true,
   add column if not exists thumbnail_url text,
-  add column if not exists thumbnail_path text;
+  add column if not exists thumbnail_path text,
+  add column if not exists owner_id uuid references public.profiles(id) on delete set null,
+  add column if not exists location_override text;
+
+create index if not exists idx_miniatures_owner_id
+  on public.miniatures (owner_id)
+  where owner_id is not null;
 
 create index if not exists idx_miniatures_owner on public.miniatures (owner);
 create index if not exists idx_miniatures_owner_lower on public.miniatures (lower(btrim(owner)));
@@ -559,8 +599,8 @@ create policy "Approved users can update miniatures"
   on public.miniatures
   for update
   to authenticated
-  using (public.can_manage_miniature(created_by, owner))
-  with check (public.can_manage_miniature(created_by, owner));
+  using (public.can_manage_miniature(created_by, owner, owner_id))
+  with check (public.can_manage_miniature(created_by, owner, owner_id));
 
 drop policy if exists "Authenticated users can delete miniatures" on public.miniatures;
 drop policy if exists "Approved users can delete miniatures" on public.miniatures;
@@ -568,7 +608,7 @@ create policy "Approved users can delete miniatures"
   on public.miniatures
   for delete
   to authenticated
-  using (public.can_manage_miniature(created_by, owner));
+  using (public.can_manage_miniature(created_by, owner, owner_id));
 
 -- 3. Public Storage Bucket for Uploaded Miniature Photos
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
@@ -744,7 +784,7 @@ as $$
     select 1
     from public.miniatures m
     where m.id = target_miniature_id
-      and public.can_manage_miniature(m.created_by, m.owner)
+      and public.can_manage_miniature(m.created_by, m.owner, m.owner_id)
   );
 $$;
 
@@ -1797,13 +1837,169 @@ grant select, insert, update, delete on public.user_libraries to authenticated;
 grant select, insert, delete on public.user_library_items to authenticated;
 revoke all on function public.get_shared_library(uuid) from public, anon, authenticated;
 grant execute on function public.get_shared_library(uuid) to anon, authenticated;
+
+create or replace function private.sync_miniature_owner_id()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_matched_id uuid;
+begin
+  if tg_op = 'INSERT' and new.owner_id is not null then
+    return new;
+  end if;
+
+  if tg_op = 'UPDATE' and old.owner is not distinct from new.owner then
+    return new;
+  end if;
+
+  select p.id
+  into v_matched_id
+  from public.profiles p
+  where lower(btrim(p.username)) = lower(btrim(coalesce(new.owner, '')))
+  limit 1;
+
+  new.owner_id := v_matched_id;
+  return new;
+end;
+$$;
+
+revoke execute on function private.sync_miniature_owner_id() from public, anon, authenticated;
+
+drop trigger if exists trg_miniatures_sync_owner_id on public.miniatures;
+create trigger trg_miniatures_sync_owner_id
+  before insert or update of owner, owner_id on public.miniatures
+  for each row
+  execute function private.sync_miniature_owner_id();
+
+create or replace function public.get_public_contributor_profiles()
+returns jsonb
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select coalesce(
+    jsonb_agg(
+      jsonb_build_object(
+        'id', p.id,
+        'username', p.username,
+        'location_country', p.location_country,
+        'location_region', p.location_region,
+        'location_city', p.location_city,
+        'pickup_hubs', p.pickup_hubs,
+        'exchange_preferences', p.exchange_preferences,
+        'bio', p.bio,
+        'favorite_systems', p.favorite_systems,
+        'specialties', p.specialties,
+        'created_at', p.created_at
+      )
+      order by lower(btrim(p.username)) asc
+    ),
+    '[]'::jsonb
+  )
+  from public.profiles p
+  where p.approved = true;
+$$;
+
+revoke all on function public.get_public_contributor_profiles() from public, anon, authenticated;
+grant execute on function public.get_public_contributor_profiles() to anon, authenticated;
+
+create or replace function public.update_own_profile_details(
+  p_location_country text default null,
+  p_location_region text default null,
+  p_location_city text default null,
+  p_pickup_hubs text default null,
+  p_exchange_preferences text[] default '{}',
+  p_bio text default null,
+  p_favorite_systems text[] default '{}',
+  p_specialties text[] default '{}'
+)
+returns public.profiles
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_country text := nullif(btrim(coalesce(p_location_country, '')), '');
+  v_region text := nullif(btrim(coalesce(p_location_region, '')), '');
+  v_city text := nullif(btrim(coalesce(p_location_city, '')), '');
+  v_hubs text := nullif(btrim(coalesce(p_pickup_hubs, '')), '');
+  v_bio text := nullif(btrim(coalesce(p_bio, '')), '');
+  v_exchange text[];
+  v_specialties text[];
+  v_systems text[];
+  v_profile public.profiles;
+begin
+  if v_uid is null then
+    raise exception 'Authentication required.' using errcode = '42501';
+  end if;
+
+  if v_country is not null and length(v_country) > 60 then
+    raise exception 'Country must be 60 characters or fewer.' using errcode = '22023';
+  end if;
+  if v_region is not null and length(v_region) > 80 then
+    raise exception 'Region must be 80 characters or fewer.' using errcode = '22023';
+  end if;
+  if v_city is not null and length(v_city) > 80 then
+    raise exception 'City or postal prefix must be 80 characters or fewer.' using errcode = '22023';
+  end if;
+  if v_hubs is not null and length(v_hubs) > 160 then
+    raise exception 'Pickup hubs must be 160 characters or fewer.' using errcode = '22023';
+  end if;
+  if v_bio is not null and length(v_bio) > 300 then
+    raise exception 'Bio must be 300 characters or fewer.' using errcode = '22023';
+  end if;
+
+  select coalesce(array_agg(distinct val order by val), '{}')
+  into v_exchange
+  from unnest(coalesce(p_exchange_preferences, '{}')) as val
+  where val in ('local_pickup', 'willing_to_ship', 'known_players_only');
+
+  select coalesce(array_agg(distinct val order by val), '{}')
+  into v_specialties
+  from unnest(coalesce(p_specialties, '{}')) as val
+  where val in ('painter', '3d_printer', 'dm', 'terrain_builder', 'sculptor', 'collector');
+
+  select coalesce(array_agg(distinct btrim(val) order by btrim(val)), '{}')
+  into v_systems
+  from unnest(coalesce(p_favorite_systems, '{}')) as val
+  where btrim(coalesce(val, '')) <> ''
+    and length(btrim(val)) <= 80;
+
+  update public.profiles
+  set
+    location_country = v_country,
+    location_region = v_region,
+    location_city = v_city,
+    pickup_hubs = v_hubs,
+    exchange_preferences = v_exchange,
+    bio = v_bio,
+    favorite_systems = v_systems,
+    specialties = v_specialties
+  where id = v_uid
+  returning * into v_profile;
+
+  if not found then
+    raise exception 'Profile not found.' using errcode = 'P0002';
+  end if;
+
+  return v_profile;
+end;
+$$;
+
+revoke all on function public.update_own_profile_details(text, text, text, text, text[], text, text[], text[]) from public, anon, authenticated;
+grant execute on function public.update_own_profile_details(text, text, text, text, text[], text, text[], text[]) to authenticated;
 grant select on public.roadmap_items to anon, authenticated;
 grant insert, update, delete on public.roadmap_items to authenticated;
 grant select on public.loans to anon, authenticated;
 grant insert, update, delete on public.loans to authenticated;
 revoke all on public.miniature_availability from public, anon, authenticated;
 grant select on public.miniature_availability to anon, authenticated;
-grant execute on function public.is_approved_user(), public.is_admin_user(), public.can_manage_miniature(uuid, text), public.can_manage_loan_miniature(uuid) to anon, authenticated;
+grant execute on function public.is_approved_user(), public.is_admin_user(), public.can_manage_miniature(uuid, text), public.can_manage_miniature(uuid, text, uuid), public.can_manage_loan_miniature(uuid) to anon, authenticated;
 revoke all on function public.update_own_username(text) from public, anon, authenticated;
 grant execute on function public.update_own_username(text) to authenticated;
 revoke all on function public.request_loan_batch(jsonb, date, text) from public, anon, authenticated;

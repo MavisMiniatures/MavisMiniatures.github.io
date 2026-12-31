@@ -297,6 +297,14 @@
                       <option value="" data-i18n="filters.allSystems">All Systems</option>
                     </select>
                   </div>
+                  <div class="field-group">
+                    <label class="field-label" for="locationSelect" data-i18n="filters.location">
+                      Location
+                    </label>
+                    <select id="locationSelect" class="select">
+                      <option value="" data-i18n="filters.allLocations">All Locations</option>
+                    </select>
+                  </div>
                 </div>
               </div>
             </div>
@@ -598,8 +606,14 @@
           </div>
 
           <p class="property-line">
-            <strong data-i18n="detail.ownerLabel">Owner:</strong> <span id="detailOwner"></span>
+            <strong data-i18n="detail.ownerLabel">Owner:</strong>
+            <button id="detailOwner" type="button" class="owner-link-btn"></button>
           </p>
+          <p id="detailLocationRow" class="property-line hidden">
+            <strong data-i18n="detail.locationLabel">Location:</strong>
+            <span id="detailLocation"></span>
+          </p>
+          <div id="detailExchangeWrap" class="detail-exchange-pills hidden"></div>
           <p class="property-line">
             <strong data-i18n="detail.typeLabel">Type:</strong> <span id="detailType"></span>
           </p>
@@ -1315,6 +1329,27 @@
             </div>
 
             <div class="field-group">
+              <label
+                class="field-label"
+                for="editorLocationOverride"
+                data-i18n="editor.locationOverrideLabel"
+              >
+                Location Override (optional)
+              </label>
+              <input
+                id="editorLocationOverride"
+                class="input"
+                type="text"
+                maxlength="120"
+                data-i18n-placeholder="editor.locationOverridePlaceholder"
+                placeholder="e.g. Stored at Local Gaming Club"
+              />
+              <span class="upload-hint" data-i18n="editor.locationOverrideHint">
+                Leave empty to use the coarse location from your Account Settings.
+              </span>
+            </div>
+
+            <div class="field-group">
               <label class="field-label" for="editorNotes" data-i18n="editor.notesLabel">
                 Notes
               </label>
@@ -1990,6 +2025,126 @@
               </div>
             </form>
 
+            <form id="accountProfileForm" class="account-section form-stack">
+              <div class="account-section-header">
+                <h3 class="account-section-title" data-i18n="account.profileSection">
+                  Contributor Profile &amp; Location
+                </h3>
+              </div>
+              <p class="upload-hint" data-i18n="account.profileHint">
+                Optional coarse location and hobby info shown on your public contributor profile.
+                Never enter your street address.
+              </p>
+              <div class="form-grid-2">
+                <div class="field-group">
+                  <label
+                    class="field-label"
+                    for="accountCountryInput"
+                    data-i18n="account.countryLabel"
+                  >
+                    Country
+                  </label>
+                  <input
+                    id="accountCountryInput"
+                    class="input"
+                    type="text"
+                    maxlength="60"
+                    data-i18n-placeholder="account.countryPlaceholder"
+                    placeholder="e.g. Switzerland"
+                  />
+                </div>
+                <div class="field-group">
+                  <label
+                    class="field-label"
+                    for="accountRegionInput"
+                    data-i18n="account.regionLabel"
+                  >
+                    Region / Canton / State
+                  </label>
+                  <input
+                    id="accountRegionInput"
+                    class="input"
+                    type="text"
+                    maxlength="80"
+                    data-i18n-placeholder="account.regionPlaceholder"
+                    placeholder="e.g. Zurich"
+                  />
+                </div>
+              </div>
+              <div class="form-grid-2">
+                <div class="field-group">
+                  <label class="field-label" for="accountCityInput" data-i18n="account.cityLabel">
+                    City / Postal Prefix
+                  </label>
+                  <input
+                    id="accountCityInput"
+                    class="input"
+                    type="text"
+                    maxlength="80"
+                    data-i18n-placeholder="account.cityPlaceholder"
+                    placeholder="e.g. 8000 Zurich"
+                  />
+                </div>
+                <div class="field-group">
+                  <label
+                    class="field-label"
+                    for="accountPickupHubsInput"
+                    data-i18n="account.pickupHubsLabel"
+                  >
+                    Preferred Pickup Hubs (optional)
+                  </label>
+                  <input
+                    id="accountPickupHubsInput"
+                    class="input"
+                    type="text"
+                    maxlength="160"
+                    data-i18n-placeholder="account.pickupHubsPlaceholder"
+                    placeholder="e.g. Local game store / club nights"
+                  />
+                </div>
+              </div>
+              <div class="field-group">
+                <span class="field-label" data-i18n="account.exchangePrefsLabel">
+                  Exchange Preferences
+                </span>
+                <div id="accountExchangeGroup" class="profile-check-grid"></div>
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="accountBioInput" data-i18n="account.bioLabel">
+                  Short Bio (optional)
+                </label>
+                <textarea
+                  id="accountBioInput"
+                  class="textarea"
+                  maxlength="300"
+                  rows="2"
+                  data-i18n-placeholder="account.bioPlaceholder"
+                  placeholder="What tabletop games do you run or paint?"
+                ></textarea>
+              </div>
+              <div class="field-group">
+                <span class="field-label" data-i18n="account.specialtiesLabel">
+                  Hobby Specialties
+                </span>
+                <div id="accountSpecialtiesGroup" class="profile-check-grid"></div>
+              </div>
+              <div class="field-group">
+                <span class="field-label" data-i18n="account.favSystemsLabel">
+                  Favorite Game Systems
+                </span>
+                <div id="accountFavSystemsGroup" class="profile-check-grid"></div>
+              </div>
+              <div id="accountProfileError" class="form-error hidden"></div>
+              <button
+                id="accountProfileSubmitBtn"
+                type="submit"
+                class="btn btn-primary btn-sm"
+                data-i18n="account.saveProfile"
+              >
+                Save Profile
+              </button>
+            </form>
+
             <form id="accountNotificationsForm" class="account-section form-stack">
               <div class="account-section-header">
                 <h3 class="account-section-title" data-i18n="account.notificationsSection">
@@ -2369,6 +2524,73 @@
           <div class="account-section">
             <h3 class="account-section-title" data-i18n="libraries.listTitle">Your Libraries</h3>
             <div id="librariesList" class="users-list"></div>
+          </div>
+        </div>
+        <span class="orange-border"></span>
+      </div>
+    </div>
+
+    <!-- Contributor Profile Modal -->
+    <div id="profileModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+      <div class="modal-card">
+        <span class="orange-border"></span>
+        <div class="modal-inner">
+          <div class="modal-header">
+            <div>
+              <h2 id="profileModalTitle" class="mini-card-title" style="font-size: 1.45rem"></h2>
+              <p id="profileModalSubtitle" class="mini-card-subtitle"></p>
+            </div>
+            <div class="facet-tools">
+              <button
+                id="profileShareBtn"
+                type="button"
+                class="btn btn-secondary btn-sm"
+                data-i18n="common.copyLink"
+                data-i18n-aria-label="profile.copyLinkAria"
+                aria-label="Copy link to contributor profile"
+              >
+                Copy Link
+              </button>
+              <button
+                id="profileCloseBtn"
+                type="button"
+                class="modal-close"
+                data-i18n-aria-label="profile.closeAria"
+                aria-label="Close contributor profile"
+              >
+                &times;
+              </button>
+            </div>
+          </div>
+
+          <svg height="5" width="100%" class="tapered-rule" viewBox="0 0 400 5" preserveAspectRatio="none">
+            <polyline points="0,0 400,2.5 0,5"></polyline>
+          </svg>
+
+          <div class="form-stack">
+            <div id="profileLocationBox" class="account-section hidden"></div>
+            <div id="profileBioBox" class="account-section hidden"></div>
+            <div id="profileBadgesWrap" class="account-section hidden"></div>
+            <div id="profileSpecialtiesWrap" class="account-section hidden"></div>
+            <div id="profileSystemsWrap" class="account-section hidden"></div>
+
+            <div class="account-section">
+              <h3 class="account-section-title" data-i18n="profile.collectionHeading">
+                Miniatures
+              </h3>
+              <div id="profileStatsGrid" class="collection-stats-bar profile-stats-grid"></div>
+              <div id="profileMinisGrid" class="profile-minis-grid"></div>
+              <div class="modal-footer-actions">
+                <button
+                  id="profileFilterOwnerBtn"
+                  type="button"
+                  class="btn btn-primary btn-sm"
+                  data-i18n="profile.showAllInGallery"
+                >
+                  Show All in Gallery
+                </button>
+              </div>
+            </div>
           </div>
         </div>
         <span class="orange-border"></span>

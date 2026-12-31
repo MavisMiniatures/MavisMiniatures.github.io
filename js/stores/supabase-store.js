@@ -13,6 +13,7 @@ import {
   usernameToEmail,
   validateContactEmail,
   validateFeedbackSubmission,
+  validateProfileDetailsInput,
   validateUsername,
 } from '../filters.js';
 import { t } from '../i18n.js';
@@ -33,6 +34,8 @@ import {
   isMissingFeedbackTableError,
   isMissingLoanBatchRpcError,
   isMissingLoansTableError,
+  isMissingLocationOverrideColumnError,
+  isMissingProfileDetailsSchemaError,
   isMissingSharedLibrarySchemaError,
   isMissingThumbnailColumnError,
   sanitizeFeedbackRecord,
@@ -40,6 +43,7 @@ import {
   sanitizeLoanRecord,
   sanitizeMiniatureRecord,
   sanitizeProfileRecord,
+  sanitizePublicContributorRecord,
 } from './shared.js';
 
 export function createSupabaseStore() {
@@ -493,6 +497,7 @@ export function createSupabaseStore() {
         lendable: data.lendable !== false,
         tags: normalizeTags(data.tags),
         notes: String(data.notes ?? '').trim() || null,
+        location_override: String(data.location_override ?? '').trim() || null,
         image_url: imageUrl,
         image_path: imagePath,
         thumbnail_url: thumbnailUrl || null,
@@ -526,10 +531,15 @@ export function createSupabaseStore() {
       try {
         savedRow = await persistRow(payload);
       } catch (err) {
-        if (isMissingThumbnailColumnError(err)) {
+        const missingThumb = isMissingThumbnailColumnError(err);
+        const missingLocOverride = isMissingLocationOverrideColumnError(err);
+        if (missingThumb || missingLocOverride) {
           const fallbackPayload = { ...payload };
           delete fallbackPayload.thumbnail_url;
           delete fallbackPayload.thumbnail_path;
+          if (missingLocOverride) {
+            delete fallbackPayload.location_override;
+          }
           try {
             savedRow = await persistRow(fallbackPayload);
           } catch (retryErr) {
@@ -542,7 +552,7 @@ export function createSupabaseStore() {
             }
             throw retryErr;
           }
-          if (newThumbPath) {
+          if (missingThumb && newThumbPath) {
             try {
               await supabase.storage.from(CONFIG.STORAGE_BUCKET).remove([newThumbPath]);
             } catch {
@@ -1401,6 +1411,52 @@ export function createSupabaseStore() {
         }
         throw err;
       }
+    },
+
+    async listPublicContributorProfiles() {
+      const supabase = await getClient();
+      try {
+        const { data, error } = await supabase.rpc('get_public_contributor_profiles');
+        if (error) throw error;
+        return (Array.isArray(data) ? data : []).map(sanitizePublicContributorRecord);
+      } catch (err) {
+        if (isMissingProfileDetailsSchemaError(err)) {
+          return [];
+        }
+        throw err;
+      }
+    },
+
+    async updateProfileDetails(details) {
+      const check = validateProfileDetailsInput(details);
+      if (!check.valid) {
+        throw new Error(check.error);
+      }
+      const supabase = await getClient();
+      const user = currentUser || (await supabase.auth.getUser()).data?.user;
+      if (!user) {
+        throw new Error(t('store.accountSignInUsername'));
+      }
+      const v = check.value;
+      const { data, error } = await supabase.rpc('update_own_profile_details', {
+        p_location_country: v.location_country || null,
+        p_location_region: v.location_region || null,
+        p_location_city: v.location_city || null,
+        p_pickup_hubs: v.pickup_hubs || null,
+        p_exchange_preferences: v.exchange_preferences,
+        p_bio: v.bio || null,
+        p_favorite_systems: v.favorite_systems,
+        p_specialties: v.specialties,
+      });
+      if (error) {
+        if (isMissingProfileDetailsSchemaError(error)) {
+          throw new Error(t('store.accountMigrationProfileDetails'));
+        }
+        throw error;
+      }
+      currentProfile = sanitizeProfileRecord(data);
+      emitAuth();
+      return currentProfile;
     },
   };
 }

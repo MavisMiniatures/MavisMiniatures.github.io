@@ -340,6 +340,9 @@ export function openEditorModal(mini = null) {
     els.editorQuantity.value = String(mini.quantity || 1);
     els.editorLendable.checked = mini.lendable !== false;
     els.editorNotes.value = mini.notes || '';
+    if (els.editorLocationOverride) {
+      els.editorLocationOverride.value = mini.location_override || '';
+    }
     els.editorImageUrl.value =
       mini.image_url && !mini.image_url.startsWith('data:') ? mini.image_url : '';
     state.editorExistingImagePath = mini.image_path || null;
@@ -354,6 +357,9 @@ export function openEditorModal(mini = null) {
     els.editorOwner.value = state.profile?.username || displayNameFromUser(state.user);
     els.editorQuantity.value = '1';
     els.editorLendable.checked = true;
+    if (els.editorLocationOverride) {
+      els.editorLocationOverride.value = '';
+    }
     state.editorExistingImagePath = null;
     state.editorExistingThumbnailUrl = null;
     state.editorExistingThumbnailPath = null;
@@ -541,6 +547,7 @@ export function wireEditorEvents({
           lendable: els.editorLendable.checked,
           tags: state.editorTags,
           notes: els.editorNotes.value.trim(),
+          location_override: els.editorLocationOverride?.value.trim() || '',
           image_url: effectiveUrl,
           image_path: replacedExternalUrl ? null : state.editorExistingImagePath,
           thumbnail_url: replacedExternalUrl ? null : state.editorExistingThumbnailUrl,
