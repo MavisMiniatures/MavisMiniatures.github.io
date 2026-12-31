@@ -700,6 +700,15 @@ export const en = {
       'Customize your public profile page with avatar frames, backdrops, accent themes, titles, and a featured miniature showcase.',
     avatarMiniLabel: 'Profile Picture (from your miniatures)',
     avatarPreviewLabel: 'Live Avatar Preview',
+    uploadAvatarBtn: 'Upload Picture',
+    replaceAvatarBtn: 'Replace Picture',
+    uploadingAvatar: 'Uploading...',
+    removeAvatarBtn: 'Remove Picture',
+    avatarCustomActiveHint:
+      'Using your uploaded picture (replaces old one on upload). Remove it to choose a miniature instead.',
+    avatarUploadedToast: 'Profile picture updated!',
+    avatarRemovedToast: 'Uploaded profile picture removed.',
+    avatarUploadFailed: 'Could not update profile picture.',
     avatarNoneOption: 'Monogram Initials',
     animatedOptionSuffix: ' ✨ (Animated)',
     avatarFrameLabel: 'Avatar Frame',
@@ -1245,6 +1254,8 @@ export const en = {
       'Please run the latest Supabase migration first to save profile & location details.',
     accountMigrationDecorations:
       'Please run the latest Supabase migration first to save profile decorations.',
+    accountMigrationAvatar:
+      'Please run the latest Supabase migration first to upload a custom profile picture.',
     moderationMigrationRequired:
       'Please run the latest Supabase migration first to use moderation features.',
     cannotModerateSuperAdmin: 'Community Admins cannot modify Super Admins.',

@@ -2475,9 +2475,43 @@
               </p>
               <div class="decoration-avatar-preview-row">
                 <div id="accountAvatarPreview" class="profile-avatar-wrap"></div>
-                <span class="field-label" data-i18n="account.avatarPreviewLabel">
-                  Live Avatar Preview
-                </span>
+                <div class="decoration-avatar-controls">
+                  <span class="field-label" data-i18n="account.avatarPreviewLabel">
+                    Live Avatar Preview
+                  </span>
+                  <div class="decoration-avatar-actions">
+                    <input
+                      id="accountAvatarFileInput"
+                      type="file"
+                      accept="image/*"
+                      class="sr-only"
+                    />
+                    <button
+                      id="accountAvatarUploadBtn"
+                      type="button"
+                      class="btn btn-secondary btn-sm"
+                      data-i18n="account.uploadAvatarBtn"
+                    >
+                      Upload Picture
+                    </button>
+                    <button
+                      id="accountAvatarRemoveBtn"
+                      type="button"
+                      class="btn btn-danger btn-sm hidden"
+                      data-i18n="account.removeAvatarBtn"
+                    >
+                      Remove Picture
+                    </button>
+                  </div>
+                  <p
+                    id="accountAvatarCustomHint"
+                    class="upload-hint hidden"
+                    data-i18n="account.avatarCustomActiveHint"
+                  >
+                    Using your uploaded picture (replaces old one on upload). Remove it to choose a
+                    miniature instead.
+                  </p>
+                </div>
               </div>
               <div class="form-grid-2">
                 <div class="field-group">

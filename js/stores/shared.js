@@ -66,6 +66,8 @@ export function sanitizeProfileRecord(raw) {
     badges: Array.isArray(raw.badges)
       ? Array.from(new Set(raw.badges.map((v) => String(v ?? '').trim()).filter(Boolean)))
       : [],
+    avatar_url: String(raw.avatar_url ?? '').trim(),
+    avatar_path: raw.avatar_path || null,
     avatar_miniature_id: raw.avatar_miniature_id || null,
     avatar_frame: String(raw.avatar_frame ?? 'none').trim() || 'none',
     profile_backdrop:
@@ -106,6 +108,7 @@ export function sanitizePublicContributorRecord(raw) {
     badges: Array.isArray(raw.badges)
       ? Array.from(new Set(raw.badges.map((v) => String(v ?? '').trim()).filter(Boolean)))
       : [],
+    avatar_url: String(raw.avatar_url ?? '').trim(),
     avatar_miniature_id: raw.avatar_miniature_id || null,
     avatar_frame: String(raw.avatar_frame ?? 'none').trim() || 'none',
     profile_backdrop:
@@ -130,6 +133,16 @@ export function isMissingDecorationsSchemaError(error) {
   return (
     (code === '42703' || code === '42883' || code === 'PGRST202' || code === 'PGRST204') &&
     (msg.includes('update_own_profile_decorations') || msg.includes('avatar_frame'))
+  );
+}
+
+export function isMissingAvatarSchemaError(error) {
+  if (!error) return false;
+  const code = String(error.code ?? '');
+  const msg = String(error.message ?? '').toLowerCase();
+  return (
+    (code === '42703' || code === '42883' || code === 'PGRST202' || code === 'PGRST204') &&
+    (msg.includes('update_own_avatar') || msg.includes('avatar_url') || msg.includes('avatar_path'))
   );
 }
 

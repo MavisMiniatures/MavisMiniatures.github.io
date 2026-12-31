@@ -292,6 +292,11 @@ export function getBadgeDisplay(badgeId) {
     classes.push('hobby-badge-award');
   }
 
+  const level = Number.isInteger(def?.level) ? def.level : null;
+  if (level >= 1 && level <= 5) {
+    classes.push(`hobby-badge-level-${level}`);
+  }
+
   return {
     id,
     label: rawLabel !== labelKey ? rawLabel : id,
@@ -299,6 +304,7 @@ export function getBadgeDisplay(badgeId) {
     icon: def?.icon || '🏅',
     artUrl: def?.artUrl || null,
     tier,
+    level,
     className: classes.join(' '),
   };
 }

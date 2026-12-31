@@ -1409,8 +1409,9 @@ button.owner-badge:hover {
 .profile-pills-row {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 8px 10px;
   margin-top: 4px;
+  padding: 4px 0;
 }
 
 .exchange-pill {
@@ -1457,6 +1458,218 @@ button.owner-badge:hover {
   height: 16px;
   object-fit: contain;
   flex-shrink: 0;
+}
+
+/* 5-Tier Leveled Badge Rarity Progression (Common -> Legendary/Mythic) */
+@keyframes badge-bg-shift {
+  0%,
+  100% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+}
+
+@keyframes badge-sheen-sweep {
+  0% {
+    transform: translateX(-140%) skewX(-22deg);
+  }
+  55%,
+  100% {
+    transform: translateX(220%) skewX(-22deg);
+  }
+}
+
+@keyframes badge-glow-rare {
+  0%,
+  100% {
+    box-shadow: 0 1px 6px rgba(43, 95, 168, 0.35), 0 0 0 0 rgba(110, 168, 245, 0.25);
+  }
+  50% {
+    box-shadow: 0 2px 12px rgba(59, 130, 246, 0.58), 0 0 10px rgba(147, 197, 253, 0.45);
+  }
+}
+
+@keyframes badge-glow-epic {
+  0%,
+  100% {
+    box-shadow: 0 1px 8px rgba(126, 34, 206, 0.42), 0 0 6px rgba(192, 132, 252, 0.3);
+  }
+  50% {
+    box-shadow: 0 2px 16px rgba(147, 51, 234, 0.72), 0 0 14px rgba(216, 180, 254, 0.55);
+  }
+}
+
+@keyframes badge-mythic-aura {
+  0%,
+  100% {
+    opacity: 0.72;
+    transform: scale(0.98);
+    background-position: 0% 50%;
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.06);
+    background-position: 100% 50%;
+  }
+}
+
+@keyframes badge-mythic-sparks {
+  0%,
+  100% {
+    opacity: 0.55;
+    transform: translateY(1px);
+  }
+  50% {
+    opacity: 1;
+    transform: translateY(-2.5px);
+  }
+}
+
+.hobby-badge-level-1,
+.hobby-badge-level-2,
+.hobby-badge-level-3,
+.hobby-badge-level-4,
+.hobby-badge-level-5 {
+  position: relative;
+  background-size: 200% 200%;
+}
+
+/* Level 1: Bronze (Common) */
+.hobby-badge-level-1 {
+  background-image: linear-gradient(135deg, #f3dfc4 0%, #dfba8c 50%, #f5e5cf 100%);
+  border-color: #b5793e;
+  color: #4f2c0b;
+  animation: badge-bg-shift 6.5s ease-in-out infinite;
+}
+
+/* Level 2: Silver-Emerald (Uncommon) */
+.hobby-badge-level-2 {
+  overflow: hidden;
+  background-image: linear-gradient(135deg, #d7f0e4 0%, #9ad1b8 50%, #e1f5eb 100%);
+  border-color: #2e7d5b;
+  color: #133b2a;
+  box-shadow: 0 1px 5px rgba(46, 125, 91, 0.28);
+  animation: badge-bg-shift 5.2s ease-in-out infinite;
+}
+
+/* Level 3: Arcane Sapphire (Rare) */
+.hobby-badge-level-3 {
+  overflow: hidden;
+  background-image: linear-gradient(135deg, #1d4ed8 0%, #2563eb 45%, #1e3a8a 100%);
+  border-color: #6ea8f5;
+  color: #eef6ff;
+  text-shadow: 0 1px 2px rgba(15, 23, 42, 0.45);
+  animation:
+    badge-bg-shift 4.2s ease-in-out infinite,
+    badge-glow-rare 3.2s ease-in-out infinite;
+}
+
+/* Level 4: Royal Amethyst (Epic) */
+.hobby-badge-level-4 {
+  overflow: hidden;
+  background-image: linear-gradient(135deg, #581c87 0%, #9333ea 45%, #be185d 85%, #6b21a8 100%);
+  border-color: #d8b4fe;
+  color: #fdf4ff;
+  text-shadow: 0 1px 2px rgba(30, 7, 45, 0.55);
+  animation:
+    badge-bg-shift 3.5s ease-in-out infinite,
+    badge-glow-epic 2.5s ease-in-out infinite;
+}
+
+.hobby-badge-level-2::before,
+.hobby-badge-level-3::before,
+.hobby-badge-level-4::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0.48) 50%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  pointer-events: none;
+}
+
+.hobby-badge-level-2::before {
+  opacity: 0.55;
+  animation: badge-sheen-sweep 5s ease-in-out infinite;
+}
+
+.hobby-badge-level-3::before {
+  opacity: 0.72;
+  animation: badge-sheen-sweep 3.8s ease-in-out infinite;
+}
+
+.hobby-badge-level-4::before {
+  opacity: 0.85;
+  animation: badge-sheen-sweep 2.9s ease-in-out infinite;
+}
+
+/* Level 5: Mythic Dragonfire Gold (Legendary — aura & sparks exceed pill border) */
+.hobby-badge-level-5 {
+  overflow: visible;
+  isolation: isolate;
+  background-image: linear-gradient(125deg, #7a140d 0%, #c93b0b 32%, #f59e0b 65%, #9a1b11 100%);
+  border-color: #ffd666;
+  color: #fff8db;
+  text-shadow: 0 1px 3px rgba(45, 8, 4, 0.75);
+  box-shadow: 0 0 10px rgba(245, 158, 11, 0.65), 0 0 20px rgba(217, 56, 20, 0.45);
+  animation: badge-bg-shift 2.8s ease-in-out infinite;
+}
+
+.hobby-badge-level-5::before {
+  content: '';
+  position: absolute;
+  inset: -5px -7px;
+  border-radius: 999px;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 94, 0, 0.7),
+    rgba(255, 214, 102, 0.85),
+    rgba(220, 38, 38, 0.7),
+    rgba(255, 191, 64, 0.85)
+  );
+  background-size: 220% 220%;
+  filter: blur(5px);
+  z-index: -1;
+  pointer-events: none;
+  animation: badge-mythic-aura 2.2s ease-in-out infinite;
+}
+
+.hobby-badge-level-5::after {
+  content: '';
+  position: absolute;
+  inset: -9px -10px;
+  border-radius: 999px;
+  pointer-events: none;
+  z-index: 2;
+  background:
+    radial-gradient(circle at 12% 18%, #fff3b0 0 1.6px, transparent 2.8px),
+    radial-gradient(circle at 86% 12%, #ffd166 0 1.8px, transparent 3px),
+    radial-gradient(circle at 52% 4%, #fff8d6 0 1.4px, transparent 2.6px),
+    radial-gradient(circle at 96% 62%, #ff9f1c 0 1.5px, transparent 2.8px),
+    radial-gradient(circle at 4% 72%, #ffd166 0 1.5px, transparent 2.8px),
+    radial-gradient(circle at 74% 94%, #fff3b0 0 1.4px, transparent 2.6px);
+  animation: badge-mythic-sparks 1.8s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hobby-badge-level-1,
+  .hobby-badge-level-2,
+  .hobby-badge-level-3,
+  .hobby-badge-level-4,
+  .hobby-badge-level-5,
+  .hobby-badge-level-2::before,
+  .hobby-badge-level-3::before,
+  .hobby-badge-level-4::before,
+  .hobby-badge-level-5::before,
+  .hobby-badge-level-5::after {
+    animation: none;
+  }
 }
 
 .profile-check-grid {
@@ -1824,12 +2037,28 @@ button.user-badge:hover {
 
 .decoration-avatar-preview-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 16px;
   padding: 10px 12px;
   border-radius: 6px;
   background: var(--bg-parchment-alt);
   border: 1px solid var(--border-warm);
+}
+
+.decoration-avatar-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.decoration-avatar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
 }
 
 .profile-avatar-wrap.frame-brass_compass {

@@ -75,7 +75,7 @@ import {
   validateProfileDetailsInput,
   validateUsername,
 } from '../js/filters.js';
-import { buildStorageImagePaths } from '../js/image-utils.js';
+import { buildStorageAvatarPath, buildStorageImagePaths } from '../js/image-utils.js';
 import { buildSentryEnvelope, parseSentryDsn, scrubUrlForTelemetry } from '../js/telemetry.js';
 
 test('isSupabaseConfigured returns true with clean base Supabase URL and key', () => {
@@ -2333,4 +2333,6 @@ test('contests, forum, direct message helpers, and modal routes work properly', 
   assert.equal(buildModalSearch('', { type: 'contests' }), '?modal=contests');
   assert.equal(buildModalSearch('', { type: 'forum' }), '?modal=forum');
   assert.equal(buildModalSearch('', { type: 'messages' }), '?modal=messages');
+  assert.equal(buildStorageAvatarPath('uid-42', 'webp', 12345), 'uid-42/avatar/12345.webp');
+  assert.equal(buildStorageAvatarPath('uid-42', '.jpg', 999), 'uid-42/avatar/999.jpg');
 });

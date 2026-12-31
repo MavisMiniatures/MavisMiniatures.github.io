@@ -8,6 +8,7 @@ import {
   PROFILE_BACKDROPS,
   PROFILE_THEMES,
   PROFILE_TITLES,
+  sortDecorationsByUnlock,
   validateProfileDecorationsInput,
 } from '../decorations.js';
 import {
@@ -158,9 +159,14 @@ export function renderAccountMenuAvatar() {
   const avatarMini = avatarMiniId
     ? state.miniatures.find((m) => m.id === avatarMiniId) || null
     : null;
+  const imageUrl = profile?.avatar_url
+    ? resolveImageUrl(profile.avatar_url)
+    : avatarMini
+      ? resolveImageUrl(avatarMini.thumbnail_url || avatarMini.image_url)
+      : '';
 
   renderFramedAvatar(els.accountMenuAvatar, {
-    imageUrl: avatarMini ? resolveImageUrl(avatarMini.thumbnail_url || avatarMini.image_url) : '',
+    imageUrl,
     initials: String(displayName).trim().slice(0, 2).toUpperCase() || 'MM',
     alt: '',
     frameId: profile?.avatar_frame || 'none',
@@ -178,9 +184,14 @@ function renderDecorationAvatarPreview() {
     ? state.miniatures.find((m) => m.id === selectedMiniId) || null
     : null;
   const selectedFrame = els.accountAvatarFrameSelect?.value || profile?.avatar_frame || 'none';
+  const imageUrl = profile?.avatar_url
+    ? resolveImageUrl(profile.avatar_url)
+    : avatarMini
+      ? resolveImageUrl(avatarMini.thumbnail_url || avatarMini.image_url)
+      : '';
 
   renderFramedAvatar(els.accountAvatarPreview, {
-    imageUrl: avatarMini ? resolveImageUrl(avatarMini.thumbnail_url || avatarMini.image_url) : '',
+    imageUrl,
     initials: String(displayName).trim().slice(0, 2).toUpperCase() || 'MM',
     alt: displayName,
     frameId: selectedFrame,
@@ -330,6 +341,15 @@ export function renderProfileSettingsModal() {
     const displayedBadges = computeContributorBadges(myMinis, enrichedProfile);
     const earnedBadges = computeAllEarnedBadges(myMinis, enrichedProfile);
 
+    const hasCustomAvatar = Boolean(profile?.avatar_url);
+    if (els.accountAvatarUploadBtn) {
+      els.accountAvatarUploadBtn.textContent = hasCustomAvatar
+        ? t('account.replaceAvatarBtn')
+        : t('account.uploadAvatarBtn');
+    }
+    els.accountAvatarRemoveBtn?.classList.toggle('hidden', !hasCustomAvatar);
+    els.accountAvatarCustomHint?.classList.toggle('hidden', !hasCustomAvatar);
+
     if (els.accountAvatarMiniSelect) {
       els.accountAvatarMiniSelect.replaceChildren();
       const noneOpt = document.createElement('option');
@@ -343,12 +363,14 @@ export function renderProfileSettingsModal() {
         els.accountAvatarMiniSelect.appendChild(opt);
       }
       els.accountAvatarMiniSelect.value = profile?.avatar_miniature_id || '';
+      els.accountAvatarMiniSelect.disabled = hasCustomAvatar;
     }
 
     const fillDecorSelect = (selectEl, items, labelPrefix, currentVal, allowEmpty = false) => {
       if (!selectEl) return;
       selectEl.replaceChildren();
-      for (const item of items) {
+      const sortedItems = sortDecorationsByUnlock(items, earnedBadges);
+      for (const item of sortedItems) {
         const opt = document.createElement('option');
         opt.value = item.id;
         if (allowEmpty && !item.id) {
@@ -391,7 +413,17 @@ export function renderProfileSettingsModal() {
     if (els.accountTitleSelect) {
       els.accountTitleSelect.replaceChildren();
       const seenTitleIds = new Set();
-      for (const item of PROFILE_TITLES) {
+      const sortedTitles = sortDecorationsByUnlock(PROFILE_TITLES, earnedBadges);
+      const unlockedExtras = earnedBadges
+        .filter((badgeId) => !sortedTitles.some((item) => item.id === badgeId))
+        .map((badgeId) => ({ id: badgeId, requiredBadge: badgeId, fromBadge: true }));
+      const allTitleEntries = sortDecorationsByUnlock(
+        [...sortedTitles, ...unlockedExtras],
+        earnedBadges
+      );
+
+      for (const item of allTitleEntries) {
+        if (seenTitleIds.has(item.id)) continue;
         seenTitleIds.add(item.id);
         const opt = document.createElement('option');
         opt.value = item.id;
@@ -411,14 +443,6 @@ export function renderProfileSettingsModal() {
           }
           opt.disabled = !unlocked;
         }
-        els.accountTitleSelect.appendChild(opt);
-      }
-      for (const badgeId of earnedBadges) {
-        if (seenTitleIds.has(badgeId)) continue;
-        seenTitleIds.add(badgeId);
-        const opt = document.createElement('option');
-        opt.value = badgeId;
-        opt.textContent = getProfileTitleLabel(badgeId);
         els.accountTitleSelect.appendChild(opt);
       }
       els.accountTitleSelect.value = profile?.profile_title || '';
@@ -735,6 +759,62 @@ export function wireAccountEvents({ onRender = () => {} } = {}) {
   });
   els.accountAvatarMiniSelect?.addEventListener('change', renderDecorationAvatarPreview);
   els.accountAvatarFrameSelect?.addEventListener('change', renderDecorationAvatarPreview);
+  els.accountAvatarUploadBtn?.addEventListener('click', () => {
+    els.accountAvatarFileInput?.click();
+  });
+  els.accountAvatarFileInput?.addEventListener('change', async () => {
+    const file = els.accountAvatarFileInput.files?.[0];
+    els.accountAvatarFileInput.value = '';
+    if (!file) return;
+    els.accountDecorationsError?.classList.add('hidden');
+    if (els.accountAvatarUploadBtn) {
+      els.accountAvatarUploadBtn.disabled = true;
+      els.accountAvatarUploadBtn.textContent = t('account.uploadingAvatar');
+    }
+    try {
+      await store.uploadProfileAvatar(file);
+      await loadPublicContributors();
+      onRender();
+      renderProfileSettingsModal();
+      renderAccountMenuAvatar();
+      showToast(t('account.avatarUploadedToast'));
+    } catch (err) {
+      if (els.accountDecorationsError) {
+        els.accountDecorationsError.textContent = err?.message || t('account.avatarUploadFailed');
+        els.accountDecorationsError.classList.remove('hidden');
+      }
+    } finally {
+      if (els.accountAvatarUploadBtn) {
+        els.accountAvatarUploadBtn.disabled = false;
+        els.accountAvatarUploadBtn.textContent = state.profile?.avatar_url
+          ? t('account.replaceAvatarBtn')
+          : t('account.uploadAvatarBtn');
+      }
+    }
+  });
+  els.accountAvatarRemoveBtn?.addEventListener('click', async () => {
+    els.accountDecorationsError?.classList.add('hidden');
+    if (els.accountAvatarRemoveBtn) {
+      els.accountAvatarRemoveBtn.disabled = true;
+    }
+    try {
+      await store.removeProfileAvatar();
+      await loadPublicContributors();
+      onRender();
+      renderProfileSettingsModal();
+      renderAccountMenuAvatar();
+      showToast(t('account.avatarRemovedToast'));
+    } catch (err) {
+      if (els.accountDecorationsError) {
+        els.accountDecorationsError.textContent = err?.message || t('account.avatarUploadFailed');
+        els.accountDecorationsError.classList.remove('hidden');
+      }
+    } finally {
+      if (els.accountAvatarRemoveBtn) {
+        els.accountAvatarRemoveBtn.disabled = false;
+      }
+    }
+  });
 
   els.accountUsernameForm.addEventListener('submit', async (e) => {
     e.preventDefault();

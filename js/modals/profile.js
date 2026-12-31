@@ -210,8 +210,13 @@ export function renderProfilePage() {
         state.miniatures.find((m) => m.id === contrib.avatar_miniature_id)
       : null;
     const nameStr = String(contrib?.username || targetName).trim();
+    const avatarImageUrl = contrib?.avatar_url
+      ? resolveImageUrl(contrib.avatar_url)
+      : avatarMini
+        ? resolveImageUrl(avatarMini.thumbnail_url || avatarMini.image_url)
+        : '';
     renderFramedAvatar(els.profileAvatarWrap, {
-      imageUrl: avatarMini ? resolveImageUrl(avatarMini.thumbnail_url || avatarMini.image_url) : '',
+      imageUrl: avatarImageUrl,
       initials: nameStr.slice(0, 2).toUpperCase() || 'MM',
       alt: contrib?.username || targetName,
       frameId: frame,

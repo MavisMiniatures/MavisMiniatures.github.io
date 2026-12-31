@@ -125,4 +125,23 @@ test('getBadgeDisplay returns localized labels, prestige classes, and graceful f
   setLocale('en', { persist: false });
   const winnerEn = getBadgeDisplay('contest_winner');
   assert.equal(winnerEn.label, 'Contest Winner');
+  assert.equal(winnerEn.level, null);
+  assert.equal(winnerEn.className.includes('hobby-badge-level-'), false);
+
+  assert.equal(getBadgeDisplay('founder').level, null);
+  assert.equal(getBadgeDisplay('founder').className.includes('hobby-badge-level-'), false);
+  assert.equal(getBadgeDisplay('system_explorer').level, null);
+  assert.equal(getBadgeDisplay('system_explorer').className.includes('hobby-badge-level-'), false);
+  assert.equal(getBadgeDisplay('custom_future_badge').level, null);
+
+  assert.equal(getBadgeDisplay('compendium_builder_5').level, 1);
+  assert.ok(getBadgeDisplay('compendium_builder_5').className.includes('hobby-badge-level-1'));
+  assert.equal(getBadgeDisplay('lender_20').level, 2);
+  assert.ok(getBadgeDisplay('lender_20').className.includes('hobby-badge-level-2'));
+  assert.equal(getBadgeDisplay('dungeon_master_10').level, 3);
+  assert.ok(getBadgeDisplay('dungeon_master_10').className.includes('hobby-badge-level-3'));
+  assert.equal(getBadgeDisplay('terrain_architect_100').level, 4);
+  assert.ok(getBadgeDisplay('terrain_architect_100').className.includes('hobby-badge-level-4'));
+  assert.equal(getBadgeDisplay('dungeon_master_50').level, 5);
+  assert.ok(getBadgeDisplay('dungeon_master_50').className.includes('hobby-badge-level-5'));
 });

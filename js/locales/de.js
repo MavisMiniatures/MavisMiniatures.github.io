@@ -710,6 +710,15 @@ export const de = {
       'Gestalte deine Profilseite mit Avatar-Rahmen, Hintergründen, Akzentfarben, Titeln und einem Showcase für bis zu 3 Lieblingsminiaturen.',
     avatarMiniLabel: 'Profilbild (aus deinen Miniaturen)',
     avatarPreviewLabel: 'Live-Avatar-Vorschau',
+    uploadAvatarBtn: 'Bild hochladen',
+    replaceAvatarBtn: 'Bild ersetzen',
+    uploadingAvatar: 'Wird hochgeladen...',
+    removeAvatarBtn: 'Bild entfernen',
+    avatarCustomActiveHint:
+      'Dein hochgeladenes Bild ist aktiv (ersetzt das alte beim Hochladen). Entferne es, um stattdessen eine Miniatur zu wählen.',
+    avatarUploadedToast: 'Profilbild aktualisiert!',
+    avatarRemovedToast: 'Hochgeladenes Profilbild entfernt.',
+    avatarUploadFailed: 'Profilbild konnte nicht aktualisiert werden.',
     avatarNoneOption: 'Initialen',
     animatedOptionSuffix: ' ✨ (Animiert)',
     avatarFrameLabel: 'Avatar-Rahmen',
@@ -1264,6 +1273,8 @@ export const de = {
       'Bitte führe zuerst die neueste Supabase-Migration aus, um Profil- und Standortdaten zu speichern.',
     accountMigrationDecorations:
       'Bitte führe zuerst die neueste Supabase-Migration aus, um Profil-Dekorationen zu speichern.',
+    accountMigrationAvatar:
+      'Bitte führe zuerst die neueste Supabase-Migration aus, um ein eigenes Profilbild hochzuladen.',
     moderationMigrationRequired:
       'Bitte führe zuerst die neueste Supabase-Migration aus, um Moderationsfunktionen zu nutzen.',
     cannotModerateSuperAdmin: 'Community-Admins können keine Super-Admins ändern.',

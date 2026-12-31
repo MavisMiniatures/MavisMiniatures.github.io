@@ -129,6 +129,22 @@ export function buildStorageImagePaths(
 }
 
 /**
+ * Builds an immutable storage path for a user's single custom profile picture.
+ * @param {string} userId
+ * @param {string} extension
+ * @param {number} [timestamp]
+ * @returns {string}
+ */
+export function buildStorageAvatarPath(userId, extension = 'webp', timestamp = Date.now()) {
+  const safeUser = String(userId ?? '').trim();
+  const safeExt =
+    String(extension ?? 'webp')
+      .trim()
+      .replace(/^\.+/, '') || 'webp';
+  return `${safeUser}/avatar/${timestamp}.${safeExt}`;
+}
+
+/**
  * Generates a compact gallery thumbnail from an image file in the browser.
  * @param {File|Blob} file
  * @param {{ maxDimension?: number, quality?: number }} [options]

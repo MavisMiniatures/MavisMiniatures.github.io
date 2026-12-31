@@ -223,6 +223,29 @@ export function isDecorationUnlocked(item, earnedBadgeIds = []) {
 }
 
 /**
+ * Returns a new array with all unlocked decorations first (preserving catalog order),
+ * followed by locked decorations (preserving catalog order).
+ * @template {{ id: string, requiredBadge?: string|null, fromBadge?: boolean }} T
+ * @param {T[]} items
+ * @param {string[]|Set<string>} [earnedBadgeIds=[]]
+ * @returns {T[]}
+ */
+export function sortDecorationsByUnlock(items, earnedBadgeIds = []) {
+  const list = Array.isArray(items) ? items : [];
+  const badgeSet = earnedBadgeIds instanceof Set ? earnedBadgeIds : new Set(earnedBadgeIds || []);
+  const unlocked = [];
+  const locked = [];
+  for (const item of list) {
+    if (isDecorationUnlocked(item, badgeSet)) {
+      unlocked.push(item);
+    } else {
+      locked.push(item);
+    }
+  }
+  return [...unlocked, ...locked];
+}
+
+/**
  * Validates and normalizes profile decoration settings against catalog and unlock rules.
  * Accepts any earned badge ID (including custom awarded badges) as `profile_title`.
  * @param {object} [input={}]

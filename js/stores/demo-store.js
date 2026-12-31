@@ -1857,6 +1857,45 @@ export function createDemoStore() {
       localStorage.setItem(DEMO_DMS_KEY, JSON.stringify(all));
     },
 
+    async uploadProfileAvatar(file) {
+      if (!file) throw new Error(t('store.imageRequired'));
+      const current = getProfile();
+      if (!current) throw new Error(t('store.accountSignInUsername'));
+      const compressed = await compressImage(file, {
+        maxDimension: 512,
+        quality: 0.85,
+      });
+      const dataUrl = await blobToDataUrl(compressed.blob);
+      const profiles = loadProfiles();
+      const idx = profiles.findIndex((p) => p.id === current.id);
+      if (idx === -1) throw new Error(t('store.accountProfileNotFound'));
+      profiles[idx] = sanitizeProfileRecord({
+        ...profiles[idx],
+        avatar_url: dataUrl,
+        avatar_path: `demo/${current.id}/avatar/${Date.now()}.${compressed.extension}`,
+        avatar_miniature_id: null,
+      });
+      saveProfiles(profiles);
+      notifyAuth();
+      return profiles[idx];
+    },
+
+    async removeProfileAvatar() {
+      const current = getProfile();
+      if (!current) throw new Error(t('store.accountSignInUsername'));
+      const profiles = loadProfiles();
+      const idx = profiles.findIndex((p) => p.id === current.id);
+      if (idx === -1) throw new Error(t('store.accountProfileNotFound'));
+      profiles[idx] = sanitizeProfileRecord({
+        ...profiles[idx],
+        avatar_url: '',
+        avatar_path: null,
+      });
+      saveProfiles(profiles);
+      notifyAuth();
+      return profiles[idx];
+    },
+
     resetDemoData() {
       const seeded = SEED_MINIATURES.map(sanitizeMiniatureRecord);
       saveMiniatures(seeded);

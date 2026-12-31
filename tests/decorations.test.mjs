@@ -10,6 +10,7 @@ import {
   getProfileBackdropDefinition,
   getProfileTitleLabel,
   isDecorationUnlocked,
+  sortDecorationsByUnlock,
   validateProfileDecorationsInput,
 } from '../js/decorations.js';
 import { setLocale } from '../js/i18n.js';
@@ -194,4 +195,29 @@ test('validateProfileDecorationsInput falls back for locked/invalid values, dedu
     featured_miniature_ids: ['a', 'b'],
     featured_badge: 'founder',
   });
+});
+
+test('sortDecorationsByUnlock places unlocked items before locked items while preserving order', () => {
+  const earned = ['founder'];
+  const sortedFrames = sortDecorationsByUnlock(AVATAR_FRAMES, earned);
+  const firstLockedIdx = sortedFrames.findIndex((f) => !isDecorationUnlocked(f, earned));
+  assert.ok(firstLockedIdx > 0, 'should have unlocked frames first');
+  for (let i = 0; i < firstLockedIdx; i++) {
+    assert.equal(isDecorationUnlocked(sortedFrames[i], earned), true);
+  }
+  for (let i = firstLockedIdx; i < sortedFrames.length; i++) {
+    assert.equal(isDecorationUnlocked(sortedFrames[i], earned), false);
+  }
+  assert.ok(sortedFrames.some((f) => f.id === 'inferno_flames'));
+  assert.ok(sortedFrames.some((f) => f.id === 'ember_forge'));
+  assert.ok(
+    sortedFrames.findIndex((f) => f.id === 'ember_forge') < firstLockedIdx,
+    'founder frame should be before locked frames'
+  );
+
+  const sortedTitles = sortDecorationsByUnlock(PROFILE_TITLES, ['dungeon_master_5']);
+  assert.equal(sortedTitles[0].id, '');
+  assert.equal(sortedTitles[1].id, 'hoard_keeper');
+  assert.equal(sortedTitles[2].id, 'dungeon_master_5');
+  assert.equal(isDecorationUnlocked(sortedTitles[3], ['dungeon_master_5']), false);
 });

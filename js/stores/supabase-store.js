@@ -24,6 +24,7 @@ import {
 import { t } from '../i18n.js';
 import {
   blobToDataUrl,
+  buildStorageAvatarPath,
   buildStorageImagePaths,
   compressImage,
   createGalleryThumbnail,
@@ -35,6 +36,7 @@ import {
   getAuthRedirectUrl,
   isMissingAccountRpcError,
   isMissingAvailabilityTableError,
+  isMissingAvatarSchemaError,
   isMissingCollectionsTableError,
   isMissingContestsSchemaError,
   isMissingDecorationsSchemaError,
@@ -2134,6 +2136,116 @@ export function createSupabaseStore() {
       if (error && !isMissingDmSchemaError(error)) {
         throw error;
       }
+    },
+
+    async uploadProfileAvatar(file) {
+      if (!file) throw new Error(t('store.imageRequired'));
+      const supabase = await getClient();
+      const user = currentUser || (await supabase.auth.getUser()).data?.user;
+      if (!user) throw new Error(t('store.accountSignInUsername'));
+
+      const oldPath = currentProfile?.avatar_path || null;
+      const compressed = await compressImage(file, {
+        maxDimension: 512,
+        quality: 0.85,
+      });
+      const newPath = buildStorageAvatarPath(user.id, compressed.extension);
+
+      const { error: uploadError } = await supabase.storage
+        .from(CONFIG.STORAGE_BUCKET)
+        .upload(newPath, compressed.blob, {
+          contentType: compressed.contentType,
+          cacheControl: CONFIG.IMAGE_CACHE_CONTROL,
+          upsert: false,
+        });
+      if (uploadError) throw uploadError;
+
+      const { data: urlData } = supabase.storage.from(CONFIG.STORAGE_BUCKET).getPublicUrl(newPath);
+      const newUrl = urlData?.publicUrl || '';
+
+      const { data, error } = await supabase.rpc('update_own_avatar', {
+        p_avatar_url: newUrl,
+        p_avatar_path: newPath,
+      });
+      if (error) {
+        try {
+          await supabase.storage.from(CONFIG.STORAGE_BUCKET).remove([newPath]);
+        } catch {
+          // Best-effort cleanup
+        }
+        if (isMissingAvatarSchemaError(error)) {
+          throw new Error(t('store.accountMigrationAvatar'));
+        }
+        throw error;
+      }
+
+      // Strictly keep only 1 avatar file per user: remove previous path + any leftover files in <uid>/avatar/
+      const toDelete = new Set();
+      if (oldPath && oldPath !== newPath) toDelete.add(oldPath);
+      try {
+        const { data: existingFiles } = await supabase.storage
+          .from(CONFIG.STORAGE_BUCKET)
+          .list(`${user.id}/avatar`);
+        for (const item of existingFiles || []) {
+          const full = `${user.id}/avatar/${item.name}`;
+          if (full !== newPath) toDelete.add(full);
+        }
+      } catch {
+        // Non-fatal cleanup listing error
+      }
+      if (toDelete.size > 0) {
+        try {
+          await supabase.storage.from(CONFIG.STORAGE_BUCKET).remove(Array.from(toDelete));
+        } catch {
+          // Best-effort cleanup
+        }
+      }
+
+      currentProfile = sanitizeProfileRecord(data);
+      emitAuth();
+      return currentProfile;
+    },
+
+    async removeProfileAvatar() {
+      const supabase = await getClient();
+      const user = currentUser || (await supabase.auth.getUser()).data?.user;
+      if (!user) throw new Error(t('store.accountSignInUsername'));
+
+      const oldPath = currentProfile?.avatar_path || null;
+      const { data, error } = await supabase.rpc('update_own_avatar', {
+        p_avatar_url: null,
+        p_avatar_path: null,
+      });
+      if (error) {
+        if (isMissingAvatarSchemaError(error)) {
+          throw new Error(t('store.accountMigrationAvatar'));
+        }
+        throw error;
+      }
+
+      const toDelete = new Set();
+      if (oldPath) toDelete.add(oldPath);
+      try {
+        const { data: existingFiles } = await supabase.storage
+          .from(CONFIG.STORAGE_BUCKET)
+          .list(`${user.id}/avatar`);
+        for (const item of existingFiles || []) {
+          toDelete.add(`${user.id}/avatar/${item.name}`);
+        }
+      } catch {
+        // Non-fatal cleanup listing error
+      }
+      if (toDelete.size > 0) {
+        try {
+          await supabase.storage.from(CONFIG.STORAGE_BUCKET).remove(Array.from(toDelete));
+        } catch {
+          // Best-effort cleanup
+        }
+      }
+
+      currentProfile = sanitizeProfileRecord(data);
+      emitAuth();
+      return currentProfile;
     },
   };
 }
