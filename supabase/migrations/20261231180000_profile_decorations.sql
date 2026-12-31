@@ -71,8 +71,7 @@ as $$
     '[]'::jsonb
   )
   from public.profiles p
-  where p.approved = true
-    and coalesce(p.is_blocked, false) = false;
+  where p.approved = true;
 $$;
 
 revoke all on function public.get_public_contributor_profiles() from public, anon, authenticated;

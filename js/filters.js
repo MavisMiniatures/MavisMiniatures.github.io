@@ -1590,6 +1590,9 @@ export function parseModalRoute(search) {
   if (modal === 'account') {
     return { type: 'account' };
   }
+  if (modal === 'profile-settings') {
+    return { type: 'profile-settings' };
+  }
   if (modal === 'libraries') {
     return { type: 'libraries' };
   }
@@ -1642,6 +1645,8 @@ export function buildModalSearch(currentSearch, route) {
     params.set('modal', 'users');
   } else if (route && route.type === 'account') {
     params.set('modal', 'account');
+  } else if (route && route.type === 'profile-settings') {
+    params.set('modal', 'profile-settings');
   } else if (route && route.type === 'libraries') {
     params.set('modal', 'libraries');
   } else if (route && route.type === 'lfg') {

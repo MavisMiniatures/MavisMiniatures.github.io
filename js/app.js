@@ -78,14 +78,19 @@ import {
   wireLoansEvents,
 } from './modals/loans.js';
 import {
+  closeAccountMenu,
   closeAccountModal,
   closeLoginModal,
+  closeProfileSettingsModal,
   closeRecoveryModal,
   openAccountModal,
   openLoginModal,
+  openProfileSettingsModal,
   openRecoveryModal,
   refreshLoginModalLanguage,
+  renderAccountMenuAvatar,
   renderAccountModal,
+  renderProfileSettingsModal,
   wireAccountEvents,
 } from './modals/account.js';
 import {
@@ -220,13 +225,13 @@ function renderAuth() {
     els.addMiniBtn.classList.toggle('hidden', !approved);
     els.loansOpenBtn.classList.toggle('hidden', !approved);
     els.manageUsersBtn.classList.toggle('hidden', !admin);
-    els.logoutBtn.classList.remove('hidden');
-    els.accountOpenBtn.classList.remove('hidden');
-    els.accountOpenBtn.title = t('header.accountSettingsUser', { name: displayName });
-    els.accountOpenBtn.setAttribute(
-      'aria-label',
-      t('header.accountSettingsUser', { name: displayName })
-    );
+    els.accountMenuWrap?.classList.remove('hidden');
+    if (els.accountMenuBtn) {
+      const menuLabel = t('header.accountMenuUser', { name: displayName });
+      els.accountMenuBtn.title = menuLabel;
+      els.accountMenuBtn.setAttribute('aria-label', menuLabel);
+    }
+    renderAccountMenuAvatar();
     els.loginOpenBtn.classList.add('hidden');
     els.pendingBanner.classList.toggle('hidden', approved);
 
@@ -265,19 +270,27 @@ function renderAuth() {
     if (!els.accountModal.classList.contains('hidden')) {
       renderAccountModal();
     }
+    if (els.profileSettingsModal && !els.profileSettingsModal.classList.contains('hidden')) {
+      renderProfileSettingsModal();
+    }
   } else {
     els.userBadge.classList.add('hidden');
     els.loansOpenBtn.classList.add('hidden');
     els.addMiniBtn.classList.add('hidden');
     els.manageUsersBtn.classList.add('hidden');
-    els.logoutBtn.classList.add('hidden');
-    els.accountOpenBtn.classList.add('hidden');
-    els.accountOpenBtn.title = t('header.accountSettings');
-    els.accountOpenBtn.setAttribute('aria-label', t('header.accountSettings'));
+    closeAccountMenu();
+    els.accountMenuWrap?.classList.add('hidden');
+    if (els.accountMenuBtn) {
+      els.accountMenuBtn.title = t('header.accountMenuAria');
+      els.accountMenuBtn.setAttribute('aria-label', t('header.accountMenuAria'));
+    }
     els.loginOpenBtn.classList.remove('hidden');
     els.pendingBanner.classList.add('hidden');
     if (!els.accountModal.classList.contains('hidden')) {
       closeAccountModal({ syncUrl: false });
+    }
+    if (els.profileSettingsModal && !els.profileSettingsModal.classList.contains('hidden')) {
+      closeProfileSettingsModal({ syncUrl: false });
     }
   }
 
@@ -307,7 +320,9 @@ function closeAllModals({ syncUrl = true, includeProfilePage = false } = {}) {
   closeLoginModal();
   closeUsersModal({ syncUrl: false });
   closeLoansModal({ syncUrl: false });
+  closeAccountMenu();
   closeAccountModal({ syncUrl: false });
+  closeProfileSettingsModal({ syncUrl: false });
   closeEditorModal();
   closeFaqModal({ syncUrl: false });
   closeLibrariesModal({ syncUrl: false });
@@ -384,6 +399,15 @@ function applyModalRoute(route, { fromPopstate = false } = {}) {
     case 'account':
       if (state.user) {
         openAccountModal({ historyMode: 'none' });
+      } else {
+        state.pendingModalRoute = route;
+        showToast(t('auth.signInForAccount'));
+        openLoginModal();
+      }
+      break;
+    case 'profile-settings':
+      if (state.user) {
+        openProfileSettingsModal({ historyMode: 'none' });
       } else {
         state.pendingModalRoute = route;
         showToast(t('auth.signInForAccount'));
@@ -483,7 +507,7 @@ function wireEvents() {
       state.currentPage = 1;
       render();
     },
-    onEditProfile: () => openAccountModal({ historyMode: 'none' }),
+    onEditProfile: () => openProfileSettingsModal({ historyMode: 'none' }),
   });
 
   els.userBadge?.addEventListener('click', () => {
@@ -508,6 +532,9 @@ function wireEvents() {
         closeImageLightbox();
       } else if (!els.cameraModal.classList.contains('hidden')) {
         closeCameraModal();
+      } else if (els.accountMenuDropdown && !els.accountMenuDropdown.classList.contains('hidden')) {
+        closeAccountMenu();
+        els.accountMenuBtn?.focus();
       } else {
         closeAllModals();
       }
@@ -528,6 +555,7 @@ function wireEvents() {
         !els.usersModal.classList.contains('hidden') ||
         !els.loansModal.classList.contains('hidden') ||
         !els.accountModal.classList.contains('hidden') ||
+        !els.profileSettingsModal?.classList.contains('hidden') ||
         !els.recoveryModal.classList.contains('hidden') ||
         !els.faqModal.classList.contains('hidden') ||
         !els.librariesModal?.classList.contains('hidden') ||
@@ -620,7 +648,10 @@ async function init() {
         if (
           (pending.type === 'loans' && !els.loansModal.classList.contains('hidden')) ||
           (pending.type === 'users' && !els.usersModal.classList.contains('hidden')) ||
-          (pending.type === 'account' && !els.accountModal.classList.contains('hidden'))
+          (pending.type === 'account' && !els.accountModal.classList.contains('hidden')) ||
+          (pending.type === 'profile-settings' &&
+            els.profileSettingsModal &&
+            !els.profileSettingsModal.classList.contains('hidden'))
         ) {
           syncModalUrl(pending, 'replace');
         }

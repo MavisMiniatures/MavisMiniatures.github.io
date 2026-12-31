@@ -2047,6 +2047,15 @@ test('profile validation and modal routing work correctly', () => {
     buildShareUrl('https://mavis.example', '/', { type: 'profile', username: 'Mavis' }),
     'https://mavis.example/?profile=Mavis'
   );
+  assert.deepEqual(parseModalRoute('?modal=profile-settings'), { type: 'profile-settings' });
+  assert.equal(
+    buildModalSearch('?q=dragon', { type: 'profile-settings' }),
+    '?q=dragon&modal=profile-settings'
+  );
+  assert.equal(
+    buildShareUrl('https://mavis.example', '/', { type: 'profile-settings' }),
+    'https://mavis.example/?modal=profile-settings'
+  );
 });
 
 test('role and blocking helpers enforce contributor, community_admin, admin, and blocked rules', () => {

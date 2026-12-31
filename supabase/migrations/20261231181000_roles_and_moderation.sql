@@ -241,4 +241,47 @@ $$;
 revoke all on function public.set_miniature_active(uuid, boolean, text) from public, anon, authenticated;
 grant execute on function public.set_miniature_active(uuid, boolean, text) to authenticated;
 
+-- Now that profiles.is_blocked exists, exclude blocked users from public contributor profiles
+create or replace function public.get_public_contributor_profiles()
+returns jsonb
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select coalesce(
+    jsonb_agg(
+      jsonb_build_object(
+        'id', p.id,
+        'username', p.username,
+        'location_country', p.location_country,
+        'location_region', p.location_region,
+        'location_city', p.location_city,
+        'pickup_hubs', p.pickup_hubs,
+        'exchange_preferences', p.exchange_preferences,
+        'bio', p.bio,
+        'favorite_systems', p.favorite_systems,
+        'specialties', p.specialties,
+        'badges', p.badges,
+        'avatar_miniature_id', p.avatar_miniature_id,
+        'avatar_frame', p.avatar_frame,
+        'profile_backdrop', p.profile_backdrop,
+        'profile_theme', p.profile_theme,
+        'profile_title', p.profile_title,
+        'featured_miniature_ids', p.featured_miniature_ids,
+        'featured_badge', p.featured_badge,
+        'created_at', p.created_at
+      )
+      order by lower(btrim(p.username)) asc
+    ),
+    '[]'::jsonb
+  )
+  from public.profiles p
+  where p.approved = true
+    and coalesce(p.is_blocked, false) = false;
+$$;
+
+revoke all on function public.get_public_contributor_profiles() from public, anon, authenticated;
+grant execute on function public.get_public_contributor_profiles() to anon, authenticated;
+
 notify pgrst, 'reload schema';

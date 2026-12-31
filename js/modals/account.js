@@ -20,7 +20,15 @@ import {
 } from '../filters.js';
 import { t } from '../i18n.js';
 import { activateModal, deactivateModal } from '../modal-a11y.js';
-import { cleanAuthCallbackUrl, els, showToast, state, store, syncModalUrl } from '../state.js';
+import {
+  cleanAuthCallbackUrl,
+  els,
+  resolveImageUrl,
+  showToast,
+  state,
+  store,
+  syncModalUrl,
+} from '../state.js';
 import { refreshLoans } from './loans.js';
 import { loadPublicContributors } from './profile.js';
 
@@ -121,10 +129,50 @@ function clearAccountErrors() {
   els.accountNotificationsError.textContent = '';
   els.accountPasswordError.classList.add('hidden');
   els.accountPasswordError.textContent = '';
+}
+
+function clearProfileSettingsErrors() {
   els.accountProfileError?.classList.add('hidden');
   if (els.accountProfileError) els.accountProfileError.textContent = '';
   els.accountDecorationsError?.classList.add('hidden');
   if (els.accountDecorationsError) els.accountDecorationsError.textContent = '';
+}
+
+export function closeAccountMenu() {
+  if (els.accountMenuDropdown && !els.accountMenuDropdown.classList.contains('hidden')) {
+    els.accountMenuDropdown.classList.add('hidden');
+  }
+  if (els.accountMenuBtn) {
+    els.accountMenuBtn.setAttribute('aria-expanded', 'false');
+  }
+}
+
+export function renderAccountMenuAvatar() {
+  if (!els.accountMenuAvatar) return;
+  const profile = state.profile;
+  const displayName =
+    profile?.username || displayNameFromUser(state.user) || t('common.adventurer');
+  const frame = profile?.avatar_frame || 'none';
+  els.accountMenuAvatar.className = `account-menu-avatar frame-${frame}`;
+  els.accountMenuAvatar.replaceChildren();
+
+  const initials = String(displayName).trim().slice(0, 2).toUpperCase() || 'MM';
+  const avatarMiniId = profile?.avatar_miniature_id;
+  const avatarMini = avatarMiniId
+    ? state.miniatures.find((m) => m.id === avatarMiniId) || null
+    : null;
+
+  if (avatarMini) {
+    const img = document.createElement('img');
+    img.alt = '';
+    img.src = resolveImageUrl(avatarMini.thumbnail_url || avatarMini.image_url);
+    img.addEventListener('error', () => {
+      els.accountMenuAvatar.textContent = initials;
+    });
+    els.accountMenuAvatar.appendChild(img);
+  } else {
+    els.accountMenuAvatar.textContent = initials;
+  }
 }
 
 function renderCheckboxGroup(container, options, selectedValues, getLabel = (v) => v) {
@@ -206,6 +254,20 @@ export function renderAccountModal() {
   els.notifyAdminApprovals.disabled = !admin || !emailState.canReceiveNotifications;
   els.accountNotificationsSubmitBtn.disabled = !emailState.canReceiveNotifications;
   els.accountNotificationsHint.classList.toggle('hidden', emailState.canReceiveNotifications);
+}
+
+export function renderProfileSettingsModal() {
+  const profile = state.profile;
+  const displayName =
+    profile?.username || displayNameFromUser(state.user) || t('common.adventurer');
+  if (els.profileSettingsSubtitle) {
+    const roleLabel = isAdmin(profile)
+      ? t('account.roleAdmin')
+      : canContribute(profile)
+        ? t('account.roleApproved')
+        : t('account.rolePending');
+    els.profileSettingsSubtitle.textContent = `${displayName} • ${roleLabel}`;
+  }
 
   if (els.accountCountryInput) els.accountCountryInput.value = profile?.location_country || '';
   if (els.accountRegionInput) els.accountRegionInput.value = profile?.location_region || '';
@@ -342,6 +404,8 @@ export function renderAccountModal() {
 
 export function openAccountModal({ historyMode = 'push' } = {}) {
   if (!state.user) return;
+  closeAccountMenu();
+  closeProfileSettingsModal({ syncUrl: false });
   clearAccountErrors();
   els.accountPasswordForm.reset();
   renderAccountModal();
@@ -359,7 +423,39 @@ export function closeAccountModal({ syncUrl = true } = {}) {
   }
   clearAccountErrors();
   els.accountPasswordForm.reset();
-  if (syncUrl && (!els.profilePage || els.profilePage.classList.contains('hidden'))) {
+  if (
+    syncUrl &&
+    (!els.profilePage || els.profilePage.classList.contains('hidden')) &&
+    (!els.profileSettingsModal || els.profileSettingsModal.classList.contains('hidden'))
+  ) {
+    syncModalUrl(null, 'replace');
+  }
+}
+
+export function openProfileSettingsModal({ historyMode = 'push' } = {}) {
+  if (!state.user || !els.profileSettingsModal) return;
+  closeAccountMenu();
+  closeAccountModal({ syncUrl: false });
+  clearProfileSettingsErrors();
+  renderProfileSettingsModal();
+  els.profileSettingsModal.classList.remove('hidden');
+  activateModal(els.profileSettingsModal, { initialFocusEl: els.accountCountryInput });
+  if (historyMode !== 'none') {
+    syncModalUrl({ type: 'profile-settings' }, historyMode);
+  }
+}
+
+export function closeProfileSettingsModal({ syncUrl = true } = {}) {
+  if (els.profileSettingsModal && !els.profileSettingsModal.classList.contains('hidden')) {
+    els.profileSettingsModal.classList.add('hidden');
+    deactivateModal(els.profileSettingsModal);
+  }
+  clearProfileSettingsErrors();
+  if (
+    syncUrl &&
+    (!els.profilePage || els.profilePage.classList.contains('hidden')) &&
+    (!els.accountModal || els.accountModal.classList.contains('hidden'))
+  ) {
     syncModalUrl(null, 'replace');
   }
 }
@@ -435,7 +531,24 @@ export function wireAccountEvents({ onRender = () => {} } = {}) {
     }
   });
 
+  els.accountMenuBtn?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (!els.accountMenuDropdown) return;
+    const isHidden = els.accountMenuDropdown.classList.contains('hidden');
+    els.accountMenuDropdown.classList.toggle('hidden', !isHidden);
+    els.accountMenuBtn.setAttribute('aria-expanded', isHidden ? 'true' : 'false');
+  });
+
+  document.addEventListener('click', (e) => {
+    if (!els.accountMenuWrap || !els.accountMenuDropdown) return;
+    if (els.accountMenuDropdown.classList.contains('hidden')) return;
+    if (!els.accountMenuWrap.contains(e.target)) {
+      closeAccountMenu();
+    }
+  });
+
   els.logoutBtn.addEventListener('click', async () => {
+    closeAccountMenu();
     await store.signOut();
     showToast(t('auth.signedOutToast'));
   });
@@ -535,11 +648,22 @@ export function wireAccountEvents({ onRender = () => {} } = {}) {
     }
   });
 
-  // Account Settings modal
-  els.accountOpenBtn.addEventListener('click', () => openAccountModal());
+  // Account Settings & Profile Settings modals
+  els.accountOpenBtn.addEventListener('click', () => {
+    closeAccountMenu();
+    openAccountModal();
+  });
   els.accountCloseBtn.addEventListener('click', () => closeAccountModal());
   els.accountModal.addEventListener('click', (e) => {
     if (e.target === els.accountModal) closeAccountModal();
+  });
+  els.profileSettingsOpenBtn?.addEventListener('click', () => {
+    closeAccountMenu();
+    openProfileSettingsModal();
+  });
+  els.profileSettingsCloseBtn?.addEventListener('click', () => closeProfileSettingsModal());
+  els.profileSettingsModal?.addEventListener('click', (e) => {
+    if (e.target === els.profileSettingsModal) closeProfileSettingsModal();
   });
 
   els.accountUsernameForm.addEventListener('submit', async (e) => {
@@ -658,7 +782,8 @@ export function wireAccountEvents({ onRender = () => {} } = {}) {
       await store.updateProfileDetails(check.value);
       await loadPublicContributors();
       onRender();
-      renderAccountModal();
+      renderProfileSettingsModal();
+      renderAccountMenuAvatar();
       showToast(t('account.profileSavedToast'));
     } catch (err) {
       if (els.accountProfileError) {
@@ -706,7 +831,8 @@ export function wireAccountEvents({ onRender = () => {} } = {}) {
       await store.updateProfileDecorations(check.value);
       await loadPublicContributors();
       onRender();
-      renderAccountModal();
+      renderProfileSettingsModal();
+      renderAccountMenuAvatar();
       showToast(t('account.decorationsSavedToast'));
     } catch (err) {
       if (els.accountDecorationsError) {
