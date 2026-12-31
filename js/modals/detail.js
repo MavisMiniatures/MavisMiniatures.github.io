@@ -1,4 +1,5 @@
 import {
+  canContribute,
   canEditMiniature,
   canRequestBorrow,
   describeAvailability,
@@ -33,6 +34,19 @@ let onEditCb = () => {};
 let onLoansChangedCb = () => {};
 let onOpenBorrowBagCb = () => {};
 let onOpenProfileCb = () => {};
+let onMessageUserCb = () => {};
+
+function resolveMiniatureOwnerId(mini) {
+  if (!mini) return null;
+  if (mini.owner_id) return mini.owner_id;
+  const ownerKey = String(mini.owner ?? '')
+    .trim()
+    .toLowerCase();
+  if (ownerKey && state.contributorsByName instanceof Map) {
+    return state.contributorsByName.get(ownerKey)?.id || null;
+  }
+  return null;
+}
 
 function renderDetailLocation(mini) {
   if (!els.detailLocationRow || !els.detailLocation || !els.detailExchangeWrap) return;
@@ -244,6 +258,12 @@ export function openDetailModal(mini, { historyMode = 'push' } = {}) {
     }
   }
 
+  if (els.detailMessageOwnerBtn) {
+    const ownerId = resolveMiniatureOwnerId(mini);
+    const canMsg = Boolean(canContribute(state.profile) && ownerId && ownerId !== state.user?.id);
+    els.detailMessageOwnerBtn.classList.toggle('hidden', !canMsg);
+  }
+
   els.detailAuthActions.classList.toggle('hidden', !canEditMiniature(mini, state.profile));
   updateDetailNavigation();
   els.detailModal.classList.remove('hidden');
@@ -324,12 +344,22 @@ export function wireDetailEvents({
   onLoansChanged = () => {},
   onOpenBorrowBag = () => {},
   onOpenProfile = () => {},
+  onMessageUser = () => {},
 } = {}) {
   onRenderCb = onRender;
   onEditCb = onEdit;
   onLoansChangedCb = onLoansChanged;
   onOpenBorrowBagCb = onOpenBorrowBag;
   onOpenProfileCb = onOpenProfile;
+  onMessageUserCb = onMessageUser;
+
+  els.detailMessageOwnerBtn?.addEventListener('click', () => {
+    const ownerId = resolveMiniatureOwnerId(state.selectedMiniature);
+    if (ownerId) {
+      closeDetailModal({ syncUrl: false });
+      onMessageUserCb(ownerId);
+    }
+  });
 
   els.detailOwner?.addEventListener('click', () => {
     const mini = state.selectedMiniature;

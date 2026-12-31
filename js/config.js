@@ -79,6 +79,8 @@ export const HOBBY_SPECIALTIES = [
   'collector',
 ];
 
+export const FORUM_CATEGORIES = ['painting', '3d_printing', 'basing_terrain', 'general_qa'];
+
 export const SUGGESTED_TAGS = [
   'painted',
   'unpainted',

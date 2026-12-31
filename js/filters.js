@@ -1599,6 +1599,15 @@ export function parseModalRoute(search) {
   if (modal === 'lfg') {
     return { type: 'lfg' };
   }
+  if (modal === 'contests') {
+    return { type: 'contests' };
+  }
+  if (modal === 'forum') {
+    return { type: 'forum' };
+  }
+  if (modal === 'messages') {
+    return { type: 'messages' };
+  }
   if (modal === 'profile') {
     const username = String(params.get('user') ?? '').trim();
     if (username) {
@@ -1651,6 +1660,12 @@ export function buildModalSearch(currentSearch, route) {
     params.set('modal', 'libraries');
   } else if (route && route.type === 'lfg') {
     params.set('modal', 'lfg');
+  } else if (route && route.type === 'contests') {
+    params.set('modal', 'contests');
+  } else if (route && route.type === 'forum') {
+    params.set('modal', 'forum');
+  } else if (route && route.type === 'messages') {
+    params.set('modal', 'messages');
   } else if (route && route.type === 'profile' && route.username) {
     params.set('profile', String(route.username));
   }
@@ -2060,4 +2075,152 @@ export function buildLoansStateFingerprint(loans = [], availability = new Map())
     .sort();
 
   return `${loanParts.join('|')}#${availParts.join('|')}`;
+}
+
+/**
+ * Validates a painting contest creation form submission (#53).
+ * @param {object} [input={}]
+ * @returns {{ valid: boolean, value: object|null, error: string }}
+ */
+export function validateContestInput(input = {}) {
+  const title = String(input.title ?? '').trim();
+  const theme = String(input.theme ?? '').trim();
+  const description = String(input.description ?? '').trim();
+  const badge_id = String(input.badge_id ?? 'contest_winner').trim() || 'contest_winner';
+
+  if (title.length < 3 || title.length > 100) {
+    return { valid: false, value: null, error: t('validation.contestTitleLength') };
+  }
+  if (theme.length < 2 || theme.length > 100) {
+    return { valid: false, value: null, error: t('validation.contestThemeLength') };
+  }
+  if (description.length > 1000) {
+    return { valid: false, value: null, error: t('validation.contestDescLength') };
+  }
+  if (badge_id.length > 64) {
+    return { valid: false, value: null, error: t('validation.contestBadgeLength') };
+  }
+
+  return {
+    valid: true,
+    value: { title, theme, description, badge_id },
+    error: '',
+  };
+}
+
+const VALID_FORUM_CATEGORIES = new Set(['painting', '3d_printing', 'basing_terrain', 'general_qa']);
+
+/**
+ * Validates a community hobby forum post submission (#48).
+ * @param {object} [input={}]
+ * @returns {{ valid: boolean, value: object|null, error: string }}
+ */
+export function validateForumPostInput(input = {}) {
+  const rawCat = String(input.category ?? 'painting')
+    .trim()
+    .toLowerCase();
+  const category = VALID_FORUM_CATEGORIES.has(rawCat) ? rawCat : 'painting';
+  const title = String(input.title ?? '').trim();
+  const body = String(input.body ?? '').trim();
+  const miniature_id = String(input.miniature_id ?? '').trim() || null;
+
+  if (title.length < 3 || title.length > 120) {
+    return { valid: false, value: null, error: t('validation.forumTitleLength') };
+  }
+  if (body.length < 5 || body.length > 4000) {
+    return { valid: false, value: null, error: t('validation.forumBodyLength') };
+  }
+
+  return {
+    valid: true,
+    value: { category, title, body, miniature_id },
+    error: '',
+  };
+}
+
+/**
+ * Validates a community hobby forum comment submission (#48).
+ * @param {string} body
+ * @returns {{ valid: boolean, value: string, error: string }}
+ */
+export function validateForumCommentInput(body) {
+  const clean = String(body ?? '').trim();
+  if (clean.length < 1 || clean.length > 2000) {
+    return { valid: false, value: clean, error: t('validation.forumCommentLength') };
+  }
+  return { valid: true, value: clean, error: '' };
+}
+
+/**
+ * Filters and sorts hobby forum posts (pinned first, then newest) without mutating input (#48).
+ * @param {Array<object>} [posts=[]]
+ * @param {{ category?: string, query?: string }} [filters={}]
+ * @returns {Array<object>}
+ */
+export function filterForumPosts(posts = [], filters = {}) {
+  const cat = String(filters.category ?? '')
+    .trim()
+    .toLowerCase();
+  const q = String(filters.query ?? '')
+    .trim()
+    .toLowerCase();
+
+  return (Array.isArray(posts) ? posts : [])
+    .filter((post) => {
+      if (!post) return false;
+      if (cat && String(post.category ?? '').toLowerCase() !== cat) return false;
+      if (q) {
+        const hay = [post.title, post.body, post.author_name, post.miniature_name]
+          .filter(Boolean)
+          .join(' ')
+          .toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    })
+    .sort((a, b) => {
+      if (Boolean(a.is_pinned) !== Boolean(b.is_pinned)) {
+        return a.is_pinned ? -1 : 1;
+      }
+      return String(b.created_at ?? '').localeCompare(String(a.created_at ?? ''));
+    });
+}
+
+/**
+ * Validates a direct message body (#47).
+ * @param {string} body
+ * @returns {{ valid: boolean, value: string, error: string }}
+ */
+export function validateDirectMessageInput(body) {
+  const clean = String(body ?? '').trim();
+  if (clean.length < 1 || clean.length > 1000) {
+    return { valid: false, value: clean, error: t('validation.dmBodyLength') };
+  }
+  return { valid: true, value: clean, error: '' };
+}
+
+/**
+ * Counts unread direct messages across conversations for the current user (#47).
+ * @param {Array<object>} [conversations=[]]
+ * @param {string|null|undefined} currentUserId
+ * @returns {number}
+ */
+export function countUnreadMessages(conversations = [], currentUserId = null) {
+  if (!currentUserId) return 0;
+  let total = 0;
+  for (const conv of Array.isArray(conversations) ? conversations : []) {
+    if (!conv) continue;
+    const me = Array.isArray(conv.participants)
+      ? conv.participants.find((p) => p && p.user_id === currentUserId)
+      : null;
+    const lastReadMs = Date.parse(me?.last_read_at || '') || 0;
+    for (const msg of Array.isArray(conv.messages) ? conv.messages : []) {
+      if (!msg || msg.sender_id === currentUserId) continue;
+      const msgMs = Date.parse(msg.created_at || '') || 0;
+      if (msgMs > lastReadMs) {
+        total += 1;
+      }
+    }
+  }
+  return total;
 }

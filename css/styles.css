@@ -281,6 +281,7 @@ a:hover {
 }
 
 .account-menu-avatar {
+  position: relative;
   width: 28px;
   height: 28px;
   border-radius: 50%;
@@ -289,7 +290,7 @@ a:hover {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  overflow: hidden;
+  overflow: visible;
   flex-shrink: 0;
   font-family: var(--font-display);
   font-size: 0.72rem;
@@ -297,7 +298,11 @@ a:hover {
   color: var(--crimson);
 }
 
-.account-menu-avatar img {
+.account-menu-avatar .avatar-frame-overlay {
+  --frame-bleed: -3px;
+}
+
+.account-menu-avatar img.avatar-photo {
   width: 100%;
   height: 100%;
   object-fit: cover;
@@ -1691,6 +1696,7 @@ button.user-badge:hover {
 }
 
 .profile-avatar-wrap {
+  position: relative;
   width: 84px;
   height: 84px;
   border-radius: 50%;
@@ -1698,7 +1704,7 @@ button.user-badge:hover {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  overflow: hidden;
+  overflow: visible;
   flex-shrink: 0;
   font-family: var(--font-display);
   font-size: 1.9rem;
@@ -1708,11 +1714,57 @@ button.user-badge:hover {
   box-shadow: 0 3px 10px rgba(36, 28, 21, 0.18);
 }
 
-.profile-avatar-wrap img {
+.avatar-media {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  z-index: 1;
+}
+
+.avatar-photo {
   width: 100%;
   height: 100%;
   object-fit: cover;
   display: block;
+}
+
+.avatar-initials {
+  line-height: 1;
+}
+
+.avatar-frame-overlay {
+  position: absolute;
+  inset: var(--frame-bleed, -6px);
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.avatar-frame-art {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+.avatar-framed.frame-asset {
+  border-width: 0;
+  box-shadow: none;
+}
+
+.decoration-avatar-preview-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 10px 12px;
+  border-radius: 6px;
+  background: var(--bg-parchment-alt);
+  border: 1px solid var(--border-warm);
 }
 
 .profile-avatar-wrap.frame-brass_compass {
@@ -1734,6 +1786,107 @@ button.user-badge:hover {
 .profile-avatar-wrap.frame-gilded_laurels {
   border: 5px double #e69a28;
   box-shadow: 0 0 0 3px #7a200d, 0 0 16px rgba(230, 154, 40, 0.55);
+}
+
+@keyframes avatar-spin-slow {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes avatar-ember-pulse {
+  0%,
+  100% {
+    opacity: 0.65;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.04);
+  }
+}
+
+.avatar-framed.frame-arcane_pulse {
+  border-color: #2b5fa8;
+}
+.avatar-framed.frame-arcane_pulse .avatar-frame-overlay::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  padding: 4px;
+  background: conic-gradient(
+    from 0deg,
+    #1d4477 0deg,
+    #69a7ff 90deg,
+    #d6e8ff 140deg,
+    #2b5fa8 220deg,
+    #69a7ff 310deg,
+    #1d4477 360deg
+  );
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  animation: avatar-spin-slow 6s linear infinite;
+}
+.avatar-framed.frame-arcane_pulse .avatar-frame-overlay::after {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  border-radius: 50%;
+  box-shadow: 0 0 16px rgba(74, 144, 255, 0.55);
+  animation: avatar-ember-pulse 3s ease-in-out infinite;
+}
+
+.avatar-framed.frame-ember_forge {
+  border-color: #7a200d;
+}
+.avatar-framed.frame-ember_forge .avatar-frame-overlay::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  padding: 4px;
+  background: conic-gradient(
+    from 0deg,
+    #5c1205 0deg,
+    #d94b16 80deg,
+    #ffbe42 150deg,
+    #7a200d 230deg,
+    #ff8826 300deg,
+    #5c1205 360deg
+  );
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  animation: avatar-spin-slow 5s linear infinite;
+}
+.avatar-framed.frame-ember_forge .avatar-frame-overlay::after {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  border-radius: 50%;
+  box-shadow: 0 0 18px rgba(235, 114, 28, 0.6);
+  animation: avatar-ember-pulse 2.2s ease-in-out infinite;
+}
+
+.account-menu-avatar.frame-arcane_pulse .avatar-frame-overlay::before,
+.account-menu-avatar.frame-ember_forge .avatar-frame-overlay::before {
+  padding: 2.5px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .avatar-framed.frame-animated .avatar-frame-overlay::before,
+  .avatar-framed.frame-animated .avatar-frame-overlay::after {
+    animation: none;
+  }
 }
 
 .profile-showcase-grid {
@@ -3164,6 +3317,298 @@ button.user-badge:hover {
 
   .collection-stats-bar {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Community Features: Painting Contests (#53), Hobby Forum (#48), Direct Messages (#47) */
+.hobby-badge-award {
+  background: linear-gradient(135deg, #fff3c4, #f5c96b);
+  color: #5a3200;
+  border: 1px solid #c98a1c;
+  box-shadow: 0 1px 4px rgba(201, 138, 28, 0.25);
+}
+
+.contest-card,
+.forum-card {
+  border: 1px solid var(--border-warm);
+  border-radius: 6px;
+  background: var(--bg-input);
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.forum-card.is-pinned {
+  border-left: 4px solid var(--gold);
+  background: #fff9ea;
+}
+
+.contest-winner-banner {
+  padding: 8px 12px;
+  border-radius: 4px;
+  background: linear-gradient(90deg, #fff0b8, #fae094);
+  border: 1px solid #d19929;
+  color: #5a3200;
+  font-family: var(--font-display);
+  font-size: 0.95rem;
+}
+
+.contest-submit-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.contest-submit-form .select {
+  flex: 1 1 180px;
+}
+
+.contest-submit-form .input {
+  flex: 2 1 200px;
+}
+
+.contest-entries-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 12px;
+}
+
+.contest-entry-card {
+  border: 1px solid var(--border-warm);
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--bg-parchment-alt);
+  display: flex;
+  flex-direction: column;
+}
+
+.contest-entry-card.is-winner {
+  border: 2px solid #d19929;
+  box-shadow: 0 0 0 2px rgba(230, 154, 40, 0.25);
+}
+
+.contest-entry-img {
+  width: 100%;
+  height: 150px;
+  object-fit: cover;
+  cursor: pointer;
+  display: block;
+}
+
+.contest-entry-body {
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1;
+}
+
+.contest-entry-author {
+  align-self: flex-start;
+  font-size: 0.85rem;
+}
+
+.contest-entry-footer {
+  margin-top: auto;
+  padding-top: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.forum-card-body {
+  margin: 0;
+  white-space: pre-wrap;
+  line-height: 1.5;
+}
+
+.forum-mini-link {
+  align-self: flex-start;
+}
+
+.forum-comments-box {
+  border-top: 1px dashed var(--border-warm);
+  padding-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.forum-comment-row {
+  padding: 8px 10px;
+  border-radius: 4px;
+  background: var(--bg-parchment-alt);
+  border: 1px solid #e2d4bc;
+}
+
+.forum-comment-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.forum-comment-body {
+  margin: 4px 0 0;
+  font-size: 0.92rem;
+  white-space: pre-wrap;
+}
+
+.forum-reply-form {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.forum-reply-form .input {
+  flex: 1;
+}
+
+.dm-layout {
+  display: grid;
+  grid-template-columns: 260px 1fr;
+  gap: 14px;
+  min-height: 360px;
+}
+
+.dm-sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  border-right: 1px solid var(--border-warm);
+  padding-right: 12px;
+}
+
+.dm-new-row {
+  display: flex;
+  gap: 6px;
+}
+
+.dm-new-row .select {
+  flex: 1;
+  min-width: 0;
+}
+
+.dm-conv-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 340px;
+  overflow-y: auto;
+}
+
+.dm-conv-item {
+  width: 100%;
+  text-align: left;
+  padding: 8px 10px;
+  border-radius: 4px;
+  border: 1px solid var(--border-warm);
+  background: var(--bg-parchment-alt);
+  color: var(--ink);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.dm-conv-item.active {
+  background: var(--gold-soft);
+  border-color: var(--gold);
+}
+
+.dm-conv-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.dm-conv-preview {
+  font-size: 0.82rem;
+  color: var(--ink-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dm-main {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.dm-thread-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  color: var(--crimson);
+}
+
+.dm-thread {
+  flex: 1;
+  min-height: 240px;
+  max-height: 340px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 4px;
+  background: var(--bg-parchment-alt);
+  border: 1px solid var(--border-warm);
+}
+
+.dm-bubble {
+  max-width: 82%;
+  align-self: flex-start;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-warm);
+}
+
+.dm-bubble.is-mine {
+  align-self: flex-end;
+  background: var(--gold-soft);
+  border-color: var(--gold);
+}
+
+.dm-bubble-meta {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 0.75rem;
+  color: var(--ink-muted);
+}
+
+.dm-bubble-text {
+  margin: 3px 0 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.dm-composer {
+  display: flex;
+  gap: 8px;
+}
+
+.dm-composer .input {
+  flex: 1;
+}
+
+@media (max-width: 720px) {
+  .dm-layout {
+    grid-template-columns: 1fr;
+  }
+  .dm-sidebar {
+    border-right: none;
+    border-bottom: 1px solid var(--border-warm);
+    padding-right: 0;
+    padding-bottom: 12px;
   }
 }
 

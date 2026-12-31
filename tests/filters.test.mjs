@@ -26,8 +26,10 @@ import {
   collectDistinctTags,
   collectFacets,
   computeCollectionStats,
+  countUnreadMessages,
   describeAvailability,
   displayNameFromUser,
+  filterForumPosts,
   filterGameListings,
   filterMiniatures,
   filterProfilesByQuery,
@@ -62,7 +64,11 @@ import {
   summarizeBorrowBag,
   usernameToEmail,
   validateContactEmail,
+  validateContestInput,
+  validateDirectMessageInput,
   validateFeedbackSubmission,
+  validateForumCommentInput,
+  validateForumPostInput,
   validateGameListingInput,
   validateLibraryInput,
   validatePasswordChange,
@@ -2249,4 +2255,82 @@ test('validateGameListingInput, filterGameListings, and LFG modal routing work p
     buildShareUrl('https://mavis.example', '/', { type: 'lfg' }),
     'https://mavis.example/?modal=lfg'
   );
+});
+
+test('contests, forum, direct message helpers, and modal routes work properly', () => {
+  assert.equal(
+    validateContestInput({ title: 'Winter', theme: 'Ice', description: 'Rules' }).valid,
+    true
+  );
+  assert.equal(validateContestInput({ title: 'Hi', theme: 'Ice' }).valid, false);
+  assert.equal(validateContestInput({ title: 'Winter', theme: 'x' }).valid, false);
+
+  const post = validateForumPostInput({
+    category: '3d_printing',
+    title: 'Support tips',
+    body: 'Tilt slender weapons at 45 degrees.',
+    miniature_id: 'm-1',
+  });
+  assert.equal(post.valid, true);
+  assert.equal(post.value.category, '3d_printing');
+  assert.equal(validateForumPostInput({ title: 'Hi', body: 'Valid body text' }).valid, false);
+  assert.equal(validateForumCommentInput('Great tip!').valid, true);
+  assert.equal(validateForumCommentInput('   ').valid, false);
+
+  const posts = [
+    {
+      id: 'p1',
+      category: 'painting',
+      title: 'Washed goblins',
+      body: 'Agrax mix',
+      author_name: 'Mavis',
+      is_pinned: false,
+      created_at: '2026-12-22T10:00:00Z',
+    },
+    {
+      id: 'p2',
+      category: '3d_printing',
+      title: 'Resin tips',
+      body: 'Angle supports',
+      author_name: 'Alex',
+      is_pinned: true,
+      created_at: '2026-12-20T10:00:00Z',
+    },
+  ];
+  assert.deepEqual(
+    filterForumPosts(posts, {}).map((p) => p.id),
+    ['p2', 'p1']
+  );
+  assert.deepEqual(
+    filterForumPosts(posts, { category: 'painting' }).map((p) => p.id),
+    ['p1']
+  );
+  assert.deepEqual(
+    filterForumPosts(posts, { query: 'supports' }).map((p) => p.id),
+    ['p2']
+  );
+
+  assert.equal(validateDirectMessageInput('Hello!').valid, true);
+  assert.equal(validateDirectMessageInput('').valid, false);
+  assert.equal(validateDirectMessageInput('a'.repeat(1001)).valid, false);
+
+  const convs = [
+    {
+      id: 'c1',
+      participants: [{ user_id: 'u1', last_read_at: '2026-12-22T10:00:00Z' }],
+      messages: [
+        { sender_id: 'u1', created_at: '2026-12-22T10:05:00Z' },
+        { sender_id: 'u2', created_at: '2026-12-22T09:50:00Z' },
+        { sender_id: 'u2', created_at: '2026-12-22T10:10:00Z' },
+      ],
+    },
+  ];
+  assert.equal(countUnreadMessages(convs, 'u1'), 1);
+
+  assert.deepEqual(parseModalRoute('?modal=contests'), { type: 'contests' });
+  assert.deepEqual(parseModalRoute('?modal=forum'), { type: 'forum' });
+  assert.deepEqual(parseModalRoute('?modal=messages'), { type: 'messages' });
+  assert.equal(buildModalSearch('', { type: 'contests' }), '?modal=contests');
+  assert.equal(buildModalSearch('', { type: 'forum' }), '?modal=forum');
+  assert.equal(buildModalSearch('', { type: 'messages' }), '?modal=messages');
 });

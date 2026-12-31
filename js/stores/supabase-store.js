@@ -12,7 +12,11 @@ import {
   sanitizePostgrestSearchTerm,
   usernameToEmail,
   validateContactEmail,
+  validateContestInput,
+  validateDirectMessageInput,
   validateFeedbackSubmission,
+  validateForumCommentInput,
+  validateForumPostInput,
   validateGameListingInput,
   validateProfileDetailsInput,
   validateUsername,
@@ -32,8 +36,11 @@ import {
   isMissingAccountRpcError,
   isMissingAvailabilityTableError,
   isMissingCollectionsTableError,
+  isMissingContestsSchemaError,
   isMissingDecorationsSchemaError,
+  isMissingDmSchemaError,
   isMissingFeedbackTableError,
+  isMissingForumSchemaError,
   isMissingLfgTableError,
   isMissingLoanBatchRpcError,
   isMissingLoansTableError,
@@ -42,7 +49,13 @@ import {
   isMissingProfileDetailsSchemaError,
   isMissingSharedLibrarySchemaError,
   isMissingThumbnailColumnError,
+  sanitizeContestEntryRecord,
+  sanitizeContestRecord,
+  sanitizeDmConversationRecord,
+  sanitizeDmMessageRecord,
   sanitizeFeedbackRecord,
+  sanitizeForumCommentRecord,
+  sanitizeForumPostRecord,
   sanitizeGameListingRecord,
   sanitizeGameSignupRecord,
   sanitizeLibraryRecord,
@@ -1689,6 +1702,438 @@ export function createSupabaseStore() {
         throw error;
       }
       return sanitizeGameSignupRecord(data);
+    },
+
+    async listPaintingContests() {
+      const supabase = await getClient();
+      const { data: contests, error } = await supabase
+        .from('painting_contests')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .limit(50);
+      if (error) {
+        if (isMissingContestsSchemaError(error)) {
+          return { contests: [], tableMissing: true };
+        }
+        throw error;
+      }
+      const entriesByContest = new Map();
+      const votesByEntry = new Map();
+      if (contests && contests.length > 0) {
+        const contestIds = contests.map((c) => c.id);
+        const [{ data: entries }, { data: votes }] = await Promise.all([
+          supabase
+            .from('painting_contest_entries')
+            .select('*')
+            .in('contest_id', contestIds)
+            .order('created_at', { ascending: true }),
+          supabase.from('painting_contest_votes').select('*').in('contest_id', contestIds),
+        ]);
+        for (const v of votes || []) {
+          if (!votesByEntry.has(v.entry_id)) votesByEntry.set(v.entry_id, []);
+          votesByEntry.get(v.entry_id).push(v.user_id);
+        }
+        for (const e of entries || []) {
+          if (!entriesByContest.has(e.contest_id)) entriesByContest.set(e.contest_id, []);
+          entriesByContest.get(e.contest_id).push(
+            sanitizeContestEntryRecord({
+              ...e,
+              votes: votesByEntry.get(e.id) || [],
+            })
+          );
+        }
+      }
+      return {
+        contests: (contests || []).map((c) =>
+          sanitizeContestRecord({
+            ...c,
+            entries: entriesByContest.get(c.id) || [],
+          })
+        ),
+        tableMissing: false,
+      };
+    },
+
+    async createPaintingContest(payload) {
+      const check = validateContestInput(payload);
+      if (!check.valid) throw new Error(check.error);
+      const supabase = await getClient();
+      const user = currentUser || (await supabase.auth.getUser()).data?.user;
+      if (!user || !currentProfile) throw new Error(t('store.contestsModeratorsOnly'));
+      const { data, error } = await supabase
+        .from('painting_contests')
+        .insert({
+          ...check.value,
+          status: 'open',
+          created_by: user.id,
+          created_by_name: currentProfile.username || displayNameFromUser(user),
+        })
+        .select()
+        .single();
+      if (error) {
+        if (isMissingContestsSchemaError(error)) {
+          throw new Error(t('store.contestsMigrationRequired'));
+        }
+        throw error;
+      }
+      return sanitizeContestRecord({ ...data, entries: [] });
+    },
+
+    async updateContestStatus(contestId, status) {
+      const supabase = await getClient();
+      const { data, error } = await supabase
+        .from('painting_contests')
+        .update({ status })
+        .eq('id', contestId)
+        .select()
+        .single();
+      if (error) {
+        if (isMissingContestsSchemaError(error)) {
+          throw new Error(t('store.contestsMigrationRequired'));
+        }
+        throw error;
+      }
+      return sanitizeContestRecord(data);
+    },
+
+    async deletePaintingContest(contestId) {
+      const supabase = await getClient();
+      const { error } = await supabase.from('painting_contests').delete().eq('id', contestId);
+      if (error) {
+        if (isMissingContestsSchemaError(error)) {
+          throw new Error(t('store.contestsMigrationRequired'));
+        }
+        throw error;
+      }
+    },
+
+    async submitContestEntry(contestId, mini, note = '') {
+      const supabase = await getClient();
+      const user = currentUser || (await supabase.auth.getUser()).data?.user;
+      if (!user || !currentProfile?.approved || currentProfile?.is_blocked) {
+        throw new Error(t('store.contestsApprovedOnly'));
+      }
+      const { data, error } = await supabase
+        .from('painting_contest_entries')
+        .insert({
+          contest_id: contestId,
+          user_id: user.id,
+          author_name: currentProfile.username || displayNameFromUser(user),
+          miniature_id: mini.id,
+          miniature_name: mini.name,
+          image_url: mini.thumbnail_url || mini.image_url,
+          note: String(note ?? '')
+            .trim()
+            .slice(0, 300),
+        })
+        .select()
+        .single();
+      if (error) {
+        if (isMissingContestsSchemaError(error)) {
+          throw new Error(t('store.contestsMigrationRequired'));
+        }
+        throw error;
+      }
+      return sanitizeContestEntryRecord({ ...data, votes: [] });
+    },
+
+    async deleteContestEntry(entryId) {
+      const supabase = await getClient();
+      const { error } = await supabase.from('painting_contest_entries').delete().eq('id', entryId);
+      if (error) {
+        if (isMissingContestsSchemaError(error)) {
+          throw new Error(t('store.contestsMigrationRequired'));
+        }
+        throw error;
+      }
+    },
+
+    async voteContestEntry(contestId, entryId) {
+      const supabase = await getClient();
+      const user = currentUser || (await supabase.auth.getUser()).data?.user;
+      if (!user || !currentProfile?.approved || currentProfile?.is_blocked) {
+        throw new Error(t('store.contestsApprovedOnly'));
+      }
+      const { error } = await supabase.from('painting_contest_votes').insert({
+        contest_id: contestId,
+        entry_id: entryId,
+        user_id: user.id,
+      });
+      if (error) {
+        if (isMissingContestsSchemaError(error)) {
+          throw new Error(t('store.contestsMigrationRequired'));
+        }
+        throw error;
+      }
+    },
+
+    async unvoteContestEntry(contestId, entryId) {
+      const supabase = await getClient();
+      const user = currentUser || (await supabase.auth.getUser()).data?.user;
+      if (!user) throw new Error(t('store.contestsApprovedOnly'));
+      const { error } = await supabase
+        .from('painting_contest_votes')
+        .delete()
+        .eq('contest_id', contestId)
+        .eq('entry_id', entryId)
+        .eq('user_id', user.id);
+      if (error) {
+        if (isMissingContestsSchemaError(error)) {
+          throw new Error(t('store.contestsMigrationRequired'));
+        }
+        throw error;
+      }
+    },
+
+    async finalizePaintingContest(contestId) {
+      const supabase = await getClient();
+      const { data, error } = await supabase.rpc('finalize_painting_contest', {
+        p_contest_id: contestId,
+      });
+      if (error) {
+        if (isMissingContestsSchemaError(error)) {
+          throw new Error(t('store.contestsMigrationRequired'));
+        }
+        throw error;
+      }
+      return sanitizeContestRecord(data);
+    },
+
+    async listForumPosts() {
+      const supabase = await getClient();
+      const { data: posts, error } = await supabase
+        .from('forum_posts')
+        .select('*')
+        .order('is_pinned', { ascending: false })
+        .order('created_at', { ascending: false })
+        .limit(100);
+      if (error) {
+        if (isMissingForumSchemaError(error)) {
+          return { posts: [], tableMissing: true };
+        }
+        throw error;
+      }
+      const commentsByPost = new Map();
+      if (posts && posts.length > 0) {
+        const { data: comments } = await supabase
+          .from('forum_comments')
+          .select('*')
+          .in(
+            'post_id',
+            posts.map((p) => p.id)
+          )
+          .order('created_at', { ascending: true });
+        for (const c of comments || []) {
+          if (!commentsByPost.has(c.post_id)) commentsByPost.set(c.post_id, []);
+          commentsByPost.get(c.post_id).push(sanitizeForumCommentRecord(c));
+        }
+      }
+      return {
+        posts: (posts || []).map((p) =>
+          sanitizeForumPostRecord({
+            ...p,
+            comments: commentsByPost.get(p.id) || [],
+          })
+        ),
+        tableMissing: false,
+      };
+    },
+
+    async createForumPost(payload) {
+      const check = validateForumPostInput(payload);
+      if (!check.valid) throw new Error(check.error);
+      const supabase = await getClient();
+      const user = currentUser || (await supabase.auth.getUser()).data?.user;
+      if (!user || !currentProfile?.approved || currentProfile?.is_blocked) {
+        throw new Error(t('store.forumApprovedOnly'));
+      }
+      const { data, error } = await supabase
+        .from('forum_posts')
+        .insert({
+          author_id: user.id,
+          author_name: currentProfile.username || displayNameFromUser(user),
+          ...check.value,
+          is_pinned: false,
+          is_locked: false,
+        })
+        .select()
+        .single();
+      if (error) {
+        if (isMissingForumSchemaError(error)) {
+          throw new Error(t('store.forumMigrationRequired'));
+        }
+        throw error;
+      }
+      return sanitizeForumPostRecord({ ...data, comments: [] });
+    },
+
+    async updateForumPostFlags(postId, flags = {}) {
+      const supabase = await getClient();
+      const patch = {};
+      if (typeof flags.is_pinned === 'boolean') patch.is_pinned = flags.is_pinned;
+      if (typeof flags.is_locked === 'boolean') patch.is_locked = flags.is_locked;
+      const { data, error } = await supabase
+        .from('forum_posts')
+        .update(patch)
+        .eq('id', postId)
+        .select()
+        .single();
+      if (error) {
+        if (isMissingForumSchemaError(error)) {
+          throw new Error(t('store.forumMigrationRequired'));
+        }
+        throw error;
+      }
+      return sanitizeForumPostRecord(data);
+    },
+
+    async deleteForumPost(postId) {
+      const supabase = await getClient();
+      const { error } = await supabase.from('forum_posts').delete().eq('id', postId);
+      if (error) {
+        if (isMissingForumSchemaError(error)) {
+          throw new Error(t('store.forumMigrationRequired'));
+        }
+        throw error;
+      }
+    },
+
+    async createForumComment(postId, body) {
+      const check = validateForumCommentInput(body);
+      if (!check.valid) throw new Error(check.error);
+      const supabase = await getClient();
+      const user = currentUser || (await supabase.auth.getUser()).data?.user;
+      if (!user || !currentProfile?.approved || currentProfile?.is_blocked) {
+        throw new Error(t('store.forumApprovedOnly'));
+      }
+      const { data, error } = await supabase
+        .from('forum_comments')
+        .insert({
+          post_id: postId,
+          author_id: user.id,
+          author_name: currentProfile.username || displayNameFromUser(user),
+          body: check.value,
+        })
+        .select()
+        .single();
+      if (error) {
+        if (isMissingForumSchemaError(error)) {
+          throw new Error(t('store.forumMigrationRequired'));
+        }
+        throw error;
+      }
+      return sanitizeForumCommentRecord(data);
+    },
+
+    async deleteForumComment(commentId) {
+      const supabase = await getClient();
+      const { error } = await supabase.from('forum_comments').delete().eq('id', commentId);
+      if (error) {
+        if (isMissingForumSchemaError(error)) {
+          throw new Error(t('store.forumMigrationRequired'));
+        }
+        throw error;
+      }
+    },
+
+    async listDmConversations() {
+      const supabase = await getClient();
+      const user = currentUser || (await supabase.auth.getUser()).data?.user;
+      if (!user) return { conversations: [], tableMissing: false };
+      const { data: convs, error } = await supabase
+        .from('dm_conversations')
+        .select('*')
+        .order('updated_at', { ascending: false })
+        .limit(50);
+      if (error) {
+        if (isMissingDmSchemaError(error)) {
+          return { conversations: [], tableMissing: true };
+        }
+        throw error;
+      }
+      if (!convs || convs.length === 0) {
+        return { conversations: [], tableMissing: false };
+      }
+      const convIds = convs.map((c) => c.id);
+      const [{ data: participants }, { data: messages }] = await Promise.all([
+        supabase.from('dm_participants').select('*').in('conversation_id', convIds),
+        supabase
+          .from('dm_messages')
+          .select('*')
+          .in('conversation_id', convIds)
+          .order('created_at', { ascending: true }),
+      ]);
+      const partsByConv = new Map();
+      for (const p of participants || []) {
+        if (!partsByConv.has(p.conversation_id)) partsByConv.set(p.conversation_id, []);
+        partsByConv.get(p.conversation_id).push(p);
+      }
+      const msgsByConv = new Map();
+      for (const m of messages || []) {
+        if (!msgsByConv.has(m.conversation_id)) msgsByConv.set(m.conversation_id, []);
+        msgsByConv.get(m.conversation_id).push(sanitizeDmMessageRecord(m));
+      }
+      return {
+        conversations: convs.map((c) =>
+          sanitizeDmConversationRecord({
+            ...c,
+            participants: partsByConv.get(c.id) || [],
+            messages: msgsByConv.get(c.id) || [],
+          })
+        ),
+        tableMissing: false,
+      };
+    },
+
+    async openDmConversation(otherUserId) {
+      const supabase = await getClient();
+      const { data, error } = await supabase.rpc('get_or_create_dm_conversation', {
+        p_other_user_id: otherUserId,
+      });
+      if (error) {
+        if (isMissingDmSchemaError(error)) {
+          throw new Error(t('store.dmMigrationRequired'));
+        }
+        throw error;
+      }
+      return String(data);
+    },
+
+    async sendDmMessage(conversationId, body) {
+      const check = validateDirectMessageInput(body);
+      if (!check.valid) throw new Error(check.error);
+      const supabase = await getClient();
+      const user = currentUser || (await supabase.auth.getUser()).data?.user;
+      if (!user || !currentProfile?.approved || currentProfile?.is_blocked) {
+        throw new Error(t('store.dmApprovedOnly'));
+      }
+      const { data, error } = await supabase
+        .from('dm_messages')
+        .insert({
+          conversation_id: conversationId,
+          sender_id: user.id,
+          sender_name: currentProfile.username || displayNameFromUser(user),
+          body: check.value,
+        })
+        .select()
+        .single();
+      if (error) {
+        if (isMissingDmSchemaError(error)) {
+          throw new Error(t('store.dmMigrationRequired'));
+        }
+        throw error;
+      }
+      return sanitizeDmMessageRecord(data);
+    },
+
+    async markDmConversationRead(conversationId) {
+      const supabase = await getClient();
+      const { error } = await supabase.rpc('mark_dm_conversation_read', {
+        p_conversation_id: conversationId,
+      });
+      if (error && !isMissingDmSchemaError(error)) {
+        throw error;
+      }
     },
   };
 }

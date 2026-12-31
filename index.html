@@ -54,13 +54,55 @@
         </div>
         <div class="header-actions">
           <button id="userBadge" type="button" class="user-badge hidden"></button>
+          <div id="communityMenuWrap" class="account-menu-wrap">
+            <button
+              id="communityMenuBtn"
+              type="button"
+              class="btn btn-secondary"
+              aria-haspopup="menu"
+              aria-expanded="false"
+              aria-controls="communityMenuDropdown"
+            >
+              <span data-i18n="header.community">Community</span>
+              <span class="account-menu-caret" aria-hidden="true">&#9662;</span>
+            </button>
+            <div id="communityMenuDropdown" class="account-menu-dropdown hidden" role="menu">
+              <button
+                id="lfgOpenBtn"
+                type="button"
+                class="account-menu-item"
+                role="menuitem"
+                data-i18n="header.lfg"
+              >
+                LFG
+              </button>
+              <button
+                id="forumOpenBtn"
+                type="button"
+                class="account-menu-item"
+                role="menuitem"
+                data-i18n="header.forum"
+              >
+                Hobby Forum
+              </button>
+              <button
+                id="contestsOpenBtn"
+                type="button"
+                class="account-menu-item"
+                role="menuitem"
+                data-i18n="header.contests"
+              >
+                Painting Contests
+              </button>
+            </div>
+          </div>
           <button
-            id="lfgOpenBtn"
+            id="messagesOpenBtn"
             type="button"
-            class="btn btn-secondary"
-            data-i18n="header.lfg"
+            class="btn btn-secondary hidden"
+            data-i18n="header.messages"
           >
-            LFG
+            Messages
           </button>
           <button id="loansOpenBtn" type="button" class="btn btn-secondary hidden">
             Loans
@@ -555,6 +597,14 @@
               Edit Profile
             </button>
             <button
+              id="profileMessageBtn"
+              type="button"
+              class="btn btn-secondary btn-sm hidden"
+              data-i18n="profile.messageBtn"
+            >
+              Message
+            </button>
+            <button
               id="profileFilterOwnerBtn"
               type="button"
               class="btn btn-secondary btn-sm"
@@ -907,6 +957,14 @@
                 <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line>
               </svg>
               <span data-i18n="detail.share">Share</span>
+            </button>
+            <button
+              id="detailMessageOwnerBtn"
+              type="button"
+              class="btn btn-secondary btn-sm hidden"
+              data-i18n="detail.messageOwner"
+            >
+              Message Owner
             </button>
             <button
               id="detailModerateBtn"
@@ -2413,6 +2471,12 @@
                 Customize your public profile page with avatar frames, backdrops, accent themes,
                 titles, and a featured miniature showcase.
               </p>
+              <div class="decoration-avatar-preview-row">
+                <div id="accountAvatarPreview" class="profile-avatar-wrap"></div>
+                <span class="field-label" data-i18n="account.avatarPreviewLabel">
+                  Live Avatar Preview
+                </span>
+              </div>
               <div class="form-grid-2">
                 <div class="field-group">
                   <label
@@ -2982,6 +3046,372 @@
 
           <div id="lfgError" class="form-error hidden"></div>
           <div id="lfgList" class="users-list"></div>
+        </div>
+        <span class="orange-border"></span>
+      </div>
+    </div>
+
+    <!-- Miniature Painting Contests Modal (#53) -->
+    <div id="contestsModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+      <div class="modal-card">
+        <span class="orange-border"></span>
+        <div class="modal-inner">
+          <div class="modal-header">
+            <div>
+              <h2 class="mini-card-title" style="font-size: 1.35rem" data-i18n="contests.title">
+                Miniature Painting Contests
+              </h2>
+              <p class="mini-card-subtitle" data-i18n="contests.subtitle">
+                Themed community painting challenges with voting and winner badges
+              </p>
+            </div>
+            <div class="facet-tools">
+              <button
+                id="contestsShareBtn"
+                type="button"
+                class="btn btn-secondary btn-sm"
+                data-i18n="common.copyLink"
+                data-i18n-aria-label="contests.copyLinkAria"
+                aria-label="Copy link to painting contests"
+              >
+                Copy Link
+              </button>
+              <button
+                id="contestsRefreshBtn"
+                type="button"
+                class="btn btn-secondary btn-sm"
+                data-i18n="common.refresh"
+              >
+                Refresh
+              </button>
+              <button
+                id="contestsCloseBtn"
+                type="button"
+                class="modal-close"
+                data-i18n-aria-label="contests.closeAria"
+                aria-label="Close painting contests"
+              >
+                &times;
+              </button>
+            </div>
+          </div>
+
+          <svg height="5" width="100%" class="tapered-rule" viewBox="0 0 400 5" preserveAspectRatio="none">
+            <polyline points="0,0 400,2.5 0,5"></polyline>
+          </svg>
+
+          <div id="contestsSetupNotice" class="info-box hidden" data-i18n="contests.setupNotice">
+            Painting contests require the latest Supabase migration (painting_contests tables).
+          </div>
+
+          <div class="lfg-toolbar">
+            <button
+              id="contestsNewToggleBtn"
+              type="button"
+              class="btn btn-primary btn-sm hidden"
+              data-i18n="contests.newContestBtn"
+            >
+              + New Contest
+            </button>
+          </div>
+
+          <form id="contestsCreateForm" class="account-section form-stack hidden">
+            <div class="form-grid-2">
+              <div class="field-group">
+                <label class="field-label" for="contestsTitleInput" data-i18n="contests.titleLabel">
+                  Contest Title *
+                </label>
+                <input
+                  id="contestsTitleInput"
+                  type="text"
+                  class="input"
+                  maxlength="100"
+                  required
+                  data-i18n-placeholder="contests.titlePlaceholder"
+                  placeholder="e.g. Winter Dragon Challenge"
+                />
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="contestsThemeInput" data-i18n="contests.themeLabel">
+                  Theme *
+                </label>
+                <input
+                  id="contestsThemeInput"
+                  type="text"
+                  class="input"
+                  maxlength="100"
+                  required
+                  data-i18n-placeholder="contests.themePlaceholder"
+                  placeholder="e.g. Frost, Ice & Snow Bases"
+                />
+              </div>
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="contestsDescInput" data-i18n="contests.descLabel">
+                Rules / Notes (optional)
+              </label>
+              <textarea
+                id="contestsDescInput"
+                class="textarea"
+                maxlength="1000"
+                rows="3"
+                data-i18n-placeholder="contests.descPlaceholder"
+                placeholder="Deadlines, categories, painting guidelines..."
+              ></textarea>
+            </div>
+            <div id="contestsFormError" class="form-error hidden"></div>
+            <div>
+              <button
+                id="contestsCreateSubmitBtn"
+                type="submit"
+                class="btn btn-primary btn-sm"
+                data-i18n="contests.createBtn"
+              >
+                Create Contest
+              </button>
+            </div>
+          </form>
+
+          <div id="contestsError" class="form-error hidden"></div>
+          <div id="contestsList" class="users-list"></div>
+        </div>
+        <span class="orange-border"></span>
+      </div>
+    </div>
+
+    <!-- Community Hobby Forum Modal (#48) -->
+    <div id="forumModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+      <div class="modal-card">
+        <span class="orange-border"></span>
+        <div class="modal-inner">
+          <div class="modal-header">
+            <div>
+              <h2 class="mini-card-title" style="font-size: 1.35rem" data-i18n="forum.title">
+                Community Hobby Forum
+              </h2>
+              <p class="mini-card-subtitle" data-i18n="forum.subtitle">
+                Painting recipes, 3D printing tips, basing tricks, and hobby Q&amp;A
+              </p>
+            </div>
+            <div class="facet-tools">
+              <button
+                id="forumShareBtn"
+                type="button"
+                class="btn btn-secondary btn-sm"
+                data-i18n="common.copyLink"
+                data-i18n-aria-label="forum.copyLinkAria"
+                aria-label="Copy link to hobby forum"
+              >
+                Copy Link
+              </button>
+              <button
+                id="forumRefreshBtn"
+                type="button"
+                class="btn btn-secondary btn-sm"
+                data-i18n="common.refresh"
+              >
+                Refresh
+              </button>
+              <button
+                id="forumCloseBtn"
+                type="button"
+                class="modal-close"
+                data-i18n-aria-label="forum.closeAria"
+                aria-label="Close hobby forum"
+              >
+                &times;
+              </button>
+            </div>
+          </div>
+
+          <svg height="5" width="100%" class="tapered-rule" viewBox="0 0 400 5" preserveAspectRatio="none">
+            <polyline points="0,0 400,2.5 0,5"></polyline>
+          </svg>
+
+          <div id="forumSetupNotice" class="info-box hidden" data-i18n="forum.setupNotice">
+            The hobby forum requires the latest Supabase migration (forum_posts tables).
+          </div>
+
+          <div class="lfg-toolbar">
+            <select id="forumFilterCategory" class="select"></select>
+            <input
+              id="forumSearchInput"
+              type="search"
+              class="input"
+              style="flex: 1 1 180px; min-width: 140px"
+              data-i18n-placeholder="forum.searchPlaceholder"
+              placeholder="Search posts, tips, authors..."
+            />
+            <button
+              id="forumNewToggleBtn"
+              type="button"
+              class="btn btn-primary btn-sm hidden"
+              data-i18n="forum.newPostBtn"
+            >
+              + New Post
+            </button>
+          </div>
+
+          <form id="forumCreateForm" class="account-section form-stack hidden">
+            <div class="form-grid-2">
+              <div class="field-group">
+                <label class="field-label" for="forumCategoryInput" data-i18n="forum.categoryLabel">
+                  Category
+                </label>
+                <select id="forumCategoryInput" class="select"></select>
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="forumMiniSelect" data-i18n="forum.linkedMiniLabel">
+                  Link a Miniature (optional)
+                </label>
+                <select id="forumMiniSelect" class="select"></select>
+              </div>
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="forumTitleInput" data-i18n="forum.titleLabel">
+                Title *
+              </label>
+              <input
+                id="forumTitleInput"
+                type="text"
+                class="input"
+                maxlength="120"
+                required
+                data-i18n-placeholder="forum.titlePlaceholder"
+                placeholder="e.g. Quick rust & verdigris wash recipe"
+              />
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="forumBodyInput" data-i18n="forum.bodyLabel">
+                Post *
+              </label>
+              <textarea
+                id="forumBodyInput"
+                class="textarea"
+                maxlength="4000"
+                rows="4"
+                required
+                data-i18n-placeholder="forum.bodyPlaceholder"
+                placeholder="Share your tips, printer settings, colors, or question..."
+              ></textarea>
+            </div>
+            <div id="forumFormError" class="form-error hidden"></div>
+            <div>
+              <button
+                id="forumCreateSubmitBtn"
+                type="submit"
+                class="btn btn-primary btn-sm"
+                data-i18n="forum.publishBtn"
+              >
+                Publish Post
+              </button>
+            </div>
+          </form>
+
+          <div id="forumError" class="form-error hidden"></div>
+          <div id="forumList" class="users-list"></div>
+        </div>
+        <span class="orange-border"></span>
+      </div>
+    </div>
+
+    <!-- Direct Messages Modal (#47) -->
+    <div id="messagesModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+      <div class="modal-card">
+        <span class="orange-border"></span>
+        <div class="modal-inner">
+          <div class="modal-header">
+            <div>
+              <h2 class="mini-card-title" style="font-size: 1.35rem" data-i18n="messages.title">
+                Direct Messages
+              </h2>
+              <p class="mini-card-subtitle" data-i18n="messages.subtitle">
+                Private conversations between approved contributors — no email exposed
+              </p>
+            </div>
+            <div class="facet-tools">
+              <button
+                id="messagesShareBtn"
+                type="button"
+                class="btn btn-secondary btn-sm"
+                data-i18n="common.copyLink"
+                data-i18n-aria-label="messages.copyLinkAria"
+                aria-label="Copy link to messages"
+              >
+                Copy Link
+              </button>
+              <button
+                id="messagesRefreshBtn"
+                type="button"
+                class="btn btn-secondary btn-sm"
+                data-i18n="common.refresh"
+              >
+                Refresh
+              </button>
+              <button
+                id="messagesCloseBtn"
+                type="button"
+                class="modal-close"
+                data-i18n-aria-label="messages.closeAria"
+                aria-label="Close messages"
+              >
+                &times;
+              </button>
+            </div>
+          </div>
+
+          <svg height="5" width="100%" class="tapered-rule" viewBox="0 0 400 5" preserveAspectRatio="none">
+            <polyline points="0,0 400,2.5 0,5"></polyline>
+          </svg>
+
+          <div id="messagesSetupNotice" class="info-box hidden" data-i18n="messages.setupNotice">
+            Direct messages require the latest Supabase migration (dm_conversations tables).
+          </div>
+
+          <div id="messagesError" class="form-error hidden"></div>
+
+          <div class="dm-layout">
+            <aside class="dm-sidebar">
+              <div class="dm-new-row">
+                <label class="sr-only" for="messagesRecipientSelect" data-i18n="messages.newConversationLabel">
+                  Start a conversation
+                </label>
+                <select id="messagesRecipientSelect" class="select"></select>
+                <button
+                  id="messagesStartBtn"
+                  type="button"
+                  class="btn btn-primary btn-sm"
+                  data-i18n="messages.startBtn"
+                >
+                  Chat
+                </button>
+              </div>
+              <div id="messagesConvList" class="dm-conv-list"></div>
+            </aside>
+            <section class="dm-main">
+              <h3 id="messagesThreadTitle" class="dm-thread-title"></h3>
+              <div id="messagesThread" class="dm-thread"></div>
+              <form id="messagesComposer" class="dm-composer hidden">
+                <input
+                  id="messagesInput"
+                  type="text"
+                  class="input"
+                  maxlength="1000"
+                  required
+                  data-i18n-placeholder="messages.composerPlaceholder"
+                  placeholder="Write a message..."
+                />
+                <button
+                  id="messagesSendBtn"
+                  type="submit"
+                  class="btn btn-primary btn-sm"
+                  data-i18n="messages.sendBtn"
+                >
+                  Send
+                </button>
+              </form>
+            </section>
+          </div>
         </div>
         <span class="orange-border"></span>
       </div>

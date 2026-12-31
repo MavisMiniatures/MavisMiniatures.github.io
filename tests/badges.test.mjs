@@ -27,6 +27,8 @@ test('BADGE_DEFINITIONS contains unique IDs with valid metadata', () => {
     }
   }
   assert.ok(getBadgeDefinition('founder'));
+  assert.ok(getBadgeDefinition('contest_winner'));
+  assert.equal(getBadgeDefinition('contest_winner').tier, 'award');
   assert.equal(getBadgeDefinition('does_not_exist'), null);
 });
 
@@ -71,4 +73,13 @@ test('getBadgeDisplay returns localized labels, prestige classes, and graceful f
   assert.equal(custom.desc, '');
   assert.equal(custom.icon, '🏅');
   assert.equal(custom.className, 'hobby-badge');
+
+  const winnerDe = getBadgeDisplay('contest_winner');
+  assert.equal(winnerDe.label, 'Wettbewerbssieger:in');
+  assert.equal(winnerDe.icon, '🏆');
+  assert.equal(winnerDe.className, 'hobby-badge hobby-badge-award');
+
+  setLocale('en', { persist: false });
+  const winnerEn = getBadgeDisplay('contest_winner');
+  assert.equal(winnerEn.label, 'Contest Winner');
 });

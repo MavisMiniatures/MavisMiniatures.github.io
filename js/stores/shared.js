@@ -543,3 +543,144 @@ export function formatDisplayUsername(input) {
   if (!base) return t('common.adventurer');
   return base.charAt(0).toUpperCase() + base.slice(1);
 }
+
+export function sanitizeContestEntryRecord(raw) {
+  return {
+    id: String(raw?.id ?? ''),
+    contest_id: String(raw?.contest_id ?? ''),
+    user_id: String(raw?.user_id ?? ''),
+    author_name: String(raw?.author_name ?? '').trim() || t('common.adventurer'),
+    miniature_id: String(raw?.miniature_id ?? ''),
+    miniature_name: String(raw?.miniature_name ?? '').trim() || t('common.miniature'),
+    image_url: String(raw?.image_url ?? '').trim(),
+    note: String(raw?.note ?? '').trim(),
+    votes: Array.isArray(raw?.votes) ? raw.votes : [],
+    created_at: raw?.created_at || new Date().toISOString(),
+  };
+}
+
+export function sanitizeContestRecord(raw) {
+  const status = ['open', 'voting', 'completed'].includes(raw?.status) ? raw.status : 'open';
+  return {
+    id: String(raw?.id ?? ''),
+    title: String(raw?.title ?? '').trim(),
+    theme: String(raw?.theme ?? '').trim(),
+    description: String(raw?.description ?? '').trim(),
+    status,
+    badge_id: String(raw?.badge_id ?? 'contest_winner').trim() || 'contest_winner',
+    created_by: raw?.created_by || null,
+    created_by_name: String(raw?.created_by_name ?? '').trim() || t('common.adventurer'),
+    winner_entry_id: raw?.winner_entry_id || null,
+    winner_user_id: raw?.winner_user_id || null,
+    winner_name: String(raw?.winner_name ?? '').trim(),
+    entries: Array.isArray(raw?.entries) ? raw.entries.map(sanitizeContestEntryRecord) : [],
+    created_at: raw?.created_at || new Date().toISOString(),
+    updated_at: raw?.updated_at || new Date().toISOString(),
+  };
+}
+
+export function isMissingContestsSchemaError(error) {
+  if (!error) return false;
+  const code = String(error.code ?? '');
+  const msg = String(error.message ?? '').toLowerCase();
+  return (
+    code === '42P01' ||
+    code === 'PGRST205' ||
+    code === '42883' ||
+    code === 'PGRST202' ||
+    ((msg.includes('painting_contest') || msg.includes('finalize_painting_contest')) &&
+      (msg.includes('does not exist') || msg.includes('schema cache')))
+  );
+}
+
+export function sanitizeForumCommentRecord(raw) {
+  return {
+    id: String(raw?.id ?? ''),
+    post_id: String(raw?.post_id ?? ''),
+    author_id: String(raw?.author_id ?? ''),
+    author_name: String(raw?.author_name ?? '').trim() || t('common.adventurer'),
+    body: String(raw?.body ?? '').trim(),
+    created_at: raw?.created_at || new Date().toISOString(),
+  };
+}
+
+export function sanitizeForumPostRecord(raw) {
+  const category = ['painting', '3d_printing', 'basing_terrain', 'general_qa'].includes(
+    raw?.category
+  )
+    ? raw.category
+    : 'painting';
+  return {
+    id: String(raw?.id ?? ''),
+    author_id: String(raw?.author_id ?? ''),
+    author_name: String(raw?.author_name ?? '').trim() || t('common.adventurer'),
+    category,
+    title: String(raw?.title ?? '').trim(),
+    body: String(raw?.body ?? '').trim(),
+    miniature_id: raw?.miniature_id || null,
+    is_pinned: Boolean(raw?.is_pinned),
+    is_locked: Boolean(raw?.is_locked),
+    comments: Array.isArray(raw?.comments) ? raw.comments.map(sanitizeForumCommentRecord) : [],
+    created_at: raw?.created_at || new Date().toISOString(),
+    updated_at: raw?.updated_at || new Date().toISOString(),
+  };
+}
+
+export function isMissingForumSchemaError(error) {
+  if (!error) return false;
+  const code = String(error.code ?? '');
+  const msg = String(error.message ?? '').toLowerCase();
+  return (
+    code === '42P01' ||
+    code === 'PGRST205' ||
+    ((msg.includes('forum_posts') || msg.includes('forum_comments')) &&
+      (msg.includes('does not exist') || msg.includes('schema cache')))
+  );
+}
+
+export function sanitizeDmMessageRecord(raw) {
+  return {
+    id: String(raw?.id ?? ''),
+    conversation_id: String(raw?.conversation_id ?? ''),
+    sender_id: String(raw?.sender_id ?? ''),
+    sender_name: String(raw?.sender_name ?? '').trim() || t('common.adventurer'),
+    body: String(raw?.body ?? '').trim(),
+    created_at: raw?.created_at || new Date().toISOString(),
+  };
+}
+
+export function sanitizeDmConversationRecord(raw) {
+  return {
+    id: String(raw?.id ?? ''),
+    pair_key: String(raw?.pair_key ?? ''),
+    participants: Array.isArray(raw?.participants)
+      ? raw.participants.map((p) => ({
+          conversation_id: String(p?.conversation_id ?? raw?.id ?? ''),
+          user_id: String(p?.user_id ?? ''),
+          username: String(p?.username ?? '').trim() || t('common.adventurer'),
+          last_read_at: p?.last_read_at || '1970-01-01T00:00:00.000Z',
+        }))
+      : [],
+    messages: Array.isArray(raw?.messages) ? raw.messages.map(sanitizeDmMessageRecord) : [],
+    created_at: raw?.created_at || new Date().toISOString(),
+    updated_at: raw?.updated_at || new Date().toISOString(),
+  };
+}
+
+export function isMissingDmSchemaError(error) {
+  if (!error) return false;
+  const code = String(error.code ?? '');
+  const msg = String(error.message ?? '').toLowerCase();
+  return (
+    code === '42P01' ||
+    code === 'PGRST205' ||
+    code === '42883' ||
+    code === 'PGRST202' ||
+    ((msg.includes('dm_conversations') ||
+      msg.includes('dm_participants') ||
+      msg.includes('dm_messages') ||
+      msg.includes('get_or_create_dm_conversation') ||
+      msg.includes('mark_dm_conversation_read')) &&
+      (msg.includes('does not exist') || msg.includes('schema cache')))
+  );
+}

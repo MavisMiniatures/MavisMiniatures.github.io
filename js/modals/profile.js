@@ -1,5 +1,7 @@
+import { renderFramedAvatar } from '../avatar.js';
 import { computeContributorBadges, getBadgeDisplay } from '../badges.js';
 import {
+  canContribute,
   describeAvailability,
   getEffectiveMiniatureLocation,
   getMiniatureAvailability,
@@ -18,6 +20,7 @@ import {
 let onSelectMiniCb = () => {};
 let onFilterOwnerCb = () => {};
 let onEditProfileCb = () => {};
+let onMessageUserCb = () => {};
 let activeProfileUsername = '';
 
 export function isProfilePageOpen() {
@@ -171,6 +174,12 @@ export function renderProfilePage() {
   if (els.profileEditBtn) {
     els.profileEditBtn.classList.toggle('hidden', !isOwnProfile);
   }
+  if (els.profileMessageBtn) {
+    const canMsg = Boolean(
+      !isOwnProfile && canContribute(state.profile) && contrib?.id && contrib.id !== state.user?.id
+    );
+    els.profileMessageBtn.classList.toggle('hidden', !canMsg);
+  }
 
   if (els.profilePageTitle) {
     els.profilePageTitle.textContent = contrib?.username || targetName;
@@ -182,21 +191,18 @@ export function renderProfilePage() {
   els.profileHeroCard?.setAttribute('data-backdrop', backdrop);
 
   if (els.profileAvatarWrap) {
-    els.profileAvatarWrap.className = `profile-avatar-wrap frame-${frame}`;
-    els.profileAvatarWrap.replaceChildren();
     const avatarMini = contrib?.avatar_miniature_id
       ? minis.find((m) => m.id === contrib.avatar_miniature_id) ||
         state.miniatures.find((m) => m.id === contrib.avatar_miniature_id)
       : null;
-    if (avatarMini) {
-      const img = document.createElement('img');
-      img.alt = contrib?.username || targetName;
-      img.src = resolveImageUrl(avatarMini.thumbnail_url || avatarMini.image_url);
-      els.profileAvatarWrap.appendChild(img);
-    } else {
-      const nameStr = String(contrib?.username || targetName).trim();
-      els.profileAvatarWrap.textContent = nameStr.slice(0, 2).toUpperCase() || 'MM';
-    }
+    const nameStr = String(contrib?.username || targetName).trim();
+    renderFramedAvatar(els.profileAvatarWrap, {
+      imageUrl: avatarMini ? resolveImageUrl(avatarMini.thumbnail_url || avatarMini.image_url) : '',
+      initials: nameStr.slice(0, 2).toUpperCase() || 'MM',
+      alt: contrib?.username || targetName,
+      frameId: frame,
+      baseClass: 'profile-avatar-wrap',
+    });
   }
 
   const earnedBadges = computeContributorBadges(minis, contrib);
@@ -481,10 +487,12 @@ export function wireProfileEvents({
   onSelectMini = () => {},
   onFilterOwner = () => {},
   onEditProfile = () => {},
+  onMessageUser = () => {},
 } = {}) {
   onSelectMiniCb = onSelectMini;
   onFilterOwnerCb = onFilterOwner;
   onEditProfileCb = onEditProfile;
+  onMessageUserCb = onMessageUser;
   if (!els.profilePage) return;
 
   els.profileBackBtn?.addEventListener('click', () => closeProfilePage());
@@ -494,6 +502,10 @@ export function wireProfileEvents({
     }
   });
   els.profileEditBtn?.addEventListener('click', () => onEditProfileCb());
+  els.profileMessageBtn?.addEventListener('click', () => {
+    const contrib = getContributorProfileByName(activeProfileUsername);
+    if (contrib?.id) onMessageUserCb(contrib.id);
+  });
   els.profileShareBtn?.addEventListener('click', () => {
     if (!activeProfileUsername) return;
     copyShareUrl({ type: 'profile', username: activeProfileUsername }, t('profile.shareLabel'));

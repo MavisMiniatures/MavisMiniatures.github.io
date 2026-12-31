@@ -1,0 +1,109 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">
+  <defs>
+    <radialGradient id="haloGrad" cx="50%" cy="50%" r="50%">
+      <stop offset="68%" stop-color="#ff6a00" stop-opacity="0" />
+      <stop offset="76%" stop-color="#ff5500" stop-opacity="0.48" />
+      <stop offset="88%" stop-color="#d92d07" stop-opacity="0.24" />
+      <stop offset="100%" stop-color="#7a0d04" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="rimGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ffd15c" />
+      <stop offset="35%" stop-color="#ff6e1a" />
+      <stop offset="70%" stop-color="#8c1d0a" />
+      <stop offset="100%" stop-color="#ffae34" />
+    </linearGradient>
+    <linearGradient id="flameOuter" x1="0%" y1="100%" x2="0%" y2="0%">
+      <stop offset="0%" stop-color="#5e0d05" />
+      <stop offset="45%" stop-color="#b81d0a" />
+      <stop offset="85%" stop-color="#e84a12" />
+      <stop offset="100%" stop-color="#ff8c1a" stop-opacity="0.85" />
+    </linearGradient>
+    <linearGradient id="flameMid" x1="0%" y1="100%" x2="0%" y2="0%">
+      <stop offset="0%" stop-color="#c92e08" />
+      <stop offset="50%" stop-color="#ff6b14" />
+      <stop offset="100%" stop-color="#ffc43d" />
+    </linearGradient>
+    <linearGradient id="flameInner" x1="0%" y1="100%" x2="0%" y2="0%">
+      <stop offset="0%" stop-color="#ff8d1a" />
+      <stop offset="55%" stop-color="#ffd859" />
+      <stop offset="100%" stop-color="#fff8cc" />
+    </linearGradient>
+    <g id="tongueOuter">
+      <path d="M90 29 C89 18, 94 12, 98 4 C101 11, 108 13, 106 23 C109 20, 111 16, 111 12 C115 19, 114 26, 110 31 Z" fill="url(#flameOuter)" />
+    </g>
+    <g id="tongueMid">
+      <path d="M92 29 C91 20, 96 15, 100 9 C104 16, 109 19, 108 29 Z" fill="url(#flameMid)" />
+    </g>
+    <g id="tongueInner">
+      <path d="M94 29 C94 22, 97 19, 100 15 C103 19, 106 22, 106 29 Z" fill="url(#flameInner)" />
+    </g>
+  </defs>
+
+  <!-- Soft outer molten glow (center stays transparent) -->
+  <circle cx="100" cy="100" r="98" fill="url(#haloGrad)" />
+
+  <!-- Outer crimson flame ring (12 tongues) -->
+  <g>
+    <g transform="rotate(0 100 100)"><use href="#tongueOuter" /></g>
+    <g transform="rotate(30 100 100)"><use href="#tongueOuter" /></g>
+    <g transform="rotate(60 100 100)"><use href="#tongueOuter" /></g>
+    <g transform="rotate(90 100 100)"><use href="#tongueOuter" /></g>
+    <g transform="rotate(120 100 100)"><use href="#tongueOuter" /></g>
+    <g transform="rotate(150 100 100)"><use href="#tongueOuter" /></g>
+    <g transform="rotate(180 100 100)"><use href="#tongueOuter" /></g>
+    <g transform="rotate(210 100 100)"><use href="#tongueOuter" /></g>
+    <g transform="rotate(240 100 100)"><use href="#tongueOuter" /></g>
+    <g transform="rotate(270 100 100)"><use href="#tongueOuter" /></g>
+    <g transform="rotate(300 100 100)"><use href="#tongueOuter" /></g>
+    <g transform="rotate(330 100 100)"><use href="#tongueOuter" /></g>
+  </g>
+
+  <!-- Mid bright orange flame ring (12 tongues, staggered 15°) -->
+  <g>
+    <g transform="rotate(15 100 100)"><use href="#tongueMid" /></g>
+    <g transform="rotate(45 100 100)"><use href="#tongueMid" /></g>
+    <g transform="rotate(75 100 100)"><use href="#tongueMid" /></g>
+    <g transform="rotate(105 100 100)"><use href="#tongueMid" /></g>
+    <g transform="rotate(135 100 100)"><use href="#tongueMid" /></g>
+    <g transform="rotate(165 100 100)"><use href="#tongueMid" /></g>
+    <g transform="rotate(195 100 100)"><use href="#tongueMid" /></g>
+    <g transform="rotate(225 100 100)"><use href="#tongueMid" /></g>
+    <g transform="rotate(255 100 100)"><use href="#tongueMid" /></g>
+    <g transform="rotate(285 100 100)"><use href="#tongueMid" /></g>
+    <g transform="rotate(315 100 100)"><use href="#tongueMid" /></g>
+    <g transform="rotate(345 100 100)"><use href="#tongueMid" /></g>
+  </g>
+
+  <!-- Inner golden-white hot flame ring (12 tongues, staggered 7°) -->
+  <g>
+    <g transform="rotate(7 100 100)"><use href="#tongueInner" /></g>
+    <g transform="rotate(37 100 100)"><use href="#tongueInner" /></g>
+    <g transform="rotate(67 100 100)"><use href="#tongueInner" /></g>
+    <g transform="rotate(97 100 100)"><use href="#tongueInner" /></g>
+    <g transform="rotate(127 100 100)"><use href="#tongueInner" /></g>
+    <g transform="rotate(157 100 100)"><use href="#tongueInner" /></g>
+    <g transform="rotate(187 100 100)"><use href="#tongueInner" /></g>
+    <g transform="rotate(217 100 100)"><use href="#tongueInner" /></g>
+    <g transform="rotate(247 100 100)"><use href="#tongueInner" /></g>
+    <g transform="rotate(277 100 100)"><use href="#tongueInner" /></g>
+    <g transform="rotate(307 100 100)"><use href="#tongueInner" /></g>
+    <g transform="rotate(337 100 100)"><use href="#tongueInner" /></g>
+  </g>
+
+  <!-- Forged-iron & molten-gold circular rim around the avatar edge -->
+  <circle cx="100" cy="100" r="73.5" fill="none" stroke="#3b0c04" stroke-width="5" />
+  <circle cx="100" cy="100" r="73.5" fill="none" stroke="url(#rimGrad)" stroke-width="2.6" />
+  <circle cx="100" cy="100" r="71.8" fill="none" stroke="#ffe599" stroke-opacity="0.7" stroke-width="0.9" />
+
+  <!-- Glowing ember sparks -->
+  <g>
+    <g transform="rotate(18 100 100)"><circle cx="100" cy="12" r="1.6" fill="#ffdf73" opacity="0.85" /></g>
+    <g transform="rotate(64 100 100)"><circle cx="100" cy="11" r="1.4" fill="#ff9f38" opacity="0.8" /></g>
+    <g transform="rotate(112 100 100)"><circle cx="100" cy="13" r="1.7" fill="#fff0a6" opacity="0.85" /></g>
+    <g transform="rotate(158 100 100)"><circle cx="100" cy="12" r="1.3" fill="#ff7b24" opacity="0.75" /></g>
+    <g transform="rotate(202 100 100)"><circle cx="100" cy="11" r="1.5" fill="#ffd966" opacity="0.85" /></g>
+    <g transform="rotate(248 100 100)"><circle cx="100" cy="13" r="1.5" fill="#ff8f2e" opacity="0.8" /></g>
+    <g transform="rotate(294 100 100)"><circle cx="100" cy="12" r="1.6" fill="#ffea94" opacity="0.85" /></g>
+    <g transform="rotate(338 100 100)"><circle cx="100" cy="11" r="1.4" fill="#ff6b1a" opacity="0.75" /></g>
+  </g>
+</svg>

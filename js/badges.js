@@ -28,6 +28,14 @@ export const BADGE_DEFINITIONS = [
     check: null,
   },
   {
+    id: 'contest_winner',
+    source: 'awarded',
+    tier: 'award',
+    icon: '🏆',
+    artUrl: null,
+    check: null,
+  },
+  {
     id: 'compendium_builder',
     source: 'auto',
     tier: 'hobby',

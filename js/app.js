@@ -127,6 +127,27 @@ import {
   wireLfgEvents,
 } from './modals/lfg.js';
 import {
+  closeContestsModal,
+  openContestsModal,
+  refreshContestsModalLanguage,
+  wireContestsEvents,
+} from './modals/contests.js';
+import {
+  closeForumModal,
+  openForumModal,
+  refreshForumModalLanguage,
+  wireForumEvents,
+} from './modals/forum.js';
+import {
+  closeMessagesModal,
+  openMessagesModal,
+  openMessagesWithUser,
+  refreshMessagesModalLanguage,
+  refreshUnreadMessageCount,
+  renderMessagesButton,
+  wireMessagesEvents,
+} from './modals/messages.js';
+import {
   closeProfilePage,
   isProfilePageOpen,
   loadPublicContributors,
@@ -205,6 +226,9 @@ function applyLanguageUI() {
   refreshFaqModalLanguage();
   refreshLibrariesModalLanguage();
   refreshLfgModalLanguage();
+  refreshContestsModalLanguage();
+  refreshForumModalLanguage();
+  refreshMessagesModalLanguage();
   refreshProfilePageLanguage();
 }
 
@@ -223,6 +247,7 @@ function renderAuth() {
     els.userBadge.classList.remove('hidden');
 
     els.addMiniBtn.classList.toggle('hidden', !approved);
+    els.messagesOpenBtn?.classList.toggle('hidden', !approved);
     els.loansOpenBtn.classList.toggle('hidden', !approved);
     els.manageUsersBtn.classList.toggle('hidden', !admin);
     els.accountMenuWrap?.classList.remove('hidden');
@@ -238,6 +263,8 @@ function renderAuth() {
     if (approved) {
       reconcileBorrowBag();
       renderLoansButton();
+      renderMessagesButton();
+      refreshUnreadMessageCount();
     }
 
     if (!approved && els.pendingBannerText) {
@@ -275,6 +302,7 @@ function renderAuth() {
     }
   } else {
     els.userBadge.classList.add('hidden');
+    els.messagesOpenBtn?.classList.add('hidden');
     els.loansOpenBtn.classList.add('hidden');
     els.addMiniBtn.classList.add('hidden');
     els.manageUsersBtn.classList.add('hidden');
@@ -291,6 +319,9 @@ function renderAuth() {
     }
     if (els.profileSettingsModal && !els.profileSettingsModal.classList.contains('hidden')) {
       closeProfileSettingsModal({ syncUrl: false });
+    }
+    if (els.messagesModal && !els.messagesModal.classList.contains('hidden')) {
+      closeMessagesModal({ syncUrl: false });
     }
   }
 
@@ -311,6 +342,15 @@ function renderAuth() {
   }
 }
 
+function closeCommunityMenu() {
+  if (els.communityMenuDropdown && !els.communityMenuDropdown.classList.contains('hidden')) {
+    els.communityMenuDropdown.classList.add('hidden');
+  }
+  if (els.communityMenuBtn) {
+    els.communityMenuBtn.setAttribute('aria-expanded', 'false');
+  }
+}
+
 function closeAllModals({ syncUrl = true, includeProfilePage = false } = {}) {
   closeConfirmDialog(false);
   closeImageLightbox();
@@ -320,6 +360,7 @@ function closeAllModals({ syncUrl = true, includeProfilePage = false } = {}) {
   closeLoginModal();
   closeUsersModal({ syncUrl: false });
   closeLoansModal({ syncUrl: false });
+  closeCommunityMenu();
   closeAccountMenu();
   closeAccountModal({ syncUrl: false });
   closeProfileSettingsModal({ syncUrl: false });
@@ -327,6 +368,9 @@ function closeAllModals({ syncUrl = true, includeProfilePage = false } = {}) {
   closeFaqModal({ syncUrl: false });
   closeLibrariesModal({ syncUrl: false });
   closeLfgModal({ syncUrl: false });
+  closeContestsModal({ syncUrl: false });
+  closeForumModal({ syncUrl: false });
+  closeMessagesModal({ syncUrl: false });
   if (includeProfilePage) {
     closeProfilePage({ syncUrl: false });
   }
@@ -396,6 +440,24 @@ function applyModalRoute(route, { fromPopstate = false } = {}) {
     case 'lfg':
       openLfgModal({ historyMode: 'none' });
       break;
+    case 'contests':
+      openContestsModal({ historyMode: 'none' });
+      break;
+    case 'forum':
+      openForumModal({ historyMode: 'none' });
+      break;
+    case 'messages':
+      if (canContribute(state.profile)) {
+        openMessagesModal({ historyMode: 'none' });
+      } else if (!state.user) {
+        state.pendingModalRoute = route;
+        showToast(t('auth.signInForAccount'));
+        openLoginModal();
+      } else {
+        syncModalUrl(null, 'replace');
+        showToast(t('auth.approvedForLoans'), true);
+      }
+      break;
     case 'account':
       if (state.user) {
         openAccountModal({ historyMode: 'none' });
@@ -454,6 +516,7 @@ function wireEvents() {
     onLoansChanged: refreshLoans,
     onOpenBorrowBag: () => openLoansModal({ tab: 'bag' }),
     onOpenProfile: openProfilePage,
+    onMessageUser: openMessagesWithUser,
   });
   wireBorrowBagEvents({
     onRender: render,
@@ -495,6 +558,35 @@ function wireEvents() {
   wireLfgEvents({
     onOpenProfile: openProfilePage,
   });
+  wireContestsEvents({
+    onOpenProfile: openProfilePage,
+    onSelectMini: (mini) => openDetailModal(mini, { historyMode: 'none' }),
+  });
+  wireForumEvents({
+    onOpenProfile: openProfilePage,
+    onSelectMini: (mini) => openDetailModal(mini, { historyMode: 'none' }),
+  });
+  wireMessagesEvents();
+
+  els.communityMenuBtn?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (!els.communityMenuDropdown) return;
+    const isHidden = els.communityMenuDropdown.classList.contains('hidden');
+    closeAccountMenu();
+    els.communityMenuDropdown.classList.toggle('hidden', !isHidden);
+    els.communityMenuBtn.setAttribute('aria-expanded', isHidden ? 'true' : 'false');
+  });
+  document.addEventListener('click', (e) => {
+    if (!els.communityMenuWrap || !els.communityMenuDropdown) return;
+    if (els.communityMenuDropdown.classList.contains('hidden')) return;
+    if (!els.communityMenuWrap.contains(e.target)) {
+      closeCommunityMenu();
+    }
+  });
+  for (const item of [els.lfgOpenBtn, els.forumOpenBtn, els.contestsOpenBtn]) {
+    item?.addEventListener('click', closeCommunityMenu);
+  }
+
   wireProfileEvents({
     onSelectMini: (mini) => openDetailModal(mini, { historyMode: 'none' }),
     onFilterOwner: (owner) => {
@@ -508,6 +600,7 @@ function wireEvents() {
       render();
     },
     onEditProfile: () => openProfileSettingsModal({ historyMode: 'none' }),
+    onMessageUser: openMessagesWithUser,
   });
 
   els.userBadge?.addEventListener('click', () => {
@@ -532,6 +625,12 @@ function wireEvents() {
         closeImageLightbox();
       } else if (!els.cameraModal.classList.contains('hidden')) {
         closeCameraModal();
+      } else if (
+        els.communityMenuDropdown &&
+        !els.communityMenuDropdown.classList.contains('hidden')
+      ) {
+        closeCommunityMenu();
+        els.communityMenuBtn?.focus();
       } else if (els.accountMenuDropdown && !els.accountMenuDropdown.classList.contains('hidden')) {
         closeAccountMenu();
         els.accountMenuBtn?.focus();
@@ -560,6 +659,9 @@ function wireEvents() {
         !els.faqModal.classList.contains('hidden') ||
         !els.librariesModal?.classList.contains('hidden') ||
         !els.lfgModal?.classList.contains('hidden') ||
+        !els.contestsModal?.classList.contains('hidden') ||
+        !els.forumModal?.classList.contains('hidden') ||
+        !els.messagesModal?.classList.contains('hidden') ||
         !els.cameraModal.classList.contains('hidden');
       if (blockedByOtherModal) return;
 
@@ -651,7 +753,10 @@ async function init() {
           (pending.type === 'account' && !els.accountModal.classList.contains('hidden')) ||
           (pending.type === 'profile-settings' &&
             els.profileSettingsModal &&
-            !els.profileSettingsModal.classList.contains('hidden'))
+            !els.profileSettingsModal.classList.contains('hidden')) ||
+          (pending.type === 'messages' &&
+            els.messagesModal &&
+            !els.messagesModal.classList.contains('hidden'))
         ) {
           syncModalUrl(pending, 'replace');
         }

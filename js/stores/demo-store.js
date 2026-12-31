@@ -18,7 +18,11 @@ import {
   sortProfilesForAdmin,
   usernameToEmail,
   validateContactEmail,
+  validateContestInput,
+  validateDirectMessageInput,
   validateFeedbackSubmission,
+  validateForumCommentInput,
+  validateForumPostInput,
   validateGameListingInput,
   validateProfileDetailsInput,
   validateUsername,
@@ -28,7 +32,13 @@ import { blobToDataUrl, compressImage, createGalleryThumbnail } from '../image-u
 import {
   createLocalCollectionsAdapter,
   formatDisplayUsername,
+  sanitizeContestEntryRecord,
+  sanitizeContestRecord,
+  sanitizeDmConversationRecord,
+  sanitizeDmMessageRecord,
   sanitizeFeedbackRecord,
+  sanitizeForumCommentRecord,
+  sanitizeForumPostRecord,
   sanitizeGameListingRecord,
   sanitizeGameSignupRecord,
   sanitizeLoanRecord,
@@ -44,6 +54,115 @@ const DEMO_FEEDBACK_KEY = 'mavis_demo_feedback_v1';
 const DEMO_LOANS_KEY = 'mavis_demo_loans_v1';
 const DEMO_COLLECTIONS_KEY = 'mavis_demo_collections_v1';
 const DEMO_LFG_KEY = 'mavis_demo_lfg_v1';
+const DEMO_CONTESTS_KEY = 'mavis_demo_contests_v1';
+const DEMO_FORUM_KEY = 'mavis_demo_forum_v1';
+const DEMO_DMS_KEY = 'mavis_demo_dms_v1';
+
+const SEED_DEMO_CONTESTS = [
+  {
+    id: 'demo-contest-1',
+    title: 'Winter Dragon Challenge',
+    theme: 'Frost, Ice & Snow Bases',
+    description:
+      'Paint your favorite cold-themed monster or hero with a snowy base. Voting opens after entries close!',
+    status: 'voting',
+    badge_id: 'contest_winner',
+    created_by: 'demo-mavis',
+    created_by_name: 'Mavis',
+    winner_entry_id: null,
+    winner_user_id: null,
+    winner_name: '',
+    entries: [
+      {
+        id: 'demo-entry-1',
+        contest_id: 'demo-contest-1',
+        user_id: 'demo-mavis',
+        author_name: 'Mavis',
+        miniature_id: SEED_MINIATURES[0]?.id || '',
+        miniature_name: SEED_MINIATURES[0]?.name || 'Miniature',
+        image_url: SEED_MINIATURES[0]?.image_url || '',
+        note: 'Drybrushed pale blue highlights and Valhallan Blizzard snow.',
+        votes: [],
+        created_at: '2026-12-19T12:00:00.000Z',
+      },
+    ],
+    created_at: '2026-12-15T10:00:00.000Z',
+    updated_at: '2026-12-19T12:00:00.000Z',
+  },
+];
+
+const SEED_DEMO_FORUM = [
+  {
+    id: 'demo-forum-1',
+    author_id: 'demo-mavis',
+    author_name: 'Mavis',
+    category: 'painting',
+    title: 'Quick tabletop wash recipe for goblins & monsters',
+    body: 'Prime warm grey, basecoat muted greens and leathers, then hit everything with a 1:1 mix of Agrax Earthshade and Lahmian Medium. Highlights pop in 5 minutes!',
+    miniature_id: SEED_MINIATURES[0]?.id || null,
+    is_pinned: true,
+    is_locked: false,
+    comments: [
+      {
+        id: 'demo-comment-1',
+        post_id: 'demo-forum-1',
+        author_id: 'demo-alex',
+        author_name: 'Alex',
+        body: 'Tried this on my kobolds last night — super fast and looks great on the table!',
+        created_at: '2026-12-21T16:30:00.000Z',
+      },
+    ],
+    created_at: '2026-12-20T09:00:00.000Z',
+    updated_at: '2026-12-21T16:30:00.000Z',
+  },
+  {
+    id: 'demo-forum-2',
+    author_id: 'demo-mavis',
+    author_name: 'Mavis',
+    category: '3d_printing',
+    title: 'Resin support tips for thin swords & staffs',
+    body: 'Tilt slender weapons at 45°, place a light anchor near the pommel, and warm the print in lukewarm water before peeling supports to avoid snapping.',
+    miniature_id: null,
+    is_pinned: false,
+    is_locked: false,
+    comments: [],
+    created_at: '2026-12-17T14:00:00.000Z',
+    updated_at: '2026-12-17T14:00:00.000Z',
+  },
+];
+
+const SEED_DEMO_DMS = [
+  {
+    id: 'demo-dm-1',
+    pair_key: 'demo-alex:demo-mavis',
+    participants: [
+      {
+        conversation_id: 'demo-dm-1',
+        user_id: 'demo-mavis',
+        username: 'Mavis',
+        last_read_at: '2026-12-22T09:00:00.000Z',
+      },
+      {
+        conversation_id: 'demo-dm-1',
+        user_id: 'demo-alex',
+        username: 'Alex',
+        last_read_at: '2026-12-22T09:00:00.000Z',
+      },
+    ],
+    messages: [
+      {
+        id: 'demo-dm-msg-1',
+        conversation_id: 'demo-dm-1',
+        sender_id: 'demo-alex',
+        sender_name: 'Alex',
+        body: 'Hey! Could I bring the goblin minis on Friday night?',
+        created_at: '2026-12-22T10:15:00.000Z',
+      },
+    ],
+    created_at: '2026-12-22T10:15:00.000Z',
+    updated_at: '2026-12-22T10:15:00.000Z',
+  },
+];
 
 const SEED_DEMO_LFG = [
   {
@@ -1364,6 +1483,363 @@ export function createDemoStore() {
       throw new Error(t('store.lfgNotFound'));
     },
 
+    async listPaintingContests() {
+      let list;
+      try {
+        const raw = localStorage.getItem(DEMO_CONTESTS_KEY);
+        list = raw ? JSON.parse(raw) : SEED_DEMO_CONTESTS;
+      } catch {
+        list = SEED_DEMO_CONTESTS;
+      }
+      return {
+        contests: (Array.isArray(list) ? list : SEED_DEMO_CONTESTS).map(sanitizeContestRecord),
+        tableMissing: false,
+      };
+    },
+
+    async createPaintingContest(payload) {
+      const current = getProfile();
+      const user = getUser();
+      if (!isModerator(current)) throw new Error(t('store.contestsModeratorsOnly'));
+      const check = validateContestInput(payload);
+      if (!check.valid) throw new Error(check.error);
+      const { contests } = await this.listPaintingContests();
+      const now = new Date().toISOString();
+      const created = sanitizeContestRecord({
+        id: `demo-contest-${Date.now()}`,
+        ...check.value,
+        status: 'open',
+        created_by: user?.id || null,
+        created_by_name: current.username,
+        entries: [],
+        created_at: now,
+        updated_at: now,
+      });
+      contests.unshift(created);
+      localStorage.setItem(DEMO_CONTESTS_KEY, JSON.stringify(contests));
+      return created;
+    },
+
+    async updateContestStatus(contestId, status) {
+      if (!isModerator(getProfile())) throw new Error(t('store.contestsModeratorsOnly'));
+      const { contests } = await this.listPaintingContests();
+      const idx = contests.findIndex((c) => c.id === contestId);
+      if (idx === -1) throw new Error(t('store.contestsNotFound'));
+      contests[idx] = sanitizeContestRecord({
+        ...contests[idx],
+        status,
+        updated_at: new Date().toISOString(),
+      });
+      localStorage.setItem(DEMO_CONTESTS_KEY, JSON.stringify(contests));
+      return contests[idx];
+    },
+
+    async deletePaintingContest(contestId) {
+      if (!isModerator(getProfile())) throw new Error(t('store.contestsModeratorsOnly'));
+      const { contests } = await this.listPaintingContests();
+      localStorage.setItem(
+        DEMO_CONTESTS_KEY,
+        JSON.stringify(contests.filter((c) => c.id !== contestId))
+      );
+    },
+
+    async submitContestEntry(contestId, mini, note = '') {
+      const current = getProfile();
+      const user = getUser();
+      if (!user || !current?.approved || current?.is_blocked) {
+        throw new Error(t('store.contestsApprovedOnly'));
+      }
+      const { contests } = await this.listPaintingContests();
+      const idx = contests.findIndex((c) => c.id === contestId);
+      if (idx === -1) throw new Error(t('store.contestsNotFound'));
+      const entry = sanitizeContestEntryRecord({
+        id: `demo-entry-${Date.now()}`,
+        contest_id: contestId,
+        user_id: user.id,
+        author_name: current.username,
+        miniature_id: mini.id,
+        miniature_name: mini.name,
+        image_url: mini.thumbnail_url || mini.image_url,
+        note,
+        votes: [],
+      });
+      contests[idx].entries = [
+        ...contests[idx].entries.filter((e) => e.user_id !== user.id),
+        entry,
+      ];
+      localStorage.setItem(DEMO_CONTESTS_KEY, JSON.stringify(contests));
+      return entry;
+    },
+
+    async deleteContestEntry(entryId) {
+      const { contests } = await this.listPaintingContests();
+      for (const c of contests) {
+        c.entries = c.entries.filter((e) => e.id !== entryId);
+      }
+      localStorage.setItem(DEMO_CONTESTS_KEY, JSON.stringify(contests));
+    },
+
+    async voteContestEntry(contestId, entryId) {
+      const user = getUser();
+      if (!user || !getProfile()?.approved || getProfile()?.is_blocked) {
+        throw new Error(t('store.contestsApprovedOnly'));
+      }
+      const { contests } = await this.listPaintingContests();
+      const c = contests.find((x) => x.id === contestId);
+      if (!c) throw new Error(t('store.contestsNotFound'));
+      for (const e of c.entries) {
+        e.votes = e.votes.filter((uid) => uid !== user.id);
+        if (e.id === entryId && e.user_id !== user.id) {
+          e.votes.push(user.id);
+        }
+      }
+      localStorage.setItem(DEMO_CONTESTS_KEY, JSON.stringify(contests));
+    },
+
+    async unvoteContestEntry(contestId, entryId) {
+      const user = getUser();
+      if (!user) return;
+      const { contests } = await this.listPaintingContests();
+      const c = contests.find((x) => x.id === contestId);
+      if (!c) return;
+      const e = c.entries.find((x) => x.id === entryId);
+      if (e) e.votes = e.votes.filter((uid) => uid !== user.id);
+      localStorage.setItem(DEMO_CONTESTS_KEY, JSON.stringify(contests));
+    },
+
+    async finalizePaintingContest(contestId) {
+      if (!isModerator(getProfile())) throw new Error(t('store.contestsModeratorsOnly'));
+      const { contests } = await this.listPaintingContests();
+      const idx = contests.findIndex((c) => c.id === contestId);
+      if (idx === -1) throw new Error(t('store.contestsNotFound'));
+      const contest = contests[idx];
+      const sorted = [...contest.entries].sort(
+        (a, b) => (b.votes?.length || 0) - (a.votes?.length || 0)
+      );
+      const winner = sorted[0] || null;
+      contests[idx] = sanitizeContestRecord({
+        ...contest,
+        status: 'completed',
+        winner_entry_id: winner?.id || null,
+        winner_user_id: winner?.user_id || null,
+        winner_name: winner?.author_name || '',
+        updated_at: new Date().toISOString(),
+      });
+      localStorage.setItem(DEMO_CONTESTS_KEY, JSON.stringify(contests));
+      if (winner?.user_id && contest.badge_id) {
+        const profiles = loadProfiles();
+        const pIdx = profiles.findIndex((p) => p.id === winner.user_id);
+        if (pIdx !== -1 && !profiles[pIdx].badges.includes(contest.badge_id)) {
+          profiles[pIdx].badges = [...profiles[pIdx].badges, contest.badge_id];
+          saveProfiles(profiles);
+          notifyAuth();
+        }
+      }
+      return contests[idx];
+    },
+
+    async listForumPosts() {
+      let list;
+      try {
+        const raw = localStorage.getItem(DEMO_FORUM_KEY);
+        list = raw ? JSON.parse(raw) : SEED_DEMO_FORUM;
+      } catch {
+        list = SEED_DEMO_FORUM;
+      }
+      return {
+        posts: (Array.isArray(list) ? list : SEED_DEMO_FORUM).map(sanitizeForumPostRecord),
+        tableMissing: false,
+      };
+    },
+
+    async createForumPost(payload) {
+      const current = getProfile();
+      const user = getUser();
+      if (!user || !current?.approved || current?.is_blocked) {
+        throw new Error(t('store.forumApprovedOnly'));
+      }
+      const check = validateForumPostInput(payload);
+      if (!check.valid) throw new Error(check.error);
+      const { posts } = await this.listForumPosts();
+      const now = new Date().toISOString();
+      const created = sanitizeForumPostRecord({
+        id: `demo-forum-${Date.now()}`,
+        author_id: user.id,
+        author_name: current.username,
+        ...check.value,
+        is_pinned: false,
+        is_locked: false,
+        comments: [],
+        created_at: now,
+        updated_at: now,
+      });
+      posts.unshift(created);
+      localStorage.setItem(DEMO_FORUM_KEY, JSON.stringify(posts));
+      return created;
+    },
+
+    async updateForumPostFlags(postId, flags = {}) {
+      if (!isModerator(getProfile())) throw new Error(t('store.adminsOnlyApproveContributors'));
+      const { posts } = await this.listForumPosts();
+      const idx = posts.findIndex((p) => p.id === postId);
+      if (idx === -1) throw new Error(t('store.forumNotFound'));
+      posts[idx] = sanitizeForumPostRecord({
+        ...posts[idx],
+        is_pinned: typeof flags.is_pinned === 'boolean' ? flags.is_pinned : posts[idx].is_pinned,
+        is_locked: typeof flags.is_locked === 'boolean' ? flags.is_locked : posts[idx].is_locked,
+        updated_at: new Date().toISOString(),
+      });
+      localStorage.setItem(DEMO_FORUM_KEY, JSON.stringify(posts));
+      return posts[idx];
+    },
+
+    async deleteForumPost(postId) {
+      const { posts } = await this.listForumPosts();
+      localStorage.setItem(DEMO_FORUM_KEY, JSON.stringify(posts.filter((p) => p.id !== postId)));
+    },
+
+    async createForumComment(postId, body) {
+      const current = getProfile();
+      const user = getUser();
+      if (!user || !current?.approved || current?.is_blocked) {
+        throw new Error(t('store.forumApprovedOnly'));
+      }
+      const check = validateForumCommentInput(body);
+      if (!check.valid) throw new Error(check.error);
+      const { posts } = await this.listForumPosts();
+      const idx = posts.findIndex((p) => p.id === postId);
+      if (idx === -1) throw new Error(t('store.forumNotFound'));
+      const comment = sanitizeForumCommentRecord({
+        id: `demo-comment-${Date.now()}`,
+        post_id: postId,
+        author_id: user.id,
+        author_name: current.username,
+        body: check.value,
+      });
+      posts[idx].comments.push(comment);
+      localStorage.setItem(DEMO_FORUM_KEY, JSON.stringify(posts));
+      return comment;
+    },
+
+    async deleteForumComment(commentId) {
+      const { posts } = await this.listForumPosts();
+      for (const p of posts) {
+        p.comments = p.comments.filter((c) => c.id !== commentId);
+      }
+      localStorage.setItem(DEMO_FORUM_KEY, JSON.stringify(posts));
+    },
+
+    async listDmConversations() {
+      const user = getUser();
+      if (!user) return { conversations: [], tableMissing: false };
+      let list;
+      try {
+        const raw = localStorage.getItem(DEMO_DMS_KEY);
+        list = raw ? JSON.parse(raw) : SEED_DEMO_DMS;
+      } catch {
+        list = SEED_DEMO_DMS;
+      }
+      const mine = (Array.isArray(list) ? list : SEED_DEMO_DMS)
+        .map(sanitizeDmConversationRecord)
+        .filter((c) => c.participants.some((p) => p.user_id === user.id))
+        .sort((a, b) => String(b.updated_at).localeCompare(String(a.updated_at)));
+      return { conversations: mine, tableMissing: false };
+    },
+
+    async openDmConversation(otherUserId) {
+      const current = getProfile();
+      const user = getUser();
+      if (!user || !current?.approved || current?.is_blocked) {
+        throw new Error(t('store.dmApprovedOnly'));
+      }
+      const profiles = loadProfiles();
+      const other = profiles.find((p) => p.id === otherUserId);
+      if (!other) throw new Error(t('store.contributorNotFound'));
+      const pairKey = [user.id, other.id].sort().join(':');
+      let all;
+      try {
+        const raw = localStorage.getItem(DEMO_DMS_KEY);
+        all = raw ? JSON.parse(raw) : SEED_DEMO_DMS;
+      } catch {
+        all = SEED_DEMO_DMS;
+      }
+      const existing = all.find((c) => c.pair_key === pairKey);
+      if (existing) return existing.id;
+      const now = new Date().toISOString();
+      const created = sanitizeDmConversationRecord({
+        id: `demo-dm-${Date.now()}`,
+        pair_key: pairKey,
+        participants: [
+          { conversation_id: '', user_id: user.id, username: current.username, last_read_at: now },
+          { conversation_id: '', user_id: other.id, username: other.username, last_read_at: now },
+        ],
+        messages: [],
+        created_at: now,
+        updated_at: now,
+      });
+      created.participants = created.participants.map((p) => ({
+        ...p,
+        conversation_id: created.id,
+      }));
+      all.unshift(created);
+      localStorage.setItem(DEMO_DMS_KEY, JSON.stringify(all));
+      return created.id;
+    },
+
+    async sendDmMessage(conversationId, body) {
+      const current = getProfile();
+      const user = getUser();
+      if (!user || !current?.approved || current?.is_blocked) {
+        throw new Error(t('store.dmApprovedOnly'));
+      }
+      const check = validateDirectMessageInput(body);
+      if (!check.valid) throw new Error(check.error);
+      let all;
+      try {
+        const raw = localStorage.getItem(DEMO_DMS_KEY);
+        all = raw ? JSON.parse(raw) : SEED_DEMO_DMS;
+      } catch {
+        all = SEED_DEMO_DMS;
+      }
+      const idx = all.findIndex((c) => c.id === conversationId);
+      if (idx === -1) throw new Error(t('store.dmNotFound'));
+      const now = new Date().toISOString();
+      const msg = sanitizeDmMessageRecord({
+        id: `demo-dm-msg-${Date.now()}`,
+        conversation_id: conversationId,
+        sender_id: user.id,
+        sender_name: current.username,
+        body: check.value,
+        created_at: now,
+      });
+      all[idx].messages = [...(all[idx].messages || []), msg];
+      all[idx].updated_at = now;
+      all[idx].participants = (all[idx].participants || []).map((p) =>
+        p.user_id === user.id ? { ...p, last_read_at: now } : p
+      );
+      localStorage.setItem(DEMO_DMS_KEY, JSON.stringify(all));
+      return msg;
+    },
+
+    async markDmConversationRead(conversationId) {
+      const user = getUser();
+      if (!user) return;
+      let all;
+      try {
+        const raw = localStorage.getItem(DEMO_DMS_KEY);
+        all = raw ? JSON.parse(raw) : SEED_DEMO_DMS;
+      } catch {
+        all = SEED_DEMO_DMS;
+      }
+      const idx = all.findIndex((c) => c.id === conversationId);
+      if (idx === -1) return;
+      const now = new Date().toISOString();
+      all[idx].participants = (all[idx].participants || []).map((p) =>
+        p.user_id === user.id ? { ...p, last_read_at: now } : p
+      );
+      localStorage.setItem(DEMO_DMS_KEY, JSON.stringify(all));
+    },
+
     resetDemoData() {
       const seeded = SEED_MINIATURES.map(sanitizeMiniatureRecord);
       saveMiniatures(seeded);
@@ -1372,6 +1848,9 @@ export function createDemoStore() {
       localStorage.removeItem(DEMO_FEEDBACK_KEY);
       localStorage.removeItem(DEMO_COLLECTIONS_KEY);
       localStorage.removeItem(DEMO_LFG_KEY);
+      localStorage.removeItem(DEMO_CONTESTS_KEY);
+      localStorage.removeItem(DEMO_FORUM_KEY);
+      localStorage.removeItem(DEMO_DMS_KEY);
       saveLoans(SEED_LOANS.map(sanitizeLoanRecord));
       localStorage.removeItem(DEMO_USER_KEY);
       notifyAuth();

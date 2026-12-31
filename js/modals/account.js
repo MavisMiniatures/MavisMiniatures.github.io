@@ -1,3 +1,4 @@
+import { renderFramedAvatar } from '../avatar.js';
 import { computeContributorBadges, getBadgeDisplay } from '../badges.js';
 import { CONFIG, EXCHANGE_PREFERENCES, HOBBY_SPECIALTIES, SYSTEMS } from '../config.js';
 import {
@@ -152,27 +153,38 @@ export function renderAccountMenuAvatar() {
   const profile = state.profile;
   const displayName =
     profile?.username || displayNameFromUser(state.user) || t('common.adventurer');
-  const frame = profile?.avatar_frame || 'none';
-  els.accountMenuAvatar.className = `account-menu-avatar frame-${frame}`;
-  els.accountMenuAvatar.replaceChildren();
-
-  const initials = String(displayName).trim().slice(0, 2).toUpperCase() || 'MM';
   const avatarMiniId = profile?.avatar_miniature_id;
   const avatarMini = avatarMiniId
     ? state.miniatures.find((m) => m.id === avatarMiniId) || null
     : null;
 
-  if (avatarMini) {
-    const img = document.createElement('img');
-    img.alt = '';
-    img.src = resolveImageUrl(avatarMini.thumbnail_url || avatarMini.image_url);
-    img.addEventListener('error', () => {
-      els.accountMenuAvatar.textContent = initials;
-    });
-    els.accountMenuAvatar.appendChild(img);
-  } else {
-    els.accountMenuAvatar.textContent = initials;
-  }
+  renderFramedAvatar(els.accountMenuAvatar, {
+    imageUrl: avatarMini ? resolveImageUrl(avatarMini.thumbnail_url || avatarMini.image_url) : '',
+    initials: String(displayName).trim().slice(0, 2).toUpperCase() || 'MM',
+    alt: '',
+    frameId: profile?.avatar_frame || 'none',
+    baseClass: 'account-menu-avatar',
+  });
+}
+
+function renderDecorationAvatarPreview() {
+  if (!els.accountAvatarPreview) return;
+  const profile = state.profile;
+  const displayName =
+    profile?.username || displayNameFromUser(state.user) || t('common.adventurer');
+  const selectedMiniId = els.accountAvatarMiniSelect?.value || profile?.avatar_miniature_id || '';
+  const avatarMini = selectedMiniId
+    ? state.miniatures.find((m) => m.id === selectedMiniId) || null
+    : null;
+  const selectedFrame = els.accountAvatarFrameSelect?.value || profile?.avatar_frame || 'none';
+
+  renderFramedAvatar(els.accountAvatarPreview, {
+    imageUrl: avatarMini ? resolveImageUrl(avatarMini.thumbnail_url || avatarMini.image_url) : '',
+    initials: String(displayName).trim().slice(0, 2).toUpperCase() || 'MM',
+    alt: displayName,
+    frameId: selectedFrame,
+    baseClass: 'profile-avatar-wrap',
+  });
 }
 
 function renderCheckboxGroup(container, options, selectedValues, getLabel = (v) => v) {
@@ -328,7 +340,8 @@ export function renderProfileSettingsModal() {
           opt.textContent = t('account.titleNoneOption');
         } else {
           const unlocked = isDecorationUnlocked(item, earnedBadges);
-          const baseLabel = t(`${labelPrefix}.${item.id}`);
+          const animSuffix = item.animated ? t('account.animatedOptionSuffix') : '';
+          const baseLabel = `${t(`${labelPrefix}.${item.id}`)}${animSuffix}`;
           opt.textContent = unlocked
             ? baseLabel
             : `${baseLabel}${t('account.lockedOptionSuffix', {
@@ -399,6 +412,8 @@ export function renderProfileSettingsModal() {
         );
       }
     }
+
+    renderDecorationAvatarPreview();
   }
 }
 
@@ -665,6 +680,8 @@ export function wireAccountEvents({ onRender = () => {} } = {}) {
   els.profileSettingsModal?.addEventListener('click', (e) => {
     if (e.target === els.profileSettingsModal) closeProfileSettingsModal();
   });
+  els.accountAvatarMiniSelect?.addEventListener('change', renderDecorationAvatarPreview);
+  els.accountAvatarFrameSelect?.addEventListener('change', renderDecorationAvatarPreview);
 
   els.accountUsernameForm.addEventListener('submit', async (e) => {
     e.preventDefault();

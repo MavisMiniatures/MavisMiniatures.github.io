@@ -6,6 +6,7 @@ import {
   PROFILE_BACKDROPS,
   PROFILE_THEMES,
   PROFILE_TITLES,
+  getAvatarFrameDefinition,
   isDecorationUnlocked,
   validateProfileDecorationsInput,
 } from '../js/decorations.js';
@@ -15,6 +16,16 @@ test('decoration catalogs expose expected starter and badge-gated entries', () =
   assert.ok(
     AVATAR_FRAMES.some((f) => f.id === 'arcane_rune' && f.requiredBadge === 'system_explorer')
   );
+  assert.ok(AVATAR_FRAMES.some((f) => f.id === 'arcane_pulse' && f.animated === true));
+  assert.ok(AVATAR_FRAMES.some((f) => f.id === 'ember_forge' && f.animated === true));
+  for (const frame of AVATAR_FRAMES) {
+    assert.equal(typeof frame.animated, 'boolean');
+    assert.ok(['none', 'css', 'asset'].includes(frame.renderMode));
+    assert.ok(frame.artUrl === null || typeof frame.artUrl === 'string');
+    assert.ok(frame.staticArtUrl === null || typeof frame.staticArtUrl === 'string');
+  }
+  assert.equal(getAvatarFrameDefinition('ember_forge').animated, true);
+  assert.equal(getAvatarFrameDefinition('unknown_frame').id, 'none');
   assert.ok(
     PROFILE_BACKDROPS.some((b) => b.id === 'parchment_classic' && b.requiredBadge === null)
   );
@@ -46,6 +57,41 @@ test('isDecorationUnlocked enforces required badges with founder frame unlock be
   assert.equal(isDecorationUnlocked(astralBackdrop, ['founder']), false);
   assert.equal(isDecorationUnlocked(founderTitle, ['founder']), true);
   assert.equal(isDecorationUnlocked(founderTitle, ['system_explorer']), false);
+
+  const arcanePulse = getAvatarFrameDefinition('arcane_pulse');
+  const emberForge = getAvatarFrameDefinition('ember_forge');
+  assert.equal(isDecorationUnlocked(arcanePulse, []), false);
+  assert.equal(isDecorationUnlocked(arcanePulse, ['system_explorer']), true);
+  assert.equal(isDecorationUnlocked(emberForge, []), false);
+  assert.equal(isDecorationUnlocked(emberForge, ['founder']), true);
+
+  assert.equal(
+    validateProfileDecorationsInput({ avatar_frame: 'ember_forge' }, []).value.avatar_frame,
+    'none'
+  );
+  assert.equal(
+    validateProfileDecorationsInput({ avatar_frame: 'ember_forge' }, ['founder']).value
+      .avatar_frame,
+    'ember_forge'
+  );
+  assert.equal(
+    validateProfileDecorationsInput({ avatar_frame: 'arcane_pulse' }, ['system_explorer']).value
+      .avatar_frame,
+    'arcane_pulse'
+  );
+
+  const inferno = getAvatarFrameDefinition('inferno_flames');
+  assert.equal(inferno.id, 'inferno_flames');
+  assert.equal(inferno.animated, true);
+  assert.equal(inferno.renderMode, 'asset');
+  assert.equal(inferno.artUrl, '/frames/inferno-flames.svg');
+  assert.equal(inferno.staticArtUrl, '/frames/inferno-flames-static.svg');
+  assert.equal(inferno.bleed, '-18%');
+  assert.equal(isDecorationUnlocked(inferno, []), true);
+  assert.equal(
+    validateProfileDecorationsInput({ avatar_frame: 'inferno_flames' }, []).value.avatar_frame,
+    'inferno_flames'
+  );
 });
 
 test('validateProfileDecorationsInput falls back for locked/invalid values, deduplicates, and caps showcase at 3', () => {

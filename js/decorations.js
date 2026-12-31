@@ -3,13 +3,110 @@
  * Add new frames, backdrops, themes, or titles here as milestones and custom art grow.
  */
 
+/**
+ * Avatar frame catalog.
+ *
+ * Adding a new frame requires no database migration — only an entry here (and matching
+ * EN/DE labels under `decorations.frames.<id>`):
+ * - **CSS-animated frame:** set `animated: true, renderMode: 'css'` and style
+ *   `.avatar-framed.frame-<id> .avatar-frame-overlay` with `@keyframes` in `css/styles.css`.
+ * - **Asset-based animated frame (Steam-style):** drop an animated `.webp`, `.apng`, `.gif`,
+ *   or `.svg` into `public/frames/` (plus an optional static fallback for reduced motion) and set:
+ *   `{ id: 'my_frame', requiredBadge: null, animated: true, renderMode: 'asset', artUrl: '/frames/my_frame.webp', staticArtUrl: '/frames/my_frame-static.png', bleed: '-14%' }`.
+ *
+ * @typedef {object} AvatarFrameDefinition
+ * @property {string} id
+ * @property {string|null} requiredBadge
+ * @property {boolean} animated
+ * @property {'none'|'css'|'asset'} renderMode
+ * @property {string|null} artUrl
+ * @property {string|null} staticArtUrl
+ * @property {string|null} bleed
+ */
+
+/** @type {AvatarFrameDefinition[]} */
 export const AVATAR_FRAMES = [
-  { id: 'none', requiredBadge: null },
-  { id: 'brass_compass', requiredBadge: null },
-  { id: 'crimson_seal', requiredBadge: null },
-  { id: 'arcane_rune', requiredBadge: 'system_explorer' },
-  { id: 'dragonscale', requiredBadge: 'compendium_builder' },
-  { id: 'gilded_laurels', requiredBadge: 'master_painter' },
+  {
+    id: 'none',
+    requiredBadge: null,
+    animated: false,
+    renderMode: 'none',
+    artUrl: null,
+    staticArtUrl: null,
+    bleed: null,
+  },
+  {
+    id: 'brass_compass',
+    requiredBadge: null,
+    animated: false,
+    renderMode: 'css',
+    artUrl: null,
+    staticArtUrl: null,
+    bleed: null,
+  },
+  {
+    id: 'crimson_seal',
+    requiredBadge: null,
+    animated: false,
+    renderMode: 'css',
+    artUrl: null,
+    staticArtUrl: null,
+    bleed: null,
+  },
+  {
+    id: 'arcane_rune',
+    requiredBadge: 'system_explorer',
+    animated: false,
+    renderMode: 'css',
+    artUrl: null,
+    staticArtUrl: null,
+    bleed: null,
+  },
+  {
+    id: 'dragonscale',
+    requiredBadge: 'compendium_builder',
+    animated: false,
+    renderMode: 'css',
+    artUrl: null,
+    staticArtUrl: null,
+    bleed: null,
+  },
+  {
+    id: 'gilded_laurels',
+    requiredBadge: 'master_painter',
+    animated: false,
+    renderMode: 'css',
+    artUrl: null,
+    staticArtUrl: null,
+    bleed: null,
+  },
+  {
+    id: 'arcane_pulse',
+    requiredBadge: 'system_explorer',
+    animated: true,
+    renderMode: 'css',
+    artUrl: null,
+    staticArtUrl: null,
+    bleed: null,
+  },
+  {
+    id: 'ember_forge',
+    requiredBadge: 'founder',
+    animated: true,
+    renderMode: 'css',
+    artUrl: null,
+    staticArtUrl: null,
+    bleed: null,
+  },
+  {
+    id: 'inferno_flames',
+    requiredBadge: null,
+    animated: true,
+    renderMode: 'asset',
+    artUrl: '/frames/inferno-flames.svg',
+    staticArtUrl: '/frames/inferno-flames-static.svg',
+    bleed: '-18%',
+  },
 ];
 
 export const PROFILE_BACKDROPS = [
@@ -43,6 +140,16 @@ const FRAME_MAP = new Map(AVATAR_FRAMES.map((item) => [item.id, item]));
 const BACKDROP_MAP = new Map(PROFILE_BACKDROPS.map((item) => [item.id, item]));
 const THEME_MAP = new Map(PROFILE_THEMES.map((item) => [item.id, item]));
 const TITLE_MAP = new Map(PROFILE_TITLES.map((item) => [item.id, item]));
+
+/**
+ * Looks up an avatar frame definition by ID, falling back to `'none'`.
+ * @param {string|null|undefined} frameId
+ * @returns {AvatarFrameDefinition}
+ */
+export function getAvatarFrameDefinition(frameId) {
+  const clean = String(frameId ?? '').trim();
+  return FRAME_MAP.get(clean) || AVATAR_FRAMES[0];
+}
 
 /**
  * Returns true if the decoration item is unlocked for the given earned badge IDs.

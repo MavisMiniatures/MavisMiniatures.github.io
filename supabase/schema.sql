@@ -95,7 +95,7 @@ alter table public.profiles
 
 alter table public.profiles
   add constraint profiles_avatar_frame_check check (
-    avatar_frame in ('none', 'brass_compass', 'crimson_seal', 'dragonscale', 'arcane_rune', 'gilded_laurels')
+    avatar_frame ~ '^[a-z0-9_]{1,64}$'
   ),
   add constraint profiles_profile_backdrop_check check (
     profile_backdrop in ('parchment_classic', 'warm_tavern', 'dungeon_stone', 'astral_starfield', 'elven_forest', 'forged_anvil')
@@ -2050,7 +2050,7 @@ begin
     raise exception 'Authentication required.' using errcode = '42501';
   end if;
 
-  if v_frame not in ('none', 'brass_compass', 'crimson_seal', 'dragonscale', 'arcane_rune', 'gilded_laurels') then
+  if v_frame !~ '^[a-z0-9_]{1,64}$' then
     raise exception 'Invalid avatar frame.' using errcode = '22023';
   end if;
 
@@ -2516,5 +2516,568 @@ revoke all on function public.resolve_password_reset_email(text) from public, an
 grant execute on function public.resolve_password_reset_email(text) to anon, authenticated;
 revoke all on function public.update_own_notification_preferences(boolean, boolean) from public, anon, authenticated;
 grant execute on function public.update_own_notification_preferences(boolean, boolean) to authenticated;
+
+-- 9. Miniature Painting Contests & Winner Badges (#53)
+create table if not exists public.painting_contests (
+  id uuid primary key default gen_random_uuid(),
+  title text not null check (char_length(btrim(title)) between 3 and 100),
+  theme text not null check (char_length(btrim(theme)) between 2 and 100),
+  description text not null default '' check (char_length(description) <= 1000),
+  status text not null default 'open' check (status in ('open', 'voting', 'completed')),
+  badge_id text not null default 'contest_winner' check (char_length(btrim(badge_id)) between 1 and 64),
+  created_by uuid references auth.users(id) on delete set null,
+  created_by_name text not null,
+  winner_entry_id uuid,
+  winner_user_id uuid references auth.users(id) on delete set null,
+  winner_name text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists idx_painting_contests_status_created_at
+  on public.painting_contests (status, created_at desc);
+
+drop trigger if exists trg_painting_contests_updated_at on public.painting_contests;
+create trigger trg_painting_contests_updated_at
+  before update on public.painting_contests
+  for each row
+  execute function public.set_updated_at();
+
+alter table public.painting_contests enable row level security;
+
+drop policy if exists "Public can view painting contests" on public.painting_contests;
+create policy "Public can view painting contests"
+  on public.painting_contests
+  for select
+  using (true);
+
+drop policy if exists "Moderators can create painting contests" on public.painting_contests;
+create policy "Moderators can create painting contests"
+  on public.painting_contests
+  for insert
+  to authenticated
+  with check (public.is_community_admin_or_above());
+
+drop policy if exists "Moderators can update painting contests" on public.painting_contests;
+create policy "Moderators can update painting contests"
+  on public.painting_contests
+  for update
+  to authenticated
+  using (public.is_community_admin_or_above())
+  with check (public.is_community_admin_or_above());
+
+drop policy if exists "Moderators can delete painting contests" on public.painting_contests;
+create policy "Moderators can delete painting contests"
+  on public.painting_contests
+  for delete
+  to authenticated
+  using (public.is_community_admin_or_above());
+
+create table if not exists public.painting_contest_entries (
+  id uuid primary key default gen_random_uuid(),
+  contest_id uuid not null references public.painting_contests(id) on delete cascade,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  author_name text not null,
+  miniature_id uuid not null references public.miniatures(id) on delete cascade,
+  miniature_name text not null,
+  image_url text not null,
+  note text not null default '' check (char_length(note) <= 300),
+  created_at timestamptz not null default now(),
+  unique (contest_id, user_id)
+);
+
+create index if not exists idx_painting_contest_entries_contest_id
+  on public.painting_contest_entries (contest_id);
+
+alter table public.painting_contest_entries enable row level security;
+
+drop policy if exists "Public can view contest entries" on public.painting_contest_entries;
+create policy "Public can view contest entries"
+  on public.painting_contest_entries
+  for select
+  using (true);
+
+drop policy if exists "Approved contributors can submit entries to open contests" on public.painting_contest_entries;
+create policy "Approved contributors can submit entries to open contests"
+  on public.painting_contest_entries
+  for insert
+  to authenticated
+  with check (
+    public.is_approved_user()
+    and user_id = (select auth.uid())
+    and exists (
+      select 1
+      from public.painting_contests c
+      where c.id = contest_id
+        and c.status = 'open'
+    )
+  );
+
+drop policy if exists "Authors and moderators can delete contest entries" on public.painting_contest_entries;
+create policy "Authors and moderators can delete contest entries"
+  on public.painting_contest_entries
+  for delete
+  to authenticated
+  using (
+    user_id = (select auth.uid())
+    or public.is_community_admin_or_above()
+  );
+
+create table if not exists public.painting_contest_votes (
+  id uuid primary key default gen_random_uuid(),
+  contest_id uuid not null references public.painting_contests(id) on delete cascade,
+  entry_id uuid not null references public.painting_contest_entries(id) on delete cascade,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  unique (contest_id, user_id)
+);
+
+create index if not exists idx_painting_contest_votes_entry_id
+  on public.painting_contest_votes (entry_id);
+
+create index if not exists idx_painting_contest_votes_contest_id
+  on public.painting_contest_votes (contest_id);
+
+alter table public.painting_contest_votes enable row level security;
+
+drop policy if exists "Public can view contest votes" on public.painting_contest_votes;
+create policy "Public can view contest votes"
+  on public.painting_contest_votes
+  for select
+  using (true);
+
+drop policy if exists "Approved contributors can vote during voting phase" on public.painting_contest_votes;
+create policy "Approved contributors can vote during voting phase"
+  on public.painting_contest_votes
+  for insert
+  to authenticated
+  with check (
+    public.is_approved_user()
+    and user_id = (select auth.uid())
+    and exists (
+      select 1
+      from public.painting_contests c
+      join public.painting_contest_entries e on e.contest_id = c.id
+      where c.id = contest_id
+        and c.status = 'voting'
+        and e.id = entry_id
+        and e.user_id <> (select auth.uid())
+    )
+  );
+
+drop policy if exists "Voters can retract vote during voting phase" on public.painting_contest_votes;
+create policy "Voters can retract vote during voting phase"
+  on public.painting_contest_votes
+  for delete
+  to authenticated
+  using (
+    user_id = (select auth.uid())
+    and exists (
+      select 1
+      from public.painting_contests c
+      where c.id = contest_id
+        and c.status = 'voting'
+    )
+  );
+
+create or replace function public.finalize_painting_contest(p_contest_id uuid)
+returns public.painting_contests
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_contest public.painting_contests;
+  v_winner record;
+begin
+  if v_uid is null or not public.is_community_admin_or_above() then
+    raise exception 'Moderator or admin privileges required.' using errcode = '42501';
+  end if;
+
+  select *
+  into v_contest
+  from public.painting_contests
+  where id = p_contest_id
+  for update;
+
+  if not found then
+    raise exception 'Contest not found.' using errcode = 'P0002';
+  end if;
+
+  select e.id, e.user_id, e.author_name, count(v.id) as vote_count
+  into v_winner
+  from public.painting_contest_entries e
+  left join public.painting_contest_votes v on v.entry_id = e.id
+  where e.contest_id = p_contest_id
+  group by e.id, e.user_id, e.author_name, e.created_at
+  order by count(v.id) desc, e.created_at asc
+  limit 1;
+
+  update public.painting_contests
+  set
+    status = 'completed',
+    winner_entry_id = case when v_winner.id is not null then v_winner.id else null end,
+    winner_user_id = case when v_winner.user_id is not null then v_winner.user_id else null end,
+    winner_name = case when v_winner.author_name is not null then v_winner.author_name else null end
+  where id = p_contest_id
+  returning * into v_contest;
+
+  if v_winner.user_id is not null and btrim(coalesce(v_contest.badge_id, '')) <> '' then
+    update public.profiles
+    set badges = array_append(coalesce(badges, '{}'), btrim(v_contest.badge_id))
+    where id = v_winner.user_id
+      and not (btrim(v_contest.badge_id) = any(coalesce(badges, '{}')));
+  end if;
+
+  return v_contest;
+end;
+$$;
+
+revoke all on public.painting_contests from public;
+grant select on public.painting_contests to anon, authenticated;
+grant insert, update, delete on public.painting_contests to authenticated;
+revoke all on public.painting_contest_entries from public;
+grant select on public.painting_contest_entries to anon, authenticated;
+grant insert, delete on public.painting_contest_entries to authenticated;
+revoke all on public.painting_contest_votes from public;
+grant select on public.painting_contest_votes to anon, authenticated;
+grant insert, delete on public.painting_contest_votes to authenticated;
+revoke all on function public.finalize_painting_contest(uuid) from public, anon, authenticated;
+grant execute on function public.finalize_painting_contest(uuid) to authenticated;
+
+-- 10. Community Hobby Forum (#48)
+create table if not exists public.forum_posts (
+  id uuid primary key default gen_random_uuid(),
+  author_id uuid not null references auth.users(id) on delete cascade,
+  author_name text not null,
+  category text not null default 'painting' check (category in ('painting', '3d_printing', 'basing_terrain', 'general_qa')),
+  title text not null check (char_length(btrim(title)) between 3 and 120),
+  body text not null check (char_length(btrim(body)) between 5 and 4000),
+  miniature_id uuid references public.miniatures(id) on delete set null,
+  is_pinned boolean not null default false,
+  is_locked boolean not null default false,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists idx_forum_posts_pinned_created
+  on public.forum_posts (is_pinned desc, created_at desc);
+
+create index if not exists idx_forum_posts_category
+  on public.forum_posts (category);
+
+drop trigger if exists trg_forum_posts_updated_at on public.forum_posts;
+create trigger trg_forum_posts_updated_at
+  before update on public.forum_posts
+  for each row
+  execute function public.set_updated_at();
+
+alter table public.forum_posts enable row level security;
+
+drop policy if exists "Public can view forum posts" on public.forum_posts;
+create policy "Public can view forum posts"
+  on public.forum_posts
+  for select
+  using (true);
+
+drop policy if exists "Approved contributors can create forum posts" on public.forum_posts;
+create policy "Approved contributors can create forum posts"
+  on public.forum_posts
+  for insert
+  to authenticated
+  with check (
+    public.is_approved_user()
+    and author_id = (select auth.uid())
+    and is_pinned = false
+    and is_locked = false
+  );
+
+drop policy if exists "Authors and moderators can update forum posts" on public.forum_posts;
+create policy "Authors and moderators can update forum posts"
+  on public.forum_posts
+  for update
+  to authenticated
+  using (
+    author_id = (select auth.uid())
+    or public.is_community_admin_or_above()
+  )
+  with check (
+    public.is_community_admin_or_above()
+    or (
+      author_id = (select auth.uid())
+      and is_pinned = false
+      and is_locked = false
+    )
+  );
+
+drop policy if exists "Authors and moderators can delete forum posts" on public.forum_posts;
+create policy "Authors and moderators can delete forum posts"
+  on public.forum_posts
+  for delete
+  to authenticated
+  using (
+    author_id = (select auth.uid())
+    or public.is_community_admin_or_above()
+  );
+
+create table if not exists public.forum_comments (
+  id uuid primary key default gen_random_uuid(),
+  post_id uuid not null references public.forum_posts(id) on delete cascade,
+  author_id uuid not null references auth.users(id) on delete cascade,
+  author_name text not null,
+  body text not null check (char_length(btrim(body)) between 1 and 2000),
+  created_at timestamptz not null default now()
+);
+
+create index if not exists idx_forum_comments_post_id
+  on public.forum_comments (post_id, created_at asc);
+
+alter table public.forum_comments enable row level security;
+
+drop policy if exists "Public can view forum comments" on public.forum_comments;
+create policy "Public can view forum comments"
+  on public.forum_comments
+  for select
+  using (true);
+
+drop policy if exists "Approved contributors can comment on unlocked posts" on public.forum_comments;
+create policy "Approved contributors can comment on unlocked posts"
+  on public.forum_comments
+  for insert
+  to authenticated
+  with check (
+    public.is_approved_user()
+    and author_id = (select auth.uid())
+    and exists (
+      select 1
+      from public.forum_posts p
+      where p.id = post_id
+        and p.is_locked = false
+    )
+  );
+
+drop policy if exists "Authors and moderators can delete forum comments" on public.forum_comments;
+create policy "Authors and moderators can delete forum comments"
+  on public.forum_comments
+  for delete
+  to authenticated
+  using (
+    author_id = (select auth.uid())
+    or public.is_community_admin_or_above()
+  );
+
+revoke all on public.forum_posts from public;
+grant select on public.forum_posts to anon, authenticated;
+grant insert, update, delete on public.forum_posts to authenticated;
+revoke all on public.forum_comments from public;
+grant select on public.forum_comments to anon, authenticated;
+grant insert, delete on public.forum_comments to authenticated;
+
+-- 11. Direct Messaging Between Approved Contributors (#47)
+create table if not exists public.dm_conversations (
+  id uuid primary key default gen_random_uuid(),
+  pair_key text not null unique,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists idx_dm_conversations_updated_at
+  on public.dm_conversations (updated_at desc);
+
+create table if not exists public.dm_participants (
+  conversation_id uuid not null references public.dm_conversations(id) on delete cascade,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  username text not null,
+  last_read_at timestamptz not null default now(),
+  primary key (conversation_id, user_id)
+);
+
+create index if not exists idx_dm_participants_user_id
+  on public.dm_participants (user_id);
+
+create table if not exists public.dm_messages (
+  id uuid primary key default gen_random_uuid(),
+  conversation_id uuid not null references public.dm_conversations(id) on delete cascade,
+  sender_id uuid not null references auth.users(id) on delete cascade,
+  sender_name text not null,
+  body text not null check (char_length(btrim(body)) between 1 and 1000),
+  created_at timestamptz not null default now()
+);
+
+create index if not exists idx_dm_messages_conversation_created
+  on public.dm_messages (conversation_id, created_at asc);
+
+create or replace function public.is_dm_participant(p_conversation_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1
+    from public.dm_participants p
+    where p.conversation_id = p_conversation_id
+      and p.user_id = (select auth.uid())
+  );
+$$;
+
+revoke all on function public.is_dm_participant(uuid) from public, anon, authenticated;
+grant execute on function public.is_dm_participant(uuid) to authenticated;
+
+create or replace function private.touch_dm_conversation()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  update public.dm_conversations
+  set updated_at = now()
+  where id = new.conversation_id;
+
+  update public.dm_participants
+  set last_read_at = now()
+  where conversation_id = new.conversation_id
+    and user_id = new.sender_id;
+
+  return new;
+end;
+$$;
+
+revoke execute on function private.touch_dm_conversation() from public, anon, authenticated;
+
+drop trigger if exists trg_dm_messages_touch_conversation on public.dm_messages;
+create trigger trg_dm_messages_touch_conversation
+  after insert on public.dm_messages
+  for each row
+  execute function private.touch_dm_conversation();
+
+alter table public.dm_conversations enable row level security;
+alter table public.dm_participants enable row level security;
+alter table public.dm_messages enable row level security;
+
+drop policy if exists "Participants can view their conversations" on public.dm_conversations;
+create policy "Participants can view their conversations"
+  on public.dm_conversations
+  for select
+  to authenticated
+  using (public.is_dm_participant(id));
+
+drop policy if exists "Participants can view conversation members" on public.dm_participants;
+create policy "Participants can view conversation members"
+  on public.dm_participants
+  for select
+  to authenticated
+  using (public.is_dm_participant(conversation_id));
+
+drop policy if exists "Participants can update own read timestamp" on public.dm_participants;
+create policy "Participants can update own read timestamp"
+  on public.dm_participants
+  for update
+  to authenticated
+  using (user_id = (select auth.uid()))
+  with check (user_id = (select auth.uid()));
+
+drop policy if exists "Participants can view conversation messages" on public.dm_messages;
+create policy "Participants can view conversation messages"
+  on public.dm_messages
+  for select
+  to authenticated
+  using (public.is_dm_participant(conversation_id));
+
+drop policy if exists "Approved participants can send messages" on public.dm_messages;
+create policy "Approved participants can send messages"
+  on public.dm_messages
+  for insert
+  to authenticated
+  with check (
+    public.is_approved_user()
+    and sender_id = (select auth.uid())
+    and public.is_dm_participant(conversation_id)
+  );
+
+create or replace function public.get_or_create_dm_conversation(p_other_user_id uuid)
+returns uuid
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_me public.profiles;
+  v_other public.profiles;
+  v_pair_key text;
+  v_conv_id uuid;
+begin
+  if v_uid is null or not public.is_approved_user() then
+    raise exception 'Approved contributor access required.' using errcode = '42501';
+  end if;
+
+  if p_other_user_id is null or p_other_user_id = v_uid then
+    raise exception 'Choose another contributor to message.' using errcode = '22023';
+  end if;
+
+  select * into v_me from public.profiles where id = v_uid;
+  select * into v_other from public.profiles where id = p_other_user_id;
+
+  if v_me.id is null or v_other.id is null or not v_other.approved or coalesce(v_other.is_blocked, false) then
+    raise exception 'Recipient is unavailable for direct messages.' using errcode = 'P0002';
+  end if;
+
+  v_pair_key := least(v_uid::text, p_other_user_id::text) || ':' || greatest(v_uid::text, p_other_user_id::text);
+
+  insert into public.dm_conversations (pair_key)
+  values (v_pair_key)
+  on conflict (pair_key) do nothing;
+
+  select id into v_conv_id
+  from public.dm_conversations
+  where pair_key = v_pair_key;
+
+  insert into public.dm_participants (conversation_id, user_id, username)
+  values
+    (v_conv_id, v_me.id, v_me.username),
+    (v_conv_id, v_other.id, v_other.username)
+  on conflict (conversation_id, user_id) do update
+    set username = excluded.username;
+
+  return v_conv_id;
+end;
+$$;
+
+revoke all on function public.get_or_create_dm_conversation(uuid) from public, anon, authenticated;
+grant execute on function public.get_or_create_dm_conversation(uuid) to authenticated;
+
+create or replace function public.mark_dm_conversation_read(p_conversation_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_uid uuid := auth.uid();
+begin
+  if v_uid is null then
+    raise exception 'Authentication required.' using errcode = '42501';
+  end if;
+
+  update public.dm_participants
+  set last_read_at = now()
+  where conversation_id = p_conversation_id
+    and user_id = v_uid;
+end;
+$$;
+
+revoke all on function public.mark_dm_conversation_read(uuid) from public, anon, authenticated;
+grant execute on function public.mark_dm_conversation_read(uuid) to authenticated;
+
+revoke all on public.dm_conversations from public, anon;
+grant select on public.dm_conversations to authenticated;
+revoke all on public.dm_participants from public, anon;
+grant select, update on public.dm_participants to authenticated;
+revoke all on public.dm_messages from public, anon;
+grant select, insert on public.dm_messages to authenticated;
 
 notify pgrst, 'reload schema';
