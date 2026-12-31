@@ -722,6 +722,7 @@ export const de = {
     featuredMinisLabel: 'Showcase (bis zu 3 Miniaturen)',
     featuredMinisEmpty: 'Lade zuerst Miniaturen hoch, um sie im Showcase anzupinnen.',
     lockedOptionSuffix: ' (Freischaltung durch Abzeichen: {badge})',
+    lockedTitleSuffix: ' ({requirement})',
     saveDecorations: 'Dekorationen speichern',
     decorationsSavedToast: 'Profil-Dekorationen gespeichert!',
     decorationsFailed: 'Dekorationen konnten nicht gespeichert werden.',
@@ -842,33 +843,89 @@ export const de = {
         label: 'Wettbewerbssieger:in',
         desc: 'Gewinner:in eines Community-Malwettbewerbs',
       },
-      compendium_builder: {
+      compendium_builder_5: {
         label: 'Kompendium-Bauer',
         desc: '5+ Miniaturen im Kompendium',
       },
-      master_painter: {
-        label: 'Meistermaler:in',
-        desc: 'Starke bemalte Sammlung',
+      compendium_builder_20: {
+        label: 'Kompendium-Sammler:in',
+        desc: '20+ Miniaturen im Kompendium',
       },
-      generous_lender: {
-        label: 'Großzügige:r Verleiher:in',
+      compendium_builder_50: {
+        label: 'Kompendium-Kurator:in',
+        desc: '50+ Miniaturen im Kompendium',
+      },
+      compendium_builder_100: {
+        label: 'Kompendium-Archivar:in',
+        desc: '100+ Miniaturen im Kompendium',
+      },
+      compendium_builder_200: {
+        label: 'Großhüter:in des Kompendiums',
+        desc: '200+ Miniaturen im Kompendium',
+      },
+      lender_5: {
+        label: 'Hilfsbereite:r Verleiher:in',
         desc: '5+ ausleihbare Miniaturen',
+      },
+      lender_20: {
+        label: 'Großzügige:r Verleiher:in',
+        desc: '20+ ausleihbare Miniaturen',
+      },
+      lender_50: {
+        label: 'Quartiermeister:in',
+        desc: '50+ ausleihbare Miniaturen',
+      },
+      lender_100: {
+        label: 'Rüstkammer-Hüter:in',
+        desc: '100+ ausleihbare Miniaturen',
+      },
+      lender_200: {
+        label: 'Große:r Mäzen:in',
+        desc: '200+ ausleihbare Miniaturen',
       },
       system_explorer: {
         label: 'System-Entdecker:in',
-        desc: 'Miniaturen aus 2+ Systemen',
+        desc: 'Miniaturen aus 3+ Systemen',
       },
-      print_smith: {
-        label: '3D-Druck-Schmied:in',
-        desc: 'Spezialist:in für 3D-Druck',
+      dungeon_master_1: {
+        label: 'Questgeber:in',
+        desc: '1+ LFG-Runde veröffentlicht',
       },
-      dungeon_master: {
+      dungeon_master_5: {
+        label: 'Geschichtenerzähler:in',
+        desc: '5+ LFG-Runden veröffentlicht',
+      },
+      dungeon_master_10: {
         label: 'Spielleitung',
-        desc: 'Leitet Tabletop-Kampagnen',
+        desc: '10+ LFG-Runden veröffentlicht',
       },
-      terrain_architect: {
+      dungeon_master_20: {
+        label: 'Kampagnen-Architekt:in',
+        desc: '20+ LFG-Runden veröffentlicht',
+      },
+      dungeon_master_50: {
+        label: 'Forever DM',
+        desc: '50+ LFG-Runden veröffentlicht',
+      },
+      terrain_architect_5: {
+        label: 'Gelände-Bastler:in',
+        desc: '5+ Geländestücke im Kompendium',
+      },
+      terrain_architect_20: {
+        label: 'Schlachtfeld-Bauer',
+        desc: '20+ Geländestücke im Kompendium',
+      },
+      terrain_architect_50: {
         label: 'Gelände-Architekt:in',
-        desc: 'Gelände- und Szenenbau',
+        desc: '50+ Geländestücke im Kompendium',
+      },
+      terrain_architect_100: {
+        label: 'Weltenformer:in',
+        desc: '100+ Geländestücke im Kompendium',
+      },
+      terrain_architect_200: {
+        label: 'Reiche-Schmied:in',
+        desc: '200+ Geländestücke im Kompendium',
       },
     },
   },
@@ -891,6 +948,8 @@ export const de = {
       elven_forest: 'Elfenwald',
       astral_starfield: 'Astrales Sternenfeld',
       forged_anvil: 'Schmiedefeuer',
+      dragon_lair: 'Drachenhort',
+      moonlit_citadel: 'Mondschein-Zitadelle',
     },
     themes: {
       crimson: 'Klassisches Purpur',

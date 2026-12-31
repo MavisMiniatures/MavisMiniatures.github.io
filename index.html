@@ -628,19 +628,25 @@
         <article id="profileHeroCard" class="profile-hero-card" data-backdrop="parchment_classic">
           <span class="orange-border"></span>
           <div class="profile-hero-inner">
-            <div class="profile-hero-top">
-              <div id="profileAvatarWrap" class="profile-avatar-wrap frame-none"></div>
-              <div class="profile-hero-header">
-                <div class="profile-title-row">
-                  <h2 id="profilePageTitle" class="profile-page-title"></h2>
-                  <span id="profileFeaturedBadgeWrap"></span>
+            <div class="profile-hero-columns">
+              <div class="profile-hero-left">
+                <div id="profileAvatarWrap" class="profile-avatar-wrap frame-none"></div>
+                <div id="profileSpecialtiesWrap" class="profile-meta-block profile-text-panel hidden"></div>
+                <div id="profileSystemsWrap" class="profile-meta-block profile-text-panel hidden"></div>
+              </div>
+              <div class="profile-hero-right">
+                <div class="profile-hero-header profile-text-panel">
+                  <div class="profile-title-row">
+                    <h2 id="profilePageTitle" class="profile-page-title"></h2>
+                    <span id="profileFeaturedBadgeWrap"></span>
+                  </div>
+                  <p id="profileTitleFlair" class="profile-title-flair hidden"></p>
+                  <p id="profilePageSubtitle" class="mini-card-subtitle"></p>
                 </div>
-                <p id="profileTitleFlair" class="profile-title-flair hidden"></p>
-                <p id="profilePageSubtitle" class="mini-card-subtitle"></p>
+                <div id="profileBioBox" class="profile-hero-section profile-text-panel hidden"></div>
+                <div id="profileLocationBox" class="profile-meta-block profile-text-panel hidden"></div>
               </div>
             </div>
-            <div id="profileBadgesWrap" class="profile-hero-section hidden"></div>
-            <div id="profileBioBox" class="profile-hero-section hidden"></div>
 
             <svg
               height="5"
@@ -652,11 +658,7 @@
               <polyline points="0,0 400,2.5 0,5"></polyline>
             </svg>
 
-            <div class="profile-meta-grid">
-              <div id="profileLocationBox" class="profile-meta-block hidden"></div>
-              <div id="profileSpecialtiesWrap" class="profile-meta-block hidden"></div>
-              <div id="profileSystemsWrap" class="profile-meta-block hidden"></div>
-            </div>
+            <div id="profileBadgesWrap" class="profile-hero-section profile-text-panel profile-badges-full hidden"></div>
           </div>
           <span class="orange-border"></span>
         </article>

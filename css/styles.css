@@ -1566,10 +1566,69 @@ button.user-badge:hover {
 }
 
 .profile-hero-inner {
-  padding: 20px 24px 24px;
+  padding: 28px 26px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.profile-hero-columns {
+  display: grid;
+  grid-template-columns: minmax(230px, 280px) 1fr;
+  gap: 22px;
+  align-items: start;
+}
+
+.profile-hero-left {
   display: flex;
   flex-direction: column;
   gap: 14px;
+}
+
+.profile-hero-left .profile-avatar-wrap {
+  align-self: center;
+  margin: 12px 0;
+}
+
+.profile-hero-right {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.profile-text-panel {
+  background: rgba(253, 241, 220, 0.72);
+  border: 1px solid rgba(203, 183, 153, 0.65);
+  border-radius: 6px;
+  padding: 12px 16px;
+}
+
+.profile-hero-card.has-backdrop-image {
+  background-image:
+    linear-gradient(135deg, rgba(24, 18, 14, 0.32), rgba(24, 18, 14, 0.22)),
+    var(--profile-backdrop-image);
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+
+.profile-hero-card.has-backdrop-image .profile-text-panel {
+  background: rgba(253, 241, 220, 0.88);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  border-color: rgba(203, 183, 153, 0.9);
+  box-shadow: 0 2px 10px rgba(24, 18, 14, 0.2);
+}
+
+.profile-badges-full {
+  width: 100%;
+}
+
+@media (max-width: 720px) {
+  .profile-hero-columns {
+    grid-template-columns: 1fr;
+  }
 }
 
 .profile-hero-header {
@@ -1697,8 +1756,8 @@ button.user-badge:hover {
 
 .profile-avatar-wrap {
   position: relative;
-  width: 84px;
-  height: 84px;
+  width: 168px;
+  height: 168px;
   border-radius: 50%;
   background: var(--bg-input);
   display: inline-flex;
@@ -1707,7 +1766,7 @@ button.user-badge:hover {
   overflow: visible;
   flex-shrink: 0;
   font-family: var(--font-display);
-  font-size: 1.9rem;
+  font-size: 3.6rem;
   font-weight: 700;
   color: var(--profile-accent);
   border: 3px solid var(--border-warm);
@@ -1755,6 +1814,12 @@ button.user-badge:hover {
 .avatar-framed.frame-asset {
   border-width: 0;
   box-shadow: none;
+}
+
+.decoration-avatar-preview-row .profile-avatar-wrap {
+  width: 96px;
+  height: 96px;
+  font-size: 2.1rem;
 }
 
 .decoration-avatar-preview-row {
@@ -3613,6 +3678,12 @@ button.user-badge:hover {
 }
 
 @media (max-width: 560px) {
+  .profile-page .profile-avatar-wrap {
+    width: 132px;
+    height: 132px;
+    font-size: 2.8rem;
+  }
+
   .filter-controls-row,
   .filters-panel-grid,
   .form-grid-2 {

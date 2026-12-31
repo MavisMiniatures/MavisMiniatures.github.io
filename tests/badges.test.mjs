@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 
 import {
   BADGE_DEFINITIONS,
+  computeAllEarnedBadges,
   computeContributorBadges,
   getBadgeDefinition,
   getBadgeDisplay,
@@ -13,7 +14,7 @@ afterEach(() => {
   setLocale('en', { persist: false });
 });
 
-test('BADGE_DEFINITIONS contains unique IDs with valid metadata', () => {
+test('BADGE_DEFINITIONS contains unique IDs with valid metadata and removed obsolete badges', () => {
   const ids = new Set();
   for (const def of BADGE_DEFINITIONS) {
     assert.ok(def.id && typeof def.id === 'string');
@@ -29,32 +30,74 @@ test('BADGE_DEFINITIONS contains unique IDs with valid metadata', () => {
   assert.ok(getBadgeDefinition('founder'));
   assert.ok(getBadgeDefinition('contest_winner'));
   assert.equal(getBadgeDefinition('contest_winner').tier, 'award');
+  assert.equal(getBadgeDefinition('master_painter'), null);
+  assert.equal(getBadgeDefinition('print_smith'), null);
   assert.equal(getBadgeDefinition('does_not_exist'), null);
 });
 
-test('computeContributorBadges puts awarded badges first, deduplicates, and evaluates auto badges', () => {
-  const badges = computeContributorBadges(
-    [
-      { name: 'A', tags: ['painted'], lendable: true, system: 'Dungeons and Dragons' },
-      { name: 'B', tags: ['painted'], lendable: true, system: 'Pathfinder' },
-      { name: 'C', tags: ['painted'], lendable: true, system: 'Pathfinder' },
-      { name: 'D', tags: ['painted'], lendable: true, creature_type: 'Terrain' },
-      { name: 'E', tags: ['painted'], lendable: true },
-    ],
-    { specialties: ['3d_printer', 'dm'], badges: ['founder', 'founder', 'contest_winner_2027'] }
+test('system_explorer requires 3 distinct systems and dungeon_master uses LFG game counts', () => {
+  const twoSys = [
+    { name: 'A', system: 'Dungeons and Dragons', lendable: true },
+    { name: 'B', system: 'Pathfinder', lendable: true },
+  ];
+  assert.equal(
+    computeContributorBadges(twoSys, {
+      specialties: ['dm', '3d_printer', 'terrain_builder'],
+    }).includes('system_explorer'),
+    false
+  );
+  assert.equal(
+    computeContributorBadges(twoSys, { specialties: ['dm', '3d_printer', 'terrain_builder'] }).some(
+      (id) => id.startsWith('dungeon_master_') || id.startsWith('terrain_architect_')
+    ),
+    false
   );
 
-  assert.deepEqual(badges, [
+  const threeSys = [...twoSys, { name: 'C', system: 'BattleTech', lendable: true }];
+  assert.equal(computeContributorBadges(threeSys, {}).includes('system_explorer'), true);
+
+  assert.deepEqual(computeContributorBadges([], { lfg_games_count: 1 }), ['dungeon_master_1']);
+  assert.deepEqual(computeContributorBadges([], { lfg_games_count: 5 }), ['dungeon_master_5']);
+  assert.deepEqual(computeContributorBadges([], { lfg_games_count: 10 }), ['dungeon_master_10']);
+  assert.deepEqual(computeContributorBadges([], { lfg_games_count: 20 }), ['dungeon_master_20']);
+  assert.deepEqual(computeContributorBadges([], { lfg_games_count: 50 }), ['dungeon_master_50']);
+  assert.equal(getBadgeDisplay('dungeon_master_50').label, 'Forever DM');
+});
+
+test('leveled badge tracks show highest tier on shelf while returning all earned tiers for unlocks', () => {
+  const minis = Array.from({ length: 20 }, (_, i) => ({
+    name: `Terrain ${i}`,
+    lendable: true,
+    creature_type: 'Terrain',
+    system: i < 10 ? 'Dungeons and Dragons' : i < 15 ? 'Pathfinder' : 'BattleTech',
+  }));
+  const profile = {
+    badges: ['founder', 'founder', 'contest_winner_2027'],
+    lfg_games_count: 12,
+  };
+
+  assert.deepEqual(computeContributorBadges(minis, profile), [
     'founder',
     'contest_winner_2027',
-    'compendium_builder',
-    'master_painter',
-    'generous_lender',
+    'compendium_builder_20',
+    'lender_20',
     'system_explorer',
-    'print_smith',
-    'dungeon_master',
-    'terrain_architect',
+    'dungeon_master_10',
+    'terrain_architect_20',
   ]);
+
+  const all = computeAllEarnedBadges(minis, profile);
+  assert.ok(all.includes('compendium_builder_5'));
+  assert.ok(all.includes('compendium_builder_20'));
+  assert.ok(all.includes('lender_5'));
+  assert.ok(all.includes('lender_20'));
+  assert.ok(all.includes('dungeon_master_1'));
+  assert.ok(all.includes('dungeon_master_5'));
+  assert.ok(all.includes('dungeon_master_10'));
+  assert.ok(all.includes('terrain_architect_5'));
+  assert.ok(all.includes('terrain_architect_20'));
+  assert.equal(all.includes('compendium_builder_50'), false);
+  assert.equal(all.includes('dungeon_master_20'), false);
 });
 
 test('getBadgeDisplay returns localized labels, prestige classes, and graceful fallback', () => {

@@ -3,6 +3,9 @@
  * Add new frames, backdrops, themes, or titles here as milestones and custom art grow.
  */
 
+import { BADGE_DEFINITIONS, getBadgeDefinition, getBadgeDisplay } from './badges.js';
+import { t } from './i18n.js';
+
 /**
  * Avatar frame catalog.
  *
@@ -64,7 +67,7 @@ export const AVATAR_FRAMES = [
   },
   {
     id: 'dragonscale',
-    requiredBadge: 'compendium_builder',
+    requiredBadge: 'compendium_builder_5',
     animated: false,
     renderMode: 'css',
     artUrl: null,
@@ -73,7 +76,7 @@ export const AVATAR_FRAMES = [
   },
   {
     id: 'gilded_laurels',
-    requiredBadge: 'master_painter',
+    requiredBadge: 'contest_winner',
     animated: false,
     renderMode: 'css',
     artUrl: null,
@@ -110,12 +113,34 @@ export const AVATAR_FRAMES = [
 ];
 
 export const PROFILE_BACKDROPS = [
-  { id: 'parchment_classic', requiredBadge: null },
-  { id: 'warm_tavern', requiredBadge: null },
-  { id: 'dungeon_stone', requiredBadge: null },
-  { id: 'elven_forest', requiredBadge: 'terrain_architect' },
-  { id: 'astral_starfield', requiredBadge: 'dungeon_master' },
-  { id: 'forged_anvil', requiredBadge: 'print_smith' },
+  { id: 'parchment_classic', requiredBadge: null, renderMode: 'css', imageUrl: null },
+  { id: 'warm_tavern', requiredBadge: null, renderMode: 'css', imageUrl: null },
+  { id: 'dungeon_stone', requiredBadge: null, renderMode: 'css', imageUrl: null },
+  {
+    id: 'elven_forest',
+    requiredBadge: 'terrain_architect_5',
+    renderMode: 'css',
+    imageUrl: null,
+  },
+  {
+    id: 'astral_starfield',
+    requiredBadge: 'dungeon_master_5',
+    renderMode: 'css',
+    imageUrl: null,
+  },
+  { id: 'forged_anvil', requiredBadge: 'lender_20', renderMode: 'css', imageUrl: null },
+  {
+    id: 'dragon_lair',
+    requiredBadge: null,
+    renderMode: 'image',
+    imageUrl: '/backdrops/dragon-lair.jpg',
+  },
+  {
+    id: 'moonlit_citadel',
+    requiredBadge: null,
+    renderMode: 'image',
+    imageUrl: '/backdrops/moonlit-citadel.jpg',
+  },
 ];
 
 export const PROFILE_THEMES = [
@@ -127,13 +152,13 @@ export const PROFILE_THEMES = [
 ];
 
 export const PROFILE_TITLES = [
-  { id: '', requiredBadge: null },
-  { id: 'hoard_keeper', requiredBadge: null },
-  { id: 'brush_virtuoso', requiredBadge: 'master_painter' },
-  { id: 'quartermaster', requiredBadge: 'generous_lender' },
-  { id: 'forever_dm', requiredBadge: 'dungeon_master' },
-  { id: 'terrain_smith', requiredBadge: 'terrain_architect' },
-  { id: 'founder_title', requiredBadge: 'founder' },
+  { id: '', requiredBadge: null, fromBadge: false },
+  { id: 'hoard_keeper', requiredBadge: null, fromBadge: false },
+  ...BADGE_DEFINITIONS.map((def) => ({
+    id: def.id,
+    requiredBadge: def.id,
+    fromBadge: true,
+  })),
 ];
 
 const FRAME_MAP = new Map(AVATAR_FRAMES.map((item) => [item.id, item]));
@@ -152,9 +177,37 @@ export function getAvatarFrameDefinition(frameId) {
 }
 
 /**
+ * Looks up a profile backdrop definition by ID, falling back to `'parchment_classic'`.
+ * @param {string|null|undefined} backdropId
+ * @returns {{ id: string, requiredBadge: string|null, renderMode: 'css'|'image', imageUrl: string|null }}
+ */
+export function getProfileBackdropDefinition(backdropId) {
+  const clean = String(backdropId ?? '').trim();
+  return BACKDROP_MAP.get(clean) || PROFILE_BACKDROPS[0];
+}
+
+/**
+ * Resolves the localized display label for a Profile Title (supports both
+ * starter titles, legacy saved title keys, and any badge ID).
+ * @param {string|null|undefined} titleId
+ * @returns {string}
+ */
+export function getProfileTitleLabel(titleId) {
+  const id = String(titleId ?? '').trim();
+  if (!id) return '';
+  if (getBadgeDefinition(id)) {
+    return getBadgeDisplay(id).label;
+  }
+  const key = `decorations.titles.${id}`;
+  const translated = t(key);
+  if (translated !== key) return translated;
+  return getBadgeDisplay(id).label;
+}
+
+/**
  * Returns true if the decoration item is unlocked for the given earned badge IDs.
  * Founders always unlock cosmetic prestige/hobby frames too.
- * @param {{ id: string, requiredBadge?: string|null }|null|undefined} item
+ * @param {{ id: string, requiredBadge?: string|null, fromBadge?: boolean }|null|undefined} item
  * @param {string[]|Set<string>} [earnedBadgeIds=[]]
  * @returns {boolean}
  */
@@ -163,7 +216,7 @@ export function isDecorationUnlocked(item, earnedBadgeIds = []) {
   if (!item.requiredBadge) return true;
   const set = earnedBadgeIds instanceof Set ? earnedBadgeIds : new Set(earnedBadgeIds || []);
   if (set.has(item.requiredBadge)) return true;
-  if (item.requiredBadge !== 'founder' && set.has('founder')) {
+  if (!item.fromBadge && item.requiredBadge !== 'founder' && set.has('founder')) {
     return item.id === 'dragonscale' || item.id === 'gilded_laurels';
   }
   return false;
@@ -171,6 +224,7 @@ export function isDecorationUnlocked(item, earnedBadgeIds = []) {
 
 /**
  * Validates and normalizes profile decoration settings against catalog and unlock rules.
+ * Accepts any earned badge ID (including custom awarded badges) as `profile_title`.
  * @param {object} [input={}]
  * @param {string[]|Set<string>} [earnedBadgeIds=[]]
  * @returns {{ valid: boolean, value: object, error: string }}
@@ -200,7 +254,11 @@ export function validateProfileDecorationsInput(input = {}, earnedBadgeIds = [])
   const rawTitle = String(input.profile_title ?? '').trim();
   const titleItem = TITLE_MAP.get(rawTitle);
   const profile_title =
-    titleItem && titleItem.id && isDecorationUnlocked(titleItem, badgeSet) ? titleItem.id : '';
+    rawTitle &&
+    ((titleItem && titleItem.id && isDecorationUnlocked(titleItem, badgeSet)) ||
+      badgeSet.has(rawTitle))
+      ? rawTitle
+      : '';
 
   const rawBadge = String(input.featured_badge ?? '').trim();
   const featured_badge = rawBadge && badgeSet.has(rawBadge) ? rawBadge : '';

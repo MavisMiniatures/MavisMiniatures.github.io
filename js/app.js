@@ -557,6 +557,7 @@ function wireEvents() {
   });
   wireLfgEvents({
     onOpenProfile: openProfilePage,
+    onChanged: () => loadPublicContributors(),
   });
   wireContestsEvents({
     onOpenProfile: openProfilePage,

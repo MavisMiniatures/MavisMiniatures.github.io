@@ -712,6 +712,7 @@ export const en = {
     featuredMinisLabel: 'Featured Showcase (up to 3 miniatures)',
     featuredMinisEmpty: 'Upload miniatures first to pin them to your showcase.',
     lockedOptionSuffix: ' (unlock with badge: {badge})',
+    lockedTitleSuffix: ' ({requirement})',
     saveDecorations: 'Save Decorations',
     decorationsSavedToast: 'Profile decorations saved!',
     decorationsFailed: 'Could not save profile decorations.',
@@ -831,33 +832,89 @@ export const en = {
         label: 'Contest Winner',
         desc: 'Winner of a community painting contest',
       },
-      compendium_builder: {
+      compendium_builder_5: {
         label: 'Compendium Builder',
         desc: '5+ miniatures in the compendium',
       },
-      master_painter: {
-        label: 'Master Painter',
-        desc: 'Strong painted collection',
+      compendium_builder_20: {
+        label: 'Compendium Collector',
+        desc: '20+ miniatures in the compendium',
       },
-      generous_lender: {
-        label: 'Generous Lender',
+      compendium_builder_50: {
+        label: 'Compendium Curator',
+        desc: '50+ miniatures in the compendium',
+      },
+      compendium_builder_100: {
+        label: 'Compendium Archivist',
+        desc: '100+ miniatures in the compendium',
+      },
+      compendium_builder_200: {
+        label: 'Grand Compendium Keeper',
+        desc: '200+ miniatures in the compendium',
+      },
+      lender_5: {
+        label: 'Helpful Lender',
         desc: '5+ lendable miniatures',
+      },
+      lender_20: {
+        label: 'Generous Lender',
+        desc: '20+ lendable miniatures',
+      },
+      lender_50: {
+        label: 'Quartermaster',
+        desc: '50+ lendable miniatures',
+      },
+      lender_100: {
+        label: 'Armory Keeper',
+        desc: '100+ lendable miniatures',
+      },
+      lender_200: {
+        label: 'Grand Benefactor',
+        desc: '200+ lendable miniatures',
       },
       system_explorer: {
         label: 'System Explorer',
-        desc: 'Miniatures across 2+ game systems',
+        desc: 'Miniatures across 3+ game systems',
       },
-      print_smith: {
-        label: '3D Print Smith',
-        desc: '3D printing specialist',
+      dungeon_master_1: {
+        label: 'Quest Giver',
+        desc: 'Published 1+ LFG game',
       },
-      dungeon_master: {
+      dungeon_master_5: {
+        label: 'Storyteller',
+        desc: 'Published 5+ LFG games',
+      },
+      dungeon_master_10: {
         label: 'Game Master',
-        desc: 'Runs tabletop campaigns',
+        desc: 'Published 10+ LFG games',
       },
-      terrain_architect: {
+      dungeon_master_20: {
+        label: 'Campaign Architect',
+        desc: 'Published 20+ LFG games',
+      },
+      dungeon_master_50: {
+        label: 'Forever DM',
+        desc: 'Published 50+ LFG games',
+      },
+      terrain_architect_5: {
+        label: 'Terrain Crafter',
+        desc: '5+ terrain pieces in the compendium',
+      },
+      terrain_architect_20: {
+        label: 'Battlemap Builder',
+        desc: '20+ terrain pieces in the compendium',
+      },
+      terrain_architect_50: {
         label: 'Terrain Architect',
-        desc: 'Terrain & scenery builder',
+        desc: '50+ terrain pieces in the compendium',
+      },
+      terrain_architect_100: {
+        label: 'World Shaper',
+        desc: '100+ terrain pieces in the compendium',
+      },
+      terrain_architect_200: {
+        label: 'Realm Forger',
+        desc: '200+ terrain pieces in the compendium',
       },
     },
   },
@@ -880,6 +937,8 @@ export const en = {
       elven_forest: 'Elven Forest',
       astral_starfield: 'Astral Starfield',
       forged_anvil: 'Forged Anvil',
+      dragon_lair: "Dragon's Lair",
+      moonlit_citadel: 'Moonlit Citadel',
     },
     themes: {
       crimson: 'Classic Crimson',

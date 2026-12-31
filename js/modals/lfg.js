@@ -23,6 +23,7 @@ let lfgTableMissing = false;
 let lfgLoading = false;
 let lfgFormOpen = false;
 let onOpenProfileCb = () => {};
+let onChangedCb = () => {};
 
 function populateLfgSelects() {
   if (els.lfgFilterSystem) {
@@ -236,6 +237,7 @@ export function renderLfgModal() {
         delBtn.disabled = true;
         try {
           await store.deleteGameListing(listing.id);
+          onChangedCb();
           showToast(t('lfg.deletedToast', { title: listing.title }));
           await loadGameListings();
         } catch (err) {
@@ -385,8 +387,9 @@ export function closeLfgModal({ syncUrl = true } = {}) {
   }
 }
 
-export function wireLfgEvents({ onOpenProfile = () => {} } = {}) {
+export function wireLfgEvents({ onOpenProfile = () => {}, onChanged = () => {} } = {}) {
   onOpenProfileCb = onOpenProfile;
+  onChangedCb = onChanged;
   populateLfgSelects();
 
   els.lfgOpenBtn?.addEventListener('click', () => openLfgModal());
@@ -442,6 +445,7 @@ export function wireLfgEvents({ onOpenProfile = () => {} } = {}) {
       if (els.lfgSeatsInput) els.lfgSeatsInput.value = '4';
       if (els.lfgBeginnerCheck) els.lfgBeginnerCheck.checked = true;
       lfgFormOpen = false;
+      onChangedCb();
       showToast(t('lfg.createdToast', { title: created.title }));
       await loadGameListings();
     } catch (err) {

@@ -98,15 +98,13 @@ alter table public.profiles
     avatar_frame ~ '^[a-z0-9_]{1,64}$'
   ),
   add constraint profiles_profile_backdrop_check check (
-    profile_backdrop in ('parchment_classic', 'warm_tavern', 'dungeon_stone', 'astral_starfield', 'elven_forest', 'forged_anvil')
+    profile_backdrop ~ '^[a-z0-9_]{1,64}$'
   ),
   add constraint profiles_profile_theme_check check (
     profile_theme in ('crimson', 'emerald', 'sapphire', 'amber', 'obsidian')
   ),
   add constraint profiles_profile_title_check check (
-    profile_title is null or profile_title in (
-      'hoard_keeper', 'brush_virtuoso', 'quartermaster', 'forever_dm', 'terrain_smith', 'founder_title'
-    )
+    profile_title is null or profile_title ~ '^[a-z0-9_]{1,64}$'
   ),
   add constraint profiles_featured_badge_len check (
     featured_badge is null or length(btrim(featured_badge)) between 1 and 64
@@ -1994,6 +1992,11 @@ as $$
         'profile_title', p.profile_title,
         'featured_miniature_ids', p.featured_miniature_ids,
         'featured_badge', p.featured_badge,
+        'lfg_games_count', (
+          select count(*)::int
+          from public.game_listings gl
+          where gl.host_id = p.id
+        ),
         'created_at', p.created_at
       )
       order by lower(btrim(p.username)) asc
@@ -2054,7 +2057,7 @@ begin
     raise exception 'Invalid avatar frame.' using errcode = '22023';
   end if;
 
-  if v_backdrop not in ('parchment_classic', 'warm_tavern', 'dungeon_stone', 'astral_starfield', 'elven_forest', 'forged_anvil') then
+  if v_backdrop !~ '^[a-z0-9_]{1,64}$' then
     raise exception 'Invalid profile backdrop.' using errcode = '22023';
   end if;
 
@@ -2062,7 +2065,7 @@ begin
     raise exception 'Invalid profile theme.' using errcode = '22023';
   end if;
 
-  if v_title is not null and v_title not in ('hoard_keeper', 'brush_virtuoso', 'quartermaster', 'forever_dm', 'terrain_smith', 'founder_title') then
+  if v_title is not null and v_title !~ '^[a-z0-9_]{1,64}$' then
     raise exception 'Invalid profile title.' using errcode = '22023';
   end if;
 

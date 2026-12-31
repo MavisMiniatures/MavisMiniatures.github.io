@@ -1,10 +1,9 @@
 /**
- * Central badge catalog, unlock logic, and display metadata.
+ * Central badge catalog, leveled unlock logic, and display metadata.
  * Add new hobby, milestone, or awarded/contest badges here so custom artwork
  * (`artUrl`), icons, styling tiers, and unlock rules live in one place.
  */
 
-import { normalizeTags } from './filters.js';
 import { t } from './i18n.js';
 
 /**
@@ -14,6 +13,8 @@ import { t } from './i18n.js';
  * @property {'prestige'|'award'|'hobby'} tier
  * @property {string} icon
  * @property {string|null} artUrl
+ * @property {string} [group]
+ * @property {number} [level]
  * @property {((ctx: object) => boolean)|null} check
  */
 
@@ -35,62 +36,223 @@ export const BADGE_DEFINITIONS = [
     artUrl: null,
     check: null,
   },
+
+  // Compendium Builder track (total owned miniatures: 5 / 20 / 50 / 100 / 200)
   {
-    id: 'compendium_builder',
+    id: 'compendium_builder_5',
     source: 'auto',
     tier: 'hobby',
-    icon: '🏅',
+    group: 'compendium_builder',
+    level: 1,
+    icon: '🥉',
     artUrl: null,
     check: (ctx) => ctx.totalCount >= 5,
   },
   {
-    id: 'master_painter',
+    id: 'compendium_builder_20',
     source: 'auto',
     tier: 'hobby',
-    icon: '🏅',
+    group: 'compendium_builder',
+    level: 2,
+    icon: '🥈',
     artUrl: null,
-    check: (ctx) =>
-      ctx.paintedCount >= 5 || (ctx.totalCount >= 3 && ctx.paintedCount / ctx.totalCount >= 0.6),
+    check: (ctx) => ctx.totalCount >= 20,
   },
   {
-    id: 'generous_lender',
+    id: 'compendium_builder_50',
     source: 'auto',
     tier: 'hobby',
-    icon: '🏅',
+    group: 'compendium_builder',
+    level: 3,
+    icon: '🥇',
+    artUrl: null,
+    check: (ctx) => ctx.totalCount >= 50,
+  },
+  {
+    id: 'compendium_builder_100',
+    source: 'auto',
+    tier: 'hobby',
+    group: 'compendium_builder',
+    level: 4,
+    icon: '💎',
+    artUrl: null,
+    check: (ctx) => ctx.totalCount >= 100,
+  },
+  {
+    id: 'compendium_builder_200',
+    source: 'auto',
+    tier: 'prestige',
+    group: 'compendium_builder',
+    level: 5,
+    icon: '👑',
+    artUrl: null,
+    check: (ctx) => ctx.totalCount >= 200,
+  },
+
+  // Lender track (lendable miniatures: 5 / 20 / 50 / 100 / 200)
+  {
+    id: 'lender_5',
+    source: 'auto',
+    tier: 'hobby',
+    group: 'lender',
+    level: 1,
+    icon: '🥉',
     artUrl: null,
     check: (ctx) => ctx.lendableCount >= 5,
   },
   {
+    id: 'lender_20',
+    source: 'auto',
+    tier: 'hobby',
+    group: 'lender',
+    level: 2,
+    icon: '🥈',
+    artUrl: null,
+    check: (ctx) => ctx.lendableCount >= 20,
+  },
+  {
+    id: 'lender_50',
+    source: 'auto',
+    tier: 'hobby',
+    group: 'lender',
+    level: 3,
+    icon: '🥇',
+    artUrl: null,
+    check: (ctx) => ctx.lendableCount >= 50,
+  },
+  {
+    id: 'lender_100',
+    source: 'auto',
+    tier: 'hobby',
+    group: 'lender',
+    level: 4,
+    icon: '💎',
+    artUrl: null,
+    check: (ctx) => ctx.lendableCount >= 100,
+  },
+  {
+    id: 'lender_200',
+    source: 'auto',
+    tier: 'prestige',
+    group: 'lender',
+    level: 5,
+    icon: '👑',
+    artUrl: null,
+    check: (ctx) => ctx.lendableCount >= 200,
+  },
+
+  // System Explorer (distinct game systems: 3+)
+  {
     id: 'system_explorer',
     source: 'auto',
     tier: 'hobby',
-    icon: '🏅',
+    icon: '🧭',
     artUrl: null,
-    check: (ctx) => ctx.distinctSystems.size >= 2,
+    check: (ctx) => ctx.distinctSystems.size >= 3,
   },
+
+  // Dungeon Master track (published LFG games: 1 / 5 / 10 / 20 / 50)
   {
-    id: 'print_smith',
+    id: 'dungeon_master_1',
     source: 'auto',
     tier: 'hobby',
-    icon: '🏅',
+    group: 'dungeon_master',
+    level: 1,
+    icon: '🎲',
     artUrl: null,
-    check: (ctx) => ctx.specialties.has('3d_printer'),
+    check: (ctx) => ctx.lfgGamesCount >= 1,
   },
   {
-    id: 'dungeon_master',
+    id: 'dungeon_master_5',
     source: 'auto',
     tier: 'hobby',
-    icon: '🏅',
+    group: 'dungeon_master',
+    level: 2,
+    icon: '🥉',
     artUrl: null,
-    check: (ctx) => ctx.specialties.has('dm'),
+    check: (ctx) => ctx.lfgGamesCount >= 5,
   },
   {
-    id: 'terrain_architect',
+    id: 'dungeon_master_10',
     source: 'auto',
     tier: 'hobby',
-    icon: '🏅',
+    group: 'dungeon_master',
+    level: 3,
+    icon: '🥈',
     artUrl: null,
-    check: (ctx) => ctx.specialties.has('terrain_builder') || ctx.hasTerrain,
+    check: (ctx) => ctx.lfgGamesCount >= 10,
+  },
+  {
+    id: 'dungeon_master_20',
+    source: 'auto',
+    tier: 'hobby',
+    group: 'dungeon_master',
+    level: 4,
+    icon: '🥇',
+    artUrl: null,
+    check: (ctx) => ctx.lfgGamesCount >= 20,
+  },
+  {
+    id: 'dungeon_master_50',
+    source: 'auto',
+    tier: 'prestige',
+    group: 'dungeon_master',
+    level: 5,
+    icon: '👑',
+    artUrl: null,
+    check: (ctx) => ctx.lfgGamesCount >= 50,
+  },
+
+  // Terrain Architect track (Terrain miniatures: 5 / 20 / 50 / 100 / 200)
+  {
+    id: 'terrain_architect_5',
+    source: 'auto',
+    tier: 'hobby',
+    group: 'terrain_architect',
+    level: 1,
+    icon: '🥉',
+    artUrl: null,
+    check: (ctx) => ctx.terrainCount >= 5,
+  },
+  {
+    id: 'terrain_architect_20',
+    source: 'auto',
+    tier: 'hobby',
+    group: 'terrain_architect',
+    level: 2,
+    icon: '🥈',
+    artUrl: null,
+    check: (ctx) => ctx.terrainCount >= 20,
+  },
+  {
+    id: 'terrain_architect_50',
+    source: 'auto',
+    tier: 'hobby',
+    group: 'terrain_architect',
+    level: 3,
+    icon: '🥇',
+    artUrl: null,
+    check: (ctx) => ctx.terrainCount >= 50,
+  },
+  {
+    id: 'terrain_architect_100',
+    source: 'auto',
+    tier: 'hobby',
+    group: 'terrain_architect',
+    level: 4,
+    icon: '💎',
+    artUrl: null,
+    check: (ctx) => ctx.terrainCount >= 100,
+  },
+  {
+    id: 'terrain_architect_200',
+    source: 'auto',
+    tier: 'prestige',
+    group: 'terrain_architect',
+    level: 5,
+    icon: '👑',
+    artUrl: null,
+    check: (ctx) => ctx.terrainCount >= 200,
   },
 ];
 
@@ -148,38 +310,67 @@ export function getBadgeDisplay(badgeId) {
  */
 function buildBadgeContext(miniatures, contributorProfile) {
   const list = Array.isArray(miniatures) ? miniatures : [];
-  const specialties = new Set(
-    Array.isArray(contributorProfile?.specialties) ? contributorProfile.specialties : []
-  );
-
-  let paintedCount = 0;
   let lendableCount = 0;
-  let hasTerrain = false;
+  let terrainCount = 0;
   const distinctSystems = new Set();
 
   for (const mini of list) {
     if (!mini) continue;
-    const tags = normalizeTags(mini.tags);
-    if (tags.includes('painted')) paintedCount += 1;
     if (mini.lendable !== false) lendableCount += 1;
-    if (String(mini.creature_type ?? '').trim() === 'Terrain') hasTerrain = true;
+    if (String(mini.creature_type ?? '').trim() === 'Terrain') terrainCount += 1;
     const sys = String(mini.system ?? '').trim();
     if (sys) distinctSystems.add(sys);
   }
 
+  const lfgGamesCount = Math.max(0, Number.parseInt(contributorProfile?.lfg_games_count, 10) || 0);
+
   return {
     totalCount: list.length,
-    paintedCount,
     lendableCount,
-    hasTerrain,
+    terrainCount,
     distinctSystems,
-    specialties,
+    lfgGamesCount,
   };
 }
 
 /**
- * Returns the deduplicated ordered list of badge IDs for a contributor:
- * stored/awarded badges first, followed by automatically earned badges.
+ * Returns every earned badge ID (awarded + all satisfied auto badge levels).
+ * Used for Profile Title and decoration unlock checks so lower earned tiers still unlock their titles.
+ * @param {Array<object>} [miniatures=[]]
+ * @param {object|null} [contributorProfile=null]
+ * @returns {string[]}
+ */
+export function computeAllEarnedBadges(miniatures = [], contributorProfile = null) {
+  const badges = [];
+  const seen = new Set();
+  const addBadge = (id) => {
+    const clean = String(id ?? '').trim();
+    if (clean && !seen.has(clean)) {
+      seen.add(clean);
+      badges.push(clean);
+    }
+  };
+
+  for (const awarded of Array.isArray(contributorProfile?.badges)
+    ? contributorProfile.badges
+    : []) {
+    addBadge(awarded);
+  }
+
+  const ctx = buildBadgeContext(miniatures, contributorProfile);
+  for (const def of BADGE_DEFINITIONS) {
+    if (def.source === 'auto' && typeof def.check === 'function' && def.check(ctx)) {
+      addBadge(def.id);
+    }
+  }
+
+  return badges;
+}
+
+/**
+ * Returns the deduplicated badge IDs to display on the profile badge shelf:
+ * stored/awarded badges first, followed by only the highest earned level per leveled group
+ * plus any non-grouped automatic badges.
  * @param {Array<object>} [miniatures=[]]
  * @param {object|null} [contributorProfile=null]
  * @returns {string[]}
@@ -202,8 +393,32 @@ export function computeContributorBadges(miniatures = [], contributorProfile = n
   }
 
   const ctx = buildBadgeContext(miniatures, contributorProfile);
+  const highestByGroup = new Map();
+  const autoItems = [];
+
   for (const def of BADGE_DEFINITIONS) {
-    if (def.source === 'auto' && typeof def.check === 'function' && def.check(ctx)) {
+    if (def.source !== 'auto' || typeof def.check !== 'function' || !def.check(ctx)) continue;
+    if (def.group) {
+      const prev = highestByGroup.get(def.group);
+      if (!prev || (def.level || 0) >= (prev.level || 0)) {
+        highestByGroup.set(def.group, def);
+      }
+    } else {
+      autoItems.push(def.id);
+    }
+  }
+
+  const emittedGroups = new Set();
+  for (const def of BADGE_DEFINITIONS) {
+    if (def.source !== 'auto') continue;
+    if (def.group) {
+      if (emittedGroups.has(def.group)) continue;
+      const best = highestByGroup.get(def.group);
+      if (best) {
+        emittedGroups.add(def.group);
+        addBadge(best.id);
+      }
+    } else if (autoItems.includes(def.id)) {
       addBadge(def.id);
     }
   }

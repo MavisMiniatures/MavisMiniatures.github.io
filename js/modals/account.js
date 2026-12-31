@@ -1,8 +1,9 @@
 import { renderFramedAvatar } from '../avatar.js';
-import { computeContributorBadges, getBadgeDisplay } from '../badges.js';
+import { computeAllEarnedBadges, computeContributorBadges, getBadgeDisplay } from '../badges.js';
 import { CONFIG, EXCHANGE_PREFERENCES, HOBBY_SPECIALTIES, SYSTEMS } from '../config.js';
 import {
   AVATAR_FRAMES,
+  getProfileTitleLabel,
   isDecorationUnlocked,
   PROFILE_BACKDROPS,
   PROFILE_THEMES,
@@ -313,7 +314,21 @@ export function renderProfileSettingsModal() {
             .toLowerCase() === ownerKey
       )
       .sort((a, b) => String(a.name ?? '').localeCompare(String(b.name ?? '')));
-    const earnedBadges = computeContributorBadges(myMinis, profile);
+    const publicSelf =
+      ownerKey && state.contributorsByName instanceof Map
+        ? state.contributorsByName.get(ownerKey)
+        : null;
+    const enrichedProfile = profile
+      ? {
+          ...profile,
+          lfg_games_count: Math.max(
+            Number.parseInt(profile.lfg_games_count, 10) || 0,
+            Number.parseInt(publicSelf?.lfg_games_count, 10) || 0
+          ),
+        }
+      : profile;
+    const displayedBadges = computeContributorBadges(myMinis, enrichedProfile);
+    const earnedBadges = computeAllEarnedBadges(myMinis, enrichedProfile);
 
     if (els.accountAvatarMiniSelect) {
       els.accountAvatarMiniSelect.replaceChildren();
@@ -372,13 +387,42 @@ export function renderProfileSettingsModal() {
       'decorations.themes',
       profile?.profile_theme || 'crimson'
     );
-    fillDecorSelect(
-      els.accountTitleSelect,
-      PROFILE_TITLES,
-      'decorations.titles',
-      profile?.profile_title || '',
-      true
-    );
+
+    if (els.accountTitleSelect) {
+      els.accountTitleSelect.replaceChildren();
+      const seenTitleIds = new Set();
+      for (const item of PROFILE_TITLES) {
+        seenTitleIds.add(item.id);
+        const opt = document.createElement('option');
+        opt.value = item.id;
+        if (!item.id) {
+          opt.textContent = t('account.titleNoneOption');
+        } else {
+          const unlocked = isDecorationUnlocked(item, earnedBadges);
+          const baseLabel = getProfileTitleLabel(item.id);
+          if (unlocked) {
+            opt.textContent = baseLabel;
+          } else {
+            const req = item.fromBadge
+              ? getBadgeDisplay(item.requiredBadge).desc ||
+                getBadgeDisplay(item.requiredBadge).label
+              : getBadgeDisplay(item.requiredBadge).label;
+            opt.textContent = `${baseLabel}${t('account.lockedTitleSuffix', { requirement: req })}`;
+          }
+          opt.disabled = !unlocked;
+        }
+        els.accountTitleSelect.appendChild(opt);
+      }
+      for (const badgeId of earnedBadges) {
+        if (seenTitleIds.has(badgeId)) continue;
+        seenTitleIds.add(badgeId);
+        const opt = document.createElement('option');
+        opt.value = badgeId;
+        opt.textContent = getProfileTitleLabel(badgeId);
+        els.accountTitleSelect.appendChild(opt);
+      }
+      els.accountTitleSelect.value = profile?.profile_title || '';
+    }
 
     if (els.accountFeaturedBadgeSelect) {
       els.accountFeaturedBadgeSelect.replaceChildren();
@@ -386,14 +430,23 @@ export function renderProfileSettingsModal() {
       noneOpt.value = '';
       noneOpt.textContent = t('account.featuredBadgeNoneOption');
       els.accountFeaturedBadgeSelect.appendChild(noneOpt);
-      for (const badgeId of earnedBadges) {
+      const featuredCandidates = [...displayedBadges];
+      const currentPinned = String(profile?.featured_badge ?? '').trim();
+      if (
+        currentPinned &&
+        earnedBadges.includes(currentPinned) &&
+        !featuredCandidates.includes(currentPinned)
+      ) {
+        featuredCandidates.unshift(currentPinned);
+      }
+      for (const badgeId of featuredCandidates) {
         const badge = getBadgeDisplay(badgeId);
         const opt = document.createElement('option');
         opt.value = badgeId;
         opt.textContent = `${badge.icon} ${badge.label}`;
         els.accountFeaturedBadgeSelect.appendChild(opt);
       }
-      els.accountFeaturedBadgeSelect.value = profile?.featured_badge || '';
+      els.accountFeaturedBadgeSelect.value = currentPinned;
     }
 
     if (els.accountFeaturedMinisGroup) {
@@ -827,7 +880,20 @@ export function wireAccountEvents({ onRender = () => {} } = {}) {
           .trim()
           .toLowerCase() === ownerKey
     );
-    const earnedBadges = computeContributorBadges(myMinis, state.profile);
+    const publicSelf =
+      ownerKey && state.contributorsByName instanceof Map
+        ? state.contributorsByName.get(ownerKey)
+        : null;
+    const enrichedProfile = state.profile
+      ? {
+          ...state.profile,
+          lfg_games_count: Math.max(
+            Number.parseInt(state.profile.lfg_games_count, 10) || 0,
+            Number.parseInt(publicSelf?.lfg_games_count, 10) || 0
+          ),
+        }
+      : state.profile;
+    const earnedBadges = computeAllEarnedBadges(myMinis, enrichedProfile);
     const check = validateProfileDecorationsInput(
       {
         avatar_miniature_id: els.accountAvatarMiniSelect?.value || null,

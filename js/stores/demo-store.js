@@ -1261,9 +1261,26 @@ export function createDemoStore() {
     getSharedLibrary: (libraryId) => collections.getSharedLibrary(libraryId),
 
     async listPublicContributorProfiles() {
+      let lfgList;
+      try {
+        const raw = localStorage.getItem(DEMO_LFG_KEY);
+        lfgList = raw ? JSON.parse(raw) : SEED_DEMO_LFG;
+      } catch {
+        lfgList = SEED_DEMO_LFG;
+      }
+      const countsByHost = new Map();
+      for (const game of Array.isArray(lfgList) ? lfgList : SEED_DEMO_LFG) {
+        if (!game?.host_id) continue;
+        countsByHost.set(game.host_id, (countsByHost.get(game.host_id) || 0) + 1);
+      }
       return loadProfiles()
         .filter((p) => p.approved)
-        .map(sanitizePublicContributorRecord);
+        .map((p) =>
+          sanitizePublicContributorRecord({
+            ...p,
+            lfg_games_count: countsByHost.get(p.id) || 0,
+          })
+        );
     },
 
     async updateProfileDetails(details) {

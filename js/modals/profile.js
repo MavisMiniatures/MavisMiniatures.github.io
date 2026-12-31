@@ -1,5 +1,6 @@
 import { renderFramedAvatar } from '../avatar.js';
-import { computeContributorBadges, getBadgeDisplay } from '../badges.js';
+import { computeAllEarnedBadges, computeContributorBadges, getBadgeDisplay } from '../badges.js';
+import { getProfileBackdropDefinition, getProfileTitleLabel } from '../decorations.js';
 import {
   canContribute,
   describeAvailability,
@@ -186,9 +187,22 @@ export function renderProfilePage() {
   }
   const theme = contrib?.profile_theme || 'crimson';
   const backdrop = contrib?.profile_backdrop || 'parchment_classic';
+  const backdropDef = getProfileBackdropDefinition(backdrop);
   const frame = contrib?.avatar_frame || 'none';
   els.profilePage.setAttribute('data-profile-theme', theme);
-  els.profileHeroCard?.setAttribute('data-backdrop', backdrop);
+  if (els.profileHeroCard) {
+    els.profileHeroCard.setAttribute('data-backdrop', backdropDef.id);
+    const hasImage = backdropDef.renderMode === 'image' && Boolean(backdropDef.imageUrl);
+    els.profileHeroCard.classList.toggle('has-backdrop-image', hasImage);
+    if (hasImage) {
+      els.profileHeroCard.style.setProperty(
+        '--profile-backdrop-image',
+        `url("${backdropDef.imageUrl}")`
+      );
+    } else {
+      els.profileHeroCard.style.removeProperty('--profile-backdrop-image');
+    }
+  }
 
   if (els.profileAvatarWrap) {
     const avatarMini = contrib?.avatar_miniature_id
@@ -206,10 +220,11 @@ export function renderProfilePage() {
   }
 
   const earnedBadges = computeContributorBadges(minis, contrib);
+  const allEarnedBadges = computeAllEarnedBadges(minis, contrib);
   if (els.profileFeaturedBadgeWrap) {
     els.profileFeaturedBadgeWrap.replaceChildren();
     const pinnedId = String(contrib?.featured_badge ?? '').trim();
-    if (pinnedId && earnedBadges.includes(pinnedId)) {
+    if (pinnedId && allEarnedBadges.includes(pinnedId)) {
       const badge = getBadgeDisplay(pinnedId);
       const pill = document.createElement('span');
       pill.className = badge.className;
@@ -223,7 +238,7 @@ export function renderProfilePage() {
     const titleId = String(contrib?.profile_title ?? '').trim();
     els.profileTitleFlair.classList.toggle('hidden', !titleId);
     if (titleId) {
-      els.profileTitleFlair.textContent = t(`decorations.titles.${titleId}`);
+      els.profileTitleFlair.textContent = getProfileTitleLabel(titleId);
     }
   }
 

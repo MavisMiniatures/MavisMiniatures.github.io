@@ -78,6 +78,7 @@ export function sanitizeProfileRecord(raw) {
         ).slice(0, 3)
       : [],
     featured_badge: String(raw.featured_badge ?? '').trim(),
+    lfg_games_count: Math.max(0, Number.parseInt(raw.lfg_games_count, 10) || 0),
     created_at: raw.created_at || new Date().toISOString(),
     error: raw.error ? String(raw.error) : null,
   };
@@ -117,6 +118,7 @@ export function sanitizePublicContributorRecord(raw) {
         ).slice(0, 3)
       : [],
     featured_badge: String(raw.featured_badge ?? '').trim(),
+    lfg_games_count: Math.max(0, Number.parseInt(raw.lfg_games_count, 10) || 0),
     created_at: raw.created_at || null,
   };
 }

@@ -1,4 +1,4 @@
-import test from 'node:test';
+import test, { afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
@@ -7,14 +7,27 @@ import {
   PROFILE_THEMES,
   PROFILE_TITLES,
   getAvatarFrameDefinition,
+  getProfileBackdropDefinition,
+  getProfileTitleLabel,
   isDecorationUnlocked,
   validateProfileDecorationsInput,
 } from '../js/decorations.js';
+import { setLocale } from '../js/i18n.js';
+
+afterEach(() => {
+  setLocale('en', { persist: false });
+});
 
 test('decoration catalogs expose expected starter and badge-gated entries', () => {
   assert.ok(AVATAR_FRAMES.some((f) => f.id === 'none' && f.requiredBadge === null));
   assert.ok(
     AVATAR_FRAMES.some((f) => f.id === 'arcane_rune' && f.requiredBadge === 'system_explorer')
+  );
+  assert.ok(
+    AVATAR_FRAMES.some((f) => f.id === 'dragonscale' && f.requiredBadge === 'compendium_builder_5')
+  );
+  assert.ok(
+    AVATAR_FRAMES.some((f) => f.id === 'gilded_laurels' && f.requiredBadge === 'contest_winner')
   );
   assert.ok(AVATAR_FRAMES.some((f) => f.id === 'arcane_pulse' && f.animated === true));
   assert.ok(AVATAR_FRAMES.some((f) => f.id === 'ember_forge' && f.animated === true));
@@ -26,17 +39,52 @@ test('decoration catalogs expose expected starter and badge-gated entries', () =
   }
   assert.equal(getAvatarFrameDefinition('ember_forge').animated, true);
   assert.equal(getAvatarFrameDefinition('unknown_frame').id, 'none');
+
   assert.ok(
     PROFILE_BACKDROPS.some((b) => b.id === 'parchment_classic' && b.requiredBadge === null)
   );
   assert.ok(
     PROFILE_BACKDROPS.some(
-      (b) => b.id === 'astral_starfield' && b.requiredBadge === 'dungeon_master'
+      (b) => b.id === 'elven_forest' && b.requiredBadge === 'terrain_architect_5'
     )
+  );
+  assert.ok(
+    PROFILE_BACKDROPS.some(
+      (b) => b.id === 'astral_starfield' && b.requiredBadge === 'dungeon_master_5'
+    )
+  );
+  assert.ok(
+    PROFILE_BACKDROPS.some((b) => b.id === 'forged_anvil' && b.requiredBadge === 'lender_20')
+  );
+  const dragonLair = getProfileBackdropDefinition('dragon_lair');
+  const moonlitCitadel = getProfileBackdropDefinition('moonlit_citadel');
+  assert.equal(dragonLair.renderMode, 'image');
+  assert.equal(dragonLair.imageUrl, '/backdrops/dragon-lair.jpg');
+  assert.equal(isDecorationUnlocked(dragonLair, []), true);
+  assert.equal(moonlitCitadel.renderMode, 'image');
+  assert.equal(moonlitCitadel.imageUrl, '/backdrops/moonlit-citadel.jpg');
+  assert.equal(isDecorationUnlocked(moonlitCitadel, []), true);
+  assert.equal(getProfileBackdropDefinition('unknown_backdrop').id, 'parchment_classic');
+  assert.equal(
+    validateProfileDecorationsInput({ profile_backdrop: 'dragon_lair' }, []).value.profile_backdrop,
+    'dragon_lair'
+  );
+  assert.equal(
+    validateProfileDecorationsInput({ profile_backdrop: 'moonlit_citadel' }, []).value
+      .profile_backdrop,
+    'moonlit_citadel'
   );
   assert.ok(PROFILE_THEMES.every((t) => t.requiredBadge === null));
   assert.ok(PROFILE_TITLES.some((t) => t.id === '' && t.requiredBadge === null));
-  assert.ok(PROFILE_TITLES.some((t) => t.id === 'founder_title' && t.requiredBadge === 'founder'));
+  assert.ok(PROFILE_TITLES.some((t) => t.id === 'founder' && t.requiredBadge === 'founder'));
+  assert.ok(
+    PROFILE_TITLES.some(
+      (t) => t.id === 'dungeon_master_50' && t.requiredBadge === 'dungeon_master_50'
+    )
+  );
+  assert.equal(getProfileTitleLabel('dungeon_master_50'), 'Forever DM');
+  setLocale('de', { persist: false });
+  assert.equal(getProfileTitleLabel('compendium_builder_5'), 'Kompendium-Bauer');
 });
 
 test('isDecorationUnlocked enforces required badges with founder frame unlock behavior', () => {
@@ -44,7 +92,8 @@ test('isDecorationUnlocked enforces required badges with founder frame unlock be
   const arcaneFrame = AVATAR_FRAMES.find((f) => f.id === 'arcane_rune');
   const dragonscaleFrame = AVATAR_FRAMES.find((f) => f.id === 'dragonscale');
   const gildedFrame = AVATAR_FRAMES.find((f) => f.id === 'gilded_laurels');
-  const founderTitle = PROFILE_TITLES.find((t) => t.id === 'founder_title');
+  const founderTitle = PROFILE_TITLES.find((t) => t.id === 'founder');
+  const foreverDmTitle = PROFILE_TITLES.find((t) => t.id === 'dungeon_master_50');
   const astralBackdrop = PROFILE_BACKDROPS.find((b) => b.id === 'astral_starfield');
 
   assert.equal(isDecorationUnlocked(null, []), false);
@@ -55,8 +104,11 @@ test('isDecorationUnlocked enforces required badges with founder frame unlock be
   assert.equal(isDecorationUnlocked(gildedFrame, new Set(['founder'])), true);
   assert.equal(isDecorationUnlocked(arcaneFrame, ['founder']), false);
   assert.equal(isDecorationUnlocked(astralBackdrop, ['founder']), false);
+  assert.equal(isDecorationUnlocked(astralBackdrop, ['dungeon_master_5']), true);
   assert.equal(isDecorationUnlocked(founderTitle, ['founder']), true);
   assert.equal(isDecorationUnlocked(founderTitle, ['system_explorer']), false);
+  assert.equal(isDecorationUnlocked(foreverDmTitle, ['founder']), false);
+  assert.equal(isDecorationUnlocked(foreverDmTitle, ['dungeon_master_50']), true);
 
   const arcanePulse = getAvatarFrameDefinition('arcane_pulse');
   const emberForge = getAvatarFrameDefinition('ember_forge');
@@ -101,11 +153,11 @@ test('validateProfileDecorationsInput falls back for locked/invalid values, dedu
       avatar_frame: 'arcane_rune',
       profile_backdrop: 'astral_starfield',
       profile_theme: 'nonexistent',
-      profile_title: 'founder_title',
+      profile_title: 'founder',
       featured_badge: 'founder',
       featured_miniature_ids: ['m1', 'm2', 'm1', 'm3', 'm4', '  '],
     },
-    ['generous_lender']
+    ['lender_5']
   );
 
   assert.equal(locked.valid, true);
@@ -125,11 +177,11 @@ test('validateProfileDecorationsInput falls back for locked/invalid values, dedu
       avatar_frame: 'dragonscale',
       profile_backdrop: 'astral_starfield',
       profile_theme: 'sapphire',
-      profile_title: 'founder_title',
+      profile_title: 'dungeon_master_5',
       featured_badge: 'founder',
       featured_miniature_ids: [' a ', 'b', 'a'],
     },
-    ['founder', 'dungeon_master']
+    ['founder', 'dungeon_master_5']
   );
 
   assert.equal(unlocked.valid, true);
@@ -138,7 +190,7 @@ test('validateProfileDecorationsInput falls back for locked/invalid values, dedu
     avatar_frame: 'dragonscale',
     profile_backdrop: 'astral_starfield',
     profile_theme: 'sapphire',
-    profile_title: 'founder_title',
+    profile_title: 'dungeon_master_5',
     featured_miniature_ids: ['a', 'b'],
     featured_badge: 'founder',
   });
