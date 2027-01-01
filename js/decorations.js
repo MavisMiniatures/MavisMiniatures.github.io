@@ -288,33 +288,61 @@ export const AVATAR_FRAMES = [
 ];
 
 export const PROFILE_BACKDROPS = [
-  { id: 'parchment_classic', requiredBadge: null, renderMode: 'css', imageUrl: null },
-  { id: 'warm_tavern', requiredBadge: null, renderMode: 'css', imageUrl: null },
-  { id: 'dungeon_stone', requiredBadge: null, renderMode: 'css', imageUrl: null },
+  {
+    id: 'parchment_classic',
+    requiredBadge: null,
+    renderMode: 'css',
+    imageUrl: null,
+    aiGenerated: false,
+  },
+  {
+    id: 'warm_tavern',
+    requiredBadge: null,
+    renderMode: 'css',
+    imageUrl: null,
+    aiGenerated: false,
+  },
+  {
+    id: 'dungeon_stone',
+    requiredBadge: null,
+    renderMode: 'css',
+    imageUrl: null,
+    aiGenerated: false,
+  },
   {
     id: 'elven_forest',
     requiredBadge: 'terrain_architect_5',
     renderMode: 'css',
     imageUrl: null,
+    aiGenerated: false,
   },
   {
     id: 'astral_starfield',
     requiredBadge: 'dungeon_master_5',
     renderMode: 'css',
     imageUrl: null,
+    aiGenerated: false,
   },
-  { id: 'forged_anvil', requiredBadge: 'lender_20', renderMode: 'css', imageUrl: null },
+  {
+    id: 'forged_anvil',
+    requiredBadge: 'lender_20',
+    renderMode: 'css',
+    imageUrl: null,
+    aiGenerated: false,
+  },
   {
     id: 'dragon_lair',
     requiredBadge: null,
     renderMode: 'image',
     imageUrl: '/backdrops/dragon-lair.jpg',
+    aiGenerated: true,
   },
   {
     id: 'moonlit_citadel',
     requiredBadge: null,
     renderMode: 'image',
     imageUrl: '/backdrops/moonlit-citadel.jpg',
+    aiGenerated: true,
   },
 ];
 
@@ -354,7 +382,7 @@ export function getAvatarFrameDefinition(frameId) {
 /**
  * Looks up a profile backdrop definition by ID, falling back to `'parchment_classic'`.
  * @param {string|null|undefined} backdropId
- * @returns {{ id: string, requiredBadge: string|null, renderMode: 'css'|'image', imageUrl: string|null }}
+ * @returns {{ id: string, requiredBadge: string|null, renderMode: 'css'|'image', imageUrl: string|null, aiGenerated: boolean }}
  */
 export function getProfileBackdropDefinition(backdropId) {
   const clean = String(backdropId ?? '').trim();
@@ -494,7 +522,7 @@ export function validateProfileDecorationsInput(input = {}, earnedBadgeIds = [])
  * Resolves owner profile decorations to display on compendium mini-cards and the detail modal (#55).
  * @param {object|null|undefined} mini
  * @param {Map<string, object>|null|undefined} contributorsByName
- * @returns {{ ownerProfile: object|null, showDecorations: boolean, avatarFrame: string, profileTheme: string, profileBackdrop: string, profileBackdropImageUrl: string|null }}
+ * @returns {{ ownerProfile: object|null, showDecorations: boolean, avatarFrame: string, profileTheme: string, profileBackdrop: string, profileBackdropImageUrl: string|null, profileBackdropAiGenerated: boolean }}
  */
 export function getMiniatureCardDecorations(mini, contributorsByName) {
   const ownerKey = String(mini?.owner ?? '')
@@ -516,5 +544,8 @@ export function getMiniatureCardDecorations(mini, contributorsByName) {
       backdropDef && backdropDef.renderMode === 'image' && backdropDef.imageUrl
         ? backdropDef.imageUrl
         : null,
+    profileBackdropAiGenerated: Boolean(
+      backdropDef && backdropDef.renderMode === 'image' && backdropDef.aiGenerated
+    ),
   };
 }

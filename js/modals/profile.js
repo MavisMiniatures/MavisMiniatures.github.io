@@ -220,6 +220,7 @@ export function renderProfilePage() {
     } else {
       els.profileHeroCard.style.removeProperty('--profile-backdrop-image');
     }
+    els.profileBackdropAiCredit?.classList.toggle('hidden', !(hasImage && backdropDef.aiGenerated));
   }
 
   if (els.profileAvatarWrap) {

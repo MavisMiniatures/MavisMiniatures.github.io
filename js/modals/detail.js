@@ -92,10 +92,15 @@ function renderDetailDecorationsAndWins(mini) {
     } else {
       els.detailModal.style.removeProperty('--profile-backdrop-image');
     }
+    els.detailBackdropAiCredit?.classList.toggle(
+      'hidden',
+      !(hasImage && decor.profileBackdropAiGenerated)
+    );
   } else {
     els.detailModal.removeAttribute('data-backdrop');
     els.detailModal.classList.remove('has-backdrop-image');
     els.detailModal.style.removeProperty('--profile-backdrop-image');
+    els.detailBackdropAiCredit?.classList.add('hidden');
   }
 
   if (els.detailOwnerAvatar) {
@@ -352,6 +357,7 @@ export function closeDetailModal({ syncUrl = true } = {}) {
   els.detailModal.removeAttribute('data-backdrop');
   els.detailModal.classList.remove('has-backdrop-image');
   els.detailModal.style.removeProperty('--profile-backdrop-image');
+  els.detailBackdropAiCredit?.classList.add('hidden');
   if (!els.detailModal.classList.contains('hidden')) {
     els.detailModal.classList.add('hidden');
     deactivateModal(els.detailModal);

@@ -665,6 +665,12 @@ function buildMiniatureCard(mini) {
     tagsWrap.appendChild(pill);
   }
   body.appendChild(tagsWrap);
+  if (decor.showDecorations && decor.profileBackdropImageUrl && decor.profileBackdropAiGenerated) {
+    const aiCredit = document.createElement('span');
+    aiCredit.className = 'backdrop-ai-credit backdrop-ai-credit-compact';
+    aiCredit.textContent = t('decorations.aiGeneratedShort');
+    body.appendChild(aiCredit);
+  }
   card.appendChild(body);
 
   const bottomBar = document.createElement('span');

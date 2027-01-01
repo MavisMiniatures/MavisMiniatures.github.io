@@ -1014,6 +1014,8 @@ export const de = {
       dragon_lair: 'Drachenhort',
       moonlit_citadel: 'Mondschein-Zitadelle',
     },
+    aiGeneratedBackdrop: 'KI-generierter Hintergrund',
+    aiGeneratedShort: 'KI-generiert',
     themes: {
       crimson: 'Klassisches Purpur',
       emerald: 'Smaragd-Druide',

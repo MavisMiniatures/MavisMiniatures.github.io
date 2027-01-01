@@ -83,10 +83,23 @@ test('decoration catalogs expose expected starter and badge-gated entries', () =
   const moonlitCitadel = getProfileBackdropDefinition('moonlit_citadel');
   assert.equal(dragonLair.renderMode, 'image');
   assert.equal(dragonLair.imageUrl, '/backdrops/dragon-lair.jpg');
+  assert.equal(dragonLair.aiGenerated, true);
   assert.equal(isDecorationUnlocked(dragonLair, []), true);
   assert.equal(moonlitCitadel.renderMode, 'image');
   assert.equal(moonlitCitadel.imageUrl, '/backdrops/moonlit-citadel.jpg');
+  assert.equal(moonlitCitadel.aiGenerated, true);
   assert.equal(isDecorationUnlocked(moonlitCitadel, []), true);
+
+  for (const backdrop of PROFILE_BACKDROPS) {
+    if (backdrop.renderMode === 'image') {
+      assert.equal(backdrop.aiGenerated, true, `${backdrop.id} should be marked aiGenerated`);
+      assert.equal(backdrop.requiredBadge, null, `${backdrop.id} should be unlocked for all`);
+      const filePath = path.resolve(process.cwd(), 'public', backdrop.imageUrl.slice(1));
+      assert.ok(fs.existsSync(filePath), `Missing backdrop image file: ${filePath}`);
+    } else {
+      assert.equal(backdrop.aiGenerated, false, `${backdrop.id} CSS backdrop should not be AI`);
+    }
+  }
   assert.equal(getProfileBackdropDefinition('unknown_backdrop').id, 'parchment_classic');
   assert.equal(
     validateProfileDecorationsInput({ profile_backdrop: 'dragon_lair' }, []).value.profile_backdrop,
@@ -318,15 +331,18 @@ test('getMiniatureCardDecorations respects show_decorations_on_cards toggle (#55
   assert.equal(on.profileTheme, 'sapphire');
   assert.equal(on.profileBackdrop, 'dragon_lair');
   assert.equal(on.profileBackdropImageUrl, '/backdrops/dragon-lair.jpg');
+  assert.equal(on.profileBackdropAiGenerated, true);
 
   const cssBackdrop = getMiniatureCardDecorations({ owner: 'Tavern' }, contribs);
   assert.equal(cssBackdrop.showDecorations, true);
   assert.equal(cssBackdrop.profileBackdrop, 'warm_tavern');
   assert.equal(cssBackdrop.profileBackdropImageUrl, null);
+  assert.equal(cssBackdrop.profileBackdropAiGenerated, false);
 
   const fallbackBackdrop = getMiniatureCardDecorations({ owner: 'defaulted' }, contribs);
   assert.equal(fallbackBackdrop.profileBackdrop, 'parchment_classic');
   assert.equal(fallbackBackdrop.profileBackdropImageUrl, null);
+  assert.equal(fallbackBackdrop.profileBackdropAiGenerated, false);
 
   const off = getMiniatureCardDecorations({ owner: 'Alex' }, contribs);
   assert.equal(off.showDecorations, false);
@@ -334,6 +350,7 @@ test('getMiniatureCardDecorations respects show_decorations_on_cards toggle (#55
   assert.equal(off.profileTheme, '');
   assert.equal(off.profileBackdrop, '');
   assert.equal(off.profileBackdropImageUrl, null);
+  assert.equal(off.profileBackdropAiGenerated, false);
 
   const missing = getMiniatureCardDecorations({ owner: 'Ghost' }, contribs);
   assert.equal(missing.showDecorations, false);
@@ -341,6 +358,7 @@ test('getMiniatureCardDecorations respects show_decorations_on_cards toggle (#55
   assert.equal(missing.profileTheme, '');
   assert.equal(missing.profileBackdrop, '');
   assert.equal(missing.profileBackdropImageUrl, null);
+  assert.equal(missing.profileBackdropAiGenerated, false);
 });
 
 test('sortDecorationsByUnlock places unlocked items before locked items while preserving order', () => {
