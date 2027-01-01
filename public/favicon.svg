@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Mavis' Miniatures">
+  <!-- Outer espresso shield outline -->
+  <path
+    d="M32 3 L56 12 V31 C56 46.5 45.2 56.2 32 61 C18.8 56.2 8 46.5 8 31 V12 Z"
+    fill="#241c15"
+  />
+  <!-- Burnished gold bevel frame -->
+  <path
+    d="M32 6.2 L52.8 14 V30.8 C52.8 44.5 43.3 53.2 32 57.6 C20.7 53.2 11.2 44.5 11.2 30.8 V14 Z"
+    fill="#e69a28"
+  />
+  <!-- Subtle soft gold top-left highlight on rim -->
+  <path
+    d="M32 6.2 L11.2 14 V30.8 C11.2 38.5 14.3 44.9 19.6 49.8 L22.2 46.6 C17.7 42.6 15.2 37.1 15.2 30.5 V16.8 L32 10.6 Z"
+    fill="#f5dfb5"
+    opacity="0.65"
+  />
+  <!-- Inner crimson shield field -->
+  <path
+    d="M32 11 L47.8 17 V30.5 C47.8 41.2 40.5 48.3 32 52.2 C23.5 48.3 16.2 41.2 16.2 30.5 V17 Z"
+    fill="#7a200d"
+    stroke="#241c15"
+    stroke-width="1.6"
+    stroke-linejoin="round"
+  />
+  <!-- Subtle heraldic right-side depth facet -->
+  <path
+    d="M32 11 L47.8 17 V30.5 C47.8 41.2 40.5 48.3 32 52.2 Z"
+    fill="#5e1709"
+    opacity="0.45"
+  />
+  <!-- Sculpted warm ivory serif M (drop shadow) -->
+  <path
+    d="M19.5 41.8 V40 L22.4 39.2 V23.6 L19.6 22.8 V21 H26.6 L32.8 33.4 L38.8 21 H45.8 V22.8 L43 23.6 V39.2 L45.9 40 V41.8 H37 V40 L39.2 39.2 V27.4 L33.1 39.6 H31.5 L25.4 27.4 V39.2 L27.6 40 V41.8 Z"
+    fill="#241c15"
+    opacity="0.55"
+    transform="translate(1.2, 1.5)"
+  />
+  <!-- Sculpted warm ivory serif M -->
+  <path
+    d="M19.5 41.8 V40 L22.4 39.2 V23.6 L19.6 22.8 V21 H26.6 L32.8 33.4 L38.8 21 H45.8 V22.8 L43 23.6 V39.2 L45.9 40 V41.8 H37 V40 L39.2 39.2 V27.4 L33.1 39.6 H31.5 L25.4 27.4 V39.2 L27.6 40 V41.8 Z"
+    fill="#fdf1dc"
+    stroke="#241c15"
+    stroke-width="1"
+    stroke-linejoin="round"
+  />
+  <!-- Subtle gold right-stroke bevel accent on M -->
+  <path
+    d="M32.8 33.4 L38.8 21 H45.8 V22.8 L43 23.6 V39.2 L45.9 40 V41.8 H37 V40 L39.2 39.2 V27.4 L33.1 39.6 H32.3 Z"
+    fill="#f5dfb5"
+    opacity="0.38"
+  />
+</svg>

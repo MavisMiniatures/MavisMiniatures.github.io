@@ -1,0 +1,118 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <linearGradient id="ac-brass-outer" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#f7de8a"/>
+      <stop offset="28%" stop-color="#c49235"/>
+      <stop offset="56%" stop-color="#6e4b14"/>
+      <stop offset="80%" stop-color="#dfb152"/>
+      <stop offset="100%" stop-color="#4d3209"/>
+    </linearGradient>
+    <linearGradient id="ac-brass-dial" x1="100%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#8c6320"/>
+      <stop offset="35%" stop-color="#3b2609"/>
+      <stop offset="70%" stop-color="#694713"/>
+      <stop offset="100%" stop-color="#2b1b05"/>
+    </linearGradient>
+    <linearGradient id="ac-brass-bevel" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#5c3d0c"/>
+      <stop offset="45%" stop-color="#e8c36a"/>
+      <stop offset="68%" stop-color="#fff0b8"/>
+      <stop offset="100%" stop-color="#785116"/>
+    </linearGradient>
+    <linearGradient id="ac-pt-light" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fff3be"/>
+      <stop offset="55%" stop-color="#d49e3a"/>
+      <stop offset="100%" stop-color="#8a5f19"/>
+    </linearGradient>
+    <linearGradient id="ac-pt-dark" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#8f631d"/>
+      <stop offset="60%" stop-color="#4f330a"/>
+      <stop offset="100%" stop-color="#291804"/>
+    </linearGradient>
+    <linearGradient id="ac-north-red" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#e04736"/>
+      <stop offset="60%" stop-color="#8f1d14"/>
+      <stop offset="100%" stop-color="#4a0906"/>
+    </linearGradient>
+    <linearGradient id="ac-sheen-grad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#fde68a" stop-opacity="0"/>
+      <stop offset="38%" stop-color="#fde68a" stop-opacity="0.22"/>
+      <stop offset="50%" stop-color="#ffffff" stop-opacity="0.9"/>
+      <stop offset="62%" stop-color="#fde68a" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#fde68a" stop-opacity="0"/>
+    </linearGradient>
+
+    <g id="ac-cardinal">
+      <polygon points="128,4 117,27 128,25" fill="url(#ac-pt-light)" stroke="#2e1d04" stroke-width="0.9" stroke-linejoin="round"/>
+      <polygon points="128,4 139,27 128,25" fill="url(#ac-pt-dark)" stroke="#2e1d04" stroke-width="0.9" stroke-linejoin="round"/>
+    </g>
+    <g id="ac-north">
+      <polygon points="128,1 114,28 128,24" fill="url(#ac-north-red)" stroke="#2e1d04" stroke-width="1" stroke-linejoin="round"/>
+      <polygon points="128,1 142,28 128,24" fill="url(#ac-pt-light)" stroke="#2e1d04" stroke-width="1" stroke-linejoin="round"/>
+    </g>
+    <g id="ac-inter">
+      <polygon points="128,13 121,29 128,27" fill="url(#ac-pt-light)" stroke="#2e1d04" stroke-width="0.8" stroke-linejoin="round"/>
+      <polygon points="128,13 135,29 128,27" fill="url(#ac-pt-dark)" stroke="#2e1d04" stroke-width="0.8" stroke-linejoin="round"/>
+    </g>
+
+    <mask id="ac-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="256" height="256">
+      <rect x="0" y="0" width="256" height="256" fill="black"/>
+      <circle cx="128" cy="128" r="107" fill="white"/>
+      <circle cx="128" cy="128" r="82" fill="black"/>
+      <polygon points="128,1 114,28 142,28" fill="white"/>
+      <polygon points="128,252 117,229 139,229" fill="white"/>
+      <polygon points="4,128 27,117 27,139" fill="white"/>
+      <polygon points="252,128 229,117 229,139" fill="white"/>
+      <g transform="rotate(45 128 128)"><polygon points="128,13 121,29 135,29" fill="white"/></g>
+      <g transform="rotate(135 128 128)"><polygon points="128,13 121,29 135,29" fill="white"/></g>
+      <g transform="rotate(225 128 128)"><polygon points="128,13 121,29 135,29" fill="white"/></g>
+      <g transform="rotate(315 128 128)"><polygon points="128,13 121,29 135,29" fill="white"/></g>
+    </mask>
+  </defs>
+  <!-- Raised cardinal & intercardinal compass-rose points -->
+  <use href="#ac-north"/>
+  <g transform="rotate(90 128 128)"><use href="#ac-cardinal"/></g>
+  <g transform="rotate(180 128 128)"><use href="#ac-cardinal"/></g>
+  <g transform="rotate(270 128 128)"><use href="#ac-cardinal"/></g>
+  <g transform="rotate(45 128 128)"><use href="#ac-inter"/></g>
+  <g transform="rotate(135 128 128)"><use href="#ac-inter"/></g>
+  <g transform="rotate(225 128 128)"><use href="#ac-inter"/></g>
+  <g transform="rotate(315 128 128)"><use href="#ac-inter"/></g>
+
+  <!-- Main engraved antique brass compass bezel ring -->
+  <circle cx="128" cy="128" r="95" fill="none" stroke="url(#ac-brass-dial)" stroke-width="24"/>
+  <!-- Outer beveled forged brass rim -->
+  <circle cx="128" cy="128" r="105" fill="none" stroke="url(#ac-brass-outer)" stroke-width="5.5"/>
+  <circle cx="128" cy="128" r="107.6" fill="none" stroke="#291a05" stroke-width="1.6"/>
+  <!-- Inner beveled brass aperture lip -->
+  <circle cx="128" cy="128" r="84" fill="none" stroke="url(#ac-brass-bevel)" stroke-width="4.4"/>
+  <circle cx="128" cy="128" r="82" fill="none" stroke="#261704" stroke-width="1.6"/>
+
+  <!-- Subtle verdigris patina accents -->
+  <circle cx="128" cy="128" r="95" fill="none" stroke="#4d8a7a" stroke-width="2" stroke-dasharray="14 28 6 22" opacity="0.28"/>
+
+  <!-- Finely engraved degree tick rings -->
+  <circle cx="128" cy="128" r="99" fill="none" stroke="#e8c876" stroke-width="5.5" stroke-dasharray="1.3 7.34" opacity="0.72"/>
+  <circle cx="128" cy="128" r="91.5" fill="none" stroke="#d9ae52" stroke-width="3.2" stroke-dasharray="1.1 14.87" opacity="0.68"/>
+  <circle cx="128" cy="128" r="94.5" fill="none" stroke="#1f1404" stroke-width="0.9" opacity="0.7"/>
+
+  <!-- 8 antique brass bezel rivets -->
+  <g fill="url(#ac-brass-bevel)" stroke="#2e1d04" stroke-width="0.8">
+    <circle cx="128" cy="30" r="2.7"/>
+    <circle cx="226" cy="128" r="2.7"/>
+    <circle cx="128" cy="226" r="2.7"/>
+    <circle cx="30" cy="128" r="2.7"/>
+    <circle cx="197.3" cy="58.7" r="2.3"/>
+    <circle cx="197.3" cy="197.3" r="2.3"/>
+    <circle cx="58.7" cy="197.3" r="2.3"/>
+    <circle cx="58.7" cy="58.7" r="2.3"/>
+  </g>
+
+  <!-- Subtle compass rose N / E / S / W micro markers on outer brass ring -->
+  <g font-family="Georgia, serif" font-weight="700" font-size="9.5" fill="#fff0be" text-anchor="middle" stroke="#2e1d04" stroke-width="0.4">
+    <text x="128" y="38.5">N</text>
+    <text x="219" y="131.5">E</text>
+    <text x="128" y="224">S</text>
+    <text x="37" y="131.5">W</text>
+  </g>
+</svg>

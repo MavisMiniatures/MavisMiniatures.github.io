@@ -2,7 +2,7 @@ import { AI_FORBIDDEN_TAGS, CONFIG, CREATURE_TYPES, SIZES } from '../config.js';
 import {
   buildBorrowedQuantityMap,
   displayNameFromUser,
-  getPasswordResetEligibilityMessage,
+  formatAiRateLimitMessage,
   isAdmin,
   isRealEmail,
   normalizeTags,
@@ -203,41 +203,86 @@ export function createSupabaseStore() {
         throw new Error(t('store.credentialsRequired'));
       }
 
-      let email = '';
       if (cleanName.includes('@')) {
-        email = cleanName.toLowerCase();
-      } else {
-        try {
-          const { data: resolvedEmail } = await supabase.rpc('resolve_login_email', {
-            login_identifier: cleanName,
-          });
-          if (typeof resolvedEmail === 'string' && resolvedEmail.includes('@')) {
-            email = resolvedEmail.trim().toLowerCase();
+        const email = cleanName.toLowerCase();
+        const { data, error } = await supabase.auth.signInWithPassword({
+          email,
+          password,
+        });
+        if (error) {
+          const msg = String(error.message ?? '').toLowerCase();
+          if (
+            msg.includes('email not confirmed') &&
+            isRealEmail(email, CONFIG.USERNAME_EMAIL_DOMAIN)
+          ) {
+            error.isEmailNotConfirmed = true;
+            error.unconfirmedEmail = email;
           }
-        } catch {
-          // Fall back to derived username email if RPC is not deployed yet
+          throw error;
         }
-        if (!email) {
-          email = usernameToEmail(cleanName, CONFIG.USERNAME_EMAIL_DOMAIN);
-        }
+        const profile = await syncUserAndProfile(supabase, data.user, 'SIGNED_IN');
+        return { user: currentUser, profile };
       }
 
-      const { data, error } = await supabase.auth.signInWithPassword({
-        email,
-        password,
-      });
-      if (error) {
-        const msg = String(error.message ?? '').toLowerCase();
-        if (
-          msg.includes('email not confirmed') &&
-          isRealEmail(email, CONFIG.USERNAME_EMAIL_DOMAIN)
-        ) {
-          error.isEmailNotConfirmed = true;
-          error.unconfirmedEmail = email;
+      // Username sign-in goes through the server-side auth-helper Edge Function
+      // so raw emails are never exposed via public RPCs (#10).
+      const helperUrl = `${CONFIG.SUPABASE_URL.replace(/\/+$/, '')}/functions/v1/${CONFIG.AUTH_HELPER_FUNCTION_NAME}`;
+      let helperRes = null;
+      let helperUnavailable = false;
+      try {
+        helperRes = await fetch(helperUrl, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            apikey: CONFIG.SUPABASE_ANON_KEY,
+            Authorization: `Bearer ${CONFIG.SUPABASE_ANON_KEY}`,
+          },
+          body: JSON.stringify({
+            action: 'sign_in',
+            identifier: cleanName,
+            password,
+          }),
+        });
+        if (helperRes.status === 404) {
+          helperUnavailable = true;
         }
-        throw error;
+      } catch {
+        helperUnavailable = true;
       }
-      const profile = await syncUserAndProfile(supabase, data.user, 'SIGNED_IN');
+
+      if (helperUnavailable) {
+        const syntheticEmail = usernameToEmail(cleanName, CONFIG.USERNAME_EMAIL_DOMAIN);
+        const { data, error } = await supabase.auth.signInWithPassword({
+          email: syntheticEmail,
+          password,
+        });
+        if (error) {
+          throw new Error(t('auth.signInWithEmailFallback'));
+        }
+        const profile = await syncUserAndProfile(supabase, data.user, 'SIGNED_IN');
+        return { user: currentUser, profile };
+      }
+
+      const payload = await helperRes.json().catch(() => ({}));
+      if (!helperRes.ok) {
+        if (payload?.code === 'EMAIL_NOT_CONFIRMED') {
+          const confirmErr = new Error(t('auth.confirmEmailFirstError'));
+          confirmErr.isEmailNotConfirmed = true;
+          throw confirmErr;
+        }
+        throw new Error(t('auth.invalidCredentials'));
+      }
+
+      if (!payload?.access_token || !payload?.refresh_token) {
+        throw new Error(t('auth.invalidCredentials'));
+      }
+
+      const { data: sessionData, error: sessionErr } = await supabase.auth.setSession({
+        access_token: payload.access_token,
+        refresh_token: payload.refresh_token,
+      });
+      if (sessionErr) throw sessionErr;
+      const profile = await syncUserAndProfile(supabase, sessionData.user, 'SIGNED_IN');
       return { user: currentUser, profile };
     },
 
@@ -323,26 +368,45 @@ export function createSupabaseStore() {
         throw new Error(t('store.resetIdentifierRequired'));
       }
 
-      const supabase = await getClient();
-      const { data: eligibility, error: rpcError } = await supabase.rpc(
-        'resolve_password_reset_email',
-        { login_identifier: cleanInput }
-      );
-      if (rpcError) {
-        if (isMissingAccountRpcError(rpcError)) {
-          throw new Error(t('store.accountMigrationRecovery'));
+      const redirectTo = getAuthRedirectUrl('recovery');
+      const helperUrl = `${CONFIG.SUPABASE_URL.replace(/\/+$/, '')}/functions/v1/${CONFIG.AUTH_HELPER_FUNCTION_NAME}`;
+      let helperUnavailable = false;
+      try {
+        const res = await fetch(helperUrl, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            apikey: CONFIG.SUPABASE_ANON_KEY,
+            Authorization: `Bearer ${CONFIG.SUPABASE_ANON_KEY}`,
+          },
+          body: JSON.stringify({
+            action: 'password_reset',
+            identifier: cleanInput,
+            redirect_to: redirectTo,
+          }),
+        });
+        if (res.status === 404) {
+          helperUnavailable = true;
         }
-        throw rpcError;
+      } catch {
+        helperUnavailable = true;
       }
 
-      if (!eligibility || !eligibility.eligible || !eligibility.email) {
-        throw new Error(getPasswordResetEligibilityMessage(eligibility));
+      if (helperUnavailable) {
+        if (!cleanInput.includes('@')) {
+          throw new Error(t('store.resetUseEmailFallback'));
+        }
+        const supabase = await getClient();
+        try {
+          await supabase.auth.resetPasswordForEmail(cleanInput.toLowerCase(), {
+            redirectTo,
+          });
+        } catch {
+          // Return generic success to avoid email enumeration
+        }
       }
 
-      const { error } = await supabase.auth.resetPasswordForEmail(eligibility.email, {
-        redirectTo: getAuthRedirectUrl('recovery'),
-      });
-      if (error) throw error;
+      // Always return generic success so callers cannot enumerate accounts (#10).
       return { ok: true };
     },
 
@@ -1186,7 +1250,11 @@ export function createSupabaseStore() {
         if (error.context && typeof error.context.json === 'function') {
           try {
             const payload = await error.context.json();
-            message = String(payload?.error ?? '').trim();
+            if (payload?.code === 'AI_USER_RATE_LIMIT') {
+              message = formatAiRateLimitMessage(payload.rate_limit);
+            } else {
+              message = String(payload?.error ?? '').trim();
+            }
           } catch {
             // Fall through to generic error message
           }

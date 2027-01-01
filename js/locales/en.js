@@ -296,8 +296,12 @@ export const en = {
     signedOutToast: 'Signed out.',
     resendSuccessToast: 'Confirmation email resent to {email}.',
     resendFailed: 'Could not resend confirmation email.',
-    resetSentNotice: 'Password reset link sent! Check your email inbox (and spam folder).',
-    resetSentToast: 'Password reset link sent!',
+    resetSentNotice:
+      'If an account with a confirmed email matches, a password reset link has been sent. Please check your inbox and spam folder.',
+    resetSentToast: 'If eligible, a password reset link has been sent.',
+    invalidCredentials: 'Invalid username, email, or password.',
+    signInWithEmailFallback:
+      'Please sign in with your email address while the username login service is being updated.',
     accountCreatedConfirmNotice:
       'Account created! We sent a confirmation link to {email}. Confirm your email, then sign in while an admin approves your account.',
     confirmationSentToast: 'Confirmation email sent!',
@@ -931,7 +935,7 @@ export const en = {
   decorations: {
     frames: {
       none: 'None',
-      brass_compass: 'Brass Compass',
+      brass_compass: 'Brass',
       crimson_seal: 'Crimson Wax Seal',
       arcane_rune: 'Arcane Rune',
       dragonscale: 'Dragonscale',
@@ -946,6 +950,16 @@ export const en = {
       nat20_d20: 'Critical D20',
       beholder_gaze: 'Eye Tyrant',
       eldritch_portal: 'Astral Rift',
+      castle_wall: 'Citadel Wall',
+      antique_compass: 'Brass Compass',
+      storm_tempest: 'Storm Maelstrom',
+      kraken_grasp: "Kraken's Embrace",
+      lich_phylactery: 'Soul Phylactery',
+      clockwork_orrery: 'Clockwork Orrery',
+      dragon_hoard: "Wyrm's Hoard",
+      blood_eclipse: 'Blood Eclipse',
+      fae_prism: 'Feywild Moths',
+      void_shatter: 'Reality Shatter',
     },
     backdrops: {
       parchment_classic: 'Classic Parchment',
@@ -1215,6 +1229,7 @@ export const en = {
     emailAlreadyExistsReset:
       'An account with that email address already exists. Please sign in or reset your password.',
     resetIdentifierRequired: 'Please enter your username or confirmed email address.',
+    resetUseEmailFallback: 'Please enter your confirmed email address to request a password reset.',
     adminsOnlyViewContributors: 'Only admins can view all contributors.',
     adminsOnlyApproveContributors: 'Only admins can approve or revoke contributors.',
     contributorNotFound: 'Contributor profile not found.',
@@ -1288,6 +1303,10 @@ export const en = {
     aiPhotoRequired: 'Choose or upload a photo file first to use AI Auto-Fill.',
     aiUnsupportedFormat: 'Unsupported inline image format for AI Auto-Fill.',
     aiFailed: 'AI Auto-Fill failed. Please try again.',
+    aiRateLimitHourly:
+      'Hourly AI Auto-Fill limit reached ({limit}/hour). Please try again in about {minutes} minute(s).',
+    aiRateLimitDaily:
+      'Daily AI Auto-Fill limit reached ({limit}/24h). Please try again in about {hours} hour(s).',
     aiDemoNotes: 'Demo AI proposal — connect Supabase + GEMINI_API_KEY for live image analysis.',
     storageQuotaExceeded:
       'Browser localStorage quota exceeded. Try smaller images, an external URL, or Reset Demo Data.',

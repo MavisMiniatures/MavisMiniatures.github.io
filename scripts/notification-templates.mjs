@@ -78,6 +78,7 @@ function renderEmailHtml({
     '<tr><td align="center">',
     '<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="max-width:560px;background:#fdf1dc;border:1px solid #cbb799;border-top:5px solid #7a200d;border-bottom:5px solid #7a200d;box-shadow:0 4px 14px rgba(134,116,83,0.28);">',
     '<tr><td style="height:4px;background:#e69a28;font-size:0;line-height:0;">&nbsp;</td></tr>',
+    `<tr><td style="padding:0;background:#7a200d;text-align:center;"><a href="${SITE_URL}/" style="display:block;text-decoration:none;"><img src="${SITE_URL}/brand/email-banner.png" alt="Mavis&#39; Miniatures &mdash; Tabletop Miniature Compendium" width="560" style="display:block;width:100%;max-width:560px;height:auto;border:0;color:#fdf1dc;font-family:Georgia,Times New Roman,serif;font-size:18px;font-weight:700;" /></a></td></tr>`,
     '<tr><td style="padding:22px 26px 24px;">',
     `<p style="margin:0 0 6px;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#625344;">Mavis&#39; Miniatures</p>`,
     `<h1 style="margin:0 0 12px;font-family:Georgia,Times New Roman,serif;font-size:22px;line-height:1.25;color:#7a200d;">${escapeHtml(title)}</h1>`,

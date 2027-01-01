@@ -49,6 +49,24 @@ const MAX_BASE64_CHARS = 2_800_000;
 const MAX_FETCH_BYTES = 2 * 1024 * 1024;
 const MAX_EXISTING_TAGS = 150;
 const DEFAULT_ORIGIN = "https://mavisminiatures.github.io";
+const DEFAULT_HOURLY_RATE_LIMIT = 20;
+const DEFAULT_DAILY_RATE_LIMIT = 60;
+
+function parsePositiveIntEnv(name: string, fallback: number): number {
+  const parsed = Number.parseInt((Deno.env.get(name) ?? "").trim(), 10);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
+}
+
+function isMissingRpcError(err: { code?: string; message?: string } | null): boolean {
+  if (!err) return false;
+  const code = String(err.code ?? "").toUpperCase();
+  const message = String(err.message ?? "").toLowerCase();
+  return (
+    code === "42883" ||
+    code === "PGRST202" ||
+    message.includes("could not find the function")
+  );
+}
 
 function resolveAllowedOrigin(origin: string | null): string {
   if (!origin) return DEFAULT_ORIGIN;
@@ -418,11 +436,98 @@ Deno.serve(async (req: Request) => {
       );
     }
 
-    // Fetch live existing tags so proposals stay consistent with the compendium
+    // Enforce per-user rate limiting after payload validation so invalid requests don't consume quota
+    const hourlyLimit = parsePositiveIntEnv(
+      "AI_RATE_LIMIT_PER_HOUR",
+      DEFAULT_HOURLY_RATE_LIMIT
+    );
+    const dailyLimit = parsePositiveIntEnv(
+      "AI_RATE_LIMIT_PER_DAY",
+      DEFAULT_DAILY_RATE_LIMIT
+    );
+    let rateLimitInfo: Record<string, unknown> | null = null;
+    const { data: rateData, error: rateError } = await supabase.rpc(
+      "check_and_record_ai_usage",
+      {
+        p_hourly_limit: hourlyLimit,
+        p_daily_limit: dailyLimit,
+      }
+    );
+    if (rateError) {
+      if (isMissingRpcError(rateError)) {
+        console.warn(
+          "[analyze-miniature] check_and_record_ai_usage RPC missing; apply latest migration to enable rate limiting."
+        );
+      } else {
+        console.error("[analyze-miniature] Rate limit check failed:", rateError);
+        return jsonResponse(
+          { error: "Could not verify AI usage quota. Please try again." },
+          500,
+          corsHeaders
+        );
+      }
+    } else if (rateData && typeof rateData === "object") {
+      rateLimitInfo = rateData as Record<string, unknown>;
+      if (rateLimitInfo.allowed === false) {
+        const retryAfter = Math.max(
+          60,
+          Number.parseInt(String(rateLimitInfo.retry_after_seconds ?? 60), 10) ||
+            60
+        );
+        const isDaily = rateLimitInfo.reason === "daily_limit";
+        const waitText = isDaily
+          ? `${Math.max(1, Math.ceil(retryAfter / 3600))} hour(s)`
+          : `${Math.max(1, Math.ceil(retryAfter / 60))} minute(s)`;
+        return new Response(
+          JSON.stringify({
+            error: isDaily
+              ? `Daily AI Auto-Fill limit reached (${rateLimitInfo.daily_limit}/24h). Please try again in about ${waitText}.`
+              : `Hourly AI Auto-Fill limit reached (${rateLimitInfo.hourly_limit}/hour). Please try again in about ${waitText}.`,
+            code: "AI_USER_RATE_LIMIT",
+            rate_limit: rateLimitInfo,
+          }),
+          {
+            status: 429,
+            headers: {
+              ...corsHeaders,
+              "Content-Type": "application/json",
+              "Retry-After": String(retryAfter),
+            },
+          }
+        );
+      }
+    }
+
+    // Fetch live top existing tags via SQL RPC (avoids full-table scan & 1,000-row cap)
     let existingTags: string[] = [];
-    const { data: tagRows } = await supabase.from("miniatures").select("tags");
-    if (Array.isArray(tagRows)) {
-      existingTags = collectExistingTags(tagRows);
+    const { data: topTagRows, error: topTagError } = await supabase.rpc(
+      "get_top_miniature_tags",
+      {
+        p_limit: MAX_EXISTING_TAGS,
+        p_forbidden: [...FORBIDDEN_TAGS],
+      }
+    );
+    if (!topTagError && Array.isArray(topTagRows)) {
+      existingTags = topTagRows
+        .map((row) => normalizeTag((row as { tag?: unknown })?.tag))
+        .filter((tag) => Boolean(tag) && !FORBIDDEN_TAG_SET.has(tag))
+        .slice(0, MAX_EXISTING_TAGS);
+    } else if (isMissingRpcError(topTagError)) {
+      console.warn(
+        "[analyze-miniature] get_top_miniature_tags RPC missing; falling back to limited table scan."
+      );
+      const { data: tagRows } = await supabase
+        .from("miniatures")
+        .select("tags")
+        .limit(1000);
+      if (Array.isArray(tagRows)) {
+        existingTags = collectExistingTags(tagRows);
+      }
+    } else if (topTagError) {
+      console.warn(
+        "[analyze-miniature] get_top_miniature_tags failed:",
+        topTagError.message
+      );
     }
 
     const models = [
@@ -574,6 +679,7 @@ Deno.serve(async (req: Request) => {
           model,
           existing_tag_count: existingTags.length,
           used_name_hint: Boolean(nameHint),
+          ...(rateLimitInfo ? { rate_limit: rateLimitInfo } : {}),
         },
         200,
         corsHeaders

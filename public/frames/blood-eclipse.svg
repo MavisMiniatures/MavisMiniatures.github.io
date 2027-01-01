@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">
+  <defs>
+    <radialGradient id="be-corona" cx="50%" cy="50%" r="50%">
+      <stop offset="60%" stop-color="#ff1a1a" stop-opacity="0"/>
+      <stop offset="69%" stop-color="#ff2e1f" stop-opacity="0.92"/>
+      <stop offset="81%" stop-color="#990b17" stop-opacity="0.52"/>
+      <stop offset="100%" stop-color="#2b0308" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="be-flare" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#ff3b1f" stop-opacity="0"/>
+      <stop offset="50%" stop-color="#ff6b35" stop-opacity="0.95"/>
+      <stop offset="100%" stop-color="#b91c1c" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <style>
+    .be-rot { transform-origin: 100px 100px; animation: be-spin 14s linear infinite; }
+    .be-pulse { transform-origin: 100px 100px; animation: be-breathe 2.6s ease-in-out infinite; }
+    .be-shard-a { animation: be-lev 3.2s ease-in-out infinite; }
+    .be-shard-b { animation: be-lev 3.7s ease-in-out infinite -1.4s; }
+    .be-ash { animation: be-drift 2.8s ease-out infinite; }
+    @keyframes be-spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+    @keyframes be-breathe { 0%, 100% { transform: scale(0.97); opacity: 0.78; } 50% { transform: scale(1.03); opacity: 1; } }
+    @keyframes be-lev { 0%, 100% { transform: translateY(0px); } 50% { transform: translateY(-3.5px); } }
+    @keyframes be-drift { 0% { transform: translateY(4px); opacity: 0; } 25% { opacity: 0.9; } 100% { transform: translateY(-13px); opacity: 0; } }
+    @media (prefers-reduced-motion: reduce) {
+      .be-rot, .be-pulse, .be-shard-a, .be-shard-b, .be-ash { animation: none; }
+    }
+  </style>
+  <circle class="be-pulse" cx="100" cy="100" r="99" fill="url(#be-corona)"/>
+  <!-- Rotating crimson solar flare streamers -->
+  <g class="be-rot" fill="none" stroke-linecap="round">
+    <path d="M100 22 A78 78 0 0 1 174 78" stroke="url(#be-flare)" stroke-width="7"/>
+    <path d="M174 126 A78 78 0 0 1 92 178" stroke="#ef4444" stroke-width="5" opacity="0.82"/>
+    <path d="M68 171 A78 78 0 0 1 23 94" stroke="url(#be-flare)" stroke-width="7"/>
+    <path d="M30 66 A78 78 0 0 1 88 23" stroke="#dc2626" stroke-width="5" opacity="0.85"/>
+  </g>
+  <!-- Charred obsidian eclipse ring -->
+  <circle cx="100" cy="100" r="67.5" fill="none" stroke="#110407" stroke-width="7"/>
+  <circle cx="100" cy="100" r="64.1" fill="none" stroke="#ff5533" stroke-width="1.6" opacity="0.95"/>
+  <circle cx="100" cy="100" r="71" fill="none" stroke="#ff8866" stroke-width="0.9" opacity="0.65"/>
+  <!-- Floating shattered obsidian monolith shards with glowing red runes -->
+  <g class="be-shard-a" fill="#17060a" stroke="#ef4444" stroke-width="1.1">
+    <polygon points="100,2 108,16 100,26 92,16"/>
+    <polygon points="174,34 180,47 169,53 164,41"/>
+    <polygon points="26,166 20,153 31,147 36,159"/>
+  </g>
+  <g class="be-shard-b" fill="#17060a" stroke="#f97316" stroke-width="1.1">
+    <polygon points="100,198 92,184 100,174 108,184"/>
+    <polygon points="26,34 36,41 31,53 20,47"/>
+    <polygon points="174,166 164,159 169,147 180,153"/>
+  </g>
+  <g fill="#fca5a5" class="be-ash">
+    <circle cx="148" cy="26" r="1.8"/><circle cx="52" cy="174" r="1.6"/><circle cx="186" cy="96" r="1.5"/>
+  </g>
+</svg>

@@ -7,6 +7,7 @@ import { CREATURE_TYPES, SIZES } from '../js/config.js';
 import {
   describeAvailability,
   filterMiniatures,
+  formatAiRateLimitMessage,
   getPasswordResetEligibilityMessage,
   validateContactEmail,
   validatePasswordChange,
@@ -160,6 +161,18 @@ test('helpers return localized German messages and match localized Type/Size in 
   assert.match(
     getPasswordResetEligibilityMessage({ eligible: false, reason: 'unconfirmed' }),
     /Bestätigung deiner E-Mail-Adresse/i
+  );
+  assert.match(
+    formatAiRateLimitMessage({
+      reason: 'hourly_limit',
+      hourly_limit: 20,
+      retry_after_seconds: 600,
+    }),
+    /Stündliches KI-Autofill-Limit/i
+  );
+  assert.match(
+    formatAiRateLimitMessage({ reason: 'daily_limit', daily_limit: 60, retry_after_seconds: 7200 }),
+    /Tägliches KI-Autofill-Limit/i
   );
 
   const minis = [

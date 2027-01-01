@@ -1,0 +1,112 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">
+  <defs>
+    <radialGradient id="st-halo" cx="50%" cy="50%" r="50%">
+      <stop offset="60%" stop-color="#38bdf8" stop-opacity="0"/>
+      <stop offset="73%" stop-color="#2274b5" stop-opacity="0.58"/>
+      <stop offset="90%" stop-color="#0f2547" stop-opacity="0.4"/>
+      <stop offset="100%" stop-color="#050b1a" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="st-cloud-a" cx="45%" cy="35%" r="65%">
+      <stop offset="0%" stop-color="#4e5d78"/>
+      <stop offset="55%" stop-color="#252f45"/>
+      <stop offset="100%" stop-color="#0d1321"/>
+    </radialGradient>
+    <radialGradient id="st-cloud-b" cx="50%" cy="40%" r="60%">
+      <stop offset="0%" stop-color="#697d9e"/>
+      <stop offset="50%" stop-color="#2d3b54"/>
+      <stop offset="100%" stop-color="#11192b"/>
+    </radialGradient>
+    <linearGradient id="st-rim" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#d6f6ff"/>
+      <stop offset="35%" stop-color="#38bdf8"/>
+      <stop offset="70%" stop-color="#1e3a5f"/>
+      <stop offset="100%" stop-color="#bae6fd"/>
+    </linearGradient>
+    <filter id="st-glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="2.2" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <style>
+    .st-swirl { transform-origin: 100px 100px; animation: st-spin 24s linear infinite; }
+    .st-bolt-1 { animation: st-flash-a 2.9s linear infinite; }
+    .st-bolt-2 { animation: st-flash-b 3.4s linear infinite -1.1s; }
+    .st-bolt-3 { animation: st-flash-a 2.5s linear infinite -1.8s; }
+    .st-bolt-4 { animation: st-flash-b 3.8s linear infinite -0.6s; }
+    .st-spark { animation: st-buzz 1.7s ease-in-out infinite; }
+    .st-halo-p { transform-origin: 100px 100px; animation: st-pulse 2.8s ease-in-out infinite; }
+    @keyframes st-spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+    @keyframes st-pulse { 0%, 100% { opacity: 0.72; } 50% { opacity: 1; } }
+    @keyframes st-buzz { 0%, 100% { opacity: 0.25; } 50% { opacity: 1; } }
+    @keyframes st-flash-a {
+      0%, 100% { opacity: 0.12; }
+      8% { opacity: 1; }
+      11% { opacity: 0.2; }
+      15% { opacity: 0.96; }
+      21%, 62% { opacity: 0.14; }
+      65% { opacity: 0.8; }
+      69% { opacity: 0.12; }
+    }
+    @keyframes st-flash-b {
+      0%, 100% { opacity: 0.14; }
+      30% { opacity: 0.14; }
+      33% { opacity: 1; }
+      36% { opacity: 0.28; }
+      40% { opacity: 1; }
+      46% { opacity: 0.1; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .st-swirl, .st-bolt-1, .st-bolt-2, .st-bolt-3, .st-bolt-4, .st-spark, .st-halo-p { animation: none; opacity: 0.92; }
+    }
+  </style>
+  <circle class="st-halo-p" cx="100" cy="100" r="99" fill="url(#st-halo)"/>
+  <!-- Churning layered storm cloud banks -->
+  <g class="st-swirl" opacity="0.92">
+    <circle cx="100" cy="24" r="19" fill="url(#st-cloud-a)"/>
+    <circle cx="136" cy="30" r="17" fill="url(#st-cloud-b)"/>
+    <circle cx="166" cy="54" r="18" fill="url(#st-cloud-a)"/>
+    <circle cx="177" cy="96" r="19" fill="url(#st-cloud-b)"/>
+    <circle cx="168" cy="142" r="18" fill="url(#st-cloud-a)"/>
+    <circle cx="138" cy="171" r="17" fill="url(#st-cloud-b)"/>
+    <circle cx="100" cy="178" r="19" fill="url(#st-cloud-a)"/>
+    <circle cx="62" cy="170" r="17" fill="url(#st-cloud-b)"/>
+    <circle cx="32" cy="144" r="18" fill="url(#st-cloud-a)"/>
+    <circle cx="22" cy="100" r="19" fill="url(#st-cloud-b)"/>
+    <circle cx="34" cy="56" r="18" fill="url(#st-cloud-a)"/>
+    <circle cx="64" cy="30" r="17" fill="url(#st-cloud-b)"/>
+  </g>
+  <!-- Forged charged storm-silver rim -->
+  <circle cx="100" cy="100" r="66.5" fill="none" stroke="#0d1b30" stroke-width="6.5"/>
+  <circle cx="100" cy="100" r="66.5" fill="none" stroke="url(#st-rim)" stroke-width="3.2"/>
+  <circle cx="100" cy="100" r="64.1" fill="none" stroke="#e0f7ff" stroke-width="1" opacity="0.82"/>
+  <!-- 4 jagged flickering lightning bolts -->
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round" filter="url(#st-glow)">
+    <g class="st-bolt-1">
+      <polyline points="82,4 94,18 85,22 103,35" stroke="#38bdf8" stroke-width="4.2"/>
+      <polyline points="82,4 94,18 85,22 103,35" stroke="#f0fdff" stroke-width="1.6"/>
+      <polyline points="89,20 77,28" stroke="#7dd3fc" stroke-width="1.8"/>
+    </g>
+    <g class="st-bolt-2">
+      <polyline points="196,76 179,88 184,96 165,103" stroke="#38bdf8" stroke-width="4"/>
+      <polyline points="196,76 179,88 184,96 165,103" stroke="#f0fdff" stroke-width="1.5"/>
+      <polyline points="179,88 189,70" stroke="#7dd3fc" stroke-width="1.6"/>
+    </g>
+    <g class="st-bolt-3">
+      <polyline points="122,196 110,180 118,175 98,164" stroke="#38bdf8" stroke-width="4"/>
+      <polyline points="122,196 110,180 118,175 98,164" stroke="#f0fdff" stroke-width="1.5"/>
+      <polyline points="113,178 128,172" stroke="#7dd3fc" stroke-width="1.6"/>
+    </g>
+    <g class="st-bolt-4">
+      <polyline points="6,118 22,108 17,99 35,92" stroke="#38bdf8" stroke-width="4"/>
+      <polyline points="6,118 22,108 17,99 35,92" stroke="#f0fdff" stroke-width="1.5"/>
+      <polyline points="20,104 12,86" stroke="#7dd3fc" stroke-width="1.6"/>
+    </g>
+  </g>
+  <!-- Ionized arc sparks -->
+  <g fill="#e0f7ff" class="st-spark">
+    <circle cx="152" cy="40" r="1.9"/>
+    <circle cx="48" cy="158" r="1.8"/>
+    <circle cx="158" cy="156" r="1.7"/>
+    <circle cx="42" cy="42" r="1.6"/>
+  </g>
+</svg>

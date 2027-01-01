@@ -4,12 +4,9 @@ import {
   buildBorrowedQuantityMap,
   canEditMiniature,
   filterProfilesByQuery,
-  getEmailConfirmationState,
   getMiniatureAvailability,
-  getPasswordResetEligibilityMessage,
   isAdmin,
   isModerator,
-  isRealEmail,
   normalizeTags,
   paginateItems,
   parseAuthCallbackParams,
@@ -500,25 +497,8 @@ export function createDemoStore() {
       if (!clean) {
         throw new Error(t('store.resetIdentifierRequired'));
       }
-      const profiles = loadProfiles();
-      const profile = profiles.find(
-        (p) =>
-          p.username.trim().toLowerCase() === clean ||
-          (isRealEmail(p.email, CONFIG.USERNAME_EMAIL_DOMAIN) &&
-            p.email.trim().toLowerCase() === clean)
-      );
-      if (!profile) {
-        throw new Error(
-          getPasswordResetEligibilityMessage({ eligible: false, reason: 'not_found' })
-        );
-      }
-      const emailState = getEmailConfirmationState(profile, CONFIG.USERNAME_EMAIL_DOMAIN);
-      if (!emailState.canResetPassword) {
-        throw new Error(
-          getPasswordResetEligibilityMessage({ eligible: false, reason: 'unconfirmed' })
-        );
-      }
-      return { ok: true, email: emailState.confirmedEmail };
+      // Always return a generic response to match production anti-enumeration behavior (#10).
+      return { ok: true };
     },
 
     async signOut() {

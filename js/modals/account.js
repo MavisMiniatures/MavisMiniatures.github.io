@@ -731,13 +731,15 @@ export function wireAccountEvents({ onRender = () => {} } = {}) {
         }
       }
     } catch (err) {
-      if (err?.isEmailNotConfirmed && err?.unconfirmedEmail) {
+      if (err?.isEmailNotConfirmed) {
         els.loginError.textContent = t('auth.confirmEmailFirstError');
         els.loginError.classList.remove('hidden');
-        showLoginNotice(
-          t('auth.confirmationPendingNotice', { email: err.unconfirmedEmail }),
-          err.unconfirmedEmail
-        );
+        if (err.unconfirmedEmail) {
+          showLoginNotice(
+            t('auth.confirmationPendingNotice', { email: err.unconfirmedEmail }),
+            err.unconfirmedEmail
+          );
+        }
       } else {
         els.loginError.textContent = err?.message || t('auth.authFailed');
         els.loginError.classList.remove('hidden');

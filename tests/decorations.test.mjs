@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 
+import { BADGE_DEFINITIONS } from '../js/badges.js';
 import {
   AVATAR_FRAMES,
   PROFILE_BACKDROPS,
@@ -23,8 +24,10 @@ afterEach(() => {
 
 test('decoration catalogs expose expected starter and badge-gated entries', () => {
   assert.ok(AVATAR_FRAMES.some((f) => f.id === 'none' && f.requiredBadge === null));
+  assert.ok(AVATAR_FRAMES.some((f) => f.id === 'brass_compass' && f.requiredBadge === null));
+  assert.ok(AVATAR_FRAMES.some((f) => f.id === 'crimson_seal' && f.requiredBadge === null));
   assert.ok(
-    AVATAR_FRAMES.some((f) => f.id === 'arcane_rune' && f.requiredBadge === 'system_explorer')
+    AVATAR_FRAMES.some((f) => f.id === 'antique_compass' && f.requiredBadge === 'system_explorer')
   );
   assert.ok(
     AVATAR_FRAMES.some((f) => f.id === 'dragonscale' && f.requiredBadge === 'compendium_builder_5')
@@ -32,7 +35,12 @@ test('decoration catalogs expose expected starter and badge-gated entries', () =
   assert.ok(
     AVATAR_FRAMES.some((f) => f.id === 'gilded_laurels' && f.requiredBadge === 'contest_winner')
   );
-  assert.ok(AVATAR_FRAMES.some((f) => f.id === 'arcane_pulse' && f.animated === true));
+  assert.ok(AVATAR_FRAMES.some((f) => f.id === 'arcane_rune' && f.requiredBadge === 'lender_5'));
+  assert.ok(
+    AVATAR_FRAMES.some(
+      (f) => f.id === 'arcane_pulse' && f.requiredBadge === 'lender_20' && f.animated === true
+    )
+  );
   assert.ok(AVATAR_FRAMES.some((f) => f.id === 'ember_forge' && f.animated === true));
   for (const frame of AVATAR_FRAMES) {
     assert.equal(typeof frame.animated, 'boolean');
@@ -41,6 +49,8 @@ test('decoration catalogs expose expected starter and badge-gated entries', () =
     assert.ok(frame.staticArtUrl === null || typeof frame.staticArtUrl === 'string');
   }
   assert.equal(getAvatarFrameDefinition('ember_forge').animated, true);
+  assert.equal(getAvatarFrameDefinition('dragonscale').animated, true);
+  assert.equal(getAvatarFrameDefinition('dragonscale').renderMode, 'asset');
   assert.equal(getAvatarFrameDefinition('unknown_frame').id, 'none');
 
   assert.ok(
@@ -90,6 +100,55 @@ test('decoration catalogs expose expected starter and badge-gated entries', () =
   assert.equal(getProfileTitleLabel('compendium_builder_5'), 'Kompendium-Bauer');
 });
 
+test('every badge has exactly one dedicated avatar frame and all asset files exist', () => {
+  const byBadge = new Map();
+  for (const frame of AVATAR_FRAMES) {
+    if (frame.renderMode === 'asset') {
+      assert.ok(frame.artUrl && frame.artUrl.startsWith('/frames/'), `${frame.id} missing artUrl`);
+      const artPath = path.resolve(process.cwd(), 'public', frame.artUrl.slice(1));
+      assert.ok(fs.existsSync(artPath), `Missing frame asset: ${artPath}`);
+      if (frame.staticArtUrl) {
+        const staticPath = path.resolve(process.cwd(), 'public', frame.staticArtUrl.slice(1));
+        assert.ok(fs.existsSync(staticPath), `Missing static fallback asset: ${staticPath}`);
+      }
+    }
+    if (frame.requiredBadge !== null) {
+      assert.equal(
+        byBadge.has(frame.requiredBadge),
+        false,
+        `Badge ${frame.requiredBadge} should map to only one frame`
+      );
+      byBadge.set(frame.requiredBadge, frame);
+    }
+  }
+
+  for (const badge of BADGE_DEFINITIONS) {
+    const frame = byBadge.get(badge.id);
+    assert.ok(frame, `Badge ${badge.id} should have a dedicated avatar frame`);
+    assert.equal(
+      isDecorationUnlocked(frame, []),
+      false,
+      `${frame.id} should be locked without ${badge.id}`
+    );
+    assert.equal(
+      validateProfileDecorationsInput({ avatar_frame: frame.id }, []).value.avatar_frame,
+      'none'
+    );
+    assert.equal(
+      isDecorationUnlocked(frame, [badge.id]),
+      true,
+      `${frame.id} should unlock with ${badge.id}`
+    );
+    assert.equal(
+      validateProfileDecorationsInput({ avatar_frame: frame.id }, [badge.id]).value.avatar_frame,
+      frame.id
+    );
+  }
+
+  assert.equal(byBadge.size, BADGE_DEFINITIONS.length);
+  assert.equal(AVATAR_FRAMES.length, BADGE_DEFINITIONS.length + 3);
+});
+
 test('isDecorationUnlocked enforces required badges with founder frame unlock behavior', () => {
   const starterFrame = AVATAR_FRAMES.find((f) => f.id === 'brass_compass');
   const arcaneFrame = AVATAR_FRAMES.find((f) => f.id === 'arcane_rune');
@@ -102,7 +161,7 @@ test('isDecorationUnlocked enforces required badges with founder frame unlock be
   assert.equal(isDecorationUnlocked(null, []), false);
   assert.equal(isDecorationUnlocked(starterFrame, []), true);
   assert.equal(isDecorationUnlocked(arcaneFrame, []), false);
-  assert.equal(isDecorationUnlocked(arcaneFrame, ['system_explorer']), true);
+  assert.equal(isDecorationUnlocked(arcaneFrame, ['lender_5']), true);
   assert.equal(isDecorationUnlocked(dragonscaleFrame, ['founder']), true);
   assert.equal(isDecorationUnlocked(gildedFrame, new Set(['founder'])), true);
   assert.equal(isDecorationUnlocked(arcaneFrame, ['founder']), false);
@@ -116,7 +175,7 @@ test('isDecorationUnlocked enforces required badges with founder frame unlock be
   const arcanePulse = getAvatarFrameDefinition('arcane_pulse');
   const emberForge = getAvatarFrameDefinition('ember_forge');
   assert.equal(isDecorationUnlocked(arcanePulse, []), false);
-  assert.equal(isDecorationUnlocked(arcanePulse, ['system_explorer']), true);
+  assert.equal(isDecorationUnlocked(arcanePulse, ['lender_20']), true);
   assert.equal(isDecorationUnlocked(emberForge, []), false);
   assert.equal(isDecorationUnlocked(emberForge, ['founder']), true);
 
@@ -130,7 +189,7 @@ test('isDecorationUnlocked enforces required badges with founder frame unlock be
     'ember_forge'
   );
   assert.equal(
-    validateProfileDecorationsInput({ avatar_frame: 'arcane_pulse' }, ['system_explorer']).value
+    validateProfileDecorationsInput({ avatar_frame: 'arcane_pulse' }, ['lender_20']).value
       .avatar_frame,
     'arcane_pulse'
   );
@@ -142,11 +201,9 @@ test('isDecorationUnlocked enforces required badges with founder frame unlock be
   assert.equal(inferno.artUrl, '/frames/inferno-flames.svg');
   assert.equal(inferno.staticArtUrl, '/frames/inferno-flames-static.svg');
   assert.equal(inferno.bleed, '-18%');
-  assert.equal(isDecorationUnlocked(inferno, []), true);
-  assert.equal(
-    validateProfileDecorationsInput({ avatar_frame: 'inferno_flames' }, []).value.avatar_frame,
-    'inferno_flames'
-  );
+  assert.equal(inferno.requiredBadge, 'dungeon_master_10');
+  assert.equal(isDecorationUnlocked(inferno, []), false);
+  assert.equal(isDecorationUnlocked(inferno, ['dungeon_master_10']), true);
 });
 
 test('validateProfileDecorationsInput falls back for locked/invalid values, deduplicates, and caps showcase at 3', () => {
@@ -160,7 +217,7 @@ test('validateProfileDecorationsInput falls back for locked/invalid values, dedu
       featured_badge: 'founder',
       featured_miniature_ids: ['m1', 'm2', 'm1', 'm3', 'm4', '  '],
     },
-    ['lender_5']
+    ['lender_20']
   );
 
   assert.equal(locked.valid, true);
@@ -222,54 +279,4 @@ test('sortDecorationsByUnlock places unlocked items before locked items while pr
   assert.equal(sortedTitles[1].id, 'hoard_keeper');
   assert.equal(sortedTitles[2].id, 'dungeon_master_5');
   assert.equal(isDecorationUnlocked(sortedTitles[3], ['dungeon_master_5']), false);
-});
-
-test('new animated SVG avatar frames have valid assets and expected starter/badge unlocks', () => {
-  const starterIds = ['mimic_maw', 'spell_scroll', 'frost_spell'];
-  const badgeBound = [
-    ['enchanted_forest', 'terrain_architect_5'],
-    ['nat20_d20', 'dungeon_master_1'],
-    ['beholder_gaze', 'compendium_builder_20'],
-    ['eldritch_portal', 'dungeon_master_5'],
-  ];
-
-  const allNew = [...starterIds.map((id) => [id, null]), ...badgeBound];
-
-  for (const [id, requiredBadge] of allNew) {
-    const def = getAvatarFrameDefinition(id);
-    assert.equal(def.id, id, `Frame ${id} should exist`);
-    assert.equal(def.requiredBadge, requiredBadge, `Unexpected badge requirement for ${id}`);
-    assert.equal(def.animated, true, `${id} should be animated`);
-    assert.equal(def.renderMode, 'asset', `${id} should use asset renderMode`);
-    assert.ok(def.artUrl && def.artUrl.startsWith('/frames/') && def.artUrl.endsWith('.svg'));
-    assert.ok(
-      def.staticArtUrl &&
-        def.staticArtUrl.startsWith('/frames/') &&
-        def.staticArtUrl.endsWith('-static.svg')
-    );
-
-    const animPath = path.resolve(process.cwd(), 'public', def.artUrl.slice(1));
-    const staticPath = path.resolve(process.cwd(), 'public', def.staticArtUrl.slice(1));
-    assert.ok(fs.existsSync(animPath), `Missing animated asset: ${animPath}`);
-    assert.ok(fs.existsSync(staticPath), `Missing static fallback asset: ${staticPath}`);
-
-    if (requiredBadge === null) {
-      assert.equal(isDecorationUnlocked(def, []), true, `${id} should be unlocked for everyone`);
-      assert.equal(
-        validateProfileDecorationsInput({ avatar_frame: id }, []).value.avatar_frame,
-        id
-      );
-    } else {
-      assert.equal(isDecorationUnlocked(def, []), false, `${id} should be locked without badge`);
-      assert.equal(
-        validateProfileDecorationsInput({ avatar_frame: id }, []).value.avatar_frame,
-        'none'
-      );
-      assert.equal(isDecorationUnlocked(def, [requiredBadge]), true, `${id} should unlock`);
-      assert.equal(
-        validateProfileDecorationsInput({ avatar_frame: id }, [requiredBadge]).value.avatar_frame,
-        id
-      );
-    }
-  }
 });

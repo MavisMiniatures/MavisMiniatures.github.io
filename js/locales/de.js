@@ -298,8 +298,11 @@ export const de = {
     resendSuccessToast: 'Bestätigungs-E-Mail erneut an {email} gesendet.',
     resendFailed: 'Bestätigungs-E-Mail konnte nicht erneut gesendet werden.',
     resetSentNotice:
-      'Link zum Zurücksetzen wurde gesendet! Prüfe dein E-Mail-Postfach (und den Spam-Ordner).',
-    resetSentToast: 'Link zum Zurücksetzen gesendet!',
+      'Falls ein Konto mit bestätigter E-Mail-Adresse übereinstimmt, wurde ein Link zum Zurücksetzen gesendet. Prüfe dein Postfach und den Spam-Ordner.',
+    resetSentToast: 'Falls berechtigt, wurde ein Link gesendet.',
+    invalidCredentials: 'Ungültiger Benutzername, E-Mail oder Passwort.',
+    signInWithEmailFallback:
+      'Bitte melde dich mit deiner E-Mail-Adresse an, während der Benutzernamen-Login aktualisiert wird.',
     accountCreatedConfirmNotice:
       'Konto erstellt! Wir haben einen Bestätigungslink an {email} gesendet. Bestätige deine E-Mail-Adresse und melde dich an, während ein Admin dein Konto freigibt.',
     confirmationSentToast: 'Bestätigungs-E-Mail gesendet!',
@@ -942,7 +945,7 @@ export const de = {
   decorations: {
     frames: {
       none: 'Keiner',
-      brass_compass: 'Messing-Kompass',
+      brass_compass: 'Messing',
       crimson_seal: 'Purpur-Wachssiegel',
       arcane_rune: 'Arkane Rune',
       dragonscale: 'Drachenschuppe',
@@ -957,6 +960,16 @@ export const de = {
       nat20_d20: 'Kritischer W20',
       beholder_gaze: 'Augentyrann',
       eldritch_portal: 'Astralriss',
+      castle_wall: 'Zitadellenmauer',
+      antique_compass: 'Messing-Kompass',
+      storm_tempest: 'Sturmstrudel',
+      kraken_grasp: 'Krakengriff',
+      lich_phylactery: 'Seelenphylakterion',
+      clockwork_orrery: 'Uhrwerk-Orrery',
+      dragon_hoard: 'Drachenhort',
+      blood_eclipse: 'Blutfinsternis',
+      fae_prism: 'Feenmotten',
+      void_shatter: 'Realitätsbruch',
     },
     backdrops: {
       parchment_classic: 'Klassisches Pergament',
@@ -1231,6 +1244,8 @@ export const de = {
       'Ein Konto mit dieser E-Mail-Adresse existiert bereits. Bitte melde dich an oder setze dein Passwort zurück.',
     resetIdentifierRequired:
       'Bitte gib deinen Benutzernamen oder deine bestätigte E-Mail-Adresse ein.',
+    resetUseEmailFallback:
+      'Bitte gib deine bestätigte E-Mail-Adresse ein, um das Passwort zurückzusetzen.',
     adminsOnlyViewContributors: 'Nur Admins können alle Mitwirkenden einsehen.',
     adminsOnlyApproveContributors: 'Nur Admins können Mitwirkende freigeben oder sperren.',
     contributorNotFound: 'Mitwirkenden-Profil nicht gefunden.',
@@ -1313,6 +1328,10 @@ export const de = {
     aiPhotoRequired: 'Wähle oder lade zuerst ein Foto hoch, um KI-Autofill zu nutzen.',
     aiUnsupportedFormat: 'Nicht unterstütztes Inline-Bildformat für KI-Autofill.',
     aiFailed: 'KI-Autofill fehlgeschlagen. Bitte versuche es erneut.',
+    aiRateLimitHourly:
+      'Stündliches KI-Autofill-Limit erreicht ({limit}/Stunde). Bitte versuche es in etwa {minutes} Minute(n) erneut.',
+    aiRateLimitDaily:
+      'Tägliches KI-Autofill-Limit erreicht ({limit}/24h). Bitte versuche es in etwa {hours} Stunde(n) erneut.',
     aiDemoNotes: 'Demo-KI-Vorschlag – verbinde Supabase + GEMINI_API_KEY für echte Bildanalyse.',
     storageQuotaExceeded:
       'Das Browser-localStorage-Limit wurde erreicht. Nutze kleinere Bilder, eine externe URL oder „Demo-Daten zurücksetzen“.',

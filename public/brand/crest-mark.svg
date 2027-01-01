@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Mavis' Miniatures — The Painter's Guild Crest">
+  <!-- Crossed Miniature Paintbrush (top-left to bottom-right) -->
+  <g stroke="#241c15" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round">
+    <!-- Wooden handle -->
+    <path d="M31 38 L94 101 C98 105 103 108 105 106 C107 104 104 99 100 95 L37 32 Z" fill="#8b5a2b" />
+    <!-- Handle highlight -->
+    <path d="M35 34 L97 96" stroke="#c89252" stroke-width="1.4" opacity="0.7" />
+    <!-- Metal ferrule -->
+    <path d="M23 30 L32 39 L39 32 L30 23 Z" fill="#c9b493" />
+    <line x1="27" y1="34" x2="34" y2="27" stroke="#241c15" stroke-width="1.4" />
+    <!-- Bristle body -->
+    <path d="M28 24 C24 17 17 13 13 13 C13 18 17 24 23 29 Z" fill="#5c3d22" />
+    <!-- Gold-dipped bristle tip -->
+    <path d="M21 19 C18 15.5 15 13.5 13 13 C13.5 15.5 15.5 19 19 21.5 C20.5 21.5 21 20.5 21 19 Z" fill="#e69a28" stroke="#241c15" stroke-width="1.4" />
+  </g>
+
+  <!-- Crossed Medieval Shortsword (bottom-left to top-right) -->
+  <g stroke="#241c15" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round">
+    <!-- Blade -->
+    <path d="M36 86 L97 25 L112 13 L100 28 L39 89 Z" fill="#f5dfb5" />
+    <!-- Blade fuller / light edge -->
+    <path d="M39 89 L100 28 L112 13 L97 25 Z" fill="#fdf1dc" stroke="none" opacity="0.55" />
+    <line x1="40" y1="86" x2="105" y2="20" stroke="#9e8254" stroke-width="1.4" />
+    <!-- Guard / quillons -->
+    <path d="M26 78 C30 82 34 86 38 90 C42 94 46 98 50 100 L46 104 C42 100 37 95 33 91 C29 87 24 82 20 79 Z" fill="#e69a28" />
+    <!-- Grip -->
+    <path d="M31 90 L19 102 L26 109 L38 97 Z" fill="#6b4222" />
+    <line x1="27" y1="94" x2="34" y2="101" stroke="#241c15" stroke-width="1.6" />
+    <line x1="23" y1="98" x2="30" y2="105" stroke="#241c15" stroke-width="1.6" />
+    <!-- Pommel -->
+    <circle cx="19" cy="109" r="6" fill="#e69a28" />
+    <circle cx="17.8" cy="107.8" r="2.2" fill="#f5dfb5" stroke="none" />
+  </g>
+
+  <!-- Central Heraldic Shield -->
+  <g stroke="#241c15" stroke-linejoin="round">
+    <!-- Outer gold rim with espresso outline -->
+    <path
+      d="M64 26 L98 39 V66 C98 87.5 82.8 100.5 64 107 C45.2 100.5 30 87.5 30 66 V39 Z"
+      fill="#e69a28"
+      stroke-width="3.2"
+    />
+    <!-- Top-left bevel highlight on gold rim -->
+    <path
+      d="M64 28 L32 40.2 V65.8 C32 76.2 36.2 84.8 43.2 91.6 L47 87 C41.2 81.4 37.8 74 37.8 65.2 V44.2 L64 34 Z"
+      fill="#f5dfb5"
+      stroke="none"
+      opacity="0.7"
+    />
+    <!-- Inner crimson field -->
+    <path
+      d="M64 34 L90 44.5 V65.5 C90 82 78.2 92.2 64 98 C49.8 92.2 38 82 38 65.5 V44.5 Z"
+      fill="#7a200d"
+      stroke-width="2.2"
+    />
+    <!-- Right-side subtle shadow facet -->
+    <path
+      d="M64 34 L90 44.5 V65.5 C90 82 78.2 92.2 64 98 Z"
+      fill="#5e1709"
+      stroke="none"
+      opacity="0.4"
+    />
+  </g>
+
+  <!-- Sculpted Ivory Serif "M" -->
+  <g transform="translate(0, 1)">
+    <!-- Soft shadow -->
+    <path
+      d="M44 82 V79 L48.2 77.8 V53.6 L44 52.4 V49.5 H54.6 L64 68.4 L73.4 49.5 H84 V52.4 L79.8 53.6 V77.8 L84 79 V82 H70.2 V79 L73.6 77.8 V59.2 L64.4 77.8 H62 L52.8 59.2 V77.8 L56.2 79 V82 Z"
+      fill="#241c15"
+      opacity="0.45"
+      transform="translate(1.8, 2)"
+    />
+    <!-- Main ivory letterform -->
+    <path
+      d="M44 82 V79 L48.2 77.8 V53.6 L44 52.4 V49.5 H54.6 L64 68.4 L73.4 49.5 H84 V52.4 L79.8 53.6 V77.8 L84 79 V82 H70.2 V79 L73.6 77.8 V59.2 L64.4 77.8 H62 L52.8 59.2 V77.8 L56.2 79 V82 Z"
+      fill="#fdf1dc"
+      stroke="#241c15"
+      stroke-width="1.6"
+      stroke-linejoin="round"
+    />
+    <!-- Warm gold right bevel facet -->
+    <path
+      d="M64 68.4 L73.4 49.5 H84 V52.4 L79.8 53.6 V77.8 L84 79 V82 H70.2 V79 L73.6 77.8 V59.2 L64.4 77.8 H63.2 Z"
+      fill="#f5dfb5"
+      opacity="0.45"
+    />
+  </g>
+</svg>

@@ -2224,3 +2224,51 @@ export function countUnreadMessages(conversations = [], currentUserId = null) {
   }
   return total;
 }
+
+/**
+ * Formats a localized message when a user hits an AI Auto-Fill rate limit (#6).
+ * @param {object|null|undefined} rateLimit
+ * @returns {string}
+ */
+export function formatAiRateLimitMessage(rateLimit) {
+  const info = rateLimit && typeof rateLimit === 'object' ? rateLimit : {};
+  const retrySec = Math.max(60, Number.parseInt(String(info.retry_after_seconds ?? 60), 10) || 60);
+  if (info.reason === 'daily_limit') {
+    const hours = Math.max(1, Math.ceil(retrySec / 3600));
+    const limit = Number.parseInt(String(info.daily_limit ?? 60), 10) || 60;
+    return t('store.aiRateLimitDaily', { limit, hours });
+  }
+  const minutes = Math.max(1, Math.ceil(retrySec / 60));
+  const limit = Number.parseInt(String(info.hourly_limit ?? 20), 10) || 20;
+  return t('store.aiRateLimitHourly', { limit, minutes });
+}
+
+/**
+ * Validates that an auth redirect URL points to an allowed origin (#10).
+ * @param {string} rawUrl
+ * @param {string} [fallbackUrl='https://mavisminiatures.github.io/?auth=recovery']
+ * @returns {string}
+ */
+export function sanitizeAuthRedirectUrl(
+  rawUrl,
+  fallbackUrl = 'https://mavisminiatures.github.io/?auth=recovery'
+) {
+  const clean = String(rawUrl ?? '').trim();
+  if (!clean) return fallbackUrl;
+  let parsed;
+  try {
+    parsed = new URL(clean);
+  } catch {
+    return fallbackUrl;
+  }
+  if (parsed.origin === 'https://mavisminiatures.github.io') {
+    return parsed.toString();
+  }
+  if (
+    parsed.protocol === 'http:' &&
+    (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1')
+  ) {
+    return parsed.toString();
+  }
+  return fallbackUrl;
+}

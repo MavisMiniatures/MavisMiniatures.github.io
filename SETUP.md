@@ -123,9 +123,14 @@ It checks that the caller is an **approved contributor**, sends the live compend
 1. In your Supabase project, open **Edge Functions -> Secrets** (or **Project Settings -> Edge Functions -> Secrets**).
 2. Add a secret named `GEMINI_API_KEY` with your copied API key.
    - *(Optional)* Add `GEMINI_MODEL` if you want to pin a specific Gemini model ID (for example `gemini-3.5-flash-lite`); otherwise the function automatically tries the latest Flash / Flash-Lite models.
+   - *(Optional)* Tune per-user rate limits with `AI_RATE_LIMIT_PER_HOUR` (default `20`) and `AI_RATE_LIMIT_PER_DAY` (default `60`). Usage is tracked in `public.ai_usage_log` via `check_and_record_ai_usage`, and top tags are loaded via the `get_top_miniature_tags` RPC instead of scanning the full `miniatures` table.
 3. Never paste `GEMINI_API_KEY` into any frontend file (`js/config.js`, `index.html`, etc.).
+4. Re-deploy `analyze-miniature` after updating `supabase/functions/analyze-miniature/index.ts`:
+   ```bash
+   supabase functions deploy analyze-miniature
+   ```
 
-> **Free-tier note:** Free Gemini API usage requires no billing setup and has generous daily limits for a friend group, though Google may use free-tier prompts and images to improve its models. If you ever want zero training usage and higher rate limits, link billing in Google AI Studio for Pay-As-You-Go.
+> **Free-tier note:** Free Gemini API usage requires no billing setup and has generous daily limits for a friend group, though Google may use free-tier prompts and images to improve its models. If you hit free-tier quotas or want zero training usage and higher rate limits, link billing in Google AI Studio for Pay-As-You-Go.
 
 ---
 
@@ -140,3 +145,13 @@ To enable it:
 2. In your GitHub repository, go to **Settings -> Secrets and variables -> Actions -> Variables**.
 3. Add a repository variable named `VITE_SENTRY_DSN` with your copied DSN.
 4. Push to `master` (or re-run **Deploy to GitHub Pages**). The build workflow automatically injects `VITE_SENTRY_DSN` during `vite build`.
+
+---
+
+## Step 10: Hardened Username Sign-In & Password Reset (`auth-helper`)
+To prevent unauthenticated email enumeration, `public.resolve_login_email` and `public.resolve_password_reset_email` are restricted to `service_role`. Username sign-in and password-reset requests go through the server-side Edge Function at [`supabase/functions/auth-helper/index.ts`](supabase/functions/auth-helper/index.ts), which returns generic password-reset responses.
+
+Deploy it with JWT verification disabled (since callers are signed out):
+```bash
+supabase functions deploy auth-helper --no-verify-jwt
+```

@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">
+  <defs>
+    <linearGradient id="cw-stone" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#a8a298"/>
+      <stop offset="50%" stop-color="#706b65"/>
+      <stop offset="100%" stop-color="#423f3a"/>
+    </linearGradient>
+    <radialGradient id="cw-torch-glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#ffe080" stop-opacity="0.9"/>
+      <stop offset="45%" stop-color="#ff7d1a" stop-opacity="0.38"/>
+      <stop offset="100%" stop-color="#ff5500" stop-opacity="0"/>
+    </radialGradient>
+    <mask id="cw-cutout">
+      <rect x="0" y="0" width="200" height="200" fill="white"/>
+      <circle cx="100" cy="100" r="65.2" fill="black"/>
+    </mask>
+  </defs>
+  <!-- Taller crenellated battlements -->
+  <g fill="url(#cw-stone)" stroke="#262320" stroke-width="1.6" stroke-linejoin="round">
+    <rect x="88" y="3" width="24" height="21" rx="2"/>
+    <rect x="49" y="10" width="22" height="21" rx="2" transform="rotate(-26 60 20.5)"/>
+    <rect x="129" y="10" width="22" height="21" rx="2" transform="rotate(26 140 20.5)"/>
+    <rect x="19" y="33" width="19" height="19" rx="2" transform="rotate(-50 28.5 42.5)"/>
+    <rect x="162" y="33" width="19" height="19" rx="2" transform="rotate(50 171.5 42.5)"/>
+  </g>
+  <!-- Chunkier circular stone rampart -->
+  <g mask="url(#cw-cutout)">
+    <circle cx="100" cy="100" r="91" fill="url(#cw-stone)"/>
+    <g stroke="#292622" stroke-width="1.9" fill="none">
+      <circle cx="100" cy="100" r="78.5" stroke-opacity="0.6"/>
+      <line x1="100" y1="9" x2="100" y2="35"/>
+      <line x1="131" y1="15" x2="122" y2="39"/>
+      <line x1="158" y1="30" x2="142" y2="50"/>
+      <line x1="179" y1="54" x2="157" y2="67"/>
+      <line x1="190" y1="84" x2="164" y2="89"/>
+      <line x1="190" y1="116" x2="164" y2="111"/>
+      <line x1="179" y1="146" x2="157" y2="133"/>
+      <line x1="158" y1="170" x2="142" y2="150"/>
+      <line x1="131" y1="185" x2="122" y2="161"/>
+      <line x1="69" y1="185" x2="78" y2="161"/>
+      <line x1="42" y1="170" x2="58" y2="150"/>
+      <line x1="21" y1="146" x2="43" y2="133"/>
+      <line x1="10" y1="116" x2="36" y2="111"/>
+      <line x1="10" y1="84" x2="36" y2="89"/>
+      <line x1="21" y1="54" x2="43" y2="67"/>
+      <line x1="42" y1="30" x2="58" y2="50"/>
+      <line x1="69" y1="15" x2="78" y2="39"/>
+    </g>
+    <circle cx="100" cy="100" r="87" fill="none" stroke="#cfc8bc" stroke-width="1.6" opacity="0.45"/>
+    <!-- Lush emerald moss patches -->
+    <g fill="#476e32" opacity="0.92">
+      <circle cx="46" cy="40" r="5.5"/><circle cx="52" cy="34" r="3.8"/>
+      <circle cx="148" cy="162" r="5.8"/><circle cx="154" cy="155" r="4"/>
+      <circle cx="54" cy="164" r="4.5"/><circle cx="152" cy="44" r="4"/>
+    </g>
+  </g>
+  <!-- Bolder iron portcullis spikes -->
+  <g fill="#25282e" stroke="#111317" stroke-width="0.7">
+    <polygon points="79,34 83,34 81,46"/>
+    <polygon points="90,32 94,32 92,45"/>
+    <polygon points="106,32 110,32 108,45"/>
+    <polygon points="117,34 121,34 119,46"/>
+  </g>
+  <circle cx="100" cy="100" r="91" fill="none" stroke="#24211d" stroke-width="2.6"/>
+  <circle cx="100" cy="100" r="65.8" fill="none" stroke="#24211d" stroke-width="3.6"/>
+  <circle cx="100" cy="100" r="67.5" fill="none" stroke="#bab3a7" stroke-width="1" opacity="0.65"/>
+  <!-- Larger iron wall torches -->
+  <g>
+    <circle cx="18" cy="91" r="19" fill="url(#cw-torch-glow)"/>
+    <path d="M14 98 L22 98 L20 115 L16 115 Z" fill="#332c27" stroke="#171411" stroke-width="0.9"/>
+    <path d="M13 98 Q18 78 23 98 Z" fill="#ff731a"/>
+    <path d="M15.5 98 Q18 86 20.5 98 Z" fill="#ffe47d"/>
+  </g>
+  <g>
+    <circle cx="182" cy="91" r="19" fill="url(#cw-torch-glow)"/>
+    <path d="M178 98 L186 98 L184 115 L180 115 Z" fill="#332c27" stroke="#171411" stroke-width="0.9"/>
+    <path d="M177 98 Q182 78 187 98 Z" fill="#ff731a"/>
+    <path d="M179.5 98 Q182 86 184.5 98 Z" fill="#ffe47d"/>
+  </g>
+  <!-- Larger heraldic kite shield boss -->
+  <g transform="translate(100 175)">
+    <path d="M-15 -14 L15 -14 L14 3 C12 13, 5 18, 0 20 C-5 18, -12 13, -14 3 Z" fill="#7a1915" stroke="#d9a641" stroke-width="2.5"/>
+    <path d="M-11 -5 L0 -11 L11 -5 L11 2 L0 -4 L-11 2 Z" fill="#ebb950"/>
+  </g>
+</svg>

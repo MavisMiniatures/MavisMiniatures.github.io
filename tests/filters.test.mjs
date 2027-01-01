@@ -33,6 +33,7 @@ import {
   filterGameListings,
   filterMiniatures,
   filterProfilesByQuery,
+  formatAiRateLimitMessage,
   formatCoarseLocation,
   getDetailNavigationState,
   getEffectiveMiniatureLocation,
@@ -59,6 +60,7 @@ import {
   parseSharedLibraryParams,
   sanitizeAiNameHint,
   sanitizeAiSuggestion,
+  sanitizeAuthRedirectUrl,
   sanitizePostgrestSearchTerm,
   sortProfilesForAdmin,
   summarizeBorrowBag,
@@ -1337,6 +1339,7 @@ test('renderNotificationEmail renders all 6 notification templates and fallback 
     assert.match(rendered.html, /<!DOCTYPE html>/);
     assert.match(rendered.html, /background:#f6efe0/);
     assert.match(rendered.html, /#7a0505/);
+    assert.match(rendered.html, /\/brand\/email-banner\.png/);
   }
   assert.match(req.html, /\?modal=loans&amp;tab=incoming/);
   assert.match(approved.html, /\?modal=loans&amp;tab=mine/);
@@ -2335,4 +2338,39 @@ test('contests, forum, direct message helpers, and modal routes work properly', 
   assert.equal(buildModalSearch('', { type: 'messages' }), '?modal=messages');
   assert.equal(buildStorageAvatarPath('uid-42', 'webp', 12345), 'uid-42/avatar/12345.webp');
   assert.equal(buildStorageAvatarPath('uid-42', '.jpg', 999), 'uid-42/avatar/999.jpg');
+});
+
+test('AI rate-limit formatting and auth redirect validation (#6, #10)', () => {
+  const hourly = formatAiRateLimitMessage({
+    reason: 'hourly_limit',
+    hourly_limit: 20,
+    retry_after_seconds: 900,
+  });
+  assert.match(hourly, /20/);
+  assert.match(hourly, /15/);
+
+  const daily = formatAiRateLimitMessage({
+    reason: 'daily_limit',
+    daily_limit: 60,
+    retry_after_seconds: 7200,
+  });
+  assert.match(daily, /60/);
+  assert.match(daily, /2/);
+
+  assert.equal(
+    sanitizeAuthRedirectUrl('https://mavisminiatures.github.io/?auth=recovery'),
+    'https://mavisminiatures.github.io/?auth=recovery'
+  );
+  assert.equal(
+    sanitizeAuthRedirectUrl('http://localhost:5173/?auth=recovery'),
+    'http://localhost:5173/?auth=recovery'
+  );
+  assert.equal(
+    sanitizeAuthRedirectUrl('https://evil.example/steal-token'),
+    'https://mavisminiatures.github.io/?auth=recovery'
+  );
+  assert.equal(
+    sanitizeAuthRedirectUrl('javascript:alert(1)'),
+    'https://mavisminiatures.github.io/?auth=recovery'
+  );
 });

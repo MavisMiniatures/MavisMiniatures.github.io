@@ -99,7 +99,22 @@ a:hover {
 
 .brand-group {
   display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.brand-crest {
+  width: 48px;
+  height: 48px;
+  flex: 0 0 auto;
+  object-fit: contain;
+  filter: drop-shadow(0 1px 2px rgba(36, 28, 21, 0.22));
+}
+
+.brand-text {
+  display: flex;
   flex-direction: column;
+  min-width: 0;
 }
 
 .site-title {
@@ -322,11 +337,6 @@ a:hover {
 .account-menu-avatar.frame-arcane_rune {
   border: 2px solid #2b5fa8;
   box-shadow: 0 0 0 1px #8eb8ff;
-}
-
-.account-menu-avatar.frame-dragonscale {
-  border: 2px dashed #1d5e3a;
-  box-shadow: 0 0 0 1px #d59d3a;
 }
 
 .account-menu-avatar.frame-gilded_laurels {
@@ -3037,10 +3047,6 @@ button.user-badge:hover {
   border: 4px solid #2b5fa8;
   box-shadow: 0 0 0 3px #8eb8ff, 0 0 14px rgba(43, 95, 168, 0.45);
 }
-.profile-avatar-wrap.frame-dragonscale {
-  border: 4px dashed #1d5e3a;
-  box-shadow: 0 0 0 3px #d59d3a, 0 4px 14px rgba(29, 94, 58, 0.35);
-}
 .profile-avatar-wrap.frame-gilded_laurels {
   border: 5px double #e69a28;
   box-shadow: 0 0 0 3px #7a200d, 0 0 16px rgba(230, 154, 40, 0.55);
@@ -4893,6 +4899,15 @@ button.user-badge:hover {
     grid-template-columns: repeat(2, 1fr);
   }
 
+  .brand-group {
+    gap: 10px;
+  }
+
+  .brand-crest {
+    width: 40px;
+    height: 40px;
+  }
+
   .site-title {
     font-size: 1.45rem;
   }
@@ -4940,6 +4955,10 @@ html[data-theme='dark'] body {
     radial-gradient(circle at top left, rgba(230, 154, 40, 0.08), transparent 45%),
     radial-gradient(circle at bottom right, rgba(168, 52, 28, 0.1), transparent 45%),
     var(--bg-page);
+}
+
+html[data-theme='dark'] .brand-crest {
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.48));
 }
 
 /* Header, selects, buttons, dropdowns */
