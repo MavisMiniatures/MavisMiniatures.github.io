@@ -10,7 +10,11 @@ import {
   isSupabaseConfigured,
 } from '../js/config.js';
 import { renderNotificationEmail } from '../scripts/notification-templates.mjs';
-import { buildSupabaseRestHeaders, buildSupabaseRestUrl } from '../scripts/send-notifications.mjs';
+import {
+  buildSupabaseRestHeaders,
+  buildSupabaseRestUrl,
+  buildTransactionalEmailRequest,
+} from '../scripts/send-notifications.mjs';
 import { SEED_LOANS, SEED_MINIATURES } from '../js/seed-data.js';
 import {
   buildBorrowedQuantityMap,
@@ -29,6 +33,7 @@ import {
   countUnreadMessages,
   describeAvailability,
   displayNameFromUser,
+  expandLocalizedSearchQuery,
   filterForumPosts,
   filterGameListings,
   filterMiniatures,
@@ -79,6 +84,11 @@ import {
 } from '../js/filters.js';
 import { buildStorageAvatarPath, buildStorageImagePaths } from '../js/image-utils.js';
 import { buildSentryEnvelope, parseSentryDsn, scrubUrlForTelemetry } from '../js/telemetry.js';
+import { setLocale } from '../js/i18n.js';
+import {
+  sanitizePublicContributorRecord,
+  sanitizeWinningMiniatureRecord,
+} from '../js/stores/shared.js';
 
 test('isSupabaseConfigured returns true with clean base Supabase URL and key', () => {
   assert.equal(isSupabaseConfigured(), true);
@@ -2372,5 +2382,94 @@ test('AI rate-limit formatting and auth redirect validation (#6, #10)', () => {
   assert.equal(
     sanitizeAuthRedirectUrl('javascript:alert(1)'),
     'https://mavisminiatures.github.io/?auth=recovery'
+  );
+});
+
+test('transactional email builder, search expansion, and winning mini sanitizer (#1, #4, #55)', () => {
+  const resend = buildTransactionalEmailRequest({
+    provider: 'resend',
+    apiKey: 're_test_123',
+    from: 'noreply@example.com',
+    fromName: "Mavis' Miniatures",
+    to: 'friend@example.com',
+    subject: 'Hi',
+    text: 'Body',
+    html: '<p>Body</p>',
+  });
+  assert.equal(resend.url, 'https://api.resend.com/emails');
+  assert.equal(resend.headers.Authorization, 'Bearer re_test_123');
+  assert.deepEqual(resend.body.to, ['friend@example.com']);
+
+  const brevo = buildTransactionalEmailRequest({
+    provider: 'brevo',
+    apiKey: 'xkeysib-123',
+    from: 'noreply@example.com',
+    to: 'friend@example.com',
+    subject: 'Hi',
+    text: 'Body',
+    html: '<p>Body</p>',
+  });
+  assert.equal(brevo.url, 'https://api.brevo.com/v3/smtp/email');
+  assert.equal(brevo.headers['api-key'], 'xkeysib-123');
+
+  const postmark = buildTransactionalEmailRequest({
+    provider: 'postmark',
+    apiKey: 'pm-123',
+    from: 'noreply@example.com',
+    to: 'friend@example.com',
+    subject: 'Hi',
+    text: 'Body',
+    html: '<p>Body</p>',
+  });
+  assert.equal(postmark.url, 'https://api.postmarkapp.com/email');
+  assert.equal(postmark.headers['X-Postmark-Server-Token'], 'pm-123');
+
+  assert.throws(() =>
+    buildTransactionalEmailRequest({
+      provider: 'unknown',
+      apiKey: 'k',
+      from: 'a@b.com',
+      to: 'c@d.com',
+      subject: 'Hi',
+      text: 'Body',
+      html: '<p>Body</p>',
+    })
+  );
+
+  setLocale('de', { persist: false });
+  assert.equal(expandLocalizedSearchQuery('Drache'), 'Dragon');
+  assert.equal(expandLocalizedSearchQuery('Winzig'), 'Tiny');
+  assert.equal(expandLocalizedSearchQuery('Goblin'), 'Goblin');
+  setLocale('en', { persist: false });
+
+  assert.equal(
+    sanitizePublicContributorRecord({ username: 'Mavis' }).show_decorations_on_cards,
+    true
+  );
+  assert.equal(
+    sanitizePublicContributorRecord({ username: 'Mavis', show_decorations_on_cards: false })
+      .show_decorations_on_cards,
+    false
+  );
+  assert.equal(sanitizeWinningMiniatureRecord({ contest_title: 'Missing ID' }), null);
+  assert.deepEqual(
+    sanitizeWinningMiniatureRecord({
+      miniature_id: 'm-1',
+      contest_id: 'c-1',
+      contest_title: 'Winter Paint-Off',
+      contest_theme: 'Frost',
+      badge_id: 'contest_winner',
+      winner_name: 'Mavis',
+      completed_at: '2027-01-01T00:00:00Z',
+    }),
+    {
+      miniature_id: 'm-1',
+      contest_id: 'c-1',
+      contest_title: 'Winter Paint-Off',
+      contest_theme: 'Frost',
+      badge_id: 'contest_winner',
+      winner_name: 'Mavis',
+      completed_at: '2027-01-01T00:00:00Z',
+    }
   );
 });

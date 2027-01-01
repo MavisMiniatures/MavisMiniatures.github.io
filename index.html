@@ -752,6 +752,7 @@
             <div>
               <h2 id="detailName" class="mini-card-title" style="font-size: 1.5rem"></h2>
               <p id="detailSubtitle" class="mini-card-subtitle"></p>
+              <div id="detailWinnerBadges" class="detail-winner-badges hidden"></div>
             </div>
             <button
               id="detailCloseBtn"
@@ -804,8 +805,9 @@
             />
           </div>
 
-          <p class="property-line">
+          <p class="property-line detail-owner-line">
             <strong data-i18n="detail.ownerLabel">Owner:</strong>
+            <span id="detailOwnerAvatar" class="card-owner-avatar-wrap hidden" aria-hidden="true"></span>
             <button id="detailOwner" type="button" class="owner-link-btn"></button>
           </p>
           <p id="detailLocationRow" class="property-line hidden">
@@ -2614,6 +2616,17 @@
                   Featured Showcase (up to 3 miniatures)
                 </span>
                 <div id="accountFeaturedMinisGroup" class="profile-check-grid"></div>
+              </div>
+              <div class="field-group">
+                <label class="checkbox-line" for="accountShowDecorationsOnCards">
+                  <input id="accountShowDecorationsOnCards" type="checkbox" checked />
+                  <span data-i18n="account.showDecorationsOnCardsLabel">
+                    Show avatar frame &amp; accent theme on my compendium cards and miniature details
+                  </span>
+                </label>
+                <p class="upload-hint" data-i18n="account.showDecorationsOnCardsHint">
+                  Turn this off if you prefer your miniature cards and detail pop-ups to use the classic parchment style.
+                </p>
               </div>
               <div id="accountDecorationsError" class="form-error hidden"></div>
               <button

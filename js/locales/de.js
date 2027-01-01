@@ -161,6 +161,8 @@ export const de = {
       '{start}–{end} von {filtered} passenden Miniaturen ({total} insgesamt) • Seite {page} von {totalPages}',
     viewMiniAria: '{name} ansehen',
     ownerLabel: 'Besitzer: {owner}',
+    contestWinnerBadge: 'Wettbewerbssieger',
+    contestWinnerTooltip: 'Gewinner von „{contest}“',
     addToBagShort: '+ Beutel',
     inBagShort: '✓ Im Beutel ({qty})',
     addToBagAria: '{name} in den Leihbeutel legen',
@@ -737,6 +739,10 @@ export const de = {
     lockedOptionSuffix: ' (Freischaltung durch Abzeichen: {badge})',
     lockedTitleSuffix: ' ({requirement})',
     saveDecorations: 'Dekorationen speichern',
+    showDecorationsOnCardsLabel:
+      'Avatarrahmen & Akzentfarbe auf meinen Kompendium-Karten und Miniatur-Details anzeigen',
+    showDecorationsOnCardsHint:
+      'Deaktiviere dies, wenn deine Karten und Detail-Pop-ups den klassischen Pergament-Stil nutzen sollen.',
     decorationsSavedToast: 'Profil-Dekorationen gespeichert!',
     decorationsFailed: 'Dekorationen konnten nicht gespeichert werden.',
     passwordSection: 'Passwort ändern',

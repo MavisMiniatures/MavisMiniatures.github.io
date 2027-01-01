@@ -161,6 +161,8 @@ export const en = {
       'Showing {start}–{end} of {filtered} matching miniatures ({total} total) • Page {page} of {totalPages}',
     viewMiniAria: 'View {name}',
     ownerLabel: 'Owner: {owner}',
+    contestWinnerBadge: 'Contest Winner',
+    contestWinnerTooltip: 'Winner of "{contest}"',
     addToBagShort: '+ Bag',
     inBagShort: '✓ In Bag ({qty})',
     addToBagAria: 'Add {name} to Borrow Bag',
@@ -728,6 +730,10 @@ export const en = {
     lockedOptionSuffix: ' (unlock with badge: {badge})',
     lockedTitleSuffix: ' ({requirement})',
     saveDecorations: 'Save Decorations',
+    showDecorationsOnCardsLabel:
+      'Show avatar frame & accent theme on my compendium cards and miniature details',
+    showDecorationsOnCardsHint:
+      'Turn this off if you prefer your miniature cards and detail pop-ups to use the classic parchment style.',
     decorationsSavedToast: 'Profile decorations saved!',
     decorationsFailed: 'Could not save profile decorations.',
     passwordSection: 'Change Password',

@@ -13,6 +13,7 @@ import {
   els,
   isEditableTarget,
   populateSelectOptions,
+  rememberMiniatures,
   showToast,
   state,
   store,
@@ -21,6 +22,7 @@ import {
 import {
   applyFiltersFromUrl,
   clearLoadingSkeletons,
+  refreshServerFacets,
   render,
   renderLoadingSkeletons,
   wireGalleryEvents,
@@ -381,6 +383,48 @@ function closeAllModals({ syncUrl = true, includeProfilePage = false } = {}) {
   }
 }
 
+async function loadWinningMiniatures() {
+  if (typeof store.listWinningMiniatures !== 'function') return;
+  try {
+    const wins = await store.listWinningMiniatures();
+    const map = new Map();
+    for (const win of Array.isArray(wins) ? wins : []) {
+      if (!win || !win.miniature_id) continue;
+      if (!map.has(win.miniature_id)) map.set(win.miniature_id, []);
+      map.get(win.miniature_id).push(win);
+    }
+    state.contestWinsByMiniId = map;
+  } catch {
+    // Non-fatal
+  }
+}
+
+async function hydrateMissingBagMiniatures() {
+  if (
+    !state.serverSearchActive ||
+    !Array.isArray(state.borrowBag) ||
+    state.borrowBag.length === 0
+  ) {
+    return;
+  }
+  const missingIds = state.borrowBag
+    .map((entry) => entry?.miniature_id)
+    .filter((id) => id && !state.miniaturesById.has(id));
+  if (missingIds.length === 0 || typeof store.searchMiniatures !== 'function') return;
+  try {
+    const res = await store.searchMiniatures({
+      ids: missingIds,
+      page: 1,
+      pageSize: missingIds.length,
+    });
+    if (res && !res.fallback && Array.isArray(res.items)) {
+      rememberMiniatures(res.items);
+    }
+  } catch {
+    // Non-fatal
+  }
+}
+
 function applyModalRoute(route, { fromPopstate = false } = {}) {
   if (fromPopstate) {
     closeAllModals({ syncUrl: false, includeProfilePage: true });
@@ -389,7 +433,8 @@ function applyModalRoute(route, { fromPopstate = false } = {}) {
 
   switch (route.type) {
     case 'mini': {
-      const mini = state.miniatures.find((m) => m.id === route.id);
+      const mini =
+        state.miniaturesById?.get(route.id) || state.miniatures.find((m) => m.id === route.id);
       if (mini) {
         const filteredIdx = state.filteredMiniatures.findIndex((m) => m.id === mini.id);
         if (filteredIdx >= 0) {
@@ -400,6 +445,22 @@ function applyModalRoute(route, { fromPopstate = false } = {}) {
           }
         }
         openDetailModal(mini, { historyMode: 'none' });
+      } else if (state.serverSearchActive && typeof store.getMiniatureById === 'function') {
+        store
+          .getMiniatureById(route.id)
+          .then((found) => {
+            if (found) {
+              rememberMiniatures([found]);
+              openDetailModal(found, { historyMode: 'none' });
+            } else {
+              syncModalUrl(null, 'replace');
+              showToast(t('detail.notFoundToast'), true);
+            }
+          })
+          .catch(() => {
+            syncModalUrl(null, 'replace');
+            showToast(t('detail.notFoundToast'), true);
+          });
       } else {
         syncModalUrl(null, 'replace');
         showToast(t('detail.notFoundToast'), true);
@@ -564,6 +625,10 @@ function wireEvents() {
   wireContestsEvents({
     onOpenProfile: openProfilePage,
     onSelectMini: (mini) => openDetailModal(mini, { historyMode: 'none' }),
+    onContestsChanged: async () => {
+      await Promise.all([loadWinningMiniatures(), loadPublicContributors()]);
+      render();
+    },
   });
   wireForumEvents({
     onOpenProfile: openProfilePage,
@@ -767,14 +832,51 @@ async function init() {
         }
       }
     });
-    const [minis, loanResult, availResult] = await Promise.all([
-      store.listMiniatures(),
+    const [loanResult, availResult, serverFacets] = await Promise.all([
       store.listLoans(),
       store.listAvailability(),
+      store.mode === 'supabase' && typeof store.getMiniatureFacets === 'function'
+        ? store.getMiniatureFacets().catch(() => null)
+        : Promise.resolve(null),
       loadPublicContributors(),
+      loadWinningMiniatures(),
     ]);
+
+    if (serverFacets && serverFacets.source === 'postgres') {
+      const initialPage = await store.searchMiniatures({
+        query: state.filters.query,
+        owners: state.filters.owners,
+        creatureType: state.filters.creatureType,
+        size: state.filters.size,
+        system: state.filters.system,
+        location: state.filters.location,
+        availability: state.filters.availability,
+        tags: state.filters.tags,
+        tagMode: state.filters.tagMode,
+        sortBy: state.filters.sortBy,
+        page: state.currentPage,
+        pageSize: CONFIG.PAGE_SIZE,
+      });
+      if (initialPage && !initialPage.fallback) {
+        state.serverSearchActive = true;
+        state.serverFacets = serverFacets;
+        state.serverTotalCount = serverFacets.totalCount;
+        state.serverFilteredCount = initialPage.totalCount;
+        state.serverTotalPages = initialPage.totalPages;
+        state.miniatures = initialPage.items;
+        rememberMiniatures(initialPage.items);
+      } else {
+        const minis = await store.listMiniatures();
+        state.miniatures = minis;
+        rememberMiniatures(minis);
+      }
+    } else {
+      const minis = await store.listMiniatures();
+      state.miniatures = minis;
+      rememberMiniatures(minis);
+    }
+
     await loadCollections();
-    state.miniatures = minis;
     state.loans = loanResult.loans;
     state.loansTableMissing = Boolean(loanResult.tableMissing);
     state.availability =
@@ -784,6 +886,10 @@ async function init() {
     state.dataLoaded = true;
     state.lastLiveRefreshAt = Date.now();
     await applySharedLibraryFromUrl(window.location.search);
+    await hydrateMissingBagMiniatures();
+    if (state.serverSearchActive) {
+      await refreshServerFacets();
+    }
     reconcileBorrowBag();
     renderAuth();
     refreshLiveSubscription();

@@ -3,6 +3,9 @@ import { SEED_LOANS, SEED_MINIATURES } from '../seed-data.js';
 import {
   buildBorrowedQuantityMap,
   canEditMiniature,
+  collectFacets,
+  computeCollectionStats,
+  filterMiniatures,
   filterProfilesByQuery,
   getMiniatureAvailability,
   isAdmin,
@@ -42,6 +45,7 @@ import {
   sanitizeMiniatureRecord,
   sanitizeProfileRecord,
   sanitizePublicContributorRecord,
+  sanitizeWinningMiniatureRecord,
 } from './shared.js';
 
 const DEMO_MINIATURES_KEY = 'mavis_demo_miniatures_v1';
@@ -554,6 +558,115 @@ export function createDemoStore() {
 
     async listMiniatures() {
       return loadMiniatures();
+    },
+
+    async getMiniatureById(id) {
+      const cleanId = String(id ?? '').trim();
+      if (!cleanId) return null;
+      return loadMiniatures().find((m) => m.id === cleanId) || null;
+    },
+
+    async searchMiniatures({
+      query = '',
+      owners = [],
+      creatureType = '',
+      size = '',
+      system = '',
+      location = '',
+      availability = '',
+      tags = [],
+      tagMode = 'and',
+      ids = null,
+      sortBy = 'name-asc',
+      page = 1,
+      pageSize = CONFIG.PAGE_SIZE,
+    } = {}) {
+      const all = loadMiniatures();
+      const idSet = Array.isArray(ids) ? new Set(ids) : null;
+      const scoped = idSet ? all.filter((m) => idSet.has(m.id)) : all;
+      const loans = loadLoans();
+      const availMap = buildBorrowedQuantityMap(loans);
+      const contribs = new Map(
+        loadProfiles()
+          .filter((p) => p.approved && !p.is_blocked)
+          .map((p) => [
+            String(p.username ?? '')
+              .trim()
+              .toLowerCase(),
+            p,
+          ])
+      );
+      const filtered = filterMiniatures(
+        scoped,
+        {
+          query,
+          owners,
+          creatureType,
+          size,
+          system,
+          location,
+          availability,
+          tags,
+          tagMode,
+          sortBy,
+        },
+        availMap,
+        { contributorsByName: contribs }
+      );
+      const info = paginateItems(filtered, page, pageSize);
+      return {
+        items: info.items,
+        totalCount: filtered.length,
+        page: info.currentPage,
+        pageSize,
+        totalPages: info.totalPages,
+        source: 'demo',
+      };
+    },
+
+    async getMiniatureFacets() {
+      const all = loadMiniatures();
+      const loans = loadLoans();
+      const availMap = buildBorrowedQuantityMap(loans);
+      const contribs = new Map(
+        loadProfiles()
+          .filter((p) => p.approved && !p.is_blocked)
+          .map((p) => [
+            String(p.username ?? '')
+              .trim()
+              .toLowerCase(),
+            p,
+          ])
+      );
+      const facets = collectFacets(all, contribs);
+      const stats = computeCollectionStats(all, availMap, loans, getProfile());
+      return {
+        totalCount: all.length,
+        ...facets,
+        stats,
+        source: 'demo',
+      };
+    },
+
+    async listWinningMiniatures() {
+      const { contests } = await this.listPaintingContests();
+      const wins = [];
+      for (const c of contests) {
+        if (c.status !== 'completed' || !c.winner_entry_id) continue;
+        const entry = (c.entries || []).find((e) => e.id === c.winner_entry_id);
+        if (!entry || !entry.miniature_id) continue;
+        const win = sanitizeWinningMiniatureRecord({
+          miniature_id: entry.miniature_id,
+          contest_id: c.id,
+          contest_title: c.title,
+          contest_theme: c.theme,
+          badge_id: c.badge_id || 'contest_winner',
+          winner_name: c.winner_name || entry.author_name,
+          completed_at: c.updated_at,
+        });
+        if (win) wins.push(win);
+      }
+      return wins;
     },
 
     async saveMiniature(data, imageFile) {
@@ -1307,6 +1420,7 @@ export function createDemoStore() {
           ? decorations.featured_miniature_ids.slice(0, 3)
           : [],
         featured_badge: decorations.featured_badge || '',
+        show_decorations_on_cards: decorations.show_decorations_on_cards !== false,
       });
       saveProfiles(profiles);
       notifyAuth();

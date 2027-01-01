@@ -2272,3 +2272,47 @@ export function sanitizeAuthRedirectUrl(
   }
   return fallbackUrl;
 }
+
+const KNOWN_TYPE_KEYS = [
+  'Aberration',
+  'Beast',
+  'Celestial',
+  'Construct',
+  'Dragon',
+  'Elemental',
+  'Fey',
+  'Fiend',
+  'Giant',
+  'Humanoid',
+  'Monstrosity',
+  'Ooze',
+  'Plant',
+  'Undead',
+  'Terrain',
+  'Other',
+];
+
+const KNOWN_SIZE_KEYS = ['Tiny', 'Small', 'Medium', 'Large', 'Huge', 'Gargantuan'];
+
+/**
+ * Expands localized Creature Type or Size search terms (e.g. German "Drache" -> "Dragon")
+ * so Postgres search_miniatures finds canonical English records (#1).
+ * @param {string} rawQuery
+ * @returns {string}
+ */
+export function expandLocalizedSearchQuery(rawQuery) {
+  const clean = String(rawQuery ?? '').trim();
+  if (!clean) return '';
+  const needle = clean.toLowerCase();
+  for (const type of KNOWN_TYPE_KEYS) {
+    if (translateCreatureType(type).toLowerCase() === needle) {
+      return type;
+    }
+  }
+  for (const size of KNOWN_SIZE_KEYS) {
+    if (translateSize(size).toLowerCase() === needle) {
+      return size;
+    }
+  }
+  return clean;
+}

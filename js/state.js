@@ -39,6 +39,13 @@ export const state = {
   pendingConfirmEmail: '',
   initialCallbackHandled: false,
   miniatures: [],
+  miniaturesById: new Map(),
+  serverSearchActive: false,
+  serverFacets: null,
+  serverTotalCount: 0,
+  serverFilteredCount: 0,
+  serverTotalPages: 1,
+  contestWinsByMiniId: new Map(),
   loans: [],
   availability: new Map(),
   loansTableMissing: false,
@@ -171,6 +178,7 @@ export const els = {
   detailModal: document.getElementById('detailModal'),
   detailName: document.getElementById('detailName'),
   detailSubtitle: document.getElementById('detailSubtitle'),
+  detailWinnerBadges: document.getElementById('detailWinnerBadges'),
   detailShareBtn: document.getElementById('detailShareBtn'),
   detailMessageOwnerBtn: document.getElementById('detailMessageOwnerBtn'),
   detailCloseBtn: document.getElementById('detailCloseBtn'),
@@ -179,6 +187,7 @@ export const els = {
   detailNextBtn: document.getElementById('detailNextBtn'),
   detailNavCounter: document.getElementById('detailNavCounter'),
   detailImg: document.getElementById('detailImg'),
+  detailOwnerAvatar: document.getElementById('detailOwnerAvatar'),
   detailOwner: document.getElementById('detailOwner'),
   detailLocationRow: document.getElementById('detailLocationRow'),
   detailLocation: document.getElementById('detailLocation'),
@@ -394,6 +403,7 @@ export const els = {
   accountTitleSelect: document.getElementById('accountTitleSelect'),
   accountFeaturedBadgeSelect: document.getElementById('accountFeaturedBadgeSelect'),
   accountFeaturedMinisGroup: document.getElementById('accountFeaturedMinisGroup'),
+  accountShowDecorationsOnCards: document.getElementById('accountShowDecorationsOnCards'),
   accountDecorationsError: document.getElementById('accountDecorationsError'),
   accountDecorationsSubmitBtn: document.getElementById('accountDecorationsSubmitBtn'),
   compendiumView: document.getElementById('compendiumView'),
@@ -655,10 +665,26 @@ export function cleanAuthCallbackUrl() {
   window.history.replaceState(window.history.state, '', nextUrl);
 }
 
+export function rememberMiniatures(items) {
+  if (!(state.miniaturesById instanceof Map)) {
+    state.miniaturesById = new Map();
+  }
+  for (const m of Array.isArray(items) ? items : []) {
+    if (m && m.id) {
+      state.miniaturesById.set(m.id, m);
+    }
+  }
+}
+
 export function getMiniaturesMap() {
   const map = new Map();
+  if (state.miniaturesById instanceof Map) {
+    for (const [id, m] of state.miniaturesById.entries()) {
+      map.set(id, m);
+    }
+  }
   for (const m of state.miniatures) {
-    map.set(m.id, m);
+    if (m && m.id) map.set(m.id, m);
   }
   return map;
 }

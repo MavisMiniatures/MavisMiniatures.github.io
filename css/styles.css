@@ -1447,6 +1447,127 @@ button.owner-badge {
   text-align: left;
 }
 
+.card-owner-avatar-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  border-radius: 50%;
+}
+
+.card-owner-avatar-wrap .avatar-media {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--crimson);
+  color: #fdf1dc;
+  font-family: var(--font-ui);
+  font-size: 0.62rem;
+  font-weight: 700;
+}
+
+.card-owner-avatar-wrap .avatar-photo {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.card-owner-avatar-wrap .avatar-frame-overlay {
+  pointer-events: none;
+}
+
+.detail-owner-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.mini-winner-row,
+.detail-winner-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 4px 0 6px;
+}
+
+.winner-contest-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 3px;
+  background: linear-gradient(90deg, #f8e5b1, #efd282);
+  border: 1px solid #b5831c;
+  color: #4f3503;
+  font-family: var(--font-ui);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+/* Profile theme accents on compendium cards and detail modal (#55) */
+.mini-card[data-profile-theme='emerald'],
+#detailModal[data-profile-theme='emerald'] .modal-card {
+  --card-accent: #1d5e3a;
+  --card-accent-soft: rgba(29, 94, 58, 0.1);
+}
+
+.mini-card[data-profile-theme='sapphire'],
+#detailModal[data-profile-theme='sapphire'] .modal-card {
+  --card-accent: #1d4477;
+  --card-accent-soft: rgba(29, 68, 119, 0.1);
+}
+
+.mini-card[data-profile-theme='amber'],
+#detailModal[data-profile-theme='amber'] .modal-card {
+  --card-accent: #9b5b0a;
+  --card-accent-soft: rgba(155, 91, 10, 0.12);
+}
+
+.mini-card[data-profile-theme='obsidian'],
+#detailModal[data-profile-theme='obsidian'] .modal-card {
+  --card-accent: #2c2832;
+  --card-accent-soft: rgba(44, 40, 50, 0.1);
+}
+
+.mini-card[data-profile-theme='crimson'],
+#detailModal[data-profile-theme='crimson'] .modal-card {
+  --card-accent: var(--crimson);
+  --card-accent-soft: rgba(122, 32, 13, 0.08);
+}
+
+.mini-card[data-profile-theme] {
+  border-color: color-mix(in srgb, var(--card-accent) 45%, var(--border-warm));
+}
+
+.mini-card[data-profile-theme] .orange-border,
+#detailModal[data-profile-theme] .modal-card > .orange-border {
+  background: var(--card-accent);
+}
+
+.mini-card[data-profile-theme] .mini-card-title,
+#detailModal[data-profile-theme] #detailName {
+  color: var(--card-accent);
+}
+
+.mini-card[data-profile-theme] .tapered-rule polyline,
+#detailModal[data-profile-theme] .tapered-rule polyline {
+  fill: var(--card-accent);
+}
+
+.mini-card[data-profile-theme] .owner-badge {
+  background: var(--card-accent-soft);
+  border-color: color-mix(in srgb, var(--card-accent) 40%, var(--border-warm));
+}
+
 button.owner-badge:hover {
   border-color: var(--crimson-bright);
   color: var(--crimson-bright);
@@ -5214,4 +5335,40 @@ html[data-theme='dark'] .profile-page[data-profile-theme='crimson'],
 html[data-theme='dark'] .profile-page {
   --profile-accent: var(--crimson);
   --profile-accent-soft: rgba(227, 116, 91, 0.14);
+}
+
+html[data-theme='dark'] .winner-contest-pill {
+  background: linear-gradient(90deg, #4b3917, #61491c);
+  border-color: #a87b23;
+  color: #ffeab3;
+}
+
+html[data-theme='dark'] .mini-card[data-profile-theme='emerald'],
+html[data-theme='dark'] #detailModal[data-profile-theme='emerald'] .modal-card {
+  --card-accent: #58c98a;
+  --card-accent-soft: rgba(88, 201, 138, 0.14);
+}
+
+html[data-theme='dark'] .mini-card[data-profile-theme='sapphire'],
+html[data-theme='dark'] #detailModal[data-profile-theme='sapphire'] .modal-card {
+  --card-accent: #6ea8f5;
+  --card-accent-soft: rgba(110, 168, 245, 0.14);
+}
+
+html[data-theme='dark'] .mini-card[data-profile-theme='amber'],
+html[data-theme='dark'] #detailModal[data-profile-theme='amber'] .modal-card {
+  --card-accent: #f0b24a;
+  --card-accent-soft: rgba(240, 178, 74, 0.14);
+}
+
+html[data-theme='dark'] .mini-card[data-profile-theme='obsidian'],
+html[data-theme='dark'] #detailModal[data-profile-theme='obsidian'] .modal-card {
+  --card-accent: #c8bfd6;
+  --card-accent-soft: rgba(200, 191, 214, 0.14);
+}
+
+html[data-theme='dark'] .mini-card[data-profile-theme='crimson'],
+html[data-theme='dark'] #detailModal[data-profile-theme='crimson'] .modal-card {
+  --card-accent: var(--crimson);
+  --card-accent-soft: rgba(227, 116, 91, 0.14);
 }

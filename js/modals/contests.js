@@ -19,6 +19,7 @@ let contestsLoading = false;
 let contestsFormOpen = false;
 let onOpenProfileCb = () => {};
 let onSelectMiniCb = () => {};
+let onContestsChangedCb = () => {};
 
 function getMyMiniatures() {
   const ownerKey = String(state.profile?.username ?? '')
@@ -146,6 +147,7 @@ export function renderContestsModal() {
             await store.updateContestStatus(contest.id, 'voting');
             showToast(t('contests.votingOpenedToast', { title: contest.title }));
             await loadContests();
+            await onContestsChangedCb();
           } catch (err) {
             showToast(err?.message || t('contests.saveFailed'), true);
             votePhaseBtn.disabled = false;
@@ -176,6 +178,7 @@ export function renderContestsModal() {
                 : t('contests.finalizedNoWinnerToast')
             );
             await loadContests();
+            await onContestsChangedCb();
           } catch (err) {
             showToast(err?.message || t('contests.saveFailed'), true);
             finalizeBtn.disabled = false;
@@ -275,6 +278,7 @@ export function renderContestsModal() {
             await store.submitContestEntry(contest.id, mini, noteInput.value);
             showToast(t('contests.entrySubmittedToast', { name: mini.name }));
             await loadContests();
+            await onContestsChangedCb();
           } catch (err) {
             showToast(err?.message || t('contests.saveFailed'), true);
             submitBtn.disabled = false;
@@ -383,6 +387,7 @@ export function renderContestsModal() {
                 }
                 showToast(t('contests.voteUpdatedToast'));
                 await loadContests();
+                await onContestsChangedCb();
               } catch (err) {
                 showToast(err?.message || t('contests.saveFailed'), true);
                 voteBtn.disabled = false;
@@ -401,6 +406,7 @@ export function renderContestsModal() {
               await store.deleteContestEntry(entry.id);
               showToast(t('contests.entryDeletedToast'));
               await loadContests();
+              await onContestsChangedCb();
             } catch (err) {
               showToast(err?.message || t('contests.saveFailed'), true);
               removeBtn.disabled = false;
@@ -448,9 +454,14 @@ export function closeContestsModal({ syncUrl = true } = {}) {
   }
 }
 
-export function wireContestsEvents({ onOpenProfile = () => {}, onSelectMini = () => {} } = {}) {
+export function wireContestsEvents({
+  onOpenProfile = () => {},
+  onSelectMini = () => {},
+  onContestsChanged = () => {},
+} = {}) {
   onOpenProfileCb = onOpenProfile;
   onSelectMiniCb = onSelectMini;
+  onContestsChangedCb = onContestsChanged;
 
   els.contestsOpenBtn?.addEventListener('click', () => openContestsModal());
   els.contestsCloseBtn?.addEventListener('click', () => closeContestsModal());

@@ -10,6 +10,7 @@ import {
   PROFILE_THEMES,
   PROFILE_TITLES,
   getAvatarFrameDefinition,
+  getMiniatureCardDecorations,
   getProfileBackdropDefinition,
   getProfileTitleLabel,
   isDecorationUnlocked,
@@ -229,6 +230,7 @@ test('validateProfileDecorationsInput falls back for locked/invalid values, dedu
     profile_title: '',
     featured_miniature_ids: ['m1', 'm2', 'm3'],
     featured_badge: '',
+    show_decorations_on_cards: true,
   });
 
   const unlocked = validateProfileDecorationsInput(
@@ -240,6 +242,7 @@ test('validateProfileDecorationsInput falls back for locked/invalid values, dedu
       profile_title: 'dungeon_master_5',
       featured_badge: 'founder',
       featured_miniature_ids: [' a ', 'b', 'a'],
+      show_decorations_on_cards: false,
     },
     ['founder', 'dungeon_master_5']
   );
@@ -253,7 +256,46 @@ test('validateProfileDecorationsInput falls back for locked/invalid values, dedu
     profile_title: 'dungeon_master_5',
     featured_miniature_ids: ['a', 'b'],
     featured_badge: 'founder',
+    show_decorations_on_cards: false,
   });
+});
+
+test('getMiniatureCardDecorations respects show_decorations_on_cards toggle (#55)', () => {
+  const contribs = new Map([
+    [
+      'mavis',
+      {
+        username: 'Mavis',
+        avatar_frame: 'ember_forge',
+        profile_theme: 'sapphire',
+        show_decorations_on_cards: true,
+      },
+    ],
+    [
+      'alex',
+      {
+        username: 'Alex',
+        avatar_frame: 'dragonscale',
+        profile_theme: 'emerald',
+        show_decorations_on_cards: false,
+      },
+    ],
+  ]);
+
+  const on = getMiniatureCardDecorations({ owner: 'mavis' }, contribs);
+  assert.equal(on.showDecorations, true);
+  assert.equal(on.avatarFrame, 'ember_forge');
+  assert.equal(on.profileTheme, 'sapphire');
+
+  const off = getMiniatureCardDecorations({ owner: 'Alex' }, contribs);
+  assert.equal(off.showDecorations, false);
+  assert.equal(off.avatarFrame, 'none');
+  assert.equal(off.profileTheme, '');
+
+  const missing = getMiniatureCardDecorations({ owner: 'Ghost' }, contribs);
+  assert.equal(missing.showDecorations, false);
+  assert.equal(missing.avatarFrame, 'none');
+  assert.equal(missing.profileTheme, '');
 });
 
 test('sortDecorationsByUnlock places unlocked items before locked items while preserving order', () => {

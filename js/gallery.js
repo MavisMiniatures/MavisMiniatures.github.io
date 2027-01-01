@@ -1,9 +1,12 @@
+import { renderFramedAvatar } from './avatar.js';
 import { CONFIG } from './config.js';
+import { getMiniatureCardDecorations } from './decorations.js';
 import {
   canRequestBorrow,
   collectFacets,
   computeCollectionStats,
   describeAvailability,
+  expandLocalizedSearchQuery,
   filterMiniatures,
   getEffectiveMiniatureLocation,
   getMiniatureAvailability,
@@ -18,6 +21,7 @@ import { getBorrowBagQuantity } from './modals/borrow-bag.js';
 import {
   els,
   getFallbackSvgUrl,
+  rememberMiniatures,
   resolveImageUrl,
   showToast,
   state,
@@ -38,6 +42,7 @@ let onShareActiveLibraryCb = () => {};
 let onClearSharedLibraryCb = () => {};
 let onOpenProfileCb = () => {};
 let searchDebounceTimer = null;
+let gallerySearchSeq = 0;
 let lastFacets = { owners: [], tags: [], creatureTypes: [], sizes: [], systems: [], locations: [] };
 
 function loadStatsOpenPref() {
@@ -464,6 +469,10 @@ function buildAvailabilityPill(avail) {
 function buildMiniatureCard(mini) {
   const card = document.createElement('article');
   card.className = mini.is_active === false ? 'mini-card is-deactivated' : 'mini-card';
+  const decor = getMiniatureCardDecorations(mini, state.contributorsByName);
+  if (decor.showDecorations && decor.profileTheme) {
+    card.setAttribute('data-profile-theme', decor.profileTheme);
+  }
   card.tabIndex = 0;
   card.setAttribute('role', 'button');
   card.setAttribute('aria-label', t('gallery.viewMiniAria', { name: mini.name }));
@@ -549,6 +558,23 @@ function buildMiniatureCard(mini) {
   sub.textContent = subtitleText;
   body.appendChild(sub);
 
+  const wins =
+    mini?.id && state.contestWinsByMiniId instanceof Map
+      ? state.contestWinsByMiniId.get(mini.id) || []
+      : [];
+  if (wins.length > 0) {
+    const winRow = document.createElement('div');
+    winRow.className = 'mini-winner-row';
+    for (const win of wins) {
+      const winPill = document.createElement('span');
+      winPill.className = 'winner-contest-pill';
+      winPill.title = t('gallery.contestWinnerTooltip', { contest: win.contest_title });
+      winPill.textContent = `🏆 ${t('gallery.contestWinnerBadge')}`;
+      winRow.appendChild(winPill);
+    }
+    body.appendChild(winRow);
+  }
+
   body.appendChild(createTaperedDivider());
 
   const ownerRow = document.createElement('div');
@@ -556,11 +582,31 @@ function buildMiniatureCard(mini) {
   const ownerBadge = document.createElement('button');
   ownerBadge.type = 'button';
   ownerBadge.className = 'owner-badge';
-  ownerBadge.textContent = t('gallery.ownerLabel', { owner: mini.owner || t('common.unknown') });
-  ownerBadge.setAttribute(
-    'aria-label',
-    t('detail.viewProfileAria', { name: mini.owner || t('common.unknown') })
-  );
+  const ownerName = mini.owner || t('common.unknown');
+  const ownerAvatarEl = document.createElement('span');
+  const ownerProfile = decor.ownerProfile;
+  const avatarMini = ownerProfile?.avatar_miniature_id
+    ? state.miniaturesById?.get(ownerProfile.avatar_miniature_id) ||
+      state.miniatures.find((m) => m.id === ownerProfile.avatar_miniature_id) ||
+      null
+    : null;
+  const ownerAvatarUrl = ownerProfile?.avatar_url
+    ? resolveImageUrl(ownerProfile.avatar_url)
+    : avatarMini
+      ? resolveImageUrl(avatarMini.thumbnail_url || avatarMini.image_url)
+      : '';
+  renderFramedAvatar(ownerAvatarEl, {
+    imageUrl: ownerAvatarUrl,
+    initials: String(ownerName).trim().slice(0, 2).toUpperCase() || 'MM',
+    alt: '',
+    frameId: decor.avatarFrame,
+    baseClass: 'card-owner-avatar-wrap',
+  });
+  ownerBadge.appendChild(ownerAvatarEl);
+  const ownerText = document.createElement('span');
+  ownerText.textContent = t('gallery.ownerLabel', { owner: ownerName });
+  ownerBadge.appendChild(ownerText);
+  ownerBadge.setAttribute('aria-label', t('detail.viewProfileAria', { name: ownerName }));
   ownerBadge.addEventListener('click', (e) => {
     e.stopPropagation();
     if (mini.owner) onOpenProfileCb(mini.owner);
@@ -783,34 +829,141 @@ function renderCollectionStatsBar(stats, isMyScope) {
   );
 }
 
+function computeScopedIdsForServer() {
+  let idList = null;
+  if (state.filters.favouritesOnly) {
+    idList = state.favouriteIds instanceof Set ? Array.from(state.favouriteIds) : [];
+  }
+  if (state.filters.libraryId) {
+    const lib = state.libraries.find((l) => l.id === state.filters.libraryId);
+    const libIds = Array.isArray(lib?.miniature_ids) ? lib.miniature_ids : [];
+    idList = idList === null ? [...libIds] : idList.filter((id) => libIds.includes(id));
+  }
+  if (state.sharedLibrary && Array.isArray(state.sharedLibrary.miniature_ids)) {
+    const sharedSet = new Set(state.sharedLibrary.miniature_ids);
+    idList =
+      idList === null
+        ? [...state.sharedLibrary.miniature_ids]
+        : idList.filter((id) => sharedSet.has(id));
+  }
+  return idList;
+}
+
+function applyGalleryPageOutput(items, totalFiltered, totalAll, pageInfo) {
+  state.currentPage = pageInfo.currentPage;
+  state.visibleMiniatures = items;
+
+  if (pageInfo.totalPages > 1) {
+    if (totalFiltered !== totalAll) {
+      els.resultsSummary.textContent = t('gallery.resultsPagedFiltered', {
+        start: pageInfo.startItem,
+        end: pageInfo.endItem,
+        filtered: totalFiltered,
+        total: totalAll,
+        page: pageInfo.currentPage,
+        totalPages: pageInfo.totalPages,
+      });
+    } else {
+      els.resultsSummary.textContent = t('gallery.resultsPaged', {
+        start: pageInfo.startItem,
+        end: pageInfo.endItem,
+        total: totalAll,
+        page: pageInfo.currentPage,
+        totalPages: pageInfo.totalPages,
+      });
+    }
+  } else {
+    els.resultsSummary.textContent = t('gallery.resultsSimple', {
+      filtered: totalFiltered,
+      total: totalAll,
+    });
+  }
+  els.clearFiltersBtn.classList.toggle('hidden', !hasActiveFilters());
+
+  els.galleryGrid.replaceChildren();
+  if (totalFiltered === 0) {
+    els.emptyState.classList.remove('hidden');
+  } else {
+    els.emptyState.classList.add('hidden');
+    for (const mini of items) {
+      els.galleryGrid.appendChild(buildMiniatureCard(mini));
+    }
+  }
+
+  renderPaginationBar(els.paginationBarTop, pageInfo);
+  renderPaginationBar(els.paginationBarBottom, pageInfo);
+
+  if (state.selectedMiniature && !els.detailModal.classList.contains('hidden')) {
+    onUpdateDetailNavCb();
+  }
+}
+
+export async function refreshServerFacets() {
+  if (!state.serverSearchActive || typeof store.getMiniatureFacets !== 'function') return null;
+  try {
+    const facets = await store.getMiniatureFacets();
+    if (facets) {
+      state.serverFacets = facets;
+      state.serverTotalCount = facets.totalCount;
+    }
+    return facets;
+  } catch {
+    return null;
+  }
+}
+
 export function render({ syncUrl = true } = {}) {
   els.galleryGrid.removeAttribute('aria-busy');
-  lastFacets = collectFacets(state.miniatures, state.contributorsByName);
+  lastFacets =
+    state.serverSearchActive && state.serverFacets
+      ? state.serverFacets
+      : collectFacets(state.miniatures, state.contributorsByName);
   renderFacets(lastFacets);
 
   const isMyScope = isMyMiniaturesFilterActive(state.filters, state.profile);
-  const fullStats = computeCollectionStats(
-    state.miniatures,
-    state.availability,
-    state.loans,
-    state.profile
-  );
-  const scopedStats = isMyScope
-    ? computeCollectionStats(
-        state.miniatures.filter(
-          (m) =>
-            String(m.owner ?? '')
-              .trim()
-              .toLowerCase() ===
-            String(state.profile?.username ?? '')
-              .trim()
-              .toLowerCase()
-        ),
-        state.availability,
-        state.loans,
-        state.profile
-      )
-    : fullStats;
+  const fullStats =
+    state.serverSearchActive && state.serverFacets?.stats
+      ? {
+          ...state.serverFacets.stats,
+          myMiniCount:
+            state.serverFacets.owners.find(
+              (o) =>
+                String(o.value ?? '')
+                  .trim()
+                  .toLowerCase() ===
+                String(state.profile?.username ?? '')
+                  .trim()
+                  .toLowerCase()
+            )?.count || 0,
+          myPendingIncomingCount: state.loans.filter(
+            (l) =>
+              l.status === 'pending' &&
+              String(l.owner_name ?? '')
+                .trim()
+                .toLowerCase() ===
+                String(state.profile?.username ?? '')
+                  .trim()
+                  .toLowerCase()
+          ).length,
+        }
+      : computeCollectionStats(state.miniatures, state.availability, state.loans, state.profile);
+  const scopedStats =
+    isMyScope && !state.serverSearchActive
+      ? computeCollectionStats(
+          state.miniatures.filter(
+            (m) =>
+              String(m.owner ?? '')
+                .trim()
+                .toLowerCase() ===
+              String(state.profile?.username ?? '')
+                .trim()
+                .toLowerCase()
+          ),
+          state.availability,
+          state.loans,
+          state.profile
+        )
+      : fullStats;
   renderMyMiniaturesButton(fullStats);
   if (els.favFilterBtn) {
     const favCount = state.favouriteIds instanceof Set ? state.favouriteIds.size : 0;
@@ -843,6 +996,64 @@ export function render({ syncUrl = true } = {}) {
   }
   renderCollectionStatsBar(scopedStats, isMyScope);
 
+  if (state.serverSearchActive && typeof store.searchMiniatures === 'function') {
+    const seq = ++gallerySearchSeq;
+    const scopedIds = computeScopedIdsForServer();
+    const expandedQuery = expandLocalizedSearchQuery(state.filters.query);
+    if (syncUrl && state.dataLoaded) {
+      syncFilterUrl(state.filters, state.currentPage, 'replace');
+    }
+    store
+      .searchMiniatures({
+        query: expandedQuery,
+        owners: state.filters.owners,
+        creatureType: state.filters.creatureType,
+        size: state.filters.size,
+        system: state.filters.system,
+        location: state.filters.location,
+        availability: state.filters.availability,
+        tags: state.filters.tags,
+        tagMode: state.filters.tagMode,
+        ids: scopedIds,
+        sortBy: state.filters.sortBy,
+        page: state.currentPage,
+        pageSize: CONFIG.PAGE_SIZE,
+      })
+      .then((res) => {
+        if (seq !== gallerySearchSeq) return;
+        if (!res || res.fallback) {
+          state.serverSearchActive = false;
+          render({ syncUrl: false });
+          return;
+        }
+        rememberMiniatures(res.items);
+        state.serverFilteredCount = res.totalCount;
+        state.serverTotalPages = res.totalPages;
+        const startItem = res.totalCount === 0 ? 0 : (res.page - 1) * res.pageSize + 1;
+        const endItem = Math.min(res.totalCount, res.page * res.pageSize);
+        const pageInfo = {
+          items: res.items,
+          currentPage: res.page,
+          totalPages: res.totalPages,
+          totalItems: res.totalCount,
+          startItem,
+          endItem,
+          hasPrev: res.page > 1,
+          hasNext: res.page < res.totalPages,
+        };
+        const totalAll = Math.max(state.serverTotalCount || 0, res.totalCount);
+        applyGalleryPageOutput(res.items, res.totalCount, totalAll, pageInfo);
+        if (syncUrl && state.dataLoaded) {
+          syncFilterUrl(state.filters, pageInfo.currentPage, 'replace');
+        }
+      })
+      .catch(() => {
+        if (seq !== gallerySearchSeq) return;
+        els.resultsSummary.textContent = t('gallery.loadFailed');
+      });
+    return;
+  }
+
   const filtered = filterMiniatures(state.miniatures, state.filters, state.availability, {
     favouriteIds: state.favouriteIds,
     libraries: state.libraries,
@@ -850,53 +1061,8 @@ export function render({ syncUrl = true } = {}) {
     contributorsByName: state.contributorsByName,
   });
   const pageInfo = paginateItems(filtered, state.currentPage, CONFIG.PAGE_SIZE);
-  state.currentPage = pageInfo.currentPage;
   state.filteredMiniatures = filtered;
-  state.visibleMiniatures = pageInfo.items;
-
-  if (pageInfo.totalPages > 1) {
-    if (filtered.length !== state.miniatures.length) {
-      els.resultsSummary.textContent = t('gallery.resultsPagedFiltered', {
-        start: pageInfo.startItem,
-        end: pageInfo.endItem,
-        filtered: filtered.length,
-        total: state.miniatures.length,
-        page: pageInfo.currentPage,
-        totalPages: pageInfo.totalPages,
-      });
-    } else {
-      els.resultsSummary.textContent = t('gallery.resultsPaged', {
-        start: pageInfo.startItem,
-        end: pageInfo.endItem,
-        total: state.miniatures.length,
-        page: pageInfo.currentPage,
-        totalPages: pageInfo.totalPages,
-      });
-    }
-  } else {
-    els.resultsSummary.textContent = t('gallery.resultsSimple', {
-      filtered: filtered.length,
-      total: state.miniatures.length,
-    });
-  }
-  els.clearFiltersBtn.classList.toggle('hidden', !hasActiveFilters());
-
-  els.galleryGrid.replaceChildren();
-  if (filtered.length === 0) {
-    els.emptyState.classList.remove('hidden');
-  } else {
-    els.emptyState.classList.add('hidden');
-    for (const mini of pageInfo.items) {
-      els.galleryGrid.appendChild(buildMiniatureCard(mini));
-    }
-  }
-
-  renderPaginationBar(els.paginationBarTop, pageInfo);
-  renderPaginationBar(els.paginationBarBottom, pageInfo);
-
-  if (state.selectedMiniature && !els.detailModal.classList.contains('hidden')) {
-    onUpdateDetailNavCb();
-  }
+  applyGalleryPageOutput(pageInfo.items, filtered.length, state.miniatures.length, pageInfo);
 
   if (syncUrl && state.dataLoaded) {
     syncFilterUrl(state.filters, state.currentPage, 'replace');

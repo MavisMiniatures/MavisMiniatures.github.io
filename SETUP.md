@@ -93,19 +93,26 @@ Email confirmations, password resets, and borrow and account approval notificati
    - **Password:** your 16-character Google App Password
 3. *(Optional)* Under **Authentication -> Rate Limits**, raise the email rate limit if multiple friends register together.
 
-### 3. Enable Automatic Borrow & Account Approval Notifications (GitHub Actions)
+### 3. Enable Automatic Borrow & Account Approval Notifications (Transactional Webhook + Fallback)
 Database triggers automatically enqueue emails in `public.notification_queue` whenever:
 - Someone requests to borrow a miniature (sent to the owner)
 - A borrow request is approved, declined, or marked returned (sent to the borrower)
 - A new user confirms their email and awaits approval (sent to opted-in admins)
 - An admin approves a contributor account (sent to the user)
 
-To turn on delivery via [`.github/workflows/send-notifications.yml`](.github/workflows/send-notifications.yml) (runs every 30 minutes, and only installs `nodemailer` when queued emails exist):
+**Recommended (instant delivery, no Gmail daily cap):**
+1. Choose a transactional provider (**Resend**, **Brevo**, or **Postmark**) on a custom domain with SPF/DKIM/DMARC configured.
+2. Deploy [`supabase/functions/deliver-notification/index.ts`](supabase/functions/deliver-notification/index.ts):
+   ```bash
+   supabase functions deploy deliver-notification --no-verify-jwt
+   ```
+3. Set Supabase Edge Function Secrets: `EMAIL_PROVIDER` (`resend` | `brevo` | `postmark`), `EMAIL_API_KEY`, `EMAIL_FROM`, `EMAIL_FROM_NAME`, and `NOTIFICATION_WEBHOOK_SECRET`.
+4. Add a Supabase **Database Webhook** on `public.notification_queue` (`INSERT`) pointing to `deliver-notification` with header `x-webhook-secret: <your secret>`.
+5. Add `EMAIL_PROVIDER`, `EMAIL_API_KEY`, and `EMAIL_FROM` to GitHub repository secrets so [`.github/workflows/send-notifications.yml`](.github/workflows/send-notifications.yml) uses the same transactional API for retries and automatically prunes old sent/skipped rows via `prune_notification_queue` (no `nodemailer` install needed).
+
+**Legacy Gmail fallback (used only if `EMAIL_PROVIDER` is unset):**
 1. In your GitHub repo, go to **Settings -> Secrets and variables -> Actions**.
-2. Ensure `SUPABASE_URL` is set, and add:
-   - `SUPABASE_SERVICE_ROLE_KEY`: Found in Supabase under **Project Settings -> API -> `service_role` / secret key** *(never put this in frontend files!)*.
-   - `GMAIL_ADDRESS_EMAIL_SENDER`: your Gmail address.
-   - `GMAIL_PASSWORD_EMAIL_SENDER`: your 16-character Google App Password.
+2. Ensure `SUPABASE_URL` is set, and add `SUPABASE_SERVICE_ROLE_KEY`, `GMAIL_ADDRESS_EMAIL_SENDER`, and `GMAIL_PASSWORD_EMAIL_SENDER`.
 3. You can also test delivery immediately from **Actions -> Send Email Notifications -> Run workflow**.
 
 ---

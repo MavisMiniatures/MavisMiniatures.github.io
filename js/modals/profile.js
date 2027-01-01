@@ -135,6 +135,23 @@ function buildProfileMiniCard(mini) {
   sub.textContent = subtitleText;
   body.appendChild(sub);
 
+  const wins =
+    mini?.id && state.contestWinsByMiniId instanceof Map
+      ? state.contestWinsByMiniId.get(mini.id) || []
+      : [];
+  if (wins.length > 0) {
+    const winRow = document.createElement('div');
+    winRow.className = 'mini-winner-row';
+    for (const win of wins) {
+      const winPill = document.createElement('span');
+      winPill.className = 'winner-contest-pill';
+      winPill.title = t('gallery.contestWinnerTooltip', { contest: win.contest_title });
+      winPill.textContent = `🏆 ${t('gallery.contestWinnerBadge')}`;
+      winRow.appendChild(winPill);
+    }
+    body.appendChild(winRow);
+  }
+
   const avail = getMiniatureAvailability(mini, state.availability);
   const info = describeAvailability(avail);
   const pill = document.createElement('span');
@@ -459,6 +476,35 @@ export function openProfilePage(username, { historyMode = 'push' } = {}) {
   els.compendiumView?.classList.add('hidden');
   els.profilePage.classList.remove('hidden');
   renderProfilePage();
+  if (state.serverSearchActive && typeof store.searchMiniatures === 'function') {
+    store
+      .searchMiniatures({ owners: [clean], page: 1, pageSize: 500 })
+      .then((res) => {
+        if (
+          res &&
+          !res.fallback &&
+          Array.isArray(res.items) &&
+          activeProfileUsername.toLowerCase() === clean.toLowerCase()
+        ) {
+          const existingIds = new Set(state.miniatures.map((m) => m.id));
+          let added = false;
+          for (const item of res.items) {
+            if (item && item.id) {
+              state.miniaturesById?.set(item.id, item);
+              if (!existingIds.has(item.id)) {
+                state.miniatures.push(item);
+                existingIds.add(item.id);
+                added = true;
+              }
+            }
+          }
+          if (added) renderProfilePage();
+        }
+      })
+      .catch(() => {
+        // Non-fatal; profile renders with loaded minis
+      });
+  }
   if (historyMode !== 'none') {
     syncModalUrl({ type: 'profile', username: clean }, historyMode);
   }

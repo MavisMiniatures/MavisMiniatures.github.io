@@ -1,3 +1,5 @@
+import { renderFramedAvatar } from '../avatar.js';
+import { getMiniatureCardDecorations } from '../decorations.js';
 import {
   canContribute,
   canEditMiniature,
@@ -68,6 +70,54 @@ function renderDetailLocation(mini) {
     pill.className = 'exchange-pill';
     pill.textContent = t(`profile.exchange.${pref}`);
     els.detailExchangeWrap.appendChild(pill);
+  }
+}
+
+function renderDetailDecorationsAndWins(mini) {
+  const decor = getMiniatureCardDecorations(mini, state.contributorsByName);
+  if (decor.showDecorations && decor.profileTheme) {
+    els.detailModal.setAttribute('data-profile-theme', decor.profileTheme);
+  } else {
+    els.detailModal.removeAttribute('data-profile-theme');
+  }
+
+  if (els.detailOwnerAvatar) {
+    const ownerProfile = decor.ownerProfile;
+    const ownerName = String(mini?.owner || ownerProfile?.username || '').trim();
+    const avatarMini = ownerProfile?.avatar_miniature_id
+      ? state.miniaturesById?.get(ownerProfile.avatar_miniature_id) ||
+        state.miniatures.find((m) => m.id === ownerProfile.avatar_miniature_id) ||
+        null
+      : null;
+    const avatarUrl = ownerProfile?.avatar_url
+      ? resolveImageUrl(ownerProfile.avatar_url)
+      : avatarMini
+        ? resolveImageUrl(avatarMini.thumbnail_url || avatarMini.image_url)
+        : '';
+    els.detailOwnerAvatar.classList.remove('hidden');
+    renderFramedAvatar(els.detailOwnerAvatar, {
+      imageUrl: avatarUrl,
+      initials: ownerName.slice(0, 2).toUpperCase() || 'MM',
+      alt: '',
+      frameId: decor.avatarFrame,
+      baseClass: 'card-owner-avatar-wrap',
+    });
+  }
+
+  if (els.detailWinnerBadges) {
+    const wins =
+      mini?.id && state.contestWinsByMiniId instanceof Map
+        ? state.contestWinsByMiniId.get(mini.id) || []
+        : [];
+    els.detailWinnerBadges.replaceChildren();
+    els.detailWinnerBadges.classList.toggle('hidden', wins.length === 0);
+    for (const win of wins) {
+      const pill = document.createElement('span');
+      pill.className = 'winner-contest-pill';
+      pill.title = t('gallery.contestWinnerTooltip', { contest: win.contest_title });
+      pill.textContent = `🏆 ${t('gallery.contestWinnerBadge')} — ${win.contest_title}`;
+      els.detailWinnerBadges.appendChild(pill);
+    }
   }
 }
 
@@ -167,6 +217,7 @@ export function refreshDetailModalLanguage() {
     t('detail.viewProfileAria', { name: mini.owner || t('common.unknown') })
   );
   renderDetailLocation(mini);
+  renderDetailDecorationsAndWins(mini);
   els.detailType.textContent = mini.creature_type
     ? translateCreatureType(mini.creature_type)
     : t('common.noneDash');
@@ -204,6 +255,7 @@ export function openDetailModal(mini, { historyMode = 'push' } = {}) {
     t('detail.viewProfileAria', { name: mini.owner || t('common.unknown') })
   );
   renderDetailLocation(mini);
+  renderDetailDecorationsAndWins(mini);
   els.detailType.textContent = mini.creature_type
     ? translateCreatureType(mini.creature_type)
     : t('common.noneDash');
@@ -279,6 +331,7 @@ export function closeDetailModal({ syncUrl = true } = {}) {
   closeDetailBorrowForm();
   closeDetailLibrariesPopover();
   state.selectedMiniature = null;
+  els.detailModal.removeAttribute('data-profile-theme');
   if (!els.detailModal.classList.contains('hidden')) {
     els.detailModal.classList.add('hidden');
     deactivateModal(els.detailModal);

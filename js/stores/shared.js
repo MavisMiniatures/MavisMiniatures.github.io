@@ -80,6 +80,7 @@ export function sanitizeProfileRecord(raw) {
         ).slice(0, 3)
       : [],
     featured_badge: String(raw.featured_badge ?? '').trim(),
+    show_decorations_on_cards: raw.show_decorations_on_cards !== false,
     lfg_games_count: Math.max(0, Number.parseInt(raw.lfg_games_count, 10) || 0),
     created_at: raw.created_at || new Date().toISOString(),
     error: raw.error ? String(raw.error) : null,
@@ -121,8 +122,22 @@ export function sanitizePublicContributorRecord(raw) {
         ).slice(0, 3)
       : [],
     featured_badge: String(raw.featured_badge ?? '').trim(),
+    show_decorations_on_cards: raw.show_decorations_on_cards !== false,
     lfg_games_count: Math.max(0, Number.parseInt(raw.lfg_games_count, 10) || 0),
     created_at: raw.created_at || null,
+  };
+}
+
+export function sanitizeWinningMiniatureRecord(raw) {
+  if (!raw || !raw.miniature_id) return null;
+  return {
+    miniature_id: String(raw.miniature_id),
+    contest_id: String(raw.contest_id ?? ''),
+    contest_title: String(raw.contest_title ?? '').trim() || 'Painting Contest',
+    contest_theme: String(raw.contest_theme ?? '').trim(),
+    badge_id: String(raw.badge_id ?? 'contest_winner').trim() || 'contest_winner',
+    winner_name: String(raw.winner_name ?? '').trim(),
+    completed_at: raw.completed_at || null,
   };
 }
 

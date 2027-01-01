@@ -498,6 +498,10 @@ export function renderProfileSettingsModal() {
       }
     }
 
+    if (els.accountShowDecorationsOnCards) {
+      els.accountShowDecorationsOnCards.checked = profile?.show_decorations_on_cards !== false;
+    }
+
     renderDecorationAvatarPreview();
   }
 }
@@ -998,6 +1002,9 @@ export function wireAccountEvents({ onRender = () => {} } = {}) {
         profile_title: els.accountTitleSelect?.value || '',
         featured_badge: els.accountFeaturedBadgeSelect?.value || '',
         featured_miniature_ids: readCheckedValues(els.accountFeaturedMinisGroup),
+        show_decorations_on_cards: els.accountShowDecorationsOnCards
+          ? els.accountShowDecorationsOnCards.checked
+          : true,
       },
       earnedBadges
     );

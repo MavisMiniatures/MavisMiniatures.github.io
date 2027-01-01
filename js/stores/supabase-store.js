@@ -65,6 +65,7 @@ import {
   sanitizeMiniatureRecord,
   sanitizeProfileRecord,
   sanitizePublicContributorRecord,
+  sanitizeWinningMiniatureRecord,
 } from './shared.js';
 
 export function createSupabaseStore() {
@@ -480,12 +481,150 @@ export function createSupabaseStore() {
 
     async listMiniatures() {
       const supabase = await getClient();
+      const CHUNK = 1000;
+      const all = [];
+      let offset = 0;
+      while (true) {
+        const { data, error } = await supabase
+          .from('miniatures')
+          .select('*')
+          .order('name', { ascending: true })
+          .order('id', { ascending: true })
+          .range(offset, offset + CHUNK - 1);
+        if (error) throw error;
+        const rows = Array.isArray(data) ? data : [];
+        all.push(...rows.map(sanitizeMiniatureRecord));
+        if (rows.length < CHUNK) break;
+        offset += CHUNK;
+      }
+      return all;
+    },
+
+    async getMiniatureById(id) {
+      const cleanId = String(id ?? '').trim();
+      if (!cleanId) return null;
+      const supabase = await getClient();
       const { data, error } = await supabase
         .from('miniatures')
         .select('*')
-        .order('name', { ascending: true });
+        .eq('id', cleanId)
+        .maybeSingle();
       if (error) throw error;
-      return (data || []).map(sanitizeMiniatureRecord);
+      return data ? sanitizeMiniatureRecord(data) : null;
+    },
+
+    async searchMiniatures({
+      query = '',
+      owners = [],
+      creatureType = '',
+      size = '',
+      system = '',
+      location = '',
+      availability = '',
+      tags = [],
+      tagMode = 'and',
+      ids = null,
+      sortBy = 'name-asc',
+      page = 1,
+      pageSize = CONFIG.PAGE_SIZE,
+    } = {}) {
+      const supabase = await getClient();
+      const { data, error } = await supabase.rpc('search_miniatures', {
+        p_query: String(query ?? '').trim() || null,
+        p_owners: Array.isArray(owners) && owners.length > 0 ? owners : null,
+        p_creature_type: String(creatureType ?? '').trim() || null,
+        p_size: String(size ?? '').trim() || null,
+        p_system: String(system ?? '').trim() || null,
+        p_location: String(location ?? '').trim() || null,
+        p_availability: String(availability ?? '').trim() || null,
+        p_tags: Array.isArray(tags) && tags.length > 0 ? tags : null,
+        p_tag_mode: tagMode === 'or' ? 'or' : 'and',
+        p_ids: Array.isArray(ids) ? ids : null,
+        p_sort_by: String(sortBy ?? 'name-asc').trim() || 'name-asc',
+        p_page: Math.max(1, Number.parseInt(page, 10) || 1),
+        p_page_size: Math.min(500, Math.max(1, Number.parseInt(pageSize, 10) || CONFIG.PAGE_SIZE)),
+      });
+      if (error) {
+        const code = String(error.code ?? '').toUpperCase();
+        const msg = String(error.message ?? '').toLowerCase();
+        if (code === '42883' || code === 'PGRST202' || msg.includes('search_miniatures')) {
+          return { fallback: true };
+        }
+        throw error;
+      }
+      const payload = data && typeof data === 'object' ? data : {};
+      return {
+        items: (Array.isArray(payload.items) ? payload.items : []).map(sanitizeMiniatureRecord),
+        totalCount: Number(payload.total_count ?? 0),
+        page: Math.max(1, Number(payload.page ?? 1)),
+        pageSize: Math.max(1, Number(payload.page_size ?? pageSize)),
+        totalPages: Math.max(1, Number(payload.total_pages ?? 1)),
+        source: 'postgres',
+      };
+    },
+
+    async getMiniatureFacets() {
+      const supabase = await getClient();
+      const { data, error } = await supabase.rpc('get_miniature_facets');
+      if (error) {
+        const code = String(error.code ?? '').toUpperCase();
+        const msg = String(error.message ?? '').toLowerCase();
+        if (code === '42883' || code === 'PGRST202' || msg.includes('get_miniature_facets')) {
+          return null;
+        }
+        throw error;
+      }
+      if (!data || typeof data !== 'object') return null;
+      const s = data.stats && typeof data.stats === 'object' ? data.stats : {};
+      return {
+        totalCount: Number(data.total_count ?? 0),
+        owners: Array.isArray(data.owners) ? data.owners : [],
+        tags: Array.isArray(data.tags) ? data.tags : [],
+        creatureTypes: Array.isArray(data.creature_types) ? data.creature_types : [],
+        sizes: Array.isArray(data.sizes) ? data.sizes : [],
+        systems: Array.isArray(data.systems) ? data.systems : [],
+        locations: Array.isArray(data.locations) ? data.locations : [],
+        stats: {
+          uniqueCount: Number(s.unique_count ?? 0),
+          totalUnits: Number(s.total_units ?? 0),
+          paintedCount: Number(s.painted_count ?? 0),
+          paintedPercent:
+            Number(s.unique_count ?? 0) > 0
+              ? Math.round((Number(s.painted_count ?? 0) / Number(s.unique_count ?? 1)) * 100)
+              : 0,
+          lendableCount: Number(s.lendable_count ?? 0),
+          displayOnlyCount: Number(s.display_only_count ?? 0),
+          availableCount: Number(s.available_count ?? 0),
+          borrowedCount: Number(s.borrowed_count ?? 0),
+          borrowedUnits: Number(s.borrowed_units ?? 0),
+        },
+        source: 'postgres',
+      };
+    },
+
+    async listWinningMiniatures() {
+      const supabase = await getClient();
+      try {
+        const { data, error } = await supabase.rpc('get_winning_miniatures');
+        if (error) {
+          const code = String(error.code ?? '').toUpperCase();
+          const msg = String(error.message ?? '').toLowerCase();
+          if (
+            code === '42883' ||
+            code === 'PGRST202' ||
+            code === '42P01' ||
+            msg.includes('get_winning_miniatures')
+          ) {
+            return [];
+          }
+          throw error;
+        }
+        return (Array.isArray(data) ? data : [])
+          .map(sanitizeWinningMiniatureRecord)
+          .filter(Boolean);
+      } catch {
+        return [];
+      }
     },
 
     async saveMiniature(data, imageFile) {
@@ -1554,7 +1693,7 @@ export function createSupabaseStore() {
       if (!user) {
         throw new Error(t('store.accountSignInUsername'));
       }
-      const { data, error } = await supabase.rpc('update_own_profile_decorations', {
+      const rpcParams = {
         p_avatar_miniature_id: decorations.avatar_miniature_id || null,
         p_avatar_frame: decorations.avatar_frame || 'none',
         p_profile_backdrop: decorations.profile_backdrop || 'parchment_classic',
@@ -1564,7 +1703,21 @@ export function createSupabaseStore() {
           ? decorations.featured_miniature_ids
           : [],
         p_featured_badge: decorations.featured_badge || null,
-      });
+        p_show_decorations_on_cards: decorations.show_decorations_on_cards !== false,
+      };
+      let { data, error } = await supabase.rpc('update_own_profile_decorations', rpcParams);
+      if (error) {
+        const code = String(error.code ?? '').toUpperCase();
+        const msg = String(error.message ?? '').toLowerCase();
+        if (
+          (code === 'PGRST202' || code === '42883') &&
+          msg.includes('p_show_decorations_on_cards')
+        ) {
+          const legacyParams = { ...rpcParams };
+          delete legacyParams.p_show_decorations_on_cards;
+          ({ data, error } = await supabase.rpc('update_own_profile_decorations', legacyParams));
+        }
+      }
       if (error) {
         if (isMissingDecorationsSchemaError(error)) {
           throw new Error(t('store.accountMigrationDecorations'));
