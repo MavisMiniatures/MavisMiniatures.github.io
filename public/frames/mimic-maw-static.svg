@@ -1,0 +1,178 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">
+  <defs>
+    <radialGradient id="mm-wood" cx="46%" cy="32%" r="68%">
+      <stop offset="0%" stop-color="#4d2e1a"/>
+      <stop offset="52%" stop-color="#29150b"/>
+      <stop offset="100%" stop-color="#120905"/>
+    </radialGradient>
+    <linearGradient id="mm-iron" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#5f646d"/>
+      <stop offset="40%" stop-color="#2c2f36"/>
+      <stop offset="100%" stop-color="#101115"/>
+    </linearGradient>
+    <linearGradient id="mm-bronze" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#a68149"/>
+      <stop offset="60%" stop-color="#593f1d"/>
+      <stop offset="100%" stop-color="#291a0a"/>
+    </linearGradient>
+    <radialGradient id="mm-maw-shadow" cx="50%" cy="50%" r="50%">
+      <stop offset="72%" stop-color="#0a0205" stop-opacity="0"/>
+      <stop offset="86%" stop-color="#140308" stop-opacity="0.72"/>
+      <stop offset="100%" stop-color="#1a040a" stop-opacity="0.96"/>
+    </radialGradient>
+    <radialGradient id="mm-gum" cx="50%" cy="50%" r="52%">
+      <stop offset="68%" stop-color="#24050e"/>
+      <stop offset="84%" stop-color="#591122"/>
+      <stop offset="94%" stop-color="#7d1f36"/>
+      <stop offset="100%" stop-color="#2b0711"/>
+    </radialGradient>
+    <linearGradient id="mm-tooth-a" x1="15%" y1="0%" x2="85%" y2="100%">
+      <stop offset="0%" stop-color="#efe3c6"/>
+      <stop offset="56%" stop-color="#b89d70"/>
+      <stop offset="100%" stop-color="#4d351b"/>
+    </linearGradient>
+    <linearGradient id="mm-tooth-b" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#52371d"/>
+      <stop offset="52%" stop-color="#a88b60"/>
+      <stop offset="100%" stop-color="#e8dbc0"/>
+    </linearGradient>
+    <linearGradient id="mm-tongue" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#7a1d36"/>
+      <stop offset="48%" stop-color="#450d1e"/>
+      <stop offset="100%" stop-color="#1d040d"/>
+    </linearGradient>
+    <radialGradient id="mm-eye-ember" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#ffde80"/>
+      <stop offset="42%" stop-color="#cc6f12"/>
+      <stop offset="100%" stop-color="#4d1800" stop-opacity="0"/>
+    </radialGradient>
+    <mask id="mm-cutout">
+      <rect x="0" y="0" width="200" height="200" fill="white"/>
+      <circle cx="100" cy="100" r="62.2" fill="black"/>
+    </mask>
+  </defs>
+  <!-- Subtle dark inner recess hugging portrait rim -->
+  <circle cx="100" cy="100" r="69" fill="none" stroke="#140408" stroke-width="10" opacity="0.72"/>
+
+  <!-- Heavy weathered oak & iron chest body -->
+  <g mask="url(#mm-cutout)">
+    <circle cx="100" cy="100" r="95" fill="url(#mm-wood)" stroke="#0d0603" stroke-width="3"/>
+    <!-- Carved wood plank seams & aged grain scratches -->
+    <g stroke="#140a05" stroke-width="1.6" fill="none" opacity="0.8">
+      <path d="M12 62 Q100 44 188 62"/>
+      <path d="M8 100 Q100 94 192 100"/>
+      <path d="M14 142 Q100 156 186 142"/>
+      <path d="M36 32 Q62 20 84 27" stroke="#5e3920" stroke-width="0.9" opacity="0.45"/>
+      <path d="M116 25 Q142 22 164 38" stroke="#5e3920" stroke-width="0.9" opacity="0.45"/>
+      <path d="M22 124 Q35 142 54 152" stroke="#5e3920" stroke-width="0.9" opacity="0.4"/>
+      <path d="M150 152 Q168 138 178 118" stroke="#5e3920" stroke-width="0.9" opacity="0.4"/>
+    </g>
+    <!-- Forged iron strapping & corner brackets -->
+    <path d="M18 42 L48 16 L60 28 L30 56 Z" fill="url(#mm-iron)" stroke="#0b0c0f" stroke-width="1.2"/>
+    <path d="M182 42 L152 16 L140 28 L170 56 Z" fill="url(#mm-iron)" stroke="#0b0c0f" stroke-width="1.2"/>
+    <path d="M18 158 L48 184 L60 172 L30 144 Z" fill="url(#mm-iron)" stroke="#0b0c0f" stroke-width="1.2"/>
+    <path d="M182 158 L152 184 L140 172 L170 144 Z" fill="url(#mm-iron)" stroke="#0b0c0f" stroke-width="1.2"/>
+    <path d="M3 80 L30 82 L28 118 L3 120 Z" fill="url(#mm-iron)" stroke="#0b0c0f" stroke-width="1.1"/>
+    <path d="M197 80 L170 82 L172 118 L197 120 Z" fill="url(#mm-iron)" stroke="#0b0c0f" stroke-width="1.1"/>
+    <!-- Oxidized bronze rivets -->
+    <g fill="url(#mm-bronze)" stroke="#170f07" stroke-width="0.8">
+      <circle cx="38" cy="36" r="2.7"/><circle cx="162" cy="36" r="2.7"/>
+      <circle cx="38" cy="164" r="2.7"/><circle cx="162" cy="164" r="2.7"/>
+      <circle cx="15" cy="90" r="2.4"/><circle cx="15" cy="110" r="2.4"/>
+      <circle cx="185" cy="90" r="2.4"/><circle cx="185" cy="110" r="2.4"/>
+      <circle cx="52" cy="24" r="2"/><circle cx="148" cy="24" r="2"/>
+    </g>
+    <!-- Visceral bruised oxblood gums encircling maw -->
+    <circle cx="100" cy="100" r="72.5" fill="none" stroke="url(#mm-gum)" stroke-width="20"/>
+    <!-- Organic gum ridge texture -->
+    <path d="M34 74 Q42 54 62 39 Q82 28 104 28 Q128 29 148 44 Q166 59 170 80" fill="none" stroke="#992943" stroke-width="1.4" opacity="0.45"/>
+    <path d="M32 124 Q42 148 64 162 Q86 173 108 172 Q132 170 150 156" fill="none" stroke="#992943" stroke-width="1.3" opacity="0.4"/>
+  </g>
+
+  <!-- Outer forged iron lip & inner wet gum line -->
+  <circle cx="100" cy="100" r="95" fill="none" stroke="url(#mm-iron)" stroke-width="5"/>
+  <circle cx="100" cy="100" r="92.2" fill="none" stroke="#757a82" stroke-width="0.9" opacity="0.3"/>
+  <circle cx="100" cy="100" r="64.1" fill="none" stroke="#24040c" stroke-width="3.6"/>
+  <circle cx="100" cy="100" r="66.2" fill="none" stroke="#a6304e" stroke-width="0.9" opacity="0.42"/>
+
+  <!-- Broken iron clasp / lock plate at bottom-left -->
+  <g transform="translate(52 169) rotate(28)">
+    <rect x="-8" y="-9" width="16" height="19" rx="2.5" fill="url(#mm-iron)" stroke="#0d0d10" stroke-width="1.2"/>
+    <path d="M-2.2 -2 A2.2 2.2 0 1 1 2.2 -2 L1.6 4.5 L-1.6 4.5 Z" fill="#09070a"/>
+    <circle cx="-5.2" cy="-6" r="1.1" fill="#856538"/><circle cx="5.2" cy="-6" r="1.1" fill="#856538"/>
+  </g>
+
+  <!-- Clustered sunken reptilian amber eyes in upper brow sockets -->
+  <g class="mm-eye-a">
+    <path d="M58 27 Q68 18 78 26 Q69 32 58 27 Z" fill="#0e0407"/>
+    <circle cx="68" cy="25" r="5" fill="url(#mm-eye-ember)"/>
+    <ellipse cx="68" cy="25" rx="3.2" ry="2.7" fill="#d98718"/>
+    <ellipse cx="68" cy="25" rx="0.85" ry="2.5" fill="#170604"/>
+    <circle cx="69.1" cy="24" r="0.7" fill="#fff0c4"/>
+  </g>
+  <g class="mm-eye-b">
+    <path d="M90 17 Q102 8 114 16 Q102 24 90 17 Z" fill="#0e0407"/>
+    <circle cx="102" cy="16" r="6.8" fill="url(#mm-eye-ember)"/>
+    <ellipse cx="102" cy="16" rx="4.2" ry="3.4" fill="#eb9f26"/>
+    <ellipse cx="102" cy="16" rx="1.05" ry="3.1" fill="#170604"/>
+    <circle cx="103.5" cy="14.7" r="0.9" fill="#fff3cc"/>
+  </g>
+  <g class="mm-eye-c">
+    <path d="M123 25 Q132 17 141 26 Q132 31 123 25 Z" fill="#0e0407"/>
+    <circle cx="132" cy="24" r="4.8" fill="url(#mm-eye-ember)"/>
+    <ellipse cx="132" cy="24" rx="3" ry="2.5" fill="#cf7d15"/>
+    <ellipse cx="132" cy="24" rx="0.8" ry="2.3" fill="#170604"/>
+    <circle cx="133" cy="23" r="0.65" fill="#fff0c4"/>
+  </g>
+  <!-- Smaller secondary peering eyes -->
+  <g opacity="0.88">
+    <ellipse cx="83" cy="19" rx="2.6" ry="1.8" fill="#120508"/>
+    <circle cx="83" cy="19" r="1.4" fill="#e69a22"/>
+    <ellipse cx="83" cy="19" rx="0.4" ry="1.2" fill="#140504"/>
+    <ellipse cx="118" cy="19" rx="2.4" ry="1.6" fill="#120508"/>
+    <circle cx="118" cy="19" r="1.3" fill="#d98718"/>
+    <ellipse cx="118" cy="19" rx="0.4" ry="1.1" fill="#140504"/>
+  </g>
+
+  <!-- Saliva strands stretching between outer teeth -->
+  <g class="mm-saliva" stroke="#dec7cc" stroke-width="0.7" fill="none" stroke-linecap="round">
+    <path d="M36 82 Q40 100 37 118" opacity="0.55"/>
+    <path d="M161 76 Q158 96 163 114" opacity="0.48"/>
+    <path d="M47 64 Q51 74 49 81" opacity="0.42"/>
+  </g>
+
+  <!-- Asymmetric upper bone fangs (long wicked canines + jagged teeth) -->
+  <g class="mm-jaw-top" stroke="#24130a" stroke-width="0.85" stroke-linejoin="round">
+    <path d="M29 79 L46 80 Q36 72 34 62 Z" fill="url(#mm-tooth-a)"/>
+    <path d="M37 60 L54 71 Q48 56 46 47 Z" fill="url(#mm-tooth-a)"/>
+    <path d="M51 44 L61 60 Q61 48 63 36 Z" fill="url(#mm-tooth-a)"/>
+    <path d="M65 34 L73 56 Q77 41 79 29 Z" fill="url(#mm-tooth-a)"/>
+    <path d="M82 28 L87 48 Q91 37 95 26 Z" fill="url(#mm-tooth-a)"/>
+    <path d="M97 25 L103 46 Q108 36 111 26 Z" fill="url(#mm-tooth-a)"/>
+    <path d="M113 27 L119 52 Q125 40 128 31 Z" fill="url(#mm-tooth-a)"/>
+    <path d="M131 33 L133 58 Q140 46 144 40 Z" fill="url(#mm-tooth-a)"/>
+    <path d="M147 43 L145 64 Q154 55 160 51 Z" fill="url(#mm-tooth-a)"/>
+    <path d="M161 56 L154 73 Q164 68 171 71 Z" fill="url(#mm-tooth-a)"/>
+  </g>
+
+  <!-- Asymmetric lower bone fangs -->
+  <g class="mm-jaw-bot" stroke="#24130a" stroke-width="0.85" stroke-linejoin="round">
+    <path d="M31 124 L47 122 Q39 131 36 140 Z" fill="url(#mm-tooth-b)"/>
+    <path d="M40 144 L55 130 Q51 146 49 156 Z" fill="url(#mm-tooth-b)"/>
+    <path d="M53 159 L63 141 Q64 156 67 167 Z" fill="url(#mm-tooth-b)"/>
+    <path d="M70 169 L78 145 Q83 160 85 173 Z" fill="url(#mm-tooth-b)"/>
+    <path d="M88 174 L94 153 Q99 164 103 175 Z" fill="url(#mm-tooth-b)"/>
+    <path d="M106 174 L112 149 Q118 161 121 171 Z" fill="url(#mm-tooth-b)"/>
+    <path d="M159 125 L149 119 Q159 114 168 111 Z" fill="url(#mm-tooth-b)"/>
+    <path d="M147 148 L143 131 Q152 136 161 134 Z" fill="url(#mm-tooth-b)"/>
+  </g>
+
+  <!-- Dark coiled visceral mimic tongue tendril -->
+  <g class="mm-tongue-grp">
+    <path d="M119 158 C130 147, 152 149, 169 163 C181 173, 187 185, 181 192 C175 198, 161 191, 151 179 C140 166, 128 169, 118 168 Z" fill="url(#mm-tongue)" stroke="#1a030a" stroke-width="1.4"/>
+    <path d="M126 160 C142 155, 160 164, 174 184" fill="none" stroke="#b04361" stroke-width="1.3" stroke-linecap="round" opacity="0.48"/>
+    <path d="M132 165 C144 164, 156 172, 166 186" fill="none" stroke="#1f040b" stroke-width="1.3" stroke-linecap="round" opacity="0.8"/>
+    <path d="M146 156 Q151 163 158 166" fill="none" stroke="#24050e" stroke-width="0.9" opacity="0.7"/>
+  </g>
+  <ellipse class="mm-drop" cx="177" cy="189" rx="1.4" ry="2.4" fill="#d9c3cb" opacity="0.75"/>
+</svg>

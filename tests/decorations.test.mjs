@@ -1,5 +1,7 @@
 import test, { afterEach } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 
 import {
   AVATAR_FRAMES,
@@ -220,4 +222,54 @@ test('sortDecorationsByUnlock places unlocked items before locked items while pr
   assert.equal(sortedTitles[1].id, 'hoard_keeper');
   assert.equal(sortedTitles[2].id, 'dungeon_master_5');
   assert.equal(isDecorationUnlocked(sortedTitles[3], ['dungeon_master_5']), false);
+});
+
+test('new animated SVG avatar frames have valid assets and expected starter/badge unlocks', () => {
+  const starterIds = ['mimic_maw', 'spell_scroll', 'frost_spell'];
+  const badgeBound = [
+    ['enchanted_forest', 'terrain_architect_5'],
+    ['nat20_d20', 'dungeon_master_1'],
+    ['beholder_gaze', 'compendium_builder_20'],
+    ['eldritch_portal', 'dungeon_master_5'],
+  ];
+
+  const allNew = [...starterIds.map((id) => [id, null]), ...badgeBound];
+
+  for (const [id, requiredBadge] of allNew) {
+    const def = getAvatarFrameDefinition(id);
+    assert.equal(def.id, id, `Frame ${id} should exist`);
+    assert.equal(def.requiredBadge, requiredBadge, `Unexpected badge requirement for ${id}`);
+    assert.equal(def.animated, true, `${id} should be animated`);
+    assert.equal(def.renderMode, 'asset', `${id} should use asset renderMode`);
+    assert.ok(def.artUrl && def.artUrl.startsWith('/frames/') && def.artUrl.endsWith('.svg'));
+    assert.ok(
+      def.staticArtUrl &&
+        def.staticArtUrl.startsWith('/frames/') &&
+        def.staticArtUrl.endsWith('-static.svg')
+    );
+
+    const animPath = path.resolve(process.cwd(), 'public', def.artUrl.slice(1));
+    const staticPath = path.resolve(process.cwd(), 'public', def.staticArtUrl.slice(1));
+    assert.ok(fs.existsSync(animPath), `Missing animated asset: ${animPath}`);
+    assert.ok(fs.existsSync(staticPath), `Missing static fallback asset: ${staticPath}`);
+
+    if (requiredBadge === null) {
+      assert.equal(isDecorationUnlocked(def, []), true, `${id} should be unlocked for everyone`);
+      assert.equal(
+        validateProfileDecorationsInput({ avatar_frame: id }, []).value.avatar_frame,
+        id
+      );
+    } else {
+      assert.equal(isDecorationUnlocked(def, []), false, `${id} should be locked without badge`);
+      assert.equal(
+        validateProfileDecorationsInput({ avatar_frame: id }, []).value.avatar_frame,
+        'none'
+      );
+      assert.equal(isDecorationUnlocked(def, [requiredBadge]), true, `${id} should unlock`);
+      assert.equal(
+        validateProfileDecorationsInput({ avatar_frame: id }, [requiredBadge]).value.avatar_frame,
+        id
+      );
+    }
+  }
 });

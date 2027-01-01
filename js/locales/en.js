@@ -939,6 +939,13 @@ export const en = {
       arcane_pulse: 'Arcane Pulse',
       ember_forge: 'Ember Forge',
       inferno_flames: 'Inferno Flames',
+      mimic_maw: "Mimic's Maw",
+      spell_scroll: 'Spell Scroll',
+      frost_spell: 'Rimebound Frost',
+      enchanted_forest: 'Whispering Woods',
+      nat20_d20: 'Critical D20',
+      beholder_gaze: 'Eye Tyrant',
+      eldritch_portal: 'Astral Rift',
     },
     backdrops: {
       parchment_classic: 'Classic Parchment',

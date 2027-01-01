@@ -1,0 +1,101 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">
+  <defs>
+    <radialGradient id="fs-halo" cx="50%" cy="50%" r="50%">
+      <stop offset="60%" stop-color="#8be6ff" stop-opacity="0"/>
+      <stop offset="72%" stop-color="#4bc3ff" stop-opacity="0.52"/>
+      <stop offset="90%" stop-color="#1b63b0" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#082042" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="fs-shard-a" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#1e5fa3"/>
+      <stop offset="52%" stop-color="#75dcff"/>
+      <stop offset="100%" stop-color="#f5fdff"/>
+    </linearGradient>
+    <linearGradient id="fs-shard-b" x1="100%" y1="100%" x2="0%" y2="0%">
+      <stop offset="0%" stop-color="#123d70"/>
+      <stop offset="58%" stop-color="#43a6e6"/>
+      <stop offset="100%" stop-color="#d4f6ff"/>
+    </linearGradient>
+    <linearGradient id="fs-rim" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="32%" stop-color="#78dbff"/>
+      <stop offset="68%" stop-color="#1e5da6"/>
+      <stop offset="100%" stop-color="#d8f7ff"/>
+    </linearGradient>
+    <g id="fs-shard-big">
+      <polygon points="100,1 87,32 100,38" fill="url(#fs-shard-a)" stroke="#eefcff" stroke-width="0.6"/>
+      <polygon points="100,1 113,32 100,38" fill="url(#fs-shard-b)" stroke="#8bd9ff" stroke-width="0.5"/>
+    </g>
+    <g id="fs-shard-sm">
+      <polygon points="100,10 91,33 100,37" fill="url(#fs-shard-a)"/>
+      <polygon points="100,10 109,33 100,37" fill="url(#fs-shard-b)"/>
+    </g>
+    <g id="fs-flake">
+      <g stroke="#f0fcff" stroke-width="1.6" stroke-linecap="round">
+        <line x1="0" y1="-9" x2="0" y2="9"/>
+        <line x1="-7.8" y1="-4.5" x2="7.8" y2="4.5"/>
+        <line x1="-7.8" y1="4.5" x2="7.8" y2="-4.5"/>
+        <path d="M-2.8 -6.2 L0 -3.8 L2.8 -6.2 M-2.8 6.2 L0 3.8 L2.8 6.2" fill="none" stroke-width="1.2"/>
+      </g>
+    </g>
+  </defs>
+  <style>
+    .fs-spin { transform-origin: 100px 100px; animation: fs-rotate 20s linear infinite; }
+    .fs-glint-a { animation: fs-twinkle 2.4s ease-in-out infinite; }
+    .fs-glint-b { animation: fs-twinkle 2.9s ease-in-out infinite -1.2s; }
+    .fs-snow-1 { animation: fs-drift 3.2s ease-in-out infinite; }
+    .fs-snow-2 { animation: fs-drift 3.8s ease-in-out infinite -1.4s; }
+    @keyframes fs-rotate { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+    @keyframes fs-twinkle { 0%, 100% { opacity: 0.3; transform: scale(0.8); } 50% { opacity: 1; transform: scale(1.18); } }
+    @keyframes fs-drift { 0%, 100% { transform: translateY(-2.5px); opacity: 0.6; } 50% { transform: translateY(3px); opacity: 1; } }
+    @media (prefers-reduced-motion: reduce) {
+      .fs-spin, .fs-glint-a, .fs-glint-b, .fs-snow-1, .fs-snow-2 { animation: none; }
+    }
+  </style>
+  <circle cx="100" cy="100" r="99" fill="url(#fs-halo)"/>
+  <circle class="fs-spin" cx="100" cy="100" r="78" fill="none" stroke="#a6eeff" stroke-width="1.6" stroke-dasharray="12 6 3 6" opacity="0.75"/>
+  <!-- Prominent radial glacier crystal spires -->
+  <g>
+    <g transform="rotate(0 100 100)"><use href="#fs-shard-big"/></g>
+    <g transform="rotate(30 100 100)"><use href="#fs-shard-sm"/></g>
+    <g transform="rotate(60 100 100)"><use href="#fs-shard-big"/></g>
+    <g transform="rotate(90 100 100)"><use href="#fs-shard-sm"/></g>
+    <g transform="rotate(120 100 100)"><use href="#fs-shard-big"/></g>
+    <g transform="rotate(150 100 100)"><use href="#fs-shard-sm"/></g>
+    <g transform="rotate(180 100 100)"><use href="#fs-shard-big"/></g>
+    <g transform="rotate(210 100 100)"><use href="#fs-shard-sm"/></g>
+    <g transform="rotate(240 100 100)"><use href="#fs-shard-big"/></g>
+    <g transform="rotate(270 100 100)"><use href="#fs-shard-sm"/></g>
+    <g transform="rotate(300 100 100)"><use href="#fs-shard-big"/></g>
+    <g transform="rotate(330 100 100)"><use href="#fs-shard-sm"/></g>
+  </g>
+  <!-- Chunky faceted crystalline ice collar -->
+  <circle cx="100" cy="100" r="67.5" fill="none" stroke="#123a69" stroke-width="8"/>
+  <circle cx="100" cy="100" r="67.5" fill="none" stroke="url(#fs-rim)" stroke-width="4.2"/>
+  <circle cx="100" cy="100" r="64.1" fill="none" stroke="#f0fcff" stroke-width="1.2" opacity="0.9"/>
+  <!-- Rime spikes creeping gently onto the inner edge -->
+  <g fill="#e3f9ff" opacity="0.86">
+    <polygon points="100,40 96,33 104,33"/>
+    <polygon points="142,58 145,50 151,55"/>
+    <polygon points="160,100 167,96 167,104"/>
+    <polygon points="142,142 151,145 145,150"/>
+    <polygon points="100,160 96,167 104,167"/>
+    <polygon points="58,142 55,150 49,145"/>
+    <polygon points="40,100 33,96 33,104"/>
+    <polygon points="58,58 49,55 55,50"/>
+  </g>
+  <!-- Larger cardinal/diagonal snowflakes -->
+  <g class="fs-snow-1">
+    <use href="#fs-flake" transform="translate(40 40)"/>
+    <use href="#fs-flake" transform="translate(160 160)"/>
+  </g>
+  <g class="fs-snow-2">
+    <use href="#fs-flake" transform="translate(160 40)"/>
+    <use href="#fs-flake" transform="translate(40 160)"/>
+  </g>
+  <g fill="#ffffff">
+    <path class="fs-glint-a" style="transform-origin:100px 9px" d="M100 2 L102 7 L107 9 L102 11 L100 16 L98 11 L93 9 L98 7 Z"/>
+    <path class="fs-glint-b" style="transform-origin:182px 58px" d="M182 52 L183.6 56.4 L188 58 L183.6 59.6 L182 64 L180.4 59.6 L176 58 L180.4 56.4 Z"/>
+    <path class="fs-glint-a" style="transform-origin:18px 142px" d="M18 136 L19.6 140.4 L24 142 L19.6 143.6 L18 148 L16.4 143.6 L12 142 L16.4 140.4 Z"/>
+  </g>
+</svg>

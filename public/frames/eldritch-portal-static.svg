@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">
+  <defs>
+    <radialGradient id="ar-halo" cx="50%" cy="50%" r="50%">
+      <stop offset="60%" stop-color="#6938ff" stop-opacity="0"/>
+      <stop offset="72%" stop-color="#7c4dff" stop-opacity="0.56"/>
+      <stop offset="88%" stop-color="#19b5e6" stop-opacity="0.32"/>
+      <stop offset="100%" stop-color="#0f0729" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="ar-gold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ffefaa"/>
+      <stop offset="50%" stop-color="#d49b3b"/>
+      <stop offset="100%" stop-color="#7a5114"/>
+    </linearGradient>
+    <linearGradient id="ar-arc" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#48e8ff" stop-opacity="0"/>
+      <stop offset="50%" stop-color="#66f5ff" stop-opacity="0.98"/>
+      <stop offset="100%" stop-color="#a866ff" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <circle cx="100" cy="100" r="99" fill="url(#ar-halo)"/>
+  <g class="ar-astro">
+    <circle cx="100" cy="100" r="84" fill="none" stroke="url(#ar-gold)" stroke-width="1.6" stroke-dasharray="16 8 4 8"/>
+    <circle cx="100" cy="16" r="3.4" fill="#ffe799"/>
+    <circle cx="100" cy="184" r="3.4" fill="#ffe799"/>
+    <circle cx="16" cy="100" r="3.4" fill="#6bf0ff"/>
+    <circle cx="184" cy="100" r="3.4" fill="#6bf0ff"/>
+  </g>
+  <g class="ar-vortex" fill="none" stroke-linecap="round">
+    <path d="M100 26 A74 74 0 0 1 170 76" stroke="url(#ar-arc)" stroke-width="6.5"/>
+    <path d="M170 124 A74 74 0 0 1 100 174" stroke="#c36bff" stroke-width="5.2" opacity="0.86"/>
+    <path d="M76 170 A74 74 0 0 1 26 100" stroke="url(#ar-arc)" stroke-width="6.5"/>
+    <path d="M30 72 A74 74 0 0 1 82 28" stroke="#8552ff" stroke-width="5.2" opacity="0.88"/>
+  </g>
+  <circle cx="100" cy="100" r="65.8" fill="none" stroke="#1e0d3d" stroke-width="5.4"/>
+  <circle cx="100" cy="100" r="65.8" fill="none" stroke="url(#ar-gold)" stroke-width="2.4"/>
+  <circle cx="100" cy="100" r="64.1" fill="none" stroke="#7bf3ff" stroke-width="1.2" opacity="0.85"/>
+  <!-- Larger floating obsidian rune shards -->
+  <g class="ar-shard" fill="#181029" stroke="#68ebff" stroke-width="1.2">
+    <polygon points="100,1 107,13 100,23 93,13"/>
+    <polygon points="172,26 178,38 167,44 162,33"/>
+    <polygon points="28,174 22,162 33,156 38,167"/>
+    <polygon points="100,199 93,187 100,177 107,187"/>
+  </g>
+  <g fill="#ffffff">
+    <circle class="ar-star-a" cx="32" cy="32" r="2.2"/>
+    <circle class="ar-star-b" cx="170" cy="166" r="2.3"/>
+    <circle class="ar-star-a" cx="189" cy="64" r="1.9"/>
+    <circle class="ar-star-b" cx="11" cy="136" r="2"/>
+  </g>
+</svg>

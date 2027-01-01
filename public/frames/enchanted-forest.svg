@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">
+  <defs>
+    <linearGradient id="ef-bark" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#6b4b32"/>
+      <stop offset="50%" stop-color="#402a1a"/>
+      <stop offset="100%" stop-color="#1f130b"/>
+    </linearGradient>
+    <radialGradient id="ef-leaf-a" cx="40%" cy="35%" r="65%">
+      <stop offset="0%" stop-color="#70c75e"/>
+      <stop offset="60%" stop-color="#2b783c"/>
+      <stop offset="100%" stop-color="#12381f"/>
+    </radialGradient>
+    <radialGradient id="ef-leaf-b" cx="40%" cy="35%" r="65%">
+      <stop offset="0%" stop-color="#4e9e4a"/>
+      <stop offset="65%" stop-color="#1e572f"/>
+      <stop offset="100%" stop-color="#0e2917"/>
+    </radialGradient>
+    <radialGradient id="ef-fly-glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#fff8b3"/>
+      <stop offset="45%" stop-color="#ffd540" stop-opacity="0.78"/>
+      <stop offset="100%" stop-color="#ffb000" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="ef-shroom-glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#66fff2" stop-opacity="0.9"/>
+      <stop offset="100%" stop-color="#00b3b3" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <style>
+    .ef-sway-a { transform-origin: 100px 26px; animation: ef-breeze 4.2s ease-in-out infinite; }
+    .ef-sway-b { transform-origin: 36px 88px; animation: ef-breeze 4.8s ease-in-out infinite -1.5s; }
+    .ef-fly-1 { animation: ef-pulse 2.4s ease-in-out infinite, ef-bob 3.6s ease-in-out infinite; }
+    .ef-fly-2 { animation: ef-pulse 2.9s ease-in-out infinite -1.1s, ef-bob 4.1s ease-in-out infinite -0.7s; }
+    .ef-fly-3 { animation: ef-pulse 2.2s ease-in-out infinite -0.6s, ef-bob 3.3s ease-in-out infinite -1.8s; }
+    .ef-shroom { animation: ef-pulse 3.4s ease-in-out infinite; }
+    @keyframes ef-breeze { 0%, 100% { transform: rotate(-1.5deg); } 50% { transform: rotate(2deg); } }
+    @keyframes ef-pulse { 0%, 100% { opacity: 0.45; } 50% { opacity: 1; } }
+    @keyframes ef-bob { 0%, 100% { transform: translateY(0px); } 50% { transform: translateY(-4px); } }
+    @media (prefers-reduced-motion: reduce) {
+      .ef-sway-a, .ef-sway-b, .ef-fly-1, .ef-fly-2, .ef-fly-3, .ef-shroom { animation: none; }
+    }
+  </style>
+  <!-- Thicker gnarled oak trunk ring -->
+  <circle cx="100" cy="100" r="71.5" fill="none" stroke="url(#ef-bark)" stroke-width="15"/>
+  <circle cx="100" cy="100" r="64.1" fill="none" stroke="#1e120a" stroke-width="3"/>
+  <path d="M28 128 Q19 100 29 68 M172 128 Q181 100 171 68 M58 166 Q100 185 142 166" fill="none" stroke="#855d3d" stroke-width="1.8" stroke-linecap="round" opacity="0.68"/>
+  <!-- Bolder reaching oak branches -->
+  <path d="M62 29 Q46 11 26 17 M138 29 Q154 11 174 17 M23 114 Q7 123 10 143 M177 114 Q193 123 190 143" fill="none" stroke="#472e1c" stroke-width="5.5" stroke-linecap="round"/>
+  <!-- Fuller swaying emerald canopy -->
+  <g class="ef-sway-a">
+    <circle cx="100" cy="21" r="18" fill="url(#ef-leaf-b)"/>
+    <circle cx="77" cy="24" r="15.5" fill="url(#ef-leaf-a)"/>
+    <circle cx="123" cy="24" r="15.5" fill="url(#ef-leaf-a)"/>
+    <circle cx="56" cy="36" r="14" fill="url(#ef-leaf-b)"/>
+    <circle cx="144" cy="36" r="14" fill="url(#ef-leaf-b)"/>
+    <circle cx="93" cy="18" r="11" fill="url(#ef-leaf-a)"/>
+    <circle cx="110" cy="18" r="10" fill="#63c25b" opacity="0.88"/>
+  </g>
+  <g class="ef-sway-b">
+    <ellipse cx="22" cy="70" rx="14" ry="10.5" transform="rotate(-35 22 70)" fill="url(#ef-leaf-a)"/>
+    <ellipse cx="18" cy="90" rx="13" ry="9" transform="rotate(-15 18 90)" fill="url(#ef-leaf-b)"/>
+    <ellipse cx="178" cy="70" rx="14" ry="10.5" transform="rotate(35 178 70)" fill="url(#ef-leaf-a)"/>
+    <ellipse cx="182" cy="90" rx="13" ry="9" transform="rotate(15 182 90)" fill="url(#ef-leaf-b)"/>
+  </g>
+  <!-- Richer mossy root clusters -->
+  <g fill="#428a3f">
+    <circle cx="68" cy="173" r="8"/><circle cx="130" cy="173" r="8"/>
+    <circle cx="100" cy="178" r="10" fill="#2b6632"/>
+    <circle cx="43" cy="156" r="9.5" fill="url(#ef-leaf-b)"/>
+    <circle cx="157" cy="156" r="9.5" fill="url(#ef-leaf-b)"/>
+  </g>
+  <!-- Bigger woodland toadstools -->
+  <g transform="translate(54 162) scale(1.25)">
+    <rect x="-2" y="1" width="4" height="7" rx="1.5" fill="#ede0c7"/>
+    <path d="M-8 2 Q0 -9 8 2 Z" fill="#c93228"/>
+    <circle cx="-3" cy="-2" r="1.2" fill="#fff4e0"/><circle cx="2.5" cy="-3.2" r="1" fill="#fff4e0"/>
+  </g>
+  <g transform="translate(68 169) scale(0.95)">
+    <rect x="-2" y="1" width="4" height="7" rx="1.5" fill="#ede0c7"/>
+    <path d="M-8 2 Q0 -9 8 2 Z" fill="#d94232"/>
+    <circle cx="0" cy="-2.8" r="1.2" fill="#fff4e0"/>
+  </g>
+  <!-- Bigger bioluminescent cyan mushroom -->
+  <g class="ef-shroom" transform="translate(142 162) scale(1.3)">
+    <circle cx="0" cy="-1" r="11" fill="url(#ef-shroom-glow)"/>
+    <rect x="-1.8" y="1" width="3.6" height="7" rx="1.2" fill="#c9fff9"/>
+    <path d="M-7 2 Q0 -8 7 2 Z" fill="#3de8d8"/>
+  </g>
+  <!-- Golden fireflies -->
+  <g class="ef-fly-1"><circle cx="38" cy="22" r="7.5" fill="url(#ef-fly-glow)"/><circle cx="38" cy="22" r="2.2" fill="#fffbd1"/></g>
+  <g class="ef-fly-2"><circle cx="167" cy="26" r="7.5" fill="url(#ef-fly-glow)"/><circle cx="167" cy="26" r="2.1" fill="#fffbd1"/></g>
+  <g class="ef-fly-3"><circle cx="14" cy="119" r="6.8" fill="url(#ef-fly-glow)"/><circle cx="14" cy="119" r="2" fill="#fffbd1"/></g>
+  <g class="ef-fly-1"><circle cx="186" cy="125" r="6.8" fill="url(#ef-fly-glow)"/><circle cx="186" cy="125" r="2" fill="#fffbd1"/></g>
+  <g class="ef-fly-2"><circle cx="100" cy="190" r="6.2" fill="url(#ef-fly-glow)"/><circle cx="100" cy="190" r="1.9" fill="#fffbd1"/></g>
+</svg>

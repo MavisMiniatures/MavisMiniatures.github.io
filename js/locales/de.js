@@ -950,6 +950,13 @@ export const de = {
       arcane_pulse: 'Arkaner Puls',
       ember_forge: 'Glutschmiede',
       inferno_flames: 'Flammenkranz',
+      mimic_maw: 'Mimik-Maul',
+      spell_scroll: 'Zauberrolle',
+      frost_spell: 'Frostzauber',
+      enchanted_forest: 'Flüsterwald',
+      nat20_d20: 'Kritischer W20',
+      beholder_gaze: 'Augentyrann',
+      eldritch_portal: 'Astralriss',
     },
     backdrops: {
       parchment_classic: 'Klassisches Pergament',

@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">
+  <defs>
+    <linearGradient id="ss-parch" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#f7e8c2"/>
+      <stop offset="48%" stop-color="#e0c28b"/>
+      <stop offset="100%" stop-color="#ab8348"/>
+    </linearGradient>
+    <linearGradient id="ss-rod" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#8c582d"/>
+      <stop offset="35%" stop-color="#542f14"/>
+      <stop offset="100%" stop-color="#241206"/>
+    </linearGradient>
+    <linearGradient id="ss-brass" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#ffe594"/>
+      <stop offset="50%" stop-color="#c48825"/>
+      <stop offset="100%" stop-color="#613d09"/>
+    </linearGradient>
+    <radialGradient id="ss-wax" cx="35%" cy="30%" r="70%">
+      <stop offset="0%" stop-color="#d43528"/>
+      <stop offset="55%" stop-color="#8a1410"/>
+      <stop offset="100%" stop-color="#450606"/>
+    </radialGradient>
+    <mask id="ss-cutout">
+      <rect x="0" y="0" width="200" height="200" fill="white"/>
+      <circle cx="100" cy="100" r="65.2" fill="black"/>
+    </mask>
+  </defs>
+  <style>
+    .ss-rune-a { animation: ss-glow 3s ease-in-out infinite; }
+    .ss-rune-b { animation: ss-glow 3s ease-in-out infinite -1.5s; }
+    .ss-mote-1 { animation: ss-float 2.8s ease-out infinite; }
+    .ss-mote-2 { animation: ss-float 3.2s ease-out infinite -1.1s; }
+    .ss-mote-3 { animation: ss-float 2.6s ease-out infinite -0.5s; }
+    @keyframes ss-glow { 0%, 100% { opacity: 0.45; } 50% { opacity: 1; } }
+    @keyframes ss-float { 0% { transform: translateY(0px); opacity: 0; } 25% { opacity: 0.95; } 100% { transform: translateY(-11px); opacity: 0; } }
+    @media (prefers-reduced-motion: reduce) {
+      .ss-rune-a, .ss-rune-b, .ss-mote-1, .ss-mote-2, .ss-mote-3 { animation: none; }
+    }
+  </style>
+  <!-- Trailing crimson ribbon tails -->
+  <path d="M148 152 L158 197 L166 188 L175 195 L162 149 Z" fill="#851512" stroke="#3d0505" stroke-width="1"/>
+  <path d="M139 156 L133 195 L142 187 L150 196 L151 154 Z" fill="#b3241c" stroke="#3d0505" stroke-width="0.9"/>
+  <!-- Wider curled aged parchment -->
+  <g mask="url(#ss-cutout)">
+    <path d="M14 17 L186 17 Q192 56 185 98 Q191 144 184 183 L16 183 Q9 144 15 102 Q8 56 14 17 Z" fill="url(#ss-parch)" stroke="#5c3e1a" stroke-width="2"/>
+    <circle cx="100" cy="100" r="72" fill="none" stroke="#7d5320" stroke-width="1.3" stroke-dasharray="5 3"/>
+    <circle cx="100" cy="100" r="75.5" fill="none" stroke="#996d32" stroke-width="0.8" opacity="0.55"/>
+    <path d="M17 20 L34 20 L34 36 M183 20 L166 20 L166 36 M17 180 L34 180 L34 164 M183 180 L166 180 L166 164" fill="none" stroke="#855a27" stroke-width="1.4" opacity="0.7"/>
+  </g>
+  <!-- Portrait gilded bezel -->
+  <circle cx="100" cy="100" r="65.8" fill="none" stroke="#4d3111" stroke-width="3.8"/>
+  <circle cx="100" cy="100" r="65.8" fill="none" stroke="url(#ss-brass)" stroke-width="2"/>
+  <!-- Larger glowing arcane runes -->
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <g class="ss-rune-a" stroke="#237e9e" stroke-width="1.8">
+      <path d="M20 55 L30 45 L30 67 M23 57 L33 54"/>
+      <path d="M173 45 L182 55 L173 65 L165 55 Z"/>
+      <path d="M20 136 Q30 144 23 158"/>
+      <circle cx="26" cy="146" r="2" fill="#63e5ff"/>
+    </g>
+    <g class="ss-rune-b" stroke="#b87616" stroke-width="1.8">
+      <path d="M18 83 L28 83 M19 91 L26 91 M19 111 L26 111"/>
+      <path d="M172 84 L182 84 M174 92 L180 92 M173 112 L182 112"/>
+      <path d="M167 132 L179 122 L182 138"/>
+    </g>
+  </g>
+  <!-- Heavier top walnut roller rod & ornate brass finials -->
+  <rect x="11" y="9" width="178" height="15" rx="7" fill="url(#ss-rod)" stroke="#241206" stroke-width="1.3"/>
+  <rect x="5" y="6" width="10" height="21" rx="3" fill="url(#ss-brass)" stroke="#472d06" stroke-width="1"/>
+  <circle cx="4.5" cy="16.5" r="4" fill="url(#ss-brass)" stroke="#472d06" stroke-width="0.8"/>
+  <rect x="185" y="6" width="10" height="21" rx="3" fill="url(#ss-brass)" stroke="#472d06" stroke-width="1"/>
+  <circle cx="195.5" cy="16.5" r="4" fill="url(#ss-brass)" stroke="#472d06" stroke-width="0.8"/>
+  <rect x="48" y="8.5" width="8" height="16" rx="1.5" fill="url(#ss-brass)"/>
+  <rect x="144" y="8.5" width="8" height="16" rx="1.5" fill="url(#ss-brass)"/>
+  <!-- Heavier bottom walnut roller rod -->
+  <rect x="11" y="176" width="178" height="15" rx="7" fill="url(#ss-rod)" stroke="#241206" stroke-width="1.3"/>
+  <rect x="5" y="173" width="10" height="21" rx="3" fill="url(#ss-brass)" stroke="#472d06" stroke-width="1"/>
+  <circle cx="4.5" cy="183.5" r="4" fill="url(#ss-brass)" stroke="#472d06" stroke-width="0.8"/>
+  <rect x="185" y="173" width="10" height="21" rx="3" fill="url(#ss-brass)" stroke="#472d06" stroke-width="1"/>
+  <circle cx="195.5" cy="183.5" r="4" fill="url(#ss-brass)" stroke="#472d06" stroke-width="0.8"/>
+  <rect x="48" y="175.5" width="8" height="16" rx="1.5" fill="url(#ss-brass)"/>
+  <rect x="144" y="175.5" width="8" height="16" rx="1.5" fill="url(#ss-brass)"/>
+  <!-- Larger scalloped crimson wax seal -->
+  <g transform="translate(152 151)">
+    <path d="M0 -18 C5 -16, 9 -18, 12 -13 C16 -9, 18 -6, 17 0 C18 6, 14 11, 11 13 C7 18, 2 18, -2 17 C-8 18, -12 14, -14 10 C-19 5, -18 -1, -15 -7 C-14 -13, -9 -17, -5 -15 Z" fill="url(#ss-wax)" stroke="#3d0505" stroke-width="1.1"/>
+    <circle cx="0" cy="0" r="11" fill="none" stroke="#e36152" stroke-width="1" opacity="0.65"/>
+    <path d="M0 -6.5 L2 -1.8 L6.8 0 L2 1.8 L0 6.5 L-2 1.8 L-6.8 0 L-2 -1.8 Z" fill="#f59a84" opacity="0.9"/>
+  </g>
+  <circle class="ss-mote-1" cx="24" cy="70" r="1.9" fill="#63e5ff"/>
+  <circle class="ss-mote-2" cx="176" cy="72" r="1.8" fill="#ffd970"/>
+  <circle class="ss-mote-3" cx="22" cy="126" r="1.7" fill="#ffd970"/>
+</svg>

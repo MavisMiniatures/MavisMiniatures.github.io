@@ -1,0 +1,174 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">
+  <defs>
+    <radialGradient id="bh-hide" cx="42%" cy="32%" r="68%">
+      <stop offset="0%" stop-color="#61336b"/>
+      <stop offset="52%" stop-color="#2f1438"/>
+      <stop offset="100%" stop-color="#14071a"/>
+    </radialGradient>
+    <linearGradient id="bh-stalk" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#240e2d"/>
+      <stop offset="52%" stop-color="#582c64"/>
+      <stop offset="100%" stop-color="#31163b"/>
+    </linearGradient>
+    <radialGradient id="bh-bud" cx="42%" cy="36%" r="66%">
+      <stop offset="0%" stop-color="#6c3a75"/>
+      <stop offset="58%" stop-color="#34173d"/>
+      <stop offset="100%" stop-color="#18081e"/>
+    </radialGradient>
+    <radialGradient id="bh-sclera" cx="44%" cy="38%" r="60%">
+      <stop offset="0%" stop-color="#cfc0aa"/>
+      <stop offset="68%" stop-color="#877064"/>
+      <stop offset="100%" stop-color="#362127"/>
+    </radialGradient>
+    <radialGradient id="bh-aura-red" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#ff3b4f" stop-opacity="0.65"/>
+      <stop offset="100%" stop-color="#8a0819" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="bh-aura-teal" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#28e0d4" stop-opacity="0.62"/>
+      <stop offset="100%" stop-color="#065459" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="bh-aura-amb" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#ff9924" stop-opacity="0.62"/>
+      <stop offset="100%" stop-color="#6e2e00" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="bh-aura-vio" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#b463ff" stop-opacity="0.58"/>
+      <stop offset="100%" stop-color="#3c0d6b" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <style>
+    .bh-grp-a { transform-origin: 100px 100px; animation: bh-sway-a 4.5s ease-in-out infinite; }
+    .bh-grp-b { transform-origin: 100px 100px; animation: bh-sway-b 5.2s ease-in-out infinite -1.5s; }
+    .bh-grp-c { transform-origin: 100px 100px; animation: bh-sway-c 6.0s ease-in-out infinite -2.4s; }
+    .bh-iris { animation: bh-smolder 3.0s ease-in-out infinite; }
+    @keyframes bh-sway-a { 0%, 100% { transform: rotate(-1.9deg); } 50% { transform: rotate(2.1deg); } }
+    @keyframes bh-sway-b { 0%, 100% { transform: rotate(2.2deg); } 50% { transform: rotate(-1.8deg); } }
+    @keyframes bh-sway-c { 0%, 100% { transform: rotate(-1.5deg); } 50% { transform: rotate(1.7deg); } }
+    @keyframes bh-smolder { 0%, 100% { opacity: 0.68; } 50% { opacity: 1; } }
+    @media (prefers-reduced-motion: reduce) {
+      .bh-grp-a, .bh-grp-b, .bh-grp-c, .bh-iris { animation: none; }
+    }
+  </style>
+
+  <!-- Group A: sinuous S-curved fleshy tendrils -->
+  <g class="bh-grp-a">
+    <!-- Top tendril (blood crimson) — graceful S-curve right then left -->
+    <path d="M90 36 C89 27, 100 24, 96 15 C94 11, 103 10, 104 15 C107 24, 113 28, 113 37 Z" fill="url(#bh-stalk)" stroke="#15071b" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M95 29 Q101 27 106 30 M96 22 Q100 20 103 22" fill="none" stroke="#8a5296" stroke-width="0.9" stroke-linecap="round" opacity="0.48"/>
+    <circle cx="99" cy="14" r="11" fill="url(#bh-aura-red)" class="bh-iris"/>
+    <ellipse cx="99" cy="14" rx="9" ry="7.4" fill="url(#bh-bud)" stroke="#14061a" stroke-width="1"/>
+    <ellipse cx="99" cy="14.2" rx="6.2" ry="4.7" fill="url(#bh-sclera)"/>
+    <circle cx="99.3" cy="14" r="3.1" fill="#b8142b"/><circle cx="99.3" cy="14" r="1.3" fill="#0d0306"/>
+    <circle cx="100.5" cy="12.7" r="0.8" fill="#fff0f0"/>
+
+    <!-- Bottom-right tendril (void amethyst) — soft outward C-curl -->
+    <path d="M139 156 C148 164, 155 159, 162 169 C165 174, 173 169, 169 163 C162 153, 158 147, 151 141 Z" fill="url(#bh-stalk)" stroke="#15071b" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M148 153 Q153 151 155 147 M155 160 Q160 158 162 154" fill="none" stroke="#8a5296" stroke-width="0.9" stroke-linecap="round" opacity="0.45"/>
+    <circle cx="168" cy="168" r="9.5" fill="url(#bh-aura-vio)" class="bh-iris"/>
+    <ellipse cx="168" cy="168" rx="8.2" ry="6.8" transform="rotate(36 168 168)" fill="url(#bh-bud)" stroke="#14061a" stroke-width="1"/>
+    <ellipse cx="168.3" cy="168.3" rx="5.5" ry="4.2" transform="rotate(36 168.3 168.3)" fill="url(#bh-sclera)"/>
+    <circle cx="168.3" cy="168.3" r="2.8" fill="#8f3be8"/><circle cx="168.3" cy="168.3" r="1.15" fill="#0d0417"/>
+    <circle cx="169.3" cy="167.1" r="0.7" fill="#f3e5ff"/>
+
+    <!-- Left-upper tendril (hellfire amber) — curling gently upward -->
+    <path d="M36 74 C27 72, 26 60, 17 58 C12 57, 14 48, 20 50 C30 53, 36 55, 45 58 Z" fill="url(#bh-stalk)" stroke="#15071b" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M31 66 Q33 61 36 59 M24 61 Q26 57 28 55" fill="none" stroke="#8a5296" stroke-width="0.9" stroke-linecap="round" opacity="0.46"/>
+    <circle cx="16" cy="53" r="10" fill="url(#bh-aura-amb)" class="bh-iris"/>
+    <ellipse cx="16" cy="53" rx="8.2" ry="6.8" transform="rotate(-18 16 53)" fill="url(#bh-bud)" stroke="#14061a" stroke-width="1"/>
+    <ellipse cx="16" cy="53" rx="5.5" ry="4.2" transform="rotate(-18 16 53)" fill="url(#bh-sclera)"/>
+    <circle cx="16" cy="53" r="2.8" fill="#d97014"/><circle cx="16" cy="53" r="1.1" fill="#170802"/>
+    <circle cx="17" cy="51.9" r="0.7" fill="#fff3d6"/>
+  </g>
+
+  <!-- Group B: sinuous S-curved fleshy tendrils -->
+  <g class="bh-grp-b">
+    <!-- Top-right tendril (frost cyan) — sweeping outward curve -->
+    <path d="M137 44 C146 37, 147 28, 156 26 C161 25, 165 34, 159 37 C151 41, 154 48, 149 55 Z" fill="url(#bh-stalk)" stroke="#15071b" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M144 43 Q148 45 151 49 M149 35 Q153 37 156 41" fill="none" stroke="#8a5296" stroke-width="0.9" stroke-linecap="round" opacity="0.48"/>
+    <circle cx="162" cy="29" r="10" fill="url(#bh-aura-teal)" class="bh-iris"/>
+    <ellipse cx="162" cy="29" rx="8.4" ry="7" transform="rotate(-32 162 29)" fill="url(#bh-bud)" stroke="#14061a" stroke-width="1"/>
+    <ellipse cx="162" cy="29" rx="5.6" ry="4.3" transform="rotate(-32 162 29)" fill="url(#bh-sclera)"/>
+    <circle cx="162" cy="29" r="2.8" fill="#1eb8b8"/><circle cx="162" cy="29" r="1.15" fill="#04191a"/>
+    <circle cx="163.1" cy="27.9" r="0.75" fill="#e6ffff"/>
+
+    <!-- Right tendril (abyssal cobalt) — undulating wave outward -->
+    <path d="M165 89 C174 88, 177 99, 185 95 C190 93, 191 102, 186 105 C177 109, 175 113, 165 113 Z" fill="url(#bh-stalk)" stroke="#15071b" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M172 95 Q171 101 173 106 M179 97 Q178 102 180 105" fill="none" stroke="#8a5296" stroke-width="0.9" stroke-linecap="round" opacity="0.46"/>
+    <ellipse cx="187" cy="100" rx="7.6" ry="8.6" fill="url(#bh-bud)" stroke="#14061a" stroke-width="1"/>
+    <ellipse cx="187" cy="100" rx="5" ry="5.6" fill="url(#bh-sclera)"/>
+    <circle cx="187" cy="100" r="2.8" fill="#286cd9"/><circle cx="187" cy="100" r="1.2" fill="#040e1f"/>
+    <circle cx="188" cy="98.8" r="0.75" fill="#e6f0ff"/>
+
+    <!-- Bottom-left tendril (necrotic emerald) — drooping S-curve -->
+    <path d="M60 156 C52 162, 50 171, 41 172 C36 173, 33 164, 38 160 C46 155, 43 148, 49 141 Z" fill="url(#bh-stalk)" stroke="#15071b" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M51 153 Q47 151 44 147 M46 161 Q42 159 40 156" fill="none" stroke="#8a5296" stroke-width="0.9" stroke-linecap="round" opacity="0.45"/>
+    <ellipse cx="35" cy="167" rx="8.4" ry="7" transform="rotate(-34 35 167)" fill="url(#bh-bud)" stroke="#14061a" stroke-width="1"/>
+    <ellipse cx="35" cy="167" rx="5.5" ry="4.2" transform="rotate(-34 35 167)" fill="url(#bh-sclera)"/>
+    <circle cx="35" cy="167" r="2.8" fill="#1fa863"/><circle cx="35" cy="167" r="1.15" fill="#041c10"/>
+    <circle cx="36" cy="165.8" r="0.7" fill="#e6fff2"/>
+
+    <!-- Bottom tendril (plague gold) — curled upward sway -->
+    <path d="M89 164 C88 173, 98 177, 96 185 C95 190, 104 191, 106 185 C109 176, 113 172, 112 163 Z" fill="url(#bh-stalk)" stroke="#15071b" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M94 171 Q100 173 106 170 M97 178 Q101 180 104 178" fill="none" stroke="#8a5296" stroke-width="0.9" stroke-linecap="round" opacity="0.45"/>
+    <ellipse cx="100" cy="187" rx="8.8" ry="7.2" fill="url(#bh-bud)" stroke="#14061a" stroke-width="1"/>
+    <ellipse cx="100" cy="187" rx="5.8" ry="4.3" fill="url(#bh-sclera)"/>
+    <circle cx="100" cy="187" r="2.9" fill="#c9a522"/><circle cx="100" cy="187" r="1.2" fill="#1a1403"/>
+    <circle cx="101.1" cy="185.9" r="0.75" fill="#fff9e0"/>
+  </g>
+
+  <!-- Group C: secondary flanking sinuous tendrils -->
+  <g class="bh-grp-c">
+    <!-- Top-left tendril (crimson-violet) — sweeping arch -->
+    <path d="M51 49 C44 43, 45 34, 38 29 C33 26, 39 19, 45 23 C53 28, 56 32, 64 38 Z" fill="url(#bh-stalk)" stroke="#15071b" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M49 38 Q52 35 55 34 M43 32 Q46 29 48 28" fill="none" stroke="#8a5296" stroke-width="0.9" stroke-linecap="round" opacity="0.46"/>
+    <ellipse cx="38" cy="24" rx="8" ry="6.7" transform="rotate(-42 38 24)" fill="url(#bh-bud)" stroke="#14061a" stroke-width="1"/>
+    <ellipse cx="38" cy="24" rx="5.2" ry="4" transform="rotate(-42 38 24)" fill="url(#bh-sclera)"/>
+    <circle cx="38" cy="24" r="2.7" fill="#c42b8e"/><circle cx="38" cy="24" r="1.1" fill="#1a0312"/>
+    <circle cx="39" cy="22.9" r="0.7" fill="#ffe6f7"/>
+
+    <!-- Left-lower tendril (deep jade) — soft low wave -->
+    <path d="M36 115 C27 116, 23 107, 15 111 C10 113, 9 104, 15 102 C24 98, 28 96, 37 97 Z" fill="url(#bh-stalk)" stroke="#15071b" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M29 109 Q30 103 28 99 M21 108 Q22 103 20 100" fill="none" stroke="#8a5296" stroke-width="0.9" stroke-linecap="round" opacity="0.46"/>
+    <ellipse cx="13" cy="108" rx="7.5" ry="8.4" fill="url(#bh-bud)" stroke="#14061a" stroke-width="1"/>
+    <ellipse cx="13" cy="108" rx="4.9" ry="5.4" fill="url(#bh-sclera)"/>
+    <circle cx="13" cy="108" r="2.7" fill="#32b87e"/><circle cx="13" cy="108" r="1.1" fill="#041c11"/>
+    <circle cx="14" cy="106.9" r="0.7" fill="#e6fff5"/>
+
+    <!-- Right-lower tendril (crimson ember) — curling softly downward -->
+    <path d="M161 124 C170 126, 171 136, 179 138 C184 140, 181 149, 175 147 C166 144, 161 141, 152 135 Z" fill="url(#bh-stalk)" stroke="#15071b" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M166 131 Q164 136 161 138 M173 136 Q171 140 169 142" fill="none" stroke="#8a5296" stroke-width="0.9" stroke-linecap="round" opacity="0.46"/>
+    <ellipse cx="180" cy="142" rx="8" ry="6.8" transform="rotate(24 180 142)" fill="url(#bh-bud)" stroke="#14061a" stroke-width="1"/>
+    <ellipse cx="180" cy="142" rx="5.2" ry="4" transform="rotate(24 180 142)" fill="url(#bh-sclera)"/>
+    <circle cx="180" cy="142" r="2.7" fill="#d9324b"/><circle cx="180" cy="142" r="1.1" fill="#1a0308"/>
+    <circle cx="181" cy="140.9" r="0.7" fill="#ffe6eb"/>
+  </g>
+
+  <!-- Soft rounded fleshy lobes bridging tendrils into carapace (no spikes) -->
+  <g fill="url(#bh-hide)" stroke="#17071e" stroke-width="0.9" opacity="0.92">
+    <circle cx="75" cy="30" r="8.5"/>
+    <circle cx="126" cy="31" r="8.5"/>
+    <circle cx="171" cy="70" r="8.5"/>
+    <circle cx="29" cy="84" r="8.5"/>
+    <circle cx="128" cy="170" r="8.5"/>
+    <circle cx="72" cy="170" r="8.5"/>
+  </g>
+
+  <!-- Smooth fleshy aubergine hide carapace framing avatar as central eye -->
+  <circle cx="100" cy="100" r="71.2" fill="none" stroke="url(#bh-hide)" stroke-width="14.5"/>
+  <!-- Soft curved organic skin-fold creases -->
+  <g fill="none" stroke="#16071d" stroke-width="1.4" stroke-linecap="round" opacity="0.75">
+    <path d="M58 43 Q100 22 142 43"/>
+    <path d="M44 58 Q30 100 44 142"/>
+    <path d="M156 58 Q170 100 156 142"/>
+    <path d="M62 158 Q100 176 138 158"/>
+  </g>
+  <g fill="none" stroke="#9d61ad" stroke-width="1.1" stroke-linecap="round" opacity="0.34">
+    <path d="M62 40 Q100 20 138 40"/>
+    <path d="M42 64 Q31 100 42 136"/>
+    <path d="M158 64 Q169 100 158 136"/>
+  </g>
+  <!-- Soft fleshy inner eyelid rim hugging avatar edge -->
+  <circle cx="100" cy="100" r="64.1" fill="none" stroke="#190721" stroke-width="3.8"/>
+  <circle cx="100" cy="100" r="66.2" fill="none" stroke="#965aa6" stroke-width="0.95" opacity="0.45"/>
+</svg>

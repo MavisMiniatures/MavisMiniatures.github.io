@@ -2756,7 +2756,7 @@ button.user-badge:hover {
 .profile-hero-columns .profile-avatar-wrap {
   justify-self: center;
   align-self: center;
-  margin: 12px 0;
+  margin: 28px 0;
 }
 
 .profile-hero-left-details,
@@ -2996,14 +2996,15 @@ button.user-badge:hover {
   width: 96px;
   height: 96px;
   font-size: 2.1rem;
+  margin: 12px;
 }
 
 .decoration-avatar-preview-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 16px;
-  padding: 10px 12px;
+  gap: 24px;
+  padding: 18px 20px;
   border-radius: 6px;
   background: var(--bg-parchment-alt);
   border: 1px solid var(--border-warm);
