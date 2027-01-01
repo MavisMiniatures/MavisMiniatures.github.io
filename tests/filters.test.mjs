@@ -1736,13 +1736,13 @@ test('isMyMiniaturesFilterActive and computeCollectionStats compute accurate sum
   assert.deepEqual(stats, {
     uniqueCount: 3,
     totalUnits: 7,
-    paintedCount: 2,
-    paintedPercent: 67,
-    availableCount: 1,
-    borrowedCount: 2,
+    paintedCount: 5,
+    paintedPercent: 71,
+    availableCount: 2,
+    borrowedCount: 3,
     borrowedUnits: 3,
-    displayOnlyCount: 1,
-    myMiniCount: 2,
+    displayOnlyCount: 2,
+    myMiniCount: 6,
     myActiveLoansCount: 2,
     myPendingIncomingCount: 1,
   });
@@ -2450,6 +2450,30 @@ test('transactional email builder, search expansion, and winning mini sanitizer 
     sanitizePublicContributorRecord({ username: 'Mavis', show_decorations_on_cards: false })
       .show_decorations_on_cards,
     false
+  );
+  assert.deepEqual(
+    sanitizePublicContributorRecord({
+      username: 'Mavis',
+      public_libraries: [
+        {
+          id: 'lib-1',
+          name: 'Boss Pack',
+          description: 'Endgame bosses',
+          miniature_ids: ['m-1', 'm-2', 'm-1'],
+          miniature_count: 6,
+        },
+        { id: '', name: 'Ignored' },
+      ],
+    }).public_libraries,
+    [
+      {
+        id: 'lib-1',
+        name: 'Boss Pack',
+        description: 'Endgame bosses',
+        miniatureIds: ['m-1', 'm-2'],
+        miniatureCount: 6,
+      },
+    ]
   );
   assert.equal(sanitizeWinningMiniatureRecord({ contest_title: 'Missing ID' }), null);
   assert.deepEqual(

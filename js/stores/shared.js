@@ -123,6 +123,31 @@ export function sanitizePublicContributorRecord(raw) {
       : [],
     featured_badge: String(raw.featured_badge ?? '').trim(),
     show_decorations_on_cards: raw.show_decorations_on_cards !== false,
+    public_libraries: Array.isArray(raw.public_libraries)
+      ? raw.public_libraries
+          .filter((lib) => lib && lib.id && String(lib.name ?? '').trim())
+          .map((lib) => {
+            const miniatureIds = Array.isArray(lib.miniature_ids ?? lib.miniatureIds)
+              ? Array.from(
+                  new Set(
+                    (lib.miniature_ids ?? lib.miniatureIds)
+                      .map((id) => String(id ?? '').trim())
+                      .filter(Boolean)
+                  )
+                )
+              : [];
+            return {
+              id: String(lib.id),
+              name: String(lib.name).trim(),
+              description: String(lib.description ?? '').trim(),
+              miniatureIds,
+              miniatureCount: Math.max(
+                0,
+                Number.parseInt(lib.miniature_count ?? lib.miniatureCount, 10) || 0
+              ),
+            };
+          })
+      : [],
     lfg_games_count: Math.max(0, Number.parseInt(raw.lfg_games_count, 10) || 0),
     created_at: raw.created_at || null,
   };

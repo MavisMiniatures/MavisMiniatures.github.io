@@ -589,8 +589,8 @@ export function createSupabaseStore() {
           totalUnits: Number(s.total_units ?? 0),
           paintedCount: Number(s.painted_count ?? 0),
           paintedPercent:
-            Number(s.unique_count ?? 0) > 0
-              ? Math.round((Number(s.painted_count ?? 0) / Number(s.unique_count ?? 1)) * 100)
+            Number(s.total_units ?? 0) > 0
+              ? Math.round((Number(s.painted_count ?? 0) / Number(s.total_units ?? 1)) * 100)
               : 0,
           lendableCount: Number(s.lendable_count ?? 0),
           displayOnlyCount: Number(s.display_only_count ?? 0),

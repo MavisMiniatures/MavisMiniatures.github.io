@@ -120,6 +120,7 @@ import {
   handleToggleFavourite,
   loadCollections,
   openLibrariesModal,
+  openPublicLibraryInGallery,
   refreshLibrariesModalLanguage,
   renderDetailCollections,
   wireLibrariesEvents,
@@ -617,6 +618,7 @@ function wireEvents() {
       render();
     },
     onDetailRefresh: renderDetailCollections,
+    onLibrariesVisibilityChanged: () => loadPublicContributors(),
   });
   wireLfgEvents({
     onOpenProfile: openProfilePage,
@@ -669,6 +671,7 @@ function wireEvents() {
     },
     onEditProfile: () => openProfileSettingsModal({ historyMode: 'none' }),
     onMessageUser: openMessagesWithUser,
+    onOpenPublicLibrary: (lib, ownerName) => openPublicLibraryInGallery(lib, ownerName),
   });
 
   els.userBadge?.addEventListener('click', () => {

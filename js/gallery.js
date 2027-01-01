@@ -604,7 +604,7 @@ function buildMiniatureCard(mini) {
   });
   ownerBadge.appendChild(ownerAvatarEl);
   const ownerText = document.createElement('span');
-  ownerText.textContent = t('gallery.ownerLabel', { owner: ownerName });
+  ownerText.textContent = ownerName;
   ownerBadge.appendChild(ownerText);
   ownerBadge.setAttribute('aria-label', t('detail.viewProfileAria', { name: ownerName }));
   ownerBadge.addEventListener('click', (e) => {
@@ -792,13 +792,13 @@ function renderCollectionStatsBar(stats, isMyScope) {
   els.collectionStatsBar.replaceChildren(
     buildStatCard({
       label: scopeLabel,
-      value: String(stats.uniqueCount),
-      sub: tp('stats.totalMinis', stats.totalUnits),
+      value: String(stats.totalUnits),
+      sub: tp('stats.uniqueEntries', stats.uniqueCount),
     }),
     buildStatCard({
       label: t('stats.painted'),
       value: `${stats.paintedPercent}%`,
-      sub: t('stats.paintedSub', { painted: stats.paintedCount, total: stats.uniqueCount }),
+      sub: t('stats.paintedSub', { painted: stats.paintedCount, total: stats.totalUnits }),
       active: paintedActive,
       onClick: () => toggleTagFilter('painted'),
     }),
@@ -816,7 +816,7 @@ function renderCollectionStatsBar(stats, isMyScope) {
     }),
     buildStatCard({
       label: t('stats.activeLoans'),
-      value: String(stats.borrowedCount),
+      value: String(stats.borrowedUnits),
       sub: loanSubParts.join(' • '),
       active: borrowedActive,
       onClick: () => {
@@ -836,15 +836,14 @@ function computeScopedIdsForServer() {
   }
   if (state.filters.libraryId) {
     const lib = state.libraries.find((l) => l.id === state.filters.libraryId);
-    const libIds = Array.isArray(lib?.miniature_ids) ? lib.miniature_ids : [];
+    const rawLibIds = lib?.miniatureIds ?? lib?.miniature_ids;
+    const libIds = Array.isArray(rawLibIds) ? rawLibIds : [];
     idList = idList === null ? [...libIds] : idList.filter((id) => libIds.includes(id));
   }
-  if (state.sharedLibrary && Array.isArray(state.sharedLibrary.miniature_ids)) {
-    const sharedSet = new Set(state.sharedLibrary.miniature_ids);
-    idList =
-      idList === null
-        ? [...state.sharedLibrary.miniature_ids]
-        : idList.filter((id) => sharedSet.has(id));
+  const rawSharedIds = state.sharedLibrary?.miniatureIds ?? state.sharedLibrary?.miniature_ids;
+  if (state.sharedLibrary && Array.isArray(rawSharedIds)) {
+    const sharedSet = new Set(rawSharedIds);
+    idList = idList === null ? [...rawSharedIds] : idList.filter((id) => sharedSet.has(id));
   }
   return idList;
 }
@@ -925,8 +924,8 @@ export function render({ syncUrl = true } = {}) {
     state.serverSearchActive && state.serverFacets?.stats
       ? {
           ...state.serverFacets.stats,
-          myMiniCount:
-            state.serverFacets.owners.find(
+          myMiniCount: (() => {
+            const ownerFacet = state.serverFacets.owners.find(
               (o) =>
                 String(o.value ?? '')
                   .trim()
@@ -934,7 +933,9 @@ export function render({ syncUrl = true } = {}) {
                 String(state.profile?.username ?? '')
                   .trim()
                   .toLowerCase()
-            )?.count || 0,
+            );
+            return ownerFacet ? (ownerFacet.unit_count ?? ownerFacet.count ?? 0) : 0;
+          })(),
           myPendingIncomingCount: state.loans.filter(
             (l) =>
               l.status === 'pending' &&

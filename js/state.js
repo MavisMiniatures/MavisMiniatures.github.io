@@ -423,6 +423,7 @@ export const els = {
   profileBadgesWrap: document.getElementById('profileBadgesWrap'),
   profileSpecialtiesWrap: document.getElementById('profileSpecialtiesWrap'),
   profileSystemsWrap: document.getElementById('profileSystemsWrap'),
+  profileLibrariesWrap: document.getElementById('profileLibrariesWrap'),
   profileShowcaseSection: document.getElementById('profileShowcaseSection'),
   profileShowcaseGrid: document.getElementById('profileShowcaseGrid'),
   profileStatsGrid: document.getElementById('profileStatsGrid'),

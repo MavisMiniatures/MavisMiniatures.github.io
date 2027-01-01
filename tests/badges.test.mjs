@@ -286,3 +286,16 @@ test('createBadgeElement builds flat DOM for pills, framed plaque for Founder, a
   assert.equal(bannerEl.children[1].children[1].textContent, 'Forever DM');
   assert.equal(bannerEl.children[2].className, 'hobby-badge-end hobby-badge-end-r');
 });
+
+test('multi-quantity miniature entries count each mini individually for badges', () => {
+  const squad = [{ name: 'Goblin Squad', quantity: 5, lendable: true, creature_type: 'Humanoid' }];
+  assert.deepEqual(computeContributorBadges(squad, {}), ['compendium_builder_5', 'lender_5']);
+
+  const terrainSet = [
+    { name: 'Dungeon Walls', quantity: 5, lendable: false, creature_type: 'Terrain' },
+  ];
+  assert.deepEqual(computeContributorBadges(terrainSet, {}), [
+    'compendium_builder_5',
+    'terrain_architect_5',
+  ]);
+});

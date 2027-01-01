@@ -1366,11 +1366,39 @@ export function createDemoStore() {
         if (!game?.host_id) continue;
         countsByHost.set(game.host_id, (countsByHost.get(game.host_id) || 0) + 1);
       }
+      const minisById = new Map(loadMiniatures().map((m) => [m.id, m]));
+      let publicLibsForCurrent = [];
+      try {
+        const rawCols = localStorage.getItem(DEMO_COLLECTIONS_KEY);
+        const parsedCols = rawCols ? JSON.parse(rawCols) : null;
+        if (parsedCols && Array.isArray(parsedCols.libraries)) {
+          publicLibsForCurrent = parsedCols.libraries
+            .filter((lib) => lib && lib.is_public)
+            .map((lib) => {
+              const ids = Array.isArray(lib.miniatureIds) ? lib.miniatureIds : [];
+              const miniatureCount = ids.reduce((sum, id) => {
+                const mini = minisById.get(id);
+                return sum + (mini ? Math.max(1, Number.parseInt(mini.quantity, 10) || 1) : 0);
+              }, 0);
+              return {
+                id: lib.id,
+                name: lib.name,
+                description: lib.description || '',
+                miniatureIds: ids,
+                miniatureCount,
+              };
+            });
+        }
+      } catch {
+        publicLibsForCurrent = [];
+      }
+      const activeUserId = getUser()?.id || null;
       return loadProfiles()
         .filter((p) => p.approved)
         .map((p) =>
           sanitizePublicContributorRecord({
             ...p,
+            public_libraries: p.id === activeUserId ? publicLibsForCurrent : [],
             lfg_games_count: countsByHost.get(p.id) || 0,
           })
         );

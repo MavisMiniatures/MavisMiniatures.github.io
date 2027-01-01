@@ -2010,27 +2010,27 @@ export function computeCollectionStats(
 
     const tags = normalizeTags(mini.tags);
     if (tags.includes('painted')) {
-      paintedCount += 1;
+      paintedCount += qty;
     }
 
     const avail = getMiniatureAvailability(mini, availability);
     if (!avail.lendable) {
-      displayOnlyCount += 1;
+      displayOnlyCount += qty;
     } else if (avail.availableQty > 0) {
-      availableCount += 1;
+      availableCount += avail.availableQty;
     }
     if (avail.borrowedQty > 0) {
-      borrowedCount += 1;
+      borrowedCount += avail.borrowedQty;
       borrowedUnits += avail.borrowedQty;
     }
 
     if (profile && isMiniatureOwner(mini, profile)) {
-      myMiniCount += 1;
+      myMiniCount += qty;
     }
   }
 
   const uniqueCount = list.length;
-  const paintedPercent = uniqueCount > 0 ? Math.round((paintedCount / uniqueCount) * 100) : 0;
+  const paintedPercent = totalUnits > 0 ? Math.round((paintedCount / totalUnits) * 100) : 0;
 
   let myActiveLoansCount = 0;
   let myPendingIncomingCount = 0;

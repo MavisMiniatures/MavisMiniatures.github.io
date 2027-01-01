@@ -486,14 +486,17 @@ export function createBadgeElement(badgeId, doc = document) {
  */
 function buildBadgeContext(miniatures, contributorProfile) {
   const list = Array.isArray(miniatures) ? miniatures : [];
+  let totalCount = 0;
   let lendableCount = 0;
   let terrainCount = 0;
   const distinctSystems = new Set();
 
   for (const mini of list) {
     if (!mini) continue;
-    if (mini.lendable !== false) lendableCount += 1;
-    if (String(mini.creature_type ?? '').trim() === 'Terrain') terrainCount += 1;
+    const qty = Math.max(1, Number.parseInt(mini.quantity, 10) || 1);
+    totalCount += qty;
+    if (mini.lendable !== false) lendableCount += qty;
+    if (String(mini.creature_type ?? '').trim() === 'Terrain') terrainCount += qty;
     const sys = String(mini.system ?? '').trim();
     if (sys) distinctSystems.add(sys);
   }
@@ -501,7 +504,7 @@ function buildBadgeContext(miniatures, contributorProfile) {
   const lfgGamesCount = Math.max(0, Number.parseInt(contributorProfile?.lfg_games_count, 10) || 0);
 
   return {
-    totalCount: list.length,
+    totalCount,
     lendableCount,
     terrainCount,
     distinctSystems,

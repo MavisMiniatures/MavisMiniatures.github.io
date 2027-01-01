@@ -22,6 +22,7 @@ let onSelectMiniCb = () => {};
 let onFilterOwnerCb = () => {};
 let onEditProfileCb = () => {};
 let onMessageUserCb = () => {};
+let onOpenPublicLibraryCb = () => {};
 let activeProfileUsername = '';
 
 export function isProfilePageOpen() {
@@ -405,17 +406,74 @@ export function renderProfilePage() {
     }
   }
 
-  // Collection mini stats
+  // Public Libraries (underneath Favorite Systems on the left)
+  if (els.profileLibrariesWrap) {
+    els.profileLibrariesWrap.replaceChildren();
+    let publicLibs = Array.isArray(contrib?.public_libraries) ? contrib.public_libraries : [];
+    if (isOwnProfile && Array.isArray(state.libraries) && state.libraries.length > 0) {
+      const ownPublic = state.libraries
+        .filter((lib) => lib && lib.is_public)
+        .map((lib) => {
+          const ids = Array.isArray(lib.miniatureIds) ? lib.miniatureIds : [];
+          const count = ids.reduce((sum, id) => {
+            const m = state.miniaturesById?.get(id) || state.miniatures.find((x) => x.id === id);
+            return sum + (m ? Math.max(1, Number.parseInt(m.quantity, 10) || 1) : 0);
+          }, 0);
+          return {
+            id: lib.id,
+            name: lib.name,
+            description: lib.description || '',
+            miniatureIds: ids,
+            miniatureCount: count,
+          };
+        });
+      if (ownPublic.length > 0 || publicLibs.length > 0) {
+        publicLibs = ownPublic;
+      }
+    }
+    els.profileLibrariesWrap.classList.toggle('hidden', publicLibs.length === 0);
+    if (publicLibs.length > 0) {
+      const heading = document.createElement('h3');
+      heading.className = 'account-section-title';
+      heading.textContent = t('profile.publicLibrariesHeading');
+      els.profileLibrariesWrap.appendChild(heading);
+
+      const row = document.createElement('div');
+      row.className = 'profile-pills-row';
+      for (const lib of publicLibs) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'profile-library-pill';
+        btn.textContent = `📚 ${lib.name} (${lib.miniatureCount ?? lib.miniatureIds?.length ?? 0})`;
+        if (lib.description) btn.title = lib.description;
+        btn.setAttribute('aria-label', t('profile.openPublicLibraryAria', { name: lib.name }));
+        btn.addEventListener('click', () => {
+          const ownerName = contrib?.username || targetName;
+          closeProfilePage({ syncUrl: false });
+          onOpenPublicLibraryCb(lib, ownerName);
+        });
+        row.appendChild(btn);
+      }
+      els.profileLibrariesWrap.appendChild(row);
+    }
+  }
+
+  // Collection mini stats (counting each miniature in multi-quantity entries as 1)
   if (els.profileStatsGrid) {
-    const totalUnits = minis.reduce(
-      (sum, m) => sum + Math.max(1, Number.parseInt(m.quantity, 10) || 1),
-      0
-    );
-    const paintedCount = minis.filter((m) =>
-      Array.isArray(m.tags) ? m.tags.includes('painted') : false
-    ).length;
-    const lendableCount = minis.filter((m) => m.lendable !== false).length;
-    const paintedPct = minis.length > 0 ? Math.round((paintedCount / minis.length) * 100) : 0;
+    let totalUnits = 0;
+    let paintedUnits = 0;
+    let lendableUnits = 0;
+    for (const m of minis) {
+      const qty = Math.max(1, Number.parseInt(m.quantity, 10) || 1);
+      totalUnits += qty;
+      if (Array.isArray(m.tags) && m.tags.includes('painted')) {
+        paintedUnits += qty;
+      }
+      if (m.lendable !== false) {
+        lendableUnits += qty;
+      }
+    }
+    const paintedPct = totalUnits > 0 ? Math.round((paintedUnits / totalUnits) * 100) : 0;
 
     const makeStat = (label, value, sub) => {
       const card = document.createElement('div');
@@ -438,9 +496,9 @@ export function renderProfilePage() {
     };
 
     els.profileStatsGrid.replaceChildren(
-      makeStat(t('stats.miniatures'), String(minis.length), tp('stats.totalMinis', totalUnits)),
-      makeStat(t('stats.painted'), `${paintedPct}%`, `${paintedCount}/${minis.length}`),
-      makeStat(t('stats.available'), String(lendableCount), '')
+      makeStat(t('stats.miniatures'), String(totalUnits), tp('stats.uniqueEntries', minis.length)),
+      makeStat(t('stats.painted'), `${paintedPct}%`, `${paintedUnits}/${totalUnits}`),
+      makeStat(t('stats.available'), String(lendableUnits), '')
     );
   }
 
@@ -527,11 +585,13 @@ export function wireProfileEvents({
   onFilterOwner = () => {},
   onEditProfile = () => {},
   onMessageUser = () => {},
+  onOpenPublicLibrary = () => {},
 } = {}) {
   onSelectMiniCb = onSelectMini;
   onFilterOwnerCb = onFilterOwner;
   onEditProfileCb = onEditProfile;
   onMessageUserCb = onMessageUser;
+  onOpenPublicLibraryCb = onOpenPublicLibrary;
   if (!els.profilePage) return;
 
   els.profileBackBtn?.addEventListener('click', () => closeProfilePage());

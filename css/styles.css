@@ -3452,8 +3452,8 @@ button.user-badge:hover {
 .owner-badge {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 2px 8px;
+  gap: 9px;
+  padding: 3px 10px 3px 5px;
   border-radius: 3px;
   background: var(--gold-soft);
   border: 1px solid #d59d3a;
@@ -3461,6 +3461,32 @@ button.user-badge:hover {
   font-size: 0.73rem;
   font-weight: 700;
   color: #4f2a06;
+}
+
+.profile-library-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 3px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-warm);
+  font-family: var(--font-ui);
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--ink);
+  cursor: pointer;
+  transition:
+    border-color 0.12s ease,
+    color 0.12s ease,
+    background 0.12s ease;
+}
+
+.profile-library-pill:hover,
+.profile-library-pill:focus-visible {
+  border-color: var(--profile-accent, var(--crimson));
+  color: var(--profile-accent, var(--crimson));
+  background: var(--profile-accent-soft, rgba(122, 32, 13, 0.08));
 }
 
 .avail-pill {
@@ -5371,4 +5397,34 @@ html[data-theme='dark'] .mini-card[data-profile-theme='crimson'],
 html[data-theme='dark'] #detailModal[data-profile-theme='crimson'] .modal-card {
   --card-accent: var(--crimson);
   --card-accent-soft: rgba(227, 116, 91, 0.14);
+}
+
+html[data-theme='dark'] .owner-badge {
+  color: #f3e6cc;
+  background: rgba(213, 157, 58, 0.18);
+  border-color: rgba(213, 157, 58, 0.48);
+}
+
+html[data-theme='dark'] .mini-card[data-profile-theme] .owner-badge {
+  color: #f5ede0;
+  background: var(--card-accent-soft);
+  border-color: color-mix(in srgb, var(--card-accent) 55%, var(--border-warm));
+}
+
+html[data-theme='dark'] button.owner-badge:hover {
+  color: #ffffff;
+  border-color: var(--card-accent, var(--crimson-bright));
+}
+
+html[data-theme='dark'] .profile-library-pill {
+  background: rgba(43, 37, 32, 0.9);
+  border-color: var(--border-warm);
+  color: #f3e6cc;
+}
+
+html[data-theme='dark'] .profile-library-pill:hover,
+html[data-theme='dark'] .profile-library-pill:focus-visible {
+  color: #ffffff;
+  border-color: var(--profile-accent, var(--crimson-bright));
+  background: var(--profile-accent-soft, rgba(227, 116, 91, 0.2));
 }

@@ -19,6 +19,7 @@ import { openConfirmDialog } from './confirm.js';
 let onRenderCb = () => {};
 let onFilterLibraryCb = () => {};
 let onDetailRefreshCb = () => {};
+let onLibrariesVisibilityChangedCb = () => {};
 let editingLibraryId = null;
 let detailPopoverOpen = false;
 let collectionsLoadSeq = 0;
@@ -251,6 +252,7 @@ export async function handleShareLibrary(lib) {
             renderLibrariesModal();
           }
           onRenderCb();
+          onLibrariesVisibilityChangedCb();
         }
       } catch (err) {
         showToast(err?.message || t('libraries.saveFailed'), true);
@@ -306,6 +308,36 @@ export function clearSharedLibrary({ render = true } = {}) {
   if (render) {
     onRenderCb();
   }
+}
+
+export function openPublicLibraryInGallery(library, ownerName = '') {
+  if (!library) return;
+  const miniatureIds = Array.isArray(library.miniatureIds ?? library.miniature_ids)
+    ? [...(library.miniatureIds ?? library.miniature_ids)]
+    : [];
+  const isLive = Boolean(library.id && library.id !== 'snapshot');
+  state.sharedLibrary = {
+    id: library.id || 'snapshot',
+    name: String(library.name ?? '').trim() || 'Shared Library',
+    description: String(library.description ?? '').trim(),
+    owner_name: String(ownerName || library.owner_name || '').trim(),
+    miniatureIds,
+    isLive,
+  };
+  state.filters.libraryId = '';
+  state.currentPage = 1;
+  if (isLive && typeof window !== 'undefined' && window.history) {
+    const params = new URLSearchParams(window.location.search);
+    params.delete('profile');
+    params.delete('mini');
+    params.delete('modal');
+    params.delete('tab');
+    params.set('sharedLib', String(library.id));
+    const nextUrl = `${window.location.pathname}?${params.toString()}${window.location.hash}`;
+    window.history.replaceState(window.history.state, '', nextUrl);
+  }
+  renderSharedLibraryBanner();
+  onRenderCb();
 }
 
 export async function applySharedLibraryFromUrl(search = window.location.search) {
@@ -586,6 +618,7 @@ export function renderLibrariesModal() {
             lib.is_public = false;
             renderLibrariesModal();
             onRenderCb();
+            onLibrariesVisibilityChangedCb();
             showToast(t('libraries.madePrivateToast', { name: lib.name }));
           } else {
             privateBtn.disabled = false;
@@ -639,10 +672,12 @@ export function wireLibrariesEvents({
   onRender = () => {},
   onFilterLibrary = () => {},
   onDetailRefresh = () => {},
+  onLibrariesVisibilityChanged = () => {},
 } = {}) {
   onRenderCb = onRender;
   onFilterLibraryCb = onFilterLibrary;
   onDetailRefreshCb = onDetailRefresh;
+  onLibrariesVisibilityChangedCb = onLibrariesVisibilityChanged;
 
   if (!els.librariesModal) return;
 
