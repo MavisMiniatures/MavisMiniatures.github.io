@@ -1570,29 +1570,30 @@ button.owner-badge {
 
 .mini-winner-row,
 .detail-winner-badges {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  z-index: 2;
   display: flex;
   flex-wrap: wrap;
+  justify-content: flex-end;
   align-items: center;
   gap: 6px;
-  margin: 5px 0 6px;
+  max-width: calc(100% - 16px);
+  margin: 0;
+  pointer-events: none;
 }
 
 .detail-winner-badges {
-  gap: 6px 10px;
+  right: 10px;
+  bottom: 10px;
+  max-width: calc(100% - 20px);
 }
 
-.detail-winner-entry {
-  display: inline-flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.winner-contest-name {
-  font-family: var(--font-ui);
-  font-size: 0.78rem;
-  font-weight: 600;
-  color: var(--ink-muted);
+.mini-winner-row .mini-winner-badge,
+.detail-winner-badges .mini-winner-badge {
+  pointer-events: auto;
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.45));
 }
 
 .mini-winner-badge-compact {
@@ -1692,8 +1693,7 @@ button.owner-badge {
 }
 
 #detailModal.has-backdrop-image .mini-card-subtitle,
-#detailModal.has-backdrop-image .detail-nav-counter,
-#detailModal.has-backdrop-image .winner-contest-name {
+#detailModal.has-backdrop-image .detail-nav-counter {
   color: #3d3126;
 }
 
@@ -4008,6 +4008,7 @@ button.user-badge:hover {
 }
 
 .detail-image-wrap {
+  position: relative;
   background: #e9dec7;
   border: 1px solid var(--border-warm);
   margin: 12px 0;
@@ -5842,8 +5843,7 @@ html[data-theme='dark'] #detailModal.has-backdrop-image .modal-card {
 }
 
 html[data-theme='dark'] #detailModal.has-backdrop-image .mini-card-subtitle,
-html[data-theme='dark'] #detailModal.has-backdrop-image .detail-nav-counter,
-html[data-theme='dark'] #detailModal.has-backdrop-image .winner-contest-name {
+html[data-theme='dark'] #detailModal.has-backdrop-image .detail-nav-counter {
   color: #d7c7b5;
 }
 

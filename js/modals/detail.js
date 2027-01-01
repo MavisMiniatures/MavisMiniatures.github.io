@@ -135,7 +135,7 @@ function renderDetailDecorationsAndWins(mini) {
     els.detailWinnerBadges.replaceChildren();
     els.detailWinnerBadges.classList.toggle('hidden', wins.length === 0);
     for (const win of wins) {
-      els.detailWinnerBadges.appendChild(createWinnerBadgeElement(win, { showContestTitle: true }));
+      els.detailWinnerBadges.appendChild(createWinnerBadgeElement(win));
     }
   }
 }

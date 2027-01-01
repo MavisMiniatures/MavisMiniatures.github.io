@@ -545,6 +545,18 @@ function buildMiniatureCard(mini) {
     decBadge.textContent = t('detail.deactivatedBadge');
     media.appendChild(decBadge);
   }
+  const wins =
+    mini?.id && state.contestWinsByMiniId instanceof Map
+      ? state.contestWinsByMiniId.get(mini.id) || []
+      : [];
+  if (wins.length > 0) {
+    const winRow = document.createElement('div');
+    winRow.className = 'mini-winner-row';
+    for (const win of wins) {
+      winRow.appendChild(createWinnerBadgeElement(win, { compact: true }));
+    }
+    media.appendChild(winRow);
+  }
   card.appendChild(media);
 
   const body = document.createElement('div');
@@ -565,19 +577,6 @@ function buildMiniatureCard(mini) {
   sub.className = 'mini-card-subtitle';
   sub.textContent = subtitleText;
   body.appendChild(sub);
-
-  const wins =
-    mini?.id && state.contestWinsByMiniId instanceof Map
-      ? state.contestWinsByMiniId.get(mini.id) || []
-      : [];
-  if (wins.length > 0) {
-    const winRow = document.createElement('div');
-    winRow.className = 'mini-winner-row';
-    for (const win of wins) {
-      winRow.appendChild(createWinnerBadgeElement(win, { compact: true }));
-    }
-    body.appendChild(winRow);
-  }
 
   body.appendChild(createTaperedDivider());
 
