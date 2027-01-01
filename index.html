@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -8,7 +8,7 @@
       name="description"
       content="A collaborative D&amp;D miniature compendium with owner badges, multi-tag filtering, lending, and contributor uploads."
     />
-    <meta name="theme-color" content="#7a200d" />
+    <meta name="theme-color" content="#1f1b18" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Mavis' Miniatures" />
     <meta property="og:url" content="https://mavisminiatures.github.io/" />
@@ -45,7 +45,11 @@
     />
     <script>
       try {
-        if (localStorage.getItem('mavis_theme') === 'dark') {
+        if (String(localStorage.getItem('mavis_theme') || '').trim().toLowerCase() === 'light') {
+          document.documentElement.dataset.theme = 'light';
+          const themeMeta = document.querySelector('meta[name="theme-color"]');
+          if (themeMeta) themeMeta.setAttribute('content', '#7a200d');
+        } else {
           document.documentElement.dataset.theme = 'dark';
         }
       } catch {}
@@ -193,9 +197,9 @@
               <button
                 id="darkModeToggleBtn"
                 type="button"
-                class="account-menu-item account-menu-toggle"
+                class="account-menu-item account-menu-toggle is-on"
                 role="menuitemcheckbox"
-                aria-checked="false"
+                aria-checked="true"
               >
                 <span data-i18n="header.darkMode">Dark Mode</span>
                 <span class="menu-toggle-switch" aria-hidden="true"></span>

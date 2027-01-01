@@ -9,16 +9,16 @@ const LIGHT_THEME_COLOR = '#7a200d';
 const DARK_THEME_COLOR = '#1f1b18';
 
 /**
- * Normalizes any raw theme string into `'dark'` or `'light'`.
+ * Normalizes any raw theme string into `'light'` or `'dark'` (default `'dark'`).
  * @param {string|null|undefined} value
  * @returns {'light'|'dark'}
  */
 export function normalizeTheme(value) {
   return String(value ?? '')
     .trim()
-    .toLowerCase() === 'dark'
-    ? 'dark'
-    : 'light';
+    .toLowerCase() === 'light'
+    ? 'light'
+    : 'dark';
 }
 
 /**
@@ -30,7 +30,7 @@ export function getStoredTheme(storage = globalThis.localStorage) {
   try {
     return normalizeTheme(storage?.getItem?.(THEME_STORAGE_KEY));
   } catch {
-    return 'light';
+    return 'dark';
   }
 }
 
@@ -62,11 +62,7 @@ export function applyTheme(
   const normalized = normalizeTheme(theme);
   const root = doc?.documentElement;
   if (root?.dataset) {
-    if (normalized === 'dark') {
-      root.dataset.theme = 'dark';
-    } else {
-      delete root.dataset.theme;
-    }
+    root.dataset.theme = normalized;
   }
 
   const meta = doc?.querySelector?.('meta[name="theme-color"]');
