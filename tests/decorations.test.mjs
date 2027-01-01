@@ -268,6 +268,26 @@ test('getMiniatureCardDecorations respects show_decorations_on_cards toggle (#55
         username: 'Mavis',
         avatar_frame: 'ember_forge',
         profile_theme: 'sapphire',
+        profile_backdrop: 'dragon_lair',
+        show_decorations_on_cards: true,
+      },
+    ],
+    [
+      'tavern',
+      {
+        username: 'Tavern',
+        avatar_frame: 'brass_compass',
+        profile_theme: 'amber',
+        profile_backdrop: 'warm_tavern',
+        show_decorations_on_cards: true,
+      },
+    ],
+    [
+      'defaulted',
+      {
+        username: 'Defaulted',
+        avatar_frame: 'none',
+        profile_theme: 'crimson',
         show_decorations_on_cards: true,
       },
     ],
@@ -277,6 +297,7 @@ test('getMiniatureCardDecorations respects show_decorations_on_cards toggle (#55
         username: 'Alex',
         avatar_frame: 'dragonscale',
         profile_theme: 'emerald',
+        profile_backdrop: 'moonlit_citadel',
         show_decorations_on_cards: false,
       },
     ],
@@ -286,16 +307,31 @@ test('getMiniatureCardDecorations respects show_decorations_on_cards toggle (#55
   assert.equal(on.showDecorations, true);
   assert.equal(on.avatarFrame, 'ember_forge');
   assert.equal(on.profileTheme, 'sapphire');
+  assert.equal(on.profileBackdrop, 'dragon_lair');
+  assert.equal(on.profileBackdropImageUrl, '/backdrops/dragon-lair.jpg');
+
+  const cssBackdrop = getMiniatureCardDecorations({ owner: 'Tavern' }, contribs);
+  assert.equal(cssBackdrop.showDecorations, true);
+  assert.equal(cssBackdrop.profileBackdrop, 'warm_tavern');
+  assert.equal(cssBackdrop.profileBackdropImageUrl, null);
+
+  const fallbackBackdrop = getMiniatureCardDecorations({ owner: 'defaulted' }, contribs);
+  assert.equal(fallbackBackdrop.profileBackdrop, 'parchment_classic');
+  assert.equal(fallbackBackdrop.profileBackdropImageUrl, null);
 
   const off = getMiniatureCardDecorations({ owner: 'Alex' }, contribs);
   assert.equal(off.showDecorations, false);
   assert.equal(off.avatarFrame, 'none');
   assert.equal(off.profileTheme, '');
+  assert.equal(off.profileBackdrop, '');
+  assert.equal(off.profileBackdropImageUrl, null);
 
   const missing = getMiniatureCardDecorations({ owner: 'Ghost' }, contribs);
   assert.equal(missing.showDecorations, false);
   assert.equal(missing.avatarFrame, 'none');
   assert.equal(missing.profileTheme, '');
+  assert.equal(missing.profileBackdrop, '');
+  assert.equal(missing.profileBackdropImageUrl, null);
 });
 
 test('sortDecorationsByUnlock places unlocked items before locked items while preserving order', () => {

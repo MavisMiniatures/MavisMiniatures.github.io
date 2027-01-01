@@ -744,7 +744,7 @@ export const de = {
     lockedTitleSuffix: ' ({requirement})',
     saveDecorations: 'Dekorationen speichern',
     showDecorationsOnCardsLabel:
-      'Avatarrahmen & Akzentfarbe auf meinen Kompendium-Karten und Miniatur-Details anzeigen',
+      'Avatarrahmen, Hintergrund & Akzentfarbe auf meinen Kompendium-Karten und Miniatur-Details anzeigen',
     showDecorationsOnCardsHint:
       'Deaktiviere dies, wenn deine Karten und Detail-Pop-ups den klassischen Pergament-Stil nutzen sollen.',
     decorationsSavedToast: 'Profil-Dekorationen gespeichert!',

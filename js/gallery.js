@@ -473,6 +473,13 @@ function buildMiniatureCard(mini) {
   if (decor.showDecorations && decor.profileTheme) {
     card.setAttribute('data-profile-theme', decor.profileTheme);
   }
+  if (decor.showDecorations && decor.profileBackdrop) {
+    card.setAttribute('data-backdrop', decor.profileBackdrop);
+    if (decor.profileBackdropImageUrl) {
+      card.classList.add('has-backdrop-image');
+      card.style.setProperty('--profile-backdrop-image', `url("${decor.profileBackdropImageUrl}")`);
+    }
+  }
   card.tabIndex = 0;
   card.setAttribute('role', 'button');
   card.setAttribute('aria-label', t('gallery.viewMiniAria', { name: mini.name }));

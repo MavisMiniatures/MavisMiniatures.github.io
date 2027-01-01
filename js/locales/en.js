@@ -735,7 +735,7 @@ export const en = {
     lockedTitleSuffix: ' ({requirement})',
     saveDecorations: 'Save Decorations',
     showDecorationsOnCardsLabel:
-      'Show avatar frame & accent theme on my compendium cards and miniature details',
+      'Show avatar frame, backdrop & accent theme on my compendium cards and miniature details',
     showDecorationsOnCardsHint:
       'Turn this off if you prefer your miniature cards and detail pop-ups to use the classic parchment style.',
     decorationsSavedToast: 'Profile decorations saved!',

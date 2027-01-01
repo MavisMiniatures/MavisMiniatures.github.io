@@ -1568,6 +1568,28 @@ button.owner-badge {
   border-color: color-mix(in srgb, var(--card-accent) 40%, var(--border-warm));
 }
 
+.mini-card.has-backdrop-image .mini-card-body {
+  background-image:
+    linear-gradient(180deg, rgba(253, 241, 220, 0.78), rgba(253, 241, 220, 0.85)),
+    var(--profile-backdrop-image);
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+
+.mini-card.has-backdrop-image .mini-card-subtitle,
+.mini-card.has-backdrop-image .card-location-line {
+  color: #3d3126;
+}
+
+.mini-card.has-backdrop-image .owner-badge {
+  background: color-mix(
+    in srgb,
+    var(--card-accent-soft, var(--gold-soft)) 55%,
+    rgba(253, 241, 220, 0.88)
+  );
+}
+
 button.owner-badge:hover {
   border-color: var(--crimson-bright);
   color: var(--crimson-bright);
@@ -3007,14 +3029,23 @@ button.user-badge:hover {
 }
 
 .profile-page .profile-page-title,
-.profile-page .profile-section-heading {
+.profile-page .profile-section-heading,
+.profile-page .account-section-title,
+.profile-page .stat-card-label,
+.profile-page .mini-card-title {
   color: var(--profile-accent);
 }
 
-.profile-hero-card[data-backdrop='warm_tavern'] {
+.profile-page .tapered-rule polyline {
+  fill: var(--profile-accent);
+}
+
+.profile-hero-card[data-backdrop='warm_tavern'],
+.mini-card[data-backdrop='warm_tavern'] .mini-card-body {
   background: linear-gradient(135deg, #f8e3be 0%, #f2cfa0 52%, #e8bc84 100%);
 }
-.profile-hero-card[data-backdrop='dungeon_stone'] {
+.profile-hero-card[data-backdrop='dungeon_stone'],
+.mini-card[data-backdrop='dungeon_stone'] .mini-card-body {
   background:
     repeating-linear-gradient(
       90deg,
@@ -3023,17 +3054,20 @@ button.user-badge:hover {
     ),
     linear-gradient(145deg, #e7e3dc 0%, #d9d3c9 100%);
 }
-.profile-hero-card[data-backdrop='elven_forest'] {
+.profile-hero-card[data-backdrop='elven_forest'],
+.mini-card[data-backdrop='elven_forest'] .mini-card-body {
   background: linear-gradient(135deg, #e7f1e3 0%, #d2e4c9 55%, #c1dab8 100%);
 }
-.profile-hero-card[data-backdrop='astral_starfield'] {
+.profile-hero-card[data-backdrop='astral_starfield'],
+.mini-card[data-backdrop='astral_starfield'] .mini-card-body {
   background:
     radial-gradient(circle at 18% 24%, rgba(255, 255, 255, 0.65) 0 2px, transparent 3px),
     radial-gradient(circle at 76% 32%, rgba(255, 255, 255, 0.55) 0 1.5px, transparent 3px),
     radial-gradient(circle at 60% 72%, rgba(255, 232, 175, 0.5) 0 2px, transparent 4px),
     linear-gradient(135deg, #dde4f4 0%, #cdd7ef 55%, #d6cbe8 100%);
 }
-.profile-hero-card[data-backdrop='forged_anvil'] {
+.profile-hero-card[data-backdrop='forged_anvil'],
+.mini-card[data-backdrop='forged_anvil'] .mini-card-body {
   background: linear-gradient(135deg, #eee2da 0%, #e1c7b8 55%, #d9b09a 100%);
 }
 
@@ -5307,11 +5341,13 @@ html[data-theme='dark'] .profile-hero-card.has-backdrop-image .profile-text-pane
   border-color: rgba(110, 92, 76, 0.8);
 }
 
-html[data-theme='dark'] .profile-hero-card[data-backdrop='warm_tavern'] {
+html[data-theme='dark'] .profile-hero-card[data-backdrop='warm_tavern'],
+html[data-theme='dark'] .mini-card[data-backdrop='warm_tavern'] .mini-card-body {
   background: linear-gradient(135deg, #2d2117 0%, #3d2a1a 52%, #2a1c12 100%);
 }
 
-html[data-theme='dark'] .profile-hero-card[data-backdrop='dungeon_stone'] {
+html[data-theme='dark'] .profile-hero-card[data-backdrop='dungeon_stone'],
+html[data-theme='dark'] .mini-card[data-backdrop='dungeon_stone'] .mini-card-body {
   background:
     repeating-linear-gradient(
       90deg,
@@ -5321,11 +5357,13 @@ html[data-theme='dark'] .profile-hero-card[data-backdrop='dungeon_stone'] {
     linear-gradient(145deg, #252220 0%, #1b1917 100%);
 }
 
-html[data-theme='dark'] .profile-hero-card[data-backdrop='elven_forest'] {
+html[data-theme='dark'] .profile-hero-card[data-backdrop='elven_forest'],
+html[data-theme='dark'] .mini-card[data-backdrop='elven_forest'] .mini-card-body {
   background: linear-gradient(135deg, #1b281d 0%, #243624 55%, #19241b 100%);
 }
 
-html[data-theme='dark'] .profile-hero-card[data-backdrop='astral_starfield'] {
+html[data-theme='dark'] .profile-hero-card[data-backdrop='astral_starfield'],
+html[data-theme='dark'] .mini-card[data-backdrop='astral_starfield'] .mini-card-body {
   background:
     radial-gradient(circle at 18% 24%, rgba(255, 255, 255, 0.35) 0 2px, transparent 3px),
     radial-gradient(circle at 76% 32%, rgba(255, 255, 255, 0.28) 0 1.5px, transparent 3px),
@@ -5333,7 +5371,8 @@ html[data-theme='dark'] .profile-hero-card[data-backdrop='astral_starfield'] {
     linear-gradient(135deg, #192038 0%, #222947 55%, #2a1f3d 100%);
 }
 
-html[data-theme='dark'] .profile-hero-card[data-backdrop='forged_anvil'] {
+html[data-theme='dark'] .profile-hero-card[data-backdrop='forged_anvil'],
+html[data-theme='dark'] .mini-card[data-backdrop='forged_anvil'] .mini-card-body {
   background: linear-gradient(135deg, #2b1e1b 0%, #3b261f 55%, #261815 100%);
 }
 
@@ -5409,6 +5448,25 @@ html[data-theme='dark'] .mini-card[data-profile-theme] .owner-badge {
   color: #f5ede0;
   background: var(--card-accent-soft);
   border-color: color-mix(in srgb, var(--card-accent) 55%, var(--border-warm));
+}
+
+html[data-theme='dark'] .mini-card.has-backdrop-image .mini-card-body {
+  background-image:
+    linear-gradient(180deg, rgba(24, 20, 17, 0.72), rgba(24, 20, 17, 0.82)),
+    var(--profile-backdrop-image);
+}
+
+html[data-theme='dark'] .mini-card.has-backdrop-image .mini-card-subtitle,
+html[data-theme='dark'] .mini-card.has-backdrop-image .card-location-line {
+  color: #d7c7b5;
+}
+
+html[data-theme='dark'] .mini-card.has-backdrop-image .owner-badge {
+  background: color-mix(
+    in srgb,
+    var(--card-accent-soft, rgba(213, 157, 58, 0.18)) 60%,
+    rgba(24, 20, 17, 0.78)
+  );
 }
 
 html[data-theme='dark'] button.owner-badge:hover {

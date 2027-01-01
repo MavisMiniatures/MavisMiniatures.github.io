@@ -485,7 +485,7 @@ export function validateProfileDecorationsInput(input = {}, earnedBadgeIds = [])
  * Resolves owner profile decorations to display on compendium mini-cards and the detail modal (#55).
  * @param {object|null|undefined} mini
  * @param {Map<string, object>|null|undefined} contributorsByName
- * @returns {{ ownerProfile: object|null, showDecorations: boolean, avatarFrame: string, profileTheme: string }}
+ * @returns {{ ownerProfile: object|null, showDecorations: boolean, avatarFrame: string, profileTheme: string, profileBackdrop: string, profileBackdropImageUrl: string|null }}
  */
 export function getMiniatureCardDecorations(mini, contributorsByName) {
   const ownerKey = String(mini?.owner ?? '')
@@ -494,10 +494,18 @@ export function getMiniatureCardDecorations(mini, contributorsByName) {
   const ownerProfile =
     ownerKey && contributorsByName instanceof Map ? contributorsByName.get(ownerKey) || null : null;
   const showDecorations = Boolean(ownerProfile) && ownerProfile.show_decorations_on_cards !== false;
+  const backdropDef = showDecorations
+    ? getProfileBackdropDefinition(ownerProfile.profile_backdrop)
+    : null;
   return {
     ownerProfile,
     showDecorations,
     avatarFrame: showDecorations ? String(ownerProfile.avatar_frame || 'none') : 'none',
     profileTheme: showDecorations ? String(ownerProfile.profile_theme || 'crimson') : '',
+    profileBackdrop: backdropDef ? backdropDef.id : '',
+    profileBackdropImageUrl:
+      backdropDef && backdropDef.renderMode === 'image' && backdropDef.imageUrl
+        ? backdropDef.imageUrl
+        : null,
   };
 }
