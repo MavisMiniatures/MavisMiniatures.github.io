@@ -2,6 +2,7 @@ import test, { afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
+  BADGE_BRUSH_ICONS,
   BADGE_DEFINITIONS,
   BADGE_SHAPES,
   computeAllEarnedBadges,
@@ -106,7 +107,11 @@ test('getBadgeDisplay returns localized labels, prestige classes, and graceful f
   const founderEn = getBadgeDisplay('founder');
   assert.equal(founderEn.label, 'Founder');
   assert.equal(founderEn.icon, '👑');
-  assert.equal(founderEn.className, 'hobby-badge hobby-badge-founder');
+  assert.equal(founderEn.shape, 'beveled_plaque');
+  assert.equal(
+    founderEn.className,
+    'hobby-badge hobby-badge-founder hobby-badge-shaped hobby-badge-shape-beveled-plaque'
+  );
   assert.ok(founderEn.desc.length > 0);
 
   setLocale('de', { persist: false });
@@ -148,8 +153,32 @@ test('getBadgeDisplay returns localized labels, prestige classes, and graceful f
   assert.ok(getBadgeDisplay('dungeon_master_50').className.includes('hobby-badge-level-5'));
 });
 
-test('badge shapes assign rolled_scroll to Compendium Builder, ribbon_banner to DM, and reserve spindle_scroll', () => {
-  assert.deepEqual(BADGE_SHAPES, ['pill', 'rolled_scroll', 'ribbon_banner', 'spindle_scroll']);
+test('badge shapes assign beveled_plaque to Founder, rolled_scroll to Compendium Builder, ribbon_banner to DM, and reserve extras', () => {
+  assert.deepEqual(BADGE_SHAPES, [
+    'pill',
+    'rolled_scroll',
+    'ribbon_banner',
+    'spindle_scroll',
+    'beveled_plaque',
+    'orbit_gold',
+    'heraldic_crest',
+    'mini_painter',
+    'brush_virtuoso',
+    'color_alchemist',
+    'brushstroke_banner',
+    'golden_brush',
+  ]);
+
+  assert.deepEqual(Object.keys(BADGE_BRUSH_ICONS), [
+    'detail_cobalt',
+    'crossed_brushes',
+    'glaze_prism',
+    'detail_amber',
+    'golden_crimson',
+  ]);
+  for (const uri of Object.values(BADGE_BRUSH_ICONS)) {
+    assert.ok(uri.startsWith('data:image/svg+xml,'));
+  }
 
   for (const id of [
     'compendium_builder_5',
@@ -177,8 +206,12 @@ test('badge shapes assign rolled_scroll to Compendium Builder, ribbon_banner to 
     assert.ok(display.className.includes('hobby-badge-shape-ribbon-banner'));
   }
 
+  const founder = getBadgeDisplay('founder');
+  assert.equal(founder.shape, 'beveled_plaque');
+  assert.ok(founder.className.includes('hobby-badge-shaped'));
+  assert.ok(founder.className.includes('hobby-badge-shape-beveled-plaque'));
+
   for (const id of [
-    'founder',
     'contest_winner',
     'system_explorer',
     'lender_20',
@@ -191,7 +224,7 @@ test('badge shapes assign rolled_scroll to Compendium Builder, ribbon_banner to 
   }
 });
 
-test('createBadgeElement builds flat DOM for pills and end/body/end DOM for shaped badges', () => {
+test('createBadgeElement builds flat DOM for pills, framed plaque for Founder, and end/body/end DOM for scrolls', () => {
   const mockDoc = {
     createElement(tag) {
       const attrs = {};
@@ -214,11 +247,26 @@ test('createBadgeElement builds flat DOM for pills and end/body/end DOM for shap
     },
   };
 
-  const pillEl = createBadgeElement('founder', mockDoc);
-  assert.equal(pillEl.className, 'hobby-badge hobby-badge-founder');
+  const pillEl = createBadgeElement('system_explorer', mockDoc);
+  assert.equal(pillEl.className, 'hobby-badge');
   assert.equal(pillEl.children.length, 2);
-  assert.equal(pillEl.children[0].textContent, '👑');
-  assert.equal(pillEl.children[1].textContent, 'Founder');
+  assert.equal(pillEl.children[0].textContent, '🧭');
+  assert.equal(pillEl.children[1].textContent, 'System Explorer');
+
+  const founderEl = createBadgeElement('founder', mockDoc);
+  assert.equal(
+    founderEl.className,
+    'hobby-badge hobby-badge-founder hobby-badge-shaped hobby-badge-shape-beveled-plaque'
+  );
+  assert.equal(founderEl.children.length, 1);
+  assert.equal(founderEl.children[0].className, 'hobby-badge-frame');
+  const core = founderEl.children[0].children[0];
+  assert.equal(core.className, 'hobby-badge-core');
+  assert.equal(core.children.length, 4);
+  assert.equal(core.children[0].textContent, '✦');
+  assert.equal(core.children[1].textContent, '👑');
+  assert.equal(core.children[2].textContent, 'Founder');
+  assert.equal(core.children[3].textContent, '✦');
 
   const scrollEl = createBadgeElement('compendium_builder_5', mockDoc);
   assert.ok(scrollEl.className.includes('hobby-badge-shape-rolled-scroll'));

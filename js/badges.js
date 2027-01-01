@@ -15,20 +15,46 @@ import { t } from './i18n.js';
  * @property {string|null} artUrl
  * @property {string} [group]
  * @property {number} [level]
- * @property {'pill'|'rolled_scroll'|'ribbon_banner'|'spindle_scroll'} [shape]
+ * @property {'pill'|'rolled_scroll'|'ribbon_banner'|'spindle_scroll'|'beveled_plaque'|'orbit_gold'|'heraldic_crest'|'mini_painter'|'brush_virtuoso'|'color_alchemist'|'brushstroke_banner'|'golden_brush'} [shape]
  * @property {((ctx: object) => boolean)|null} check
  */
 
 /**
  * Supported badge silhouette shapes.
- * `spindle_scroll` is implemented and saved in CSS for future badges.
+ * `spindle_scroll`, `orbit_gold`, `heraldic_crest`, `mini_painter`,
+ * `brush_virtuoso`, `color_alchemist`, `brushstroke_banner`, and `golden_brush`
+ * are implemented and saved in CSS/JS for future badges.
  */
 export const BADGE_SHAPES = Object.freeze([
   'pill',
   'rolled_scroll',
   'ribbon_banner',
   'spindle_scroll',
+  'beveled_plaque',
+  'orbit_gold',
+  'heraldic_crest',
+  'mini_painter',
+  'brush_virtuoso',
+  'color_alchemist',
+  'brushstroke_banner',
+  'golden_brush',
 ]);
+
+/**
+ * Reusable inline SVG paintbrush artwork data-URIs for future painter badges.
+ */
+export const BADGE_BRUSH_ICONS = Object.freeze({
+  detail_cobalt:
+    "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cpath d='M19.5 3.2c.8.8.8 2 0 2.8L12.8 12.7l-2-2 6.7-6.7c.8-.8 1.2-1.6 2-.8Z' fill='%237c3f1d' stroke='%233b1d0c' stroke-width='0.9'/%3E%3Cpath d='M10.8 10.7l2 2-2.6 2.6-2-2 2.6-2.6Z' fill='%23cbd5e1' stroke='%23475569' stroke-width='0.8'/%3E%3Cline x1='9.6' y1='12' x2='11.6' y2='14' stroke='%2364748b' stroke-width='0.8'/%3E%3Cpath d='M8.2 13.3l2 2c-.7 2.2-2.2 4.1-5.6 4.7.6-3.4 1.4-5.9 3.6-6.7Z' fill='%234a3020' stroke='%232a180d' stroke-width='0.7'/%3E%3Cpath d='M6.4 16.9c.7.5 1 .9 1.1 1.5-.8.8-1.8 1.3-2.9 1.6.3-1.2.8-2.3 1.8-3.1Z' fill='%232563eb'/%3E%3C/svg%3E",
+  crossed_brushes:
+    "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cpath d='M18.8 3.6c.7.7.7 1.7 0 2.4l-6 6-1.8-1.8 6-6c.7-.7 1.1-.9 1.8-.6Z' fill='%2392400e'/%3E%3Cpath d='M11 10.2l1.8 1.8-2.1 2.1-1.8-1.8 2.1-2.1Z' fill='%23fcd34d'/%3E%3Cpath d='M8.9 12.3l1.8 1.8c-.7 1.8-2 3.2-4.6 3.7.5-2.6 1-4.8 2.8-5.5Z' fill='%23fb7185'/%3E%3Cpath d='M5.2 3.6c-.7.7-.7 1.7 0 2.4l6 6 1.8-1.8-6-6c-.7-.7-1.1-.9-1.8-.6Z' fill='%2378350f'/%3E%3Cpath d='M13 10.2l-1.8 1.8 2.1 2.1 1.8-1.8-2.1-2.1Z' fill='%23fde68a'/%3E%3Cpath d='M15.1 12.3l-1.8 1.8c.7 1.8 2 3.2 4.6 3.7-.5-2.6-1-4.8-2.8-5.5Z' fill='%232dd4bf'/%3E%3C/svg%3E",
+  glaze_prism:
+    "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cpath d='M19.5 3.2c.8.8.8 2 0 2.8L12.8 12.7l-2-2 6.7-6.7c.8-.8 1.2-1.6 2-.8Z' fill='%23e2e8f0'/%3E%3Cpath d='M10.8 10.7l2 2-2.6 2.6-2-2 2.6-2.6Z' fill='%2394a3b8'/%3E%3Cpath d='M8.2 13.3l2 2c-.7 2.2-2.2 4.1-5.6 4.7.6-3.4 1.4-5.9 3.6-6.7Z' fill='%23a855f7'/%3E%3Cpath d='M6.4 16.9c.7.5 1 .9 1.1 1.5-.8.8-1.8 1.3-2.9 1.6.3-1.2.8-2.3 1.8-3.1Z' fill='%2322d3ee'/%3E%3C/svg%3E",
+  detail_amber:
+    "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cpath d='M19.5 3.2c.8.8.8 2 0 2.8L12.8 12.7l-2-2 6.7-6.7c.8-.8 1.2-1.6 2-.8Z' fill='%235c2d12' stroke='%232c1406' stroke-width='0.9'/%3E%3Cpath d='M10.8 10.7l2 2-2.6 2.6-2-2 2.6-2.6Z' fill='%23e2e8f0' stroke='%23475569' stroke-width='0.8'/%3E%3Cpath d='M8.2 13.3l2 2c-.7 2.2-2.2 4.1-5.6 4.7.6-3.4 1.4-5.9 3.6-6.7Z' fill='%233b2517'/%3E%3Cpath d='M6.4 16.9c.7.5 1 .9 1.1 1.5-.8.8-1.8 1.3-2.9 1.6.3-1.2.8-2.3 1.8-3.1Z' fill='%23f59e0b'/%3E%3C/svg%3E",
+  golden_crimson:
+    "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cpath d='M19.5 3.2c.8.8.8 2 0 2.8L12.8 12.7l-2-2 6.7-6.7c.8-.8 1.2-1.6 2-.8Z' fill='%23b45309' stroke='%2378350f' stroke-width='0.8'/%3E%3Cpath d='M10.8 10.7l2 2-2.6 2.6-2-2 2.6-2.6Z' fill='%23fef3c7' stroke='%23b45309' stroke-width='0.8'/%3E%3Cpath d='M8.2 13.3l2 2c-.7 2.2-2.2 4.1-5.6 4.7.6-3.4 1.4-5.9 3.6-6.7Z' fill='%23991b1b'/%3E%3Cpath d='M6.4 16.9c.7.5 1 .9 1.1 1.5-.8.8-1.8 1.3-2.9 1.6.3-1.2.8-2.3 1.8-3.1Z' fill='%23ef4444'/%3E%3C/svg%3E",
+});
 
 /** @type {BadgeDefinition[]} */
 export const BADGE_DEFINITIONS = [
@@ -36,6 +62,7 @@ export const BADGE_DEFINITIONS = [
     id: 'founder',
     source: 'awarded',
     tier: 'prestige',
+    shape: 'beveled_plaque',
     icon: '👑',
     artUrl: null,
     check: null,
@@ -337,9 +364,18 @@ export function getBadgeDisplay(badgeId) {
   };
 }
 
+const SCROLL_BANNER_SHAPES = new Set(['rolled_scroll', 'ribbon_banner', 'spindle_scroll']);
+const FRAMED_PRESTIGE_SHAPES = new Set([
+  'beveled_plaque',
+  'orbit_gold',
+  'heraldic_crest',
+  'color_alchemist',
+  'golden_brush',
+]);
+
 /**
- * Builds the DOM element for a badge, adding end-cap and body wrappers for
- * non-pill shapes (`rolled_scroll`, `ribbon_banner`, `spindle_scroll`).
+ * Builds the DOM element for a badge, adding structural wrappers for
+ * scroll/banner, framed prestige, and brushstroke badge shapes.
  * @param {string} badgeId
  * @param {Document} [doc=document]
  * @returns {HTMLSpanElement}
@@ -371,26 +407,75 @@ export function createBadgeElement(badgeId, doc = document) {
     target.appendChild(labelEl);
   };
 
-  if (badge.shape === 'pill') {
-    appendContent(el);
+  if (SCROLL_BANNER_SHAPES.has(badge.shape)) {
+    const endLeft = doc.createElement('span');
+    endLeft.className = 'hobby-badge-end hobby-badge-end-l';
+    endLeft.setAttribute('aria-hidden', 'true');
+    el.appendChild(endLeft);
+
+    const body = doc.createElement('span');
+    body.className = 'hobby-badge-body';
+    appendContent(body);
+    el.appendChild(body);
+
+    const endRight = doc.createElement('span');
+    endRight.className = 'hobby-badge-end hobby-badge-end-r';
+    endRight.setAttribute('aria-hidden', 'true');
+    el.appendChild(endRight);
     return el;
   }
 
-  const endLeft = doc.createElement('span');
-  endLeft.className = 'hobby-badge-end hobby-badge-end-l';
-  endLeft.setAttribute('aria-hidden', 'true');
-  el.appendChild(endLeft);
+  if (FRAMED_PRESTIGE_SHAPES.has(badge.shape)) {
+    const frame = doc.createElement('span');
+    frame.className = 'hobby-badge-frame';
 
-  const body = doc.createElement('span');
-  body.className = 'hobby-badge-body';
-  appendContent(body);
-  el.appendChild(body);
+    const core = doc.createElement('span');
+    core.className = 'hobby-badge-core';
 
-  const endRight = doc.createElement('span');
-  endRight.className = 'hobby-badge-end hobby-badge-end-r';
-  endRight.setAttribute('aria-hidden', 'true');
-  el.appendChild(endRight);
+    if (badge.shape === 'beveled_plaque') {
+      const starLeft = doc.createElement('span');
+      starLeft.className = 'hobby-badge-star';
+      starLeft.setAttribute('aria-hidden', 'true');
+      starLeft.textContent = '✦';
+      core.appendChild(starLeft);
+    }
 
+    appendContent(core);
+
+    if (badge.shape === 'beveled_plaque') {
+      const starRight = doc.createElement('span');
+      starRight.className = 'hobby-badge-star';
+      starRight.setAttribute('aria-hidden', 'true');
+      starRight.textContent = '✦';
+      core.appendChild(starRight);
+    }
+
+    frame.appendChild(core);
+    el.appendChild(frame);
+    return el;
+  }
+
+  if (badge.shape === 'brushstroke_banner') {
+    const bg = doc.createElement('span');
+    bg.className = 'hobby-badge-stroke-bg';
+    bg.setAttribute('aria-hidden', 'true');
+    el.appendChild(bg);
+
+    const labelWrap = doc.createElement('span');
+    labelWrap.className = 'hobby-badge-stroke-label';
+    appendContent(labelWrap);
+    el.appendChild(labelWrap);
+
+    const tool = doc.createElement('img');
+    tool.className = 'hobby-badge-stroke-tool';
+    tool.src = BADGE_BRUSH_ICONS.detail_amber;
+    tool.alt = '';
+    tool.setAttribute('aria-hidden', 'true');
+    el.appendChild(tool);
+    return el;
+  }
+
+  appendContent(el);
   return el;
 }
 

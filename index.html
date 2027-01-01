@@ -41,6 +41,13 @@
       href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Crimson+Pro:ital,wght@0,400;0,600;0,700;1,400&display=swap"
       rel="stylesheet"
     />
+    <script>
+      try {
+        if (localStorage.getItem('mavis_theme') === 'dark') {
+          document.documentElement.dataset.theme = 'dark';
+        }
+      } catch {}
+    </script>
     <link rel="stylesheet" href="/css/styles.css" />
   </head>
   <body>
@@ -169,6 +176,17 @@
                 data-i18n="header.profileSettingsMenu"
               >
                 Profile
+              </button>
+              <hr class="account-menu-divider" />
+              <button
+                id="darkModeToggleBtn"
+                type="button"
+                class="account-menu-item account-menu-toggle"
+                role="menuitemcheckbox"
+                aria-checked="false"
+              >
+                <span data-i18n="header.darkMode">Dark Mode</span>
+                <span class="menu-toggle-switch" aria-hidden="true"></span>
               </button>
             </div>
           </div>

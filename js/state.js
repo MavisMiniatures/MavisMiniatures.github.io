@@ -115,6 +115,7 @@ export const els = {
   logoutBtn: document.getElementById('logoutBtn'),
   accountOpenBtn: document.getElementById('accountOpenBtn'),
   profileSettingsOpenBtn: document.getElementById('profileSettingsOpenBtn'),
+  darkModeToggleBtn: document.getElementById('darkModeToggleBtn'),
   langSelect: document.getElementById('langSelect'),
   demoBanner: document.getElementById('demoBanner'),
   resetDemoBtn: document.getElementById('resetDemoBtn'),

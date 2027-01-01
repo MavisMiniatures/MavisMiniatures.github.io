@@ -91,8 +91,10 @@ import {
   renderAccountMenuAvatar,
   renderAccountModal,
   renderProfileSettingsModal,
+  syncDarkModeToggleUI,
   wireAccountEvents,
 } from './modals/account.js';
+import { initTheme } from './theme.js';
 import {
   closeUsersModal,
   openUsersModal,
@@ -690,6 +692,8 @@ function wireEvents() {
 }
 
 async function init() {
+  initTheme();
+  syncDarkModeToggleUI();
   initI18n();
   populateLanguageSelect();
   applyLanguageUI();

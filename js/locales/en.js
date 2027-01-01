@@ -67,6 +67,7 @@ export const en = {
     accountMenuUser: 'Account menu ({name})',
     accountSettingsMenu: 'Account Settings',
     profileSettingsMenu: 'Profile',
+    darkMode: 'Dark Mode',
     accountSettings: 'Account settings',
     accountSettingsUser: 'Account settings ({name})',
     signedInAs: 'Signed in: {name}',

@@ -32,6 +32,7 @@ import {
   store,
   syncModalUrl,
 } from '../state.js';
+import { getTheme, toggleTheme } from '../theme.js';
 import { refreshLoans } from './loans.js';
 import { loadPublicContributors } from './profile.js';
 
@@ -139,6 +140,13 @@ function clearProfileSettingsErrors() {
   if (els.accountProfileError) els.accountProfileError.textContent = '';
   els.accountDecorationsError?.classList.add('hidden');
   if (els.accountDecorationsError) els.accountDecorationsError.textContent = '';
+}
+
+export function syncDarkModeToggleUI() {
+  if (!els.darkModeToggleBtn) return;
+  const isDark = getTheme() === 'dark';
+  els.darkModeToggleBtn.setAttribute('aria-checked', isDark ? 'true' : 'false');
+  els.darkModeToggleBtn.classList.toggle('is-on', isDark);
 }
 
 export function closeAccountMenu() {
@@ -643,6 +651,11 @@ export function wireAccountEvents({ onRender = () => {} } = {}) {
     closeAccountMenu();
     await store.signOut();
     showToast(t('auth.signedOutToast'));
+  });
+
+  els.darkModeToggleBtn?.addEventListener('click', () => {
+    toggleTheme();
+    syncDarkModeToggleUI();
   });
 
   els.loginForm.addEventListener('submit', async (e) => {
