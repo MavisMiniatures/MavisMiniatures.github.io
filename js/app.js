@@ -146,6 +146,13 @@ import {
   wireForumEvents,
 } from './modals/forum.js';
 import {
+  closeDecorationsPreviewPage,
+  isDecorationsPreviewPageOpen,
+  openDecorationsPreviewPage,
+  refreshDecorationsPreviewLanguage,
+  wireDecorationsPreviewEvents,
+} from './modals/preview.js';
+import {
   closeMessagesModal,
   openMessagesModal,
   openMessagesWithUser,
@@ -235,6 +242,7 @@ function applyLanguageUI() {
   refreshLfgModalLanguage();
   refreshContestsModalLanguage();
   refreshForumPageLanguage();
+  refreshDecorationsPreviewLanguage();
   refreshMessagesModalLanguage();
   refreshProfilePageLanguage();
 }
@@ -257,6 +265,8 @@ function renderAuth() {
     els.messagesOpenBtn?.classList.toggle('hidden', !approved);
     els.loansOpenBtn.classList.toggle('hidden', !approved);
     els.manageUsersBtn.classList.toggle('hidden', !admin);
+    els.decorationsPreviewDivider?.classList.toggle('hidden', !admin);
+    els.decorationsPreviewBtn?.classList.toggle('hidden', !admin);
     els.accountMenuWrap?.classList.remove('hidden');
     if (els.accountMenuBtn) {
       const menuLabel = t('header.accountMenuUser', { name: displayName });
@@ -313,6 +323,8 @@ function renderAuth() {
     els.loansOpenBtn.classList.add('hidden');
     els.addMiniBtn.classList.add('hidden');
     els.manageUsersBtn.classList.add('hidden');
+    els.decorationsPreviewDivider?.classList.add('hidden');
+    els.decorationsPreviewBtn?.classList.add('hidden');
     closeAccountMenu();
     els.accountMenuWrap?.classList.add('hidden');
     if (els.accountMenuBtn) {
@@ -330,6 +342,10 @@ function renderAuth() {
     if (els.messagesModal && !els.messagesModal.classList.contains('hidden')) {
       closeMessagesModal({ syncUrl: false });
     }
+  }
+
+  if (!admin && isDecorationsPreviewPageOpen()) {
+    closeDecorationsPreviewPage({ syncUrl: true });
   }
 
   if (state.selectedMiniature && !els.detailModal.classList.contains('hidden')) {
@@ -379,9 +395,10 @@ function closeAllModals({ syncUrl = true, includeProfilePage = false } = {}) {
   closeMessagesModal({ syncUrl: false });
   if (includeProfilePage) {
     closeForumPage({ syncUrl: false });
+    closeDecorationsPreviewPage({ syncUrl: false });
     closeProfilePage({ syncUrl: false });
   }
-  if (syncUrl && !isProfilePageOpen()) {
+  if (syncUrl && !isProfilePageOpen() && !isDecorationsPreviewPageOpen()) {
     syncModalUrl(null, 'replace');
   }
 }
@@ -514,6 +531,18 @@ function applyModalRoute(route, { fromPopstate = false } = {}) {
     case 'forum':
       openForumPage({ historyMode: 'none' });
       break;
+    case 'preview':
+      if (isModerator(state.profile)) {
+        openDecorationsPreviewPage({ historyMode: 'none' });
+      } else if (!state.user) {
+        state.pendingModalRoute = route;
+        showToast(t('auth.signInForPreview'));
+        openLoginModal();
+      } else {
+        syncModalUrl(null, 'replace');
+        showToast(t('preview.moderatorsOnly'), true);
+      }
+      break;
     case 'messages':
       if (canContribute(state.profile)) {
         openMessagesModal({ historyMode: 'none' });
@@ -640,6 +669,7 @@ function wireEvents() {
     onOpenProfile: openProfilePage,
     onSelectMini: (mini) => openDetailModal(mini, { historyMode: 'none' }),
   });
+  wireDecorationsPreviewEvents();
   wireMessagesEvents();
 
   els.communityMenuBtn?.addEventListener('click', (e) => {
@@ -657,7 +687,12 @@ function wireEvents() {
       closeCommunityMenu();
     }
   });
-  for (const item of [els.lfgOpenBtn, els.forumOpenBtn, els.contestsOpenBtn]) {
+  for (const item of [
+    els.lfgOpenBtn,
+    els.forumOpenBtn,
+    els.contestsOpenBtn,
+    els.decorationsPreviewBtn,
+  ]) {
     item?.addEventListener('click', closeCommunityMenu);
   }
 
@@ -736,6 +771,7 @@ function wireEvents() {
         !els.lfgModal?.classList.contains('hidden') ||
         !els.contestsModal?.classList.contains('hidden') ||
         !els.forumPage?.classList.contains('hidden') ||
+        !els.decorationsPreviewPage?.classList.contains('hidden') ||
         !els.messagesModal?.classList.contains('hidden') ||
         !els.cameraModal.classList.contains('hidden');
       if (blockedByOtherModal) return;
@@ -839,6 +875,7 @@ async function init() {
         if (
           (pending.type === 'loans' && !els.loansModal.classList.contains('hidden')) ||
           (pending.type === 'users' && !els.usersModal.classList.contains('hidden')) ||
+          (pending.type === 'preview' && isDecorationsPreviewPageOpen()) ||
           (pending.type === 'account' && !els.accountModal.classList.contains('hidden')) ||
           (pending.type === 'profile-settings' &&
             els.profileSettingsModal &&

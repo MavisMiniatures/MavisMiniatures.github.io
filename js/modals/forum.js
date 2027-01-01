@@ -416,6 +416,7 @@ export async function openForumPage({ historyMode = 'push' } = {}) {
   // The forum is a full page: hide the compendium and any open profile page.
   els.compendiumView?.classList.add('hidden');
   els.profilePage?.classList.add('hidden');
+  els.decorationsPreviewPage?.classList.add('hidden');
   els.forumPage.classList.remove('hidden');
   if (historyMode !== 'none') {
     syncModalUrl({ type: 'forum' }, historyMode);

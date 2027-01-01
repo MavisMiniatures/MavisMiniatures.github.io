@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">
+  <defs>
+    <linearGradient id="ab-ring" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#312e81"/>
+      <stop offset="50%" stop-color="#1e1b4b"/>
+      <stop offset="100%" stop-color="#0c4a6e"/>
+    </linearGradient>
+    <linearGradient id="ab-brass" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fde68a"/>
+      <stop offset="100%" stop-color="#a16207"/>
+    </linearGradient>
+    <linearGradient id="ab-scan" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#22d3ee" stop-opacity="0"/>
+      <stop offset="30%" stop-color="#22d3ee" stop-opacity="0.9"/>
+      <stop offset="50%" stop-color="#ffffff" stop-opacity="1"/>
+      <stop offset="70%" stop-color="#c084fc" stop-opacity="0.9"/>
+      <stop offset="100%" stop-color="#c084fc" stop-opacity="0"/>
+    </linearGradient>
+    <mask id="ab-ring-mask">
+      <circle cx="100" cy="100" r="72" fill="none" stroke="#fff" stroke-width="16"/>
+    </mask>
+  </defs>
+  <style>
+    .ab-gear { transform-origin: 100px 100px; animation: ab-rot 18s linear infinite; }
+    .ab-scan { animation: ab-sweep 2.8s ease-in-out infinite; }
+    @keyframes ab-rot { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+    @keyframes ab-sweep { 0%, 100% { transform: translateY(20px); opacity: 0.7; } 50% { transform: translateY(176px); opacity: 1; } }
+    @media (prefers-reduced-motion: reduce) { .ab-gear, .ab-scan { animation: none; } }
+  </style>
+  <!-- Rotating outer brass gear teeth -->
+  <circle class="ab-gear" cx="100" cy="100" r="76" fill="none" stroke="url(#ab-brass)" stroke-width="7" stroke-dasharray="7 9"/>
+  <!-- Deep arcane indigo-steel housing -->
+  <circle cx="100" cy="100" r="68.5" fill="none" stroke="url(#ab-ring)" stroke-width="10"/>
+  <circle cx="100" cy="100" r="73.5" fill="none" stroke="#a78bfa" stroke-width="1.8"/>
+  <circle cx="100" cy="100" r="63.8" fill="none" stroke="#22d3ee" stroke-width="2"/>
+  <!-- Corner circuit nodes -->
+  <g fill="#22d3ee" stroke="#fef08a" stroke-width="1">
+    <rect x="94" y="12" width="12" height="12" rx="2"/>
+    <rect x="94" y="176" width="12" height="12" rx="2"/>
+    <rect x="12" y="94" width="12" height="12" rx="2"/>
+    <rect x="176" y="94" width="12" height="12" rx="2"/>
+  </g>
+  <!-- Diagnostic vertical laser scan restricted to ring -->
+  <g mask="url(#ab-ring-mask)">
+    <rect class="ab-scan" x="18" y="0" width="164" height="4" fill="url(#ab-scan)"/>
+  </g>
+</svg>

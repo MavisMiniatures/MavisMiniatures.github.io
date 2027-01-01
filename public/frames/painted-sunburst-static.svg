@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">
+  <defs>
+    <linearGradient id="ps-gold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fffbeb"/>
+      <stop offset="50%" stop-color="#f59e0b"/>
+      <stop offset="100%" stop-color="#fb7185"/>
+    </linearGradient>
+  </defs>
+  <!-- Rotating champagne sunburst rays -->
+  <circle class="ps-rays" cx="100" cy="100" r="78" fill="none" stroke="#fde68a" stroke-width="10" stroke-dasharray="4 12" opacity="0.72"/>
+  <!-- Champagne-gold foil ring -->
+  <circle cx="100" cy="100" r="68" fill="none" stroke="url(#ps-gold)" stroke-width="8.5"/>
+  <circle cx="100" cy="100" r="63.8" fill="none" stroke="#fffbeb" stroke-width="1.8"/>
+  <!-- Jewel-toned paint droplets (confetti) -->
+  <g class="ps-dots">
+    <circle cx="100" cy="18" r="4.5" fill="#fb7185"/>
+    <circle cx="148" cy="36" r="4" fill="#60a5fa"/>
+    <circle cx="180" cy="84" r="4.2" fill="#34d399"/>
+    <circle cx="164" cy="152" r="4.2" fill="#c084fc"/>
+    <circle cx="100" cy="182" r="4.5" fill="#facc15"/>
+    <circle cx="36" cy="152" r="4.2" fill="#fb7185"/>
+    <circle cx="20" cy="84" r="4.2" fill="#facc15"/>
+    <circle cx="52" cy="36" r="4" fill="#34d399"/>
+  </g>
+</svg>

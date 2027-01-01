@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">
+  <defs>
+    <linearGradient id="qs-steel" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#f1f5f9"/>
+      <stop offset="45%" stop-color="#64748b"/>
+      <stop offset="100%" stop-color="#1e293b"/>
+    </linearGradient>
+    <linearGradient id="qs-bronze" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fde68a"/>
+      <stop offset="50%" stop-color="#b45309"/>
+      <stop offset="100%" stop-color="#451a03"/>
+    </linearGradient>
+    <linearGradient id="qs-gleam" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0"/>
+      <stop offset="50%" stop-color="#fef3c7" stop-opacity="0.75"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <!-- Linked bronze chain outer orbit -->
+  <circle class="qs-chain" cx="100" cy="100" r="76" fill="none" stroke="url(#qs-bronze)" stroke-width="4" stroke-dasharray="10 6" stroke-linecap="round"/>
+  <!-- Heavy forged steel & bronze ring -->
+  <circle cx="100" cy="100" r="68.5" fill="none" stroke="url(#qs-steel)" stroke-width="10"/>
+  <circle cx="100" cy="100" r="73.5" fill="none" stroke="url(#qs-bronze)" stroke-width="2.2"/>
+  <circle cx="100" cy="100" r="63.8" fill="none" stroke="url(#qs-bronze)" stroke-width="2.6"/>
+  <!-- Rivets -->
+  <g fill="#fde68a" stroke="#451a03" stroke-width="0.7">
+    <circle cx="52" cy="52" r="2.8"/><circle cx="148" cy="52" r="2.8"/>
+    <circle cx="52" cy="148" r="2.8"/><circle cx="148" cy="148" r="2.8"/>
+    <circle cx="38" cy="74" r="2.4"/><circle cx="162" cy="74" r="2.4"/>
+    <circle cx="38" cy="126" r="2.4"/><circle cx="162" cy="126" r="2.4"/>
+  </g>
+  <!-- 4 Cardinal miniature heater shields -->
+  <g class="qs-glow" stroke="url(#qs-bronze)" stroke-width="2" stroke-linejoin="round">
+    <path d="M89,12 L111,12 L111,26 L100,36 L89,26 Z" fill="#1d4ed8"/>
+    <path d="M89,164 L111,164 L111,178 L100,188 L89,178 Z" fill="#1d4ed8"/>
+    <path d="M12,89 L26,89 L36,100 L26,111 L12,111 Z" fill="#1d4ed8"/>
+    <path d="M188,89 L174,89 L164,100 L174,111 L188,111 Z" fill="#1d4ed8"/>
+  </g>
+  <!-- Shield bosses -->
+  <g fill="#fef08a">
+    <circle cx="100" cy="23" r="3"/><circle cx="100" cy="175" r="3"/>
+    <circle cx="23" cy="100" r="3"/><circle cx="175" cy="100" r="3"/>
+  </g>
+</svg>

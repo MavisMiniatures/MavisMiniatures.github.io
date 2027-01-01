@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">
+  <defs>
+    <linearGradient id="ac-brass" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fde68a"/>
+      <stop offset="45%" stop-color="#b47a28"/>
+      <stop offset="100%" stop-color="#5c3a0f"/>
+    </linearGradient>
+    <linearGradient id="ac-sapphire" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#2563eb"/>
+      <stop offset="50%" stop-color="#1e3a8a"/>
+      <stop offset="100%" stop-color="#0f172a"/>
+    </linearGradient>
+    <radialGradient id="ac-gem" cx="35%" cy="30%" r="70%">
+      <stop offset="0%" stop-color="#e0f2fe"/>
+      <stop offset="45%" stop-color="#38bdf8"/>
+      <stop offset="100%" stop-color="#1d4ed8"/>
+    </radialGradient>
+  </defs>
+  <!-- Outer gilded page edges -->
+  <polygon points="62,14 138,14 186,62 186,138 138,186 62,186 14,138 14,62" fill="none" stroke="url(#ac-brass)" stroke-width="5" opacity="0.9"/>
+  <!-- Deep sapphire-leather beveled octagonal ring -->
+  <path d="M64,20 L136,20 L180,64 L180,136 L136,180 L64,180 L20,136 L20,64 Z M100,36 A64,64 0 1,0 100,164 A64,64 0 1,0 100,36 Z" fill="url(#ac-sapphire)" fill-rule="evenodd" stroke="url(#ac-brass)" stroke-width="2.5"/>
+  <!-- Rotating arcane index ticks -->
+  <circle class="ac-shimmer" cx="100" cy="100" r="68" fill="none" stroke="#93c5fd" stroke-width="1.5" stroke-dasharray="6 14" opacity="0.7"/>
+  <!-- Brass inner bezel -->
+  <circle cx="100" cy="100" r="64.5" fill="none" stroke="url(#ac-brass)" stroke-width="3.5"/>
+  <!-- Book-clasp cardinal tabs -->
+  <g fill="url(#ac-brass)" stroke="#3f2708" stroke-width="1">
+    <rect x="92" y="10" width="16" height="22" rx="3"/>
+    <rect x="92" y="168" width="16" height="22" rx="3"/>
+    <rect x="10" y="92" width="22" height="16" rx="3"/>
+    <rect x="168" y="92" width="22" height="16" rx="3"/>
+  </g>
+  <!-- Glowing octagonal corner gems -->
+  <g class="ac-pulse" fill="url(#ac-gem)" stroke="#fef08a" stroke-width="1.2">
+    <polygon points="100,13 106,21 100,29 94,21"/>
+    <polygon points="100,171 106,179 100,187 94,179"/>
+    <polygon points="13,100 21,94 29,100 21,106"/>
+    <polygon points="171,100 179,94 187,100 179,106"/>
+    <polygon points="39,33 46,39 39,46 33,39"/>
+    <polygon points="161,33 167,39 161,46 154,39"/>
+    <polygon points="39,154 46,161 39,167 33,161"/>
+    <polygon points="161,154 167,161 161,167 154,161"/>
+  </g>
+</svg>

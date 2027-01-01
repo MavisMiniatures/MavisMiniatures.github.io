@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">
+  <defs>
+    <linearGradient id="oo-slime" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#a3e635"/>
+      <stop offset="50%" stop-color="#16a34a"/>
+      <stop offset="100%" stop-color="#052e16"/>
+    </linearGradient>
+    <radialGradient id="oo-aura" cx="50%" cy="50%" r="50%">
+      <stop offset="60%" stop-color="#84cc16" stop-opacity="0"/>
+      <stop offset="76%" stop-color="#84cc16" stop-opacity="0.42"/>
+      <stop offset="100%" stop-color="#052e16" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <circle cx="100" cy="100" r="97" fill="url(#oo-aura)"/>
+  <!-- Dark iron cauldron rim -->
+  <circle cx="100" cy="100" r="72" fill="none" stroke="#1f2937" stroke-width="8"/>
+  <!-- Glowing radioactive slime ring -->
+  <circle cx="100" cy="100" r="67.5" fill="none" stroke="url(#oo-slime)" stroke-width="7.5"/>
+  <circle cx="100" cy="100" r="63.8" fill="none" stroke="#bef264" stroke-width="1.8"/>
+  <!-- Rising slime bubbles -->
+  <g class="oo-bub" fill="#d9f99d" stroke="#15803d" stroke-width="1.2">
+    <circle cx="100" cy="22" r="6.5"/>
+    <circle cx="48" cy="40" r="5"/>
+    <circle cx="152" cy="40" r="5.5"/>
+  </g>
+  <g class="oo-bub-b" fill="#bef264" stroke="#14532d" stroke-width="1">
+    <circle cx="22" cy="100" r="5"/>
+    <circle cx="178" cy="100" r="5.2"/>
+    <circle cx="72" cy="24" r="3.8"/>
+  </g>
+  <!-- Dripping acid droplets on lower rim -->
+  <g class="oo-drip" fill="#a3e635" stroke="#14532d" stroke-width="0.9">
+    <path d="M74,168 Q74,180 79,184 Q84,180 84,168 Z"/>
+    <path d="M118,168 Q118,178 122,182 Q126,178 126,168 Z"/>
+    <path d="M96,172 Q96,184 100,188 Q104,184 104,172 Z"/>
+  </g>
+</svg>

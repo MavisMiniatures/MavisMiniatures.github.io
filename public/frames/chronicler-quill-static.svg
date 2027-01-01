@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">
+  <defs>
+    <linearGradient id="cq-gold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fef3c7"/>
+      <stop offset="50%" stop-color="#d97706"/>
+      <stop offset="100%" stop-color="#78350f"/>
+    </linearGradient>
+    <linearGradient id="cq-parch" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fdf1dc"/>
+      <stop offset="60%" stop-color="#dfc396"/>
+      <stop offset="100%" stop-color="#a8844c"/>
+    </linearGradient>
+    <linearGradient id="cq-feather" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#1e3a8a"/>
+      <stop offset="45%" stop-color="#60a5fa"/>
+      <stop offset="100%" stop-color="#f8fafc"/>
+    </linearGradient>
+    <radialGradient id="cq-wax" cx="35%" cy="30%" r="70%">
+      <stop offset="0%" stop-color="#ef4444"/>
+      <stop offset="55%" stop-color="#991b1b"/>
+      <stop offset="100%" stop-color="#450a0a"/>
+    </radialGradient>
+  </defs>
+  <!-- Parchment ribbon ring -->
+  <circle cx="100" cy="100" r="69.5" fill="none" stroke="url(#cq-parch)" stroke-width="11"/>
+  <circle cx="100" cy="100" r="75" fill="none" stroke="url(#cq-gold)" stroke-width="2.2"/>
+  <circle cx="100" cy="100" r="64" fill="none" stroke="url(#cq-gold)" stroke-width="2.6"/>
+  <!-- Fine calligraphy dashes -->
+  <circle cx="100" cy="100" r="69.5" fill="none" stroke="#6d4319" stroke-width="1" stroke-dasharray="4 9" opacity="0.55"/>
+  <!-- Swallowtail top ribbons -->
+  <path d="M52,33 L32,16 L46,16 L60,26 Z" fill="#1e40af" stroke="url(#cq-gold)" stroke-width="1.2"/>
+  <path d="M148,33 L168,16 L154,16 L140,26 Z" fill="#1e40af" stroke="url(#cq-gold)" stroke-width="1.2"/>
+  <!-- Animated sweeping feathered quill -->
+  <g class="cq-quill">
+    <path d="M118,44 Q146,18 176,12 Q166,40 134,48 Q126,50 118,44 Z" fill="url(#cq-feather)" stroke="#1e293b" stroke-width="1.1"/>
+    <path d="M116,46 Q142,30 174,13" fill="none" stroke="#fef3c7" stroke-width="1.8" stroke-linecap="round"/>
+    <path d="M116,46 L108,52 L113,44 Z" fill="#1e293b"/>
+    <line x1="138" y1="30" x2="144" y2="23" stroke="#e0f2fe" stroke-width="1" opacity="0.8"/>
+    <line x1="146" y1="34" x2="154" y2="29" stroke="#e0f2fe" stroke-width="1" opacity="0.7"/>
+  </g>
+  <!-- Swirling ink droplets -->
+  <circle class="cq-drop" cx="104" cy="24" r="3" fill="#38bdf8"/>
+  <circle class="cq-drop-b" cx="182" cy="70" r="2.6" fill="#60a5fa"/>
+  <circle class="cq-drop" cx="18" cy="76" r="2.4" fill="#93c5fd"/>
+  <!-- Bottom wax seal medallion -->
+  <circle cx="100" cy="173" r="15" fill="url(#cq-wax)" stroke="url(#cq-gold)" stroke-width="2.2"/>
+  <circle cx="100" cy="173" r="10.5" fill="none" stroke="#fde68a" stroke-width="0.9" opacity="0.8"/>
+  <path d="M96,170 L104,170 L104,176 L100,179 L96,176 Z" fill="#fef3c7" opacity="0.9"/>
+</svg>

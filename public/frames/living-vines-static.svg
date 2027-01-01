@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">
+  <defs>
+    <linearGradient id="lv-vine" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#4ade80"/>
+      <stop offset="50%" stop-color="#166534"/>
+      <stop offset="100%" stop-color="#052e16"/>
+    </linearGradient>
+    <radialGradient id="lv-leaf" cx="35%" cy="30%" r="70%">
+      <stop offset="0%" stop-color="#bef264"/>
+      <stop offset="55%" stop-color="#22c55e"/>
+      <stop offset="100%" stop-color="#14532d"/>
+    </radialGradient>
+    <radialGradient id="lv-fly" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#fef08a"/>
+      <stop offset="50%" stop-color="#4ade80" stop-opacity="0.7"/>
+      <stop offset="100%" stop-color="#4ade80" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <!-- Coiled thorny bramble ring -->
+  <circle cx="100" cy="100" r="68.5" fill="none" stroke="url(#lv-vine)" stroke-width="10"/>
+  <circle cx="100" cy="100" r="64" fill="none" stroke="#86efac" stroke-width="1.5"/>
+  <!-- Swaying leaves & buds -->
+  <g class="lv-sway" fill="url(#lv-leaf)" stroke="#052e16" stroke-width="1">
+    <path d="M100,26 Q86,6 100,4 Q114,6 100,26 Z"/>
+    <path d="M62,38 Q42,20 50,12 Q68,16 62,38 Z"/>
+    <path d="M138,38 Q158,20 150,12 Q132,16 138,38 Z"/>
+    <path d="M26,100 Q6,86 4,100 Q6,114 26,100 Z"/>
+    <path d="M174,100 Q194,86 196,100 Q194,114 174,100 Z"/>
+    <path d="M62,162 Q42,180 50,188 Q68,184 62,162 Z"/>
+    <path d="M138,162 Q158,180 150,188 Q132,184 138,162 Z"/>
+    <path d="M100,174 Q86,194 100,196 Q114,194 100,174 Z"/>
+  </g>
+  <!-- Chartreuse buds -->
+  <g fill="#bef264" stroke="#14532d" stroke-width="0.8">
+    <circle cx="40" cy="52" r="4"/><circle cx="160" cy="52" r="4"/>
+    <circle cx="40" cy="148" r="4"/><circle cx="160" cy="148" r="4"/>
+  </g>
+  <!-- Golden-lime fireflies -->
+  <g class="lv-f1"><circle cx="30" cy="28" r="8" fill="url(#lv-fly)"/><circle cx="30" cy="28" r="2.2" fill="#fef9c3"/></g>
+  <g class="lv-f2"><circle cx="172" cy="30" r="7.5" fill="url(#lv-fly)"/><circle cx="172" cy="30" r="2" fill="#fef9c3"/></g>
+  <g class="lv-f1"><circle cx="174" cy="168" r="7.5" fill="url(#lv-fly)"/><circle cx="174" cy="168" r="2" fill="#fef9c3"/></g>
+  <g class="lv-f2"><circle cx="28" cy="168" r="7" fill="url(#lv-fly)"/><circle cx="28" cy="168" r="2" fill="#fef9c3"/></g>
+</svg>

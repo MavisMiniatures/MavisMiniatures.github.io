@@ -1606,6 +1606,9 @@ export function parseModalRoute(search) {
   if (modal === 'forum') {
     return { type: 'forum' };
   }
+  if (modal === 'preview') {
+    return { type: 'preview' };
+  }
   if (modal === 'messages') {
     return { type: 'messages' };
   }
@@ -1669,6 +1672,8 @@ export function buildModalSearch(currentSearch, route) {
     }
   } else if (route && route.type === 'forum') {
     params.set('modal', 'forum');
+  } else if (route && route.type === 'preview') {
+    params.set('modal', 'preview');
   } else if (route && route.type === 'messages') {
     params.set('modal', 'messages');
   } else if (route && route.type === 'profile' && route.username) {

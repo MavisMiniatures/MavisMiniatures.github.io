@@ -79,10 +79,11 @@ export const BADGE_SHAPES = Object.freeze([
   'apex_claw',
   'sunburst_trophy',
   'holo_prism',
+  'colossus_monolith',
 ]);
 
 /**
- * Reusable inline SVG artwork data-URIs for creature-type badges.
+ * Reusable inline SVG artwork data-URIs for creature-type and size-mastery badges.
  */
 export const BADGE_ART_ICONS = Object.freeze({
   seraph_wing:
@@ -91,6 +92,8 @@ export const BADGE_ART_ICONS = Object.freeze({
     "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none'%3E%3Cpath d='M12 2 L16 9 L12 12 L8 9 Z' fill='%23fde047'/%3E%3Cpath d='M22 12 L15 16 L12 12 L15 8 Z' fill='%2306b6d4'/%3E%3Cpath d='M12 22 L8 15 L12 12 L16 15 Z' fill='%2322c55e'/%3E%3Cpath d='M2 12 L9 8 L12 12 L9 16 Z' fill='%23f97316'/%3E%3Ccircle cx='12' cy='12' r='2.2' fill='%23f8fafc'/%3E%3C/svg%3E",
   claw_marks:
     "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none'%3E%3Cpath d='M6 4 C8 9, 9 14, 7 20' stroke='%23ef4444' stroke-width='2.2' stroke-linecap='round'/%3E%3Cpath d='M12 3 C14 9, 15 14, 12 21' stroke='%23f97316' stroke-width='2.4' stroke-linecap='round'/%3E%3Cpath d='M18 5 C19.5 10, 20 14, 17 19' stroke='%23dc2626' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E",
+  colossus_monolith:
+    "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none'%3E%3Cpath d='M12 2 L17 7 L16 20 L19 22 H5 L8 20 L7 7 Z' fill='%2327272a' stroke='%23f59e0b' stroke-width='1.3' stroke-linejoin='round'/%3E%3Cpath d='M12 6 L14 9 L12 12 L10 9 Z' fill='%23fde047'/%3E%3Cpath d='M12 13 V19 M9.5 16 H14.5' stroke='%23f97316' stroke-width='1.4' stroke-linecap='round'/%3E%3C/svg%3E",
 });
 
 /**
@@ -186,56 +189,61 @@ export const BADGE_DEFINITIONS = [
     check: (ctx) => ctx.totalCount >= 200,
   },
 
-  // Lender track (lendable miniatures: 5 / 20 / 50 / 100 / 200)
+  // Lender track (completed loans lent out: 1 / 5 / 15 / 30 / 60)
+  {
+    id: 'lender_1',
+    source: 'auto',
+    tier: 'hobby',
+    group: 'lender',
+    level: 1,
+    shape: 'heraldic_shield',
+    icon: '🥉',
+    artUrl: null,
+    check: (ctx) => ctx.completedLoansCount >= 1,
+  },
   {
     id: 'lender_5',
     source: 'auto',
     tier: 'hobby',
     group: 'lender',
-    level: 1,
-    icon: '🥉',
-    artUrl: null,
-    check: (ctx) => ctx.lendableCount >= 5,
-  },
-  {
-    id: 'lender_20',
-    source: 'auto',
-    tier: 'hobby',
-    group: 'lender',
     level: 2,
+    shape: 'heraldic_shield',
     icon: '🥈',
     artUrl: null,
-    check: (ctx) => ctx.lendableCount >= 20,
+    check: (ctx) => ctx.completedLoansCount >= 5,
   },
   {
-    id: 'lender_50',
+    id: 'lender_15',
     source: 'auto',
     tier: 'hobby',
     group: 'lender',
     level: 3,
+    shape: 'heraldic_shield',
     icon: '🥇',
     artUrl: null,
-    check: (ctx) => ctx.lendableCount >= 50,
+    check: (ctx) => ctx.completedLoansCount >= 15,
   },
   {
-    id: 'lender_100',
+    id: 'lender_30',
     source: 'auto',
     tier: 'hobby',
     group: 'lender',
     level: 4,
+    shape: 'heraldic_shield',
     icon: '💎',
     artUrl: null,
-    check: (ctx) => ctx.lendableCount >= 100,
+    check: (ctx) => ctx.completedLoansCount >= 30,
   },
   {
-    id: 'lender_200',
+    id: 'lender_60',
     source: 'auto',
     tier: 'prestige',
     group: 'lender',
     level: 5,
+    shape: 'heraldic_shield',
     icon: '👑',
     artUrl: null,
-    check: (ctx) => ctx.lendableCount >= 200,
+    check: (ctx) => ctx.completedLoansCount >= 60,
   },
 
   // System Explorer (distinct game systems: 3+)
@@ -471,63 +479,6 @@ export const BADGE_DEFINITIONS = [
     check: (ctx) => ctx.forumActivityCount >= 100,
   },
 
-  // Lending Veteran track (completed loans: 1 / 5 / 15 / 30 / 60)
-  {
-    id: 'lending_veteran_1',
-    source: 'auto',
-    tier: 'hobby',
-    group: 'lending_veteran',
-    level: 1,
-    shape: 'heraldic_shield',
-    icon: '🥉',
-    artUrl: null,
-    check: (ctx) => ctx.completedLoansCount >= 1,
-  },
-  {
-    id: 'lending_veteran_5',
-    source: 'auto',
-    tier: 'hobby',
-    group: 'lending_veteran',
-    level: 2,
-    shape: 'heraldic_shield',
-    icon: '🥈',
-    artUrl: null,
-    check: (ctx) => ctx.completedLoansCount >= 5,
-  },
-  {
-    id: 'lending_veteran_15',
-    source: 'auto',
-    tier: 'hobby',
-    group: 'lending_veteran',
-    level: 3,
-    shape: 'heraldic_shield',
-    icon: '🥇',
-    artUrl: null,
-    check: (ctx) => ctx.completedLoansCount >= 15,
-  },
-  {
-    id: 'lending_veteran_30',
-    source: 'auto',
-    tier: 'hobby',
-    group: 'lending_veteran',
-    level: 4,
-    shape: 'heraldic_shield',
-    icon: '💎',
-    artUrl: null,
-    check: (ctx) => ctx.completedLoansCount >= 30,
-  },
-  {
-    id: 'lending_veteran_60',
-    source: 'auto',
-    tier: 'prestige',
-    group: 'lending_veteran',
-    level: 5,
-    shape: 'heraldic_shield',
-    icon: '👑',
-    artUrl: null,
-    check: (ctx) => ctx.completedLoansCount >= 60,
-  },
-
   // Tabletop Adventurer track (confirmed LFG signups: 1 / 5 / 10 / 20 / 50)
   {
     id: 'tabletop_adventurer_1',
@@ -714,6 +665,15 @@ export const BADGE_DEFINITIONS = [
   },
 
   // Special milestones
+  {
+    id: 'gargantuan_master',
+    source: 'auto',
+    tier: 'prestige',
+    shape: 'colossus_monolith',
+    icon: '🗿',
+    artUrl: BADGE_ART_ICONS.colossus_monolith,
+    check: (ctx) => (ctx.sizeUploadCounts.get('Gargantuan') || 0) >= 10,
+  },
   {
     id: 'zero_pile_of_shame',
     source: 'auto',
@@ -935,6 +895,7 @@ const FRAMED_PRESTIGE_SHAPES = new Set([
   'fiend_hellfire',
   'vanguard_steel',
   'holo_prism',
+  'colossus_monolith',
 ]);
 
 const FRAMED_OUTER_SPARKS = Object.freeze({
@@ -942,6 +903,7 @@ const FRAMED_OUTER_SPARKS = Object.freeze({
   void_rift: ['s1', 's2'],
   primal_fang: ['e-l', 'e-r'],
   fiend_hellfire: ['c1', 'c2'],
+  colossus_monolith: ['m1', 'm2', 'm3'],
 });
 
 /**
@@ -1273,6 +1235,7 @@ function buildBadgeContext(miniatures, contributorProfile) {
   let allEntriesPainted = true;
   const distinctSystems = new Set();
   const typeUploadCounts = new Map();
+  const sizeUploadCounts = new Map();
 
   for (const mini of list) {
     if (!mini) continue;
@@ -1285,6 +1248,11 @@ function buildBadgeContext(miniatures, contributorProfile) {
     if (creatureType) {
       // Type mastery & Monster Menagerie count individual uploads, not entry quantity.
       typeUploadCounts.set(creatureType, (typeUploadCounts.get(creatureType) || 0) + 1);
+    }
+    const sizeLabel = String(mini.size ?? '').trim();
+    if (sizeLabel) {
+      // Size mastery badges count individual uploads, not entry quantity.
+      sizeUploadCounts.set(sizeLabel, (sizeUploadCounts.get(sizeLabel) || 0) + 1);
     }
     if (!Array.isArray(mini.tags) || !mini.tags.includes('painted')) {
       allEntriesPainted = false;
@@ -1320,6 +1288,7 @@ function buildBadgeContext(miniatures, contributorProfile) {
     terrainCount,
     distinctSystems,
     typeUploadCounts,
+    sizeUploadCounts,
     allPainted: validEntryCount > 0 && allEntriesPainted,
     lfgGamesCount,
     lfgSignupsCount,

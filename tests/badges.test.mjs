@@ -87,13 +87,14 @@ test('leveled badge tracks show highest tier on shelf while returning all earned
   const profile = {
     badges: ['founder', 'founder', 'contest_winner_2027'],
     lfg_games_count: 12,
+    completed_loans_count: 5,
   };
 
   assert.deepEqual(computeContributorBadges(minis, profile), [
     'founder',
     'contest_winner_2027',
     'compendium_builder_20',
-    'lender_20',
+    'lender_5',
     'system_explorer',
     'dungeon_master_10',
     'terrain_architect_20',
@@ -102,8 +103,9 @@ test('leveled badge tracks show highest tier on shelf while returning all earned
   const all = computeAllEarnedBadges(minis, profile);
   assert.ok(all.includes('compendium_builder_5'));
   assert.ok(all.includes('compendium_builder_20'));
+  assert.ok(all.includes('lender_1'));
   assert.ok(all.includes('lender_5'));
-  assert.ok(all.includes('lender_20'));
+  assert.equal(all.includes('lender_15'), false);
   assert.ok(all.includes('dungeon_master_1'));
   assert.ok(all.includes('dungeon_master_5'));
   assert.ok(all.includes('dungeon_master_10'));
@@ -153,8 +155,10 @@ test('getBadgeDisplay returns localized labels, prestige classes, and graceful f
 
   assert.equal(getBadgeDisplay('compendium_builder_5').level, 1);
   assert.ok(getBadgeDisplay('compendium_builder_5').className.includes('hobby-badge-level-1'));
-  assert.equal(getBadgeDisplay('lender_20').level, 2);
-  assert.ok(getBadgeDisplay('lender_20').className.includes('hobby-badge-level-2'));
+  assert.equal(getBadgeDisplay('lender_5').level, 2);
+  assert.ok(getBadgeDisplay('lender_5').className.includes('hobby-badge-level-2'));
+  assert.ok(getBadgeDisplay('lender_5').className.includes('hobby-badge-shape-heraldic-shield'));
+  assert.equal(getBadgeDefinition('lending_veteran_1'), null);
   assert.equal(getBadgeDisplay('dungeon_master_10').level, 3);
   assert.ok(getBadgeDisplay('dungeon_master_10').className.includes('hobby-badge-level-3'));
   assert.equal(getBadgeDisplay('terrain_architect_100').level, 4);
@@ -198,12 +202,14 @@ test('badge shapes assign beveled_plaque to Founder, rolled_scroll to Compendium
     'apex_claw',
     'sunburst_trophy',
     'holo_prism',
+    'colossus_monolith',
   ]);
 
   assert.deepEqual(Object.keys(BADGE_ART_ICONS), [
     'seraph_wing',
     'elemental_crystal',
     'claw_marks',
+    'colossus_monolith',
   ]);
   for (const uri of Object.values(BADGE_ART_ICONS)) {
     assert.ok(uri.startsWith('data:image/svg+xml,'));
@@ -254,7 +260,6 @@ test('badge shapes assign beveled_plaque to Founder, rolled_scroll to Compendium
   for (const id of [
     'contest_winner',
     'system_explorer',
-    'lender_20',
     'terrain_architect_100',
     'custom_future_badge',
   ]) {
@@ -327,9 +332,10 @@ test('createBadgeElement builds flat DOM for pills, framed plaque for Founder, a
   assert.equal(bannerEl.children[2].className, 'hobby-badge-end hobby-badge-end-r');
 });
 
-test('multi-quantity miniature entries count each mini individually for badges', () => {
+test('multi-quantity miniature entries count each mini individually for compendium and terrain badges only', () => {
   const squad = [{ name: 'Goblin Squad', quantity: 5, lendable: true, creature_type: 'Humanoid' }];
-  assert.deepEqual(computeContributorBadges(squad, {}), ['compendium_builder_5', 'lender_5']);
+  // Uploading lendable minis alone no longer awards lender badges (requires completed loans).
+  assert.deepEqual(computeContributorBadges(squad, {}), ['compendium_builder_5']);
 
   const terrainSet = [
     { name: 'Dungeon Walls', quantity: 5, lendable: false, creature_type: 'Terrain' },
@@ -561,9 +567,9 @@ test('new multi-tier tracks (libraries, forum, lending, tabletop adventurer) sho
 
   const shelf = computeContributorBadges([], profile);
   assert.deepEqual(shelf, [
+    'lender_15',
     'library_curator_10',
     'forum_activity_40',
-    'lending_veteran_15',
     'tabletop_adventurer_50',
   ]);
 
@@ -577,9 +583,9 @@ test('new multi-tier tracks (libraries, forum, lending, tabletop adventurer) sho
     'forum_activity_5',
     'forum_activity_15',
     'forum_activity_40',
-    'lending_veteran_1',
-    'lending_veteran_5',
-    'lending_veteran_15',
+    'lender_1',
+    'lender_5',
+    'lender_15',
     'tabletop_adventurer_1',
     'tabletop_adventurer_5',
     'tabletop_adventurer_10',
@@ -590,7 +596,7 @@ test('new multi-tier tracks (libraries, forum, lending, tabletop adventurer) sho
   }
   assert.equal(all.includes('library_curator_20'), false);
   assert.equal(all.includes('forum_activity_100'), false);
-  assert.equal(all.includes('lending_veteran_30'), false);
+  assert.equal(all.includes('lender_30'), false);
 
   const sanitizedPublic = sanitizePublicContributorRecord({
     id: 'u1',
@@ -736,7 +742,7 @@ test('createBadgeElement builds expected DOM structures for all new shapes', () 
   assert.equal(charter.children[0].textContent, '💬');
   assert.equal(charter.children[1].className, 'hobby-badge-body');
 
-  const shield = createBadgeElement('lending_veteran_15', mockDoc);
+  const shield = createBadgeElement('lender_15', mockDoc);
   assert.ok(shield.className.includes('hobby-badge-shape-heraldic-shield'));
   assert.equal(shield.children.length, 3);
 
@@ -804,4 +810,28 @@ test('createBadgeElement builds expected DOM structures for all new shapes', () 
   const menagerie = createBadgeElement('monster_menagerie', mockDoc);
   assert.ok(menagerie.className.includes('hobby-badge-shape-holo-prism'));
   assert.equal(menagerie.children[0].className, 'hobby-badge-frame');
+
+  const colossus = createBadgeElement('gargantuan_master', mockDoc);
+  assert.ok(colossus.className.includes('hobby-badge-shape-colossus-monolith'));
+  assert.equal(
+    colossus.children.filter((c) => c.className.includes('hobby-badge-fx-spark')).length,
+    3
+  );
+  assert.equal(colossus.children[3].className, 'hobby-badge-frame');
+  assert.equal(colossus.children[3].children[0].children[0].src, BADGE_ART_ICONS.colossus_monolith);
+});
+
+test('gargantuan_master counts individual Gargantuan uploads (ignoring quantity)', () => {
+  const bulk = [{ name: 'Tarrasque Pack', size: 'Gargantuan', quantity: 15 }];
+  assert.equal(computeContributorBadges(bulk, {}).includes('gargantuan_master'), false);
+
+  const nine = Array.from({ length: 9 }, (_, i) => ({
+    name: `Colossus ${i}`,
+    size: 'Gargantuan',
+    quantity: 1,
+  }));
+  assert.equal(computeContributorBadges(nine, {}).includes('gargantuan_master'), false);
+
+  const ten = [...nine, { name: 'Colossus 9', size: 'Gargantuan', quantity: 1 }];
+  assert.equal(computeContributorBadges(ten, {}).includes('gargantuan_master'), true);
 });

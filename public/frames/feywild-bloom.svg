@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">
+  <defs>
+    <linearGradient id="fb-ring" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#f0abfc"/>
+      <stop offset="45%" stop-color="#a21caf"/>
+      <stop offset="78%" stop-color="#0d9488"/>
+      <stop offset="100%" stop-color="#5eead4"/>
+    </linearGradient>
+    <radialGradient id="fb-glow" cx="50%" cy="50%" r="50%">
+      <stop offset="62%" stop-color="#e879f9" stop-opacity="0"/>
+      <stop offset="78%" stop-color="#f0abfc" stop-opacity="0.32"/>
+      <stop offset="100%" stop-color="#5eead4" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <style>
+    .fb-dust { animation: fb-float 2.6s ease-in-out infinite; }
+    .fb-bfly { transform-origin: 158px 42px; animation: fb-flutter 2.2s ease-in-out infinite; }
+    @keyframes fb-float { 0%, 100% { opacity: 0.4; transform: translateY(1px); } 50% { opacity: 1; transform: translateY(-4px); } }
+    @keyframes fb-flutter { 0%, 100% { transform: scale(1) rotate(-4deg); } 50% { transform: scale(1.08) rotate(5deg); } }
+    @media (prefers-reduced-motion: reduce) { .fb-dust, .fb-bfly { animation: none; } }
+  </style>
+  <circle cx="100" cy="100" r="97" fill="url(#fb-glow)"/>
+  <circle cx="100" cy="100" r="68.5" fill="none" stroke="url(#fb-ring)" stroke-width="9"/>
+  <circle cx="100" cy="100" r="63.8" fill="none" stroke="#f5d0fe" stroke-width="1.6"/>
+  <!-- Glowing blossoms -->
+  <g transform="translate(38,48)">
+    <circle cx="-6" cy="-4" r="6" fill="#f9a8d4"/><circle cx="6" cy="-4" r="6" fill="#f472b6"/>
+    <circle cx="0" cy="6" r="6" fill="#e879f9"/><circle cx="0" cy="0" r="3.5" fill="#fef08a"/>
+  </g>
+  <g transform="translate(158,154)">
+    <circle cx="-6" cy="-4" r="6" fill="#99f6e4"/><circle cx="6" cy="-4" r="6" fill="#5eead4"/>
+    <circle cx="0" cy="6" r="6" fill="#2dd4bf"/><circle cx="0" cy="0" r="3.5" fill="#fef08a"/>
+  </g>
+  <g transform="translate(46,162) scale(0.85)">
+    <circle cx="-6" cy="-4" r="6" fill="#c4b5fd"/><circle cx="6" cy="-4" r="6" fill="#a78bfa"/>
+    <circle cx="0" cy="6" r="6" fill="#f0abfc"/><circle cx="0" cy="0" r="3.2" fill="#fffbeb"/>
+  </g>
+  <!-- Luminous butterfly -->
+  <g class="fb-bfly" transform="translate(158,42)">
+    <ellipse cx="-7" cy="-5" rx="7" ry="10" transform="rotate(-30 -7 -5)" fill="#e879f9" opacity="0.9"/>
+    <ellipse cx="7" cy="-5" rx="7" ry="10" transform="rotate(30 7 -5)" fill="#5eead4" opacity="0.9"/>
+    <ellipse cx="0" cy="2" rx="1.8" ry="8" fill="#fdf4ff"/>
+  </g>
+  <!-- Pastel fairy dust -->
+  <g class="fb-dust">
+    <circle cx="100" cy="18" r="2.8" fill="#99f6e4"/>
+    <circle cx="182" cy="100" r="2.6" fill="#f9a8d4"/>
+    <circle cx="18" cy="100" r="2.6" fill="#e9d5ff"/>
+    <circle cx="100" cy="182" r="2.8" fill="#fde68a"/>
+  </g>
+</svg>

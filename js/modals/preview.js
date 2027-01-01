@@ -1,0 +1,656 @@
+import { renderFramedAvatar } from '../avatar.js';
+import {
+  BADGE_DEFINITIONS,
+  CONTEST_BADGE_DEFINITIONS,
+  createBadgeElement,
+  getBadgeDisplay,
+} from '../badges.js';
+import { AVATAR_FRAMES, PROFILE_BACKDROPS } from '../decorations.js';
+import { isModerator } from '../filters.js';
+import { t } from '../i18n.js';
+import { copyShareUrl, els, showToast, state, syncModalUrl } from '../state.js';
+
+let activeTab = 'all';
+let searchQuery = '';
+let compactAvatars = false;
+
+const TRACK_ORDER = [
+  'collector',
+  'painted',
+  'lender',
+  'terrain_architect',
+  'library_curator',
+  'forum_activity',
+  'tabletop_adventurer',
+];
+
+function getAllBadgeEntries() {
+  const seen = new Set();
+  const entries = [];
+  for (const def of BADGE_DEFINITIONS) {
+    if (!def || seen.has(def.id)) continue;
+    seen.add(def.id);
+    entries.push({ def, isContest: def.id === 'contest_winner' });
+  }
+  for (const def of CONTEST_BADGE_DEFINITIONS) {
+    if (!def || seen.has(def.id)) continue;
+    seen.add(def.id);
+    entries.push({ def, isContest: true });
+  }
+  return entries;
+}
+
+function matchesQuery(...parts) {
+  const q = searchQuery.trim().toLowerCase();
+  if (!q) return true;
+  return parts.some((part) =>
+    String(part ?? '')
+      .toLowerCase()
+      .includes(q)
+  );
+}
+
+function makePill(text, modifier = '') {
+  const pill = document.createElement('span');
+  pill.className = modifier ? `preview-pill ${modifier}` : 'preview-pill';
+  pill.textContent = text;
+  return pill;
+}
+
+function makeMetaCode(text) {
+  const code = document.createElement('code');
+  code.className = 'preview-meta-code';
+  code.textContent = text;
+  return code;
+}
+
+function makeSectionHeader(title, count) {
+  const header = document.createElement('div');
+  header.className = 'preview-section-header';
+
+  const heading = document.createElement('h3');
+  heading.className = 'profile-section-heading';
+  heading.textContent = title;
+
+  const badge = document.createElement('span');
+  badge.className = 'preview-section-count';
+  badge.textContent = String(count);
+
+  header.appendChild(heading);
+  header.appendChild(badge);
+  return header;
+}
+
+function buildUnlockBox({
+  badgeId = null,
+  statusLabel = '',
+  statusMod = '',
+  descText = '',
+  extraNote = '',
+}) {
+  const box = document.createElement('div');
+  box.className = 'preview-unlock-box';
+
+  const label = document.createElement('span');
+  label.className = 'preview-unlock-label';
+  label.textContent = t('preview.unlockCondition');
+  box.appendChild(label);
+
+  if (badgeId) {
+    const reqDisplay = getBadgeDisplay(badgeId);
+    const chipWrap = document.createElement('div');
+    chipWrap.className = 'preview-unlock-badge';
+    chipWrap.appendChild(createBadgeElement(badgeId));
+    box.appendChild(chipWrap);
+
+    const desc = document.createElement('p');
+    desc.className = 'preview-unlock-desc';
+    desc.textContent = reqDisplay.desc || descText || badgeId;
+    box.appendChild(desc);
+  } else {
+    if (statusLabel) {
+      const pills = document.createElement('div');
+      pills.className = 'preview-pills';
+      pills.appendChild(makePill(statusLabel, statusMod));
+      box.appendChild(pills);
+    }
+    if (descText) {
+      const desc = document.createElement('p');
+      desc.className = 'preview-unlock-desc';
+      desc.textContent = descText;
+      box.appendChild(desc);
+    }
+  }
+
+  if (extraNote) {
+    const note = document.createElement('p');
+    note.className = 'preview-unlock-note';
+    note.textContent = extraNote;
+    box.appendChild(note);
+  }
+
+  return box;
+}
+
+function buildBadgeCard(def, { isContest = false } = {}) {
+  const display = getBadgeDisplay(def.id);
+  const card = document.createElement('article');
+  card.className = 'preview-card preview-badge-card';
+
+  const stage = document.createElement('div');
+  stage.className = 'preview-badge-stage';
+  stage.appendChild(createBadgeElement(def.id));
+  card.appendChild(stage);
+
+  const info = document.createElement('div');
+  info.className = 'preview-card-info';
+
+  const title = document.createElement('h5');
+  title.className = 'preview-card-title';
+  title.textContent = display.label;
+  info.appendChild(title);
+
+  info.appendChild(makeMetaCode(def.id));
+
+  const pills = document.createElement('div');
+  pills.className = 'preview-pills';
+  if (isContest) {
+    pills.appendChild(makePill(t('preview.tagContest'), 'is-contest'));
+  } else if (def.source === 'awarded') {
+    pills.appendChild(makePill(t('preview.tagAwarded'), 'is-awarded'));
+  } else {
+    pills.appendChild(makePill(t('preview.tagAuto')));
+  }
+  if (def.tier === 'prestige') {
+    pills.appendChild(makePill(t('preview.tagPrestige'), 'is-prestige'));
+  }
+  info.appendChild(pills);
+
+  info.appendChild(buildUnlockBox({ descText: display.desc }));
+  card.appendChild(info);
+  return card;
+}
+
+function buildTrackCard(groupId, items) {
+  const sorted = items.slice().sort((a, b) => (a.def.level || 0) - (b.def.level || 0));
+  const card = document.createElement('article');
+  card.className = 'preview-card preview-track-card';
+
+  const header = document.createElement('div');
+  header.className = 'preview-track-header';
+  const title = document.createElement('h5');
+  title.className = 'preview-card-title';
+  title.textContent = getTrackTitle(groupId);
+  header.appendChild(title);
+  header.appendChild(makeMetaCode(groupId));
+  card.appendChild(header);
+
+  const list = document.createElement('div');
+  list.className = 'preview-track-levels';
+
+  for (const { def } of sorted) {
+    const display = getBadgeDisplay(def.id);
+    const row = document.createElement('div');
+    row.className = 'preview-track-row';
+
+    const levelTag = document.createElement('span');
+    levelTag.className = 'preview-track-level';
+    levelTag.textContent = `L${def.level || '?'}`;
+    row.appendChild(levelTag);
+
+    const badgeStage = document.createElement('div');
+    badgeStage.className = 'preview-badge-stage preview-badge-stage--compact';
+    badgeStage.appendChild(createBadgeElement(def.id));
+    row.appendChild(badgeStage);
+
+    const meta = document.createElement('div');
+    meta.className = 'preview-track-meta';
+
+    const nameRow = document.createElement('div');
+    nameRow.className = 'preview-track-name-row';
+    const nameEl = document.createElement('span');
+    nameEl.className = 'preview-track-name';
+    nameEl.textContent = display.label;
+    nameRow.appendChild(nameEl);
+    nameRow.appendChild(makeMetaCode(def.id));
+    meta.appendChild(nameRow);
+
+    const descEl = document.createElement('p');
+    descEl.className = 'preview-unlock-desc';
+    descEl.textContent = display.desc;
+    meta.appendChild(descEl);
+
+    row.appendChild(meta);
+    list.appendChild(row);
+  }
+
+  card.appendChild(list);
+  return card;
+}
+
+function getTrackTitle(groupId) {
+  const key = `preview.trackTitles.${groupId}`;
+  const label = t(key);
+  return label !== key ? label : groupId.replace(/_/g, ' ');
+}
+
+function buildBadgesSection() {
+  const allEntries = getAllBadgeEntries();
+  const awarded = [];
+  const trackMap = new Map();
+  const mastery = [];
+
+  for (const entry of allEntries) {
+    const { def, isContest } = entry;
+    const display = getBadgeDisplay(def.id);
+    if (!matchesQuery(display.label, def.id, display.desc, def.group || '')) continue;
+
+    if (def.source === 'awarded' || isContest) {
+      awarded.push(entry);
+    } else if (def.group) {
+      if (!trackMap.has(def.group)) trackMap.set(def.group, []);
+      trackMap.get(def.group).push(entry);
+    } else {
+      mastery.push(entry);
+    }
+  }
+
+  const totalCount =
+    awarded.length + mastery.length + [...trackMap.values()].reduce((s, arr) => s + arr.length, 0);
+  if (totalCount === 0) return { el: null, count: 0 };
+
+  const section = document.createElement('section');
+  section.className = 'preview-section';
+  section.appendChild(makeSectionHeader(t('preview.sectionBadges'), totalCount));
+
+  if (awarded.length > 0) {
+    const sub = document.createElement('h4');
+    sub.className = 'preview-subgroup-title';
+    sub.textContent = `${t('preview.groupAwarded')} (${awarded.length})`;
+    section.appendChild(sub);
+
+    const grid = document.createElement('div');
+    grid.className = 'preview-grid preview-grid--badges';
+    for (const entry of awarded) {
+      grid.appendChild(buildBadgeCard(entry.def, { isContest: entry.isContest }));
+    }
+    section.appendChild(grid);
+  }
+
+  if (trackMap.size > 0) {
+    const trackCount = [...trackMap.values()].reduce((s, arr) => s + arr.length, 0);
+    const sub = document.createElement('h4');
+    sub.className = 'preview-subgroup-title';
+    sub.textContent = `${t('preview.groupTracks')} (${trackCount})`;
+    section.appendChild(sub);
+
+    const grid = document.createElement('div');
+    grid.className = 'preview-grid preview-grid--tracks';
+    const orderedKeys = [
+      ...TRACK_ORDER.filter((k) => trackMap.has(k)),
+      ...[...trackMap.keys()].filter((k) => !TRACK_ORDER.includes(k)),
+    ];
+    for (const key of orderedKeys) {
+      grid.appendChild(buildTrackCard(key, trackMap.get(key)));
+    }
+    section.appendChild(grid);
+  }
+
+  if (mastery.length > 0) {
+    const sub = document.createElement('h4');
+    sub.className = 'preview-subgroup-title';
+    sub.textContent = `${t('preview.groupMastery')} (${mastery.length})`;
+    section.appendChild(sub);
+
+    const grid = document.createElement('div');
+    grid.className = 'preview-grid preview-grid--badges';
+    for (const entry of mastery) {
+      grid.appendChild(buildBadgeCard(entry.def));
+    }
+    section.appendChild(grid);
+  }
+
+  return { el: section, count: totalCount };
+}
+
+function buildFramesSection() {
+  const matched = [];
+  for (const frame of AVATAR_FRAMES) {
+    const label = t(`decorations.frames.${frame.id}`);
+    const reqDisplay = frame.requiredBadge ? getBadgeDisplay(frame.requiredBadge) : null;
+    const statusText = frame.unavailable
+      ? t('preview.statusReserved')
+      : !frame.requiredBadge
+        ? t('preview.statusStarter')
+        : '';
+    if (
+      !matchesQuery(
+        label,
+        frame.id,
+        frame.requiredBadge || '',
+        reqDisplay?.label || '',
+        reqDisplay?.desc || '',
+        statusText
+      )
+    ) {
+      continue;
+    }
+    matched.push({ frame, label });
+  }
+
+  if (matched.length === 0) return { el: null, count: 0 };
+
+  const section = document.createElement('section');
+  section.className = 'preview-section';
+  section.appendChild(makeSectionHeader(t('preview.sectionFrames'), matched.length));
+
+  const grid = document.createElement('div');
+  grid.className = 'preview-grid preview-grid--frames';
+
+  for (const { frame, label } of matched) {
+    const card = document.createElement('article');
+    card.className = 'preview-card preview-frame-card';
+
+    const stage = document.createElement('div');
+    stage.className = 'preview-frame-stage';
+    const avatarSlot = document.createElement('div');
+    renderFramedAvatar(avatarSlot, {
+      frameId: frame.id,
+      initials: 'MM',
+      alt: label,
+      baseClass: 'profile-avatar-wrap',
+    });
+    stage.appendChild(avatarSlot);
+    card.appendChild(stage);
+
+    const info = document.createElement('div');
+    info.className = 'preview-card-info';
+
+    const title = document.createElement('h5');
+    title.className = 'preview-card-title';
+    title.textContent = label;
+    info.appendChild(title);
+
+    info.appendChild(makeMetaCode(frame.id));
+
+    const pills = document.createElement('div');
+    pills.className = 'preview-pills';
+    pills.appendChild(
+      makePill(
+        frame.animated ? t('preview.tagAnimated') : t('preview.tagStatic'),
+        frame.animated ? 'is-animated' : ''
+      )
+    );
+    pills.appendChild(
+      makePill(frame.renderMode === 'asset' ? t('preview.tagAsset') : t('preview.tagCss'))
+    );
+    if (frame.unavailable) {
+      pills.appendChild(makePill(t('preview.statusReserved'), 'is-reserved'));
+    } else if (!frame.requiredBadge) {
+      pills.appendChild(makePill(t('preview.statusStarter'), 'is-starter'));
+    }
+    info.appendChild(pills);
+
+    const founderExtra =
+      frame.id === 'dragonscale' || frame.id === 'gilded_laurels'
+        ? t('preview.founderAlsoUnlocks')
+        : '';
+
+    if (frame.unavailable) {
+      info.appendChild(
+        buildUnlockBox({
+          statusLabel: t('preview.statusReserved'),
+          statusMod: 'is-reserved',
+          descText: t('preview.reservedNote'),
+        })
+      );
+    } else if (!frame.requiredBadge) {
+      info.appendChild(
+        buildUnlockBox({
+          statusLabel: t('preview.statusStarter'),
+          statusMod: 'is-starter',
+          descText: t('preview.starterNote'),
+        })
+      );
+    } else {
+      info.appendChild(
+        buildUnlockBox({
+          badgeId: frame.requiredBadge,
+          extraNote: founderExtra,
+        })
+      );
+    }
+
+    card.appendChild(info);
+    grid.appendChild(card);
+  }
+
+  section.appendChild(grid);
+  return { el: section, count: matched.length };
+}
+
+function buildBackdropsSection() {
+  const matched = [];
+  for (const backdrop of PROFILE_BACKDROPS) {
+    const label = t(`decorations.backdrops.${backdrop.id}`);
+    const reqDisplay = backdrop.requiredBadge ? getBadgeDisplay(backdrop.requiredBadge) : null;
+    const statusText = !backdrop.requiredBadge ? t('preview.statusStarter') : '';
+    if (
+      !matchesQuery(
+        label,
+        backdrop.id,
+        backdrop.requiredBadge || '',
+        reqDisplay?.label || '',
+        reqDisplay?.desc || '',
+        statusText
+      )
+    ) {
+      continue;
+    }
+    matched.push({ backdrop, label });
+  }
+
+  if (matched.length === 0) return { el: null, count: 0 };
+
+  const section = document.createElement('section');
+  section.className = 'preview-section';
+  section.appendChild(makeSectionHeader(t('preview.sectionBackdrops'), matched.length));
+
+  const grid = document.createElement('div');
+  grid.className = 'preview-grid preview-grid--backdrops';
+
+  for (const { backdrop, label } of matched) {
+    const card = document.createElement('article');
+    card.className = 'preview-card preview-backdrop-card';
+
+    const stage = document.createElement('div');
+    stage.className = 'profile-hero-card preview-backdrop-stage';
+    stage.setAttribute('data-backdrop', backdrop.id);
+    const hasImage = backdrop.renderMode === 'image' && Boolean(backdrop.imageUrl);
+    if (hasImage) {
+      stage.classList.add('has-backdrop-image');
+      stage.style.setProperty('--profile-backdrop-image', `url("${backdrop.imageUrl}")`);
+    }
+
+    const panel = document.createElement('div');
+    panel.className = 'profile-text-panel preview-backdrop-sample';
+    const sampleTitle = document.createElement('span');
+    sampleTitle.className = 'preview-backdrop-sample-title';
+    sampleTitle.textContent = t('preview.backdropSampleTitle');
+    const sampleSub = document.createElement('span');
+    sampleSub.className = 'preview-backdrop-sample-sub';
+    sampleSub.textContent = t('preview.backdropSampleSub');
+    panel.appendChild(sampleTitle);
+    panel.appendChild(sampleSub);
+    stage.appendChild(panel);
+    card.appendChild(stage);
+
+    const info = document.createElement('div');
+    info.className = 'preview-card-info';
+
+    const title = document.createElement('h5');
+    title.className = 'preview-card-title';
+    title.textContent = label;
+    info.appendChild(title);
+
+    info.appendChild(makeMetaCode(backdrop.id));
+
+    const pills = document.createElement('div');
+    pills.className = 'preview-pills';
+    pills.appendChild(makePill(hasImage ? t('preview.tagImage') : t('preview.tagCss')));
+    if (backdrop.aiGenerated) {
+      pills.appendChild(makePill(t('preview.tagAiGenerated'), 'is-ai'));
+    }
+    if (!backdrop.requiredBadge) {
+      pills.appendChild(makePill(t('preview.statusStarter'), 'is-starter'));
+    }
+    info.appendChild(pills);
+
+    if (!backdrop.requiredBadge) {
+      info.appendChild(
+        buildUnlockBox({
+          statusLabel: t('preview.statusStarter'),
+          statusMod: 'is-starter',
+          descText: t('preview.starterNote'),
+        })
+      );
+    } else {
+      info.appendChild(buildUnlockBox({ badgeId: backdrop.requiredBadge }));
+    }
+
+    card.appendChild(info);
+    grid.appendChild(card);
+  }
+
+  section.appendChild(grid);
+  return { el: section, count: matched.length };
+}
+
+export function isDecorationsPreviewPageOpen() {
+  return Boolean(
+    els.decorationsPreviewPage && !els.decorationsPreviewPage.classList.contains('hidden')
+  );
+}
+
+export function renderDecorationsPreviewPage() {
+  if (!els.decorationsPreviewContent) return;
+  if (!isModerator(state.profile)) {
+    closeDecorationsPreviewPage({ syncUrl: true });
+    return;
+  }
+
+  els.decorationsPreviewPage?.classList.toggle('preview-compact-avatars', compactAvatars);
+  if (els.decorationsPreviewSizeBtn) {
+    els.decorationsPreviewSizeBtn.textContent = compactAvatars
+      ? t('preview.sizeLarge')
+      : t('preview.sizeCompact');
+  }
+
+  if (els.decorationsPreviewTabs) {
+    for (const btn of els.decorationsPreviewTabs.querySelectorAll('[data-preview-tab]')) {
+      const tab = btn.getAttribute('data-preview-tab');
+      const isSelected = tab === activeTab;
+      btn.classList.toggle('is-active', isSelected);
+      btn.setAttribute('aria-selected', isSelected ? 'true' : 'false');
+    }
+  }
+
+  els.decorationsPreviewContent.replaceChildren();
+
+  let renderedCount = 0;
+  if (activeTab === 'all' || activeTab === 'badges') {
+    const badges = buildBadgesSection();
+    if (badges.el) {
+      els.decorationsPreviewContent.appendChild(badges.el);
+      renderedCount += badges.count;
+    }
+  }
+  if (activeTab === 'all' || activeTab === 'frames') {
+    const frames = buildFramesSection();
+    if (frames.el) {
+      els.decorationsPreviewContent.appendChild(frames.el);
+      renderedCount += frames.count;
+    }
+  }
+  if (activeTab === 'all' || activeTab === 'backdrops') {
+    const backdrops = buildBackdropsSection();
+    if (backdrops.el) {
+      els.decorationsPreviewContent.appendChild(backdrops.el);
+      renderedCount += backdrops.count;
+    }
+  }
+
+  if (renderedCount === 0) {
+    const empty = document.createElement('p');
+    empty.className = 'preview-empty';
+    empty.textContent = t('preview.noMatches');
+    els.decorationsPreviewContent.appendChild(empty);
+  }
+}
+
+export function refreshDecorationsPreviewLanguage() {
+  if (els.decorationsPreviewSizeBtn) {
+    els.decorationsPreviewSizeBtn.textContent = compactAvatars
+      ? t('preview.sizeLarge')
+      : t('preview.sizeCompact');
+  }
+  if (!isDecorationsPreviewPageOpen()) return;
+  renderDecorationsPreviewPage();
+}
+
+export function openDecorationsPreviewPage({ historyMode = 'push' } = {}) {
+  if (!els.decorationsPreviewPage) return;
+  if (!isModerator(state.profile)) {
+    showToast(t('preview.moderatorsOnly'), true);
+    return;
+  }
+  els.compendiumView?.classList.add('hidden');
+  els.profilePage?.classList.add('hidden');
+  els.forumPage?.classList.add('hidden');
+  els.decorationsPreviewPage.classList.remove('hidden');
+  renderDecorationsPreviewPage();
+  if (historyMode !== 'none') {
+    syncModalUrl({ type: 'preview' }, historyMode);
+  }
+  window.scrollTo?.({ top: 0, behavior: 'instant' });
+}
+
+export function closeDecorationsPreviewPage({ syncUrl = true } = {}) {
+  const wasOpen = isDecorationsPreviewPageOpen();
+  if (wasOpen) {
+    els.decorationsPreviewPage.classList.add('hidden');
+    els.compendiumView?.classList.remove('hidden');
+  }
+  if (syncUrl && wasOpen) {
+    syncModalUrl(null, 'replace');
+  }
+}
+
+export function wireDecorationsPreviewEvents() {
+  els.decorationsPreviewBtn?.addEventListener('click', () => openDecorationsPreviewPage());
+  els.decorationsPreviewCloseBtn?.addEventListener('click', () => closeDecorationsPreviewPage());
+  els.siteBrandGroup?.addEventListener('click', () => {
+    if (isDecorationsPreviewPageOpen()) {
+      closeDecorationsPreviewPage();
+    }
+  });
+  els.decorationsPreviewShareBtn?.addEventListener('click', () => {
+    copyShareUrl({ type: 'preview' }, t('preview.shareLabel'));
+  });
+  els.decorationsPreviewTabs?.addEventListener('click', (e) => {
+    const btn = e.target?.closest?.('[data-preview-tab]');
+    if (!btn) return;
+    const nextTab = btn.getAttribute('data-preview-tab');
+    if (!nextTab || nextTab === activeTab) return;
+    activeTab = nextTab;
+    renderDecorationsPreviewPage();
+  });
+  els.decorationsPreviewSearch?.addEventListener('input', (e) => {
+    searchQuery = String(e.target?.value ?? '');
+    renderDecorationsPreviewPage();
+  });
+  els.decorationsPreviewSizeBtn?.addEventListener('click', () => {
+    compactAvatars = !compactAvatars;
+    renderDecorationsPreviewPage();
+  });
+}

@@ -146,6 +146,16 @@
               >
                 Join our Discord
               </a>
+              <hr id="decorationsPreviewDivider" class="account-menu-divider hidden" />
+              <button
+                id="decorationsPreviewBtn"
+                type="button"
+                class="account-menu-item hidden"
+                role="menuitem"
+                data-i18n="header.decorationsPreview"
+              >
+                Cosmetics Preview
+              </button>
             </div>
           </div>
           <button
@@ -917,6 +927,122 @@
 
           <div id="forumError" class="form-error hidden"></div>
           <div id="forumList" class="users-list"></div>
+        </div>
+        <span class="orange-border"></span>
+      </div>
+    </section>
+
+    <!-- Moderator-Only Cosmetics Preview Page -->
+    <section
+      id="decorationsPreviewPage"
+      class="container preview-page hidden"
+      aria-labelledby="decorationsPreviewTitle"
+    >
+      <div class="modal-card forum-page-card preview-page-card">
+        <span class="orange-border"></span>
+        <div class="modal-inner">
+          <div class="modal-header">
+            <div>
+              <h2
+                id="decorationsPreviewTitle"
+                class="mini-card-title"
+                style="font-size: 1.5rem"
+                data-i18n="preview.title"
+              >
+                Cosmetics Preview
+              </h2>
+              <p class="mini-card-subtitle" data-i18n="preview.subtitle">
+                Moderator catalog of all badges, avatar frames, and profile backgrounds with unlock
+                conditions.
+              </p>
+            </div>
+            <div class="facet-tools">
+              <button
+                id="decorationsPreviewShareBtn"
+                type="button"
+                class="btn btn-secondary btn-sm"
+                data-i18n="common.copyLink"
+              >
+                Copy Link
+              </button>
+              <button
+                id="decorationsPreviewCloseBtn"
+                type="button"
+                class="btn btn-secondary btn-sm"
+                data-i18n="profile.backToCompendium"
+              >
+                &larr; Back to Compendium
+              </button>
+            </div>
+          </div>
+
+          <svg height="5" width="100%" class="tapered-rule" viewBox="0 0 400 5" preserveAspectRatio="none">
+            <polyline points="0,0 400,2.5 0,5"></polyline>
+          </svg>
+
+          <div class="preview-toolbar">
+            <div id="decorationsPreviewTabs" class="preview-tabs" role="tablist">
+              <button
+                type="button"
+                class="btn btn-secondary btn-sm preview-tab is-active"
+                data-preview-tab="all"
+                role="tab"
+                aria-selected="true"
+                data-i18n="preview.tabAll"
+              >
+                All
+              </button>
+              <button
+                type="button"
+                class="btn btn-secondary btn-sm preview-tab"
+                data-preview-tab="badges"
+                role="tab"
+                aria-selected="false"
+                data-i18n="preview.tabBadges"
+              >
+                Badges
+              </button>
+              <button
+                type="button"
+                class="btn btn-secondary btn-sm preview-tab"
+                data-preview-tab="frames"
+                role="tab"
+                aria-selected="false"
+                data-i18n="preview.tabFrames"
+              >
+                Avatar Frames
+              </button>
+              <button
+                type="button"
+                class="btn btn-secondary btn-sm preview-tab"
+                data-preview-tab="backdrops"
+                role="tab"
+                aria-selected="false"
+                data-i18n="preview.tabBackdrops"
+              >
+                Backgrounds
+              </button>
+            </div>
+            <div class="preview-toolbar-controls">
+              <input
+                id="decorationsPreviewSearch"
+                type="search"
+                class="preview-search-input"
+                data-i18n-placeholder="preview.searchPlaceholder"
+                placeholder="Filter by name, ID, or unlock condition..."
+              />
+              <button
+                id="decorationsPreviewSizeBtn"
+                type="button"
+                class="btn btn-secondary btn-sm"
+                data-i18n="preview.sizeCompact"
+              >
+                Avatars: 96px
+              </button>
+            </div>
+          </div>
+
+          <div id="decorationsPreviewContent" class="preview-content"></div>
         </div>
         <span class="orange-border"></span>
       </div>

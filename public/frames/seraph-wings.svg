@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">
+  <defs>
+    <radialGradient id="sw-aura" cx="50%" cy="50%" r="50%">
+      <stop offset="60%" stop-color="#fef08a" stop-opacity="0"/>
+      <stop offset="76%" stop-color="#fef08a" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#bae6fd" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="sw-gold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fffbeb"/>
+      <stop offset="50%" stop-color="#eab308"/>
+      <stop offset="100%" stop-color="#a16207"/>
+    </linearGradient>
+    <linearGradient id="sw-feather" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="55%" stop-color="#fef3c7"/>
+      <stop offset="100%" stop-color="#f59e0b"/>
+    </linearGradient>
+  </defs>
+  <style>
+    .sw-wl { transform-origin: 36px 100px; animation: sw-flap-l 3.6s ease-in-out infinite; }
+    .sw-wr { transform-origin: 164px 100px; animation: sw-flap-r 3.6s ease-in-out infinite; }
+    .sw-halo { animation: sw-pulse 2.8s ease-in-out infinite; }
+    @keyframes sw-flap-l { 0%, 100% { transform: rotate(-2deg); } 50% { transform: rotate(4deg); } }
+    @keyframes sw-flap-r { 0%, 100% { transform: rotate(2deg); } 50% { transform: rotate(-4deg); } }
+    @keyframes sw-pulse { 0%, 100% { opacity: 0.65; } 50% { opacity: 1; } }
+    @media (prefers-reduced-motion: reduce) { .sw-wl, .sw-wr, .sw-halo { animation: none; } }
+  </style>
+  <circle cx="100" cy="100" r="97" fill="url(#sw-aura)"/>
+  <!-- Radiant golden halo crown -->
+  <ellipse class="sw-halo" cx="100" cy="20" rx="34" ry="8" fill="none" stroke="#fef08a" stroke-width="3.2"/>
+  <ellipse class="sw-halo" cx="100" cy="20" rx="34" ry="8" fill="none" stroke="#eab308" stroke-width="1.2"/>
+  <!-- Layered left wing -->
+  <g class="sw-wl" fill="url(#sw-feather)" stroke="#b45309" stroke-width="1" stroke-linejoin="round">
+    <path d="M36,78 Q12,50 6,28 Q26,42 38,66 Z"/>
+    <path d="M32,96 Q6,78 4,56 Q22,68 35,88 Z"/>
+    <path d="M32,114 Q8,108 10,88 Q24,96 34,110 Z"/>
+    <path d="M38,132 Q18,136 16,120 Q28,120 38,128 Z"/>
+  </g>
+  <!-- Layered right wing -->
+  <g class="sw-wr" fill="url(#sw-feather)" stroke="#b45309" stroke-width="1" stroke-linejoin="round">
+    <path d="M164,78 Q188,50 194,28 Q174,42 162,66 Z"/>
+    <path d="M168,96 Q194,78 196,56 Q178,68 165,88 Z"/>
+    <path d="M168,114 Q192,108 190,88 Q176,96 166,110 Z"/>
+    <path d="M162,132 Q182,136 184,120 Q172,120 162,128 Z"/>
+  </g>
+  <!-- Luminous gilded ivory ring -->
+  <circle cx="100" cy="100" r="68" fill="none" stroke="url(#sw-gold)" stroke-width="8"/>
+  <circle cx="100" cy="100" r="64" fill="none" stroke="#ffffff" stroke-width="1.6"/>
+  <!-- Twinkling starlight -->
+  <g class="sw-halo" fill="#ffffff">
+    <polygon points="100,174 102,182 110,184 102,186 100,194 98,186 90,184 98,182"/>
+    <circle cx="52" cy="36" r="2.2" fill="#e0f2fe"/>
+    <circle cx="148" cy="36" r="2.2" fill="#e0f2fe"/>
+  </g>
+</svg>

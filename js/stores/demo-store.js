@@ -1418,7 +1418,6 @@ export function createDemoStore() {
           .trim()
           .toLowerCase();
         for (const p of profilesList) {
-          const isBorrower = loan.borrower_id && loan.borrower_id === p.id;
           const isOwner =
             mini &&
             ((mini.owner_id && mini.owner_id === p.id) ||
@@ -1428,7 +1427,7 @@ export function createDemoStore() {
                   String(p.username ?? '')
                     .trim()
                     .toLowerCase()));
-          if (isBorrower || isOwner) {
+          if (isOwner) {
             completedLoansByUser.set(p.id, (completedLoansByUser.get(p.id) || 0) + 1);
           }
         }

@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">
+  <defs>
+    <linearGradient id="pm-holo" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ff7eb6"/>
+      <stop offset="25%" stop-color="#fde047"/>
+      <stop offset="50%" stop-color="#67e8f9"/>
+      <stop offset="75%" stop-color="#86efac"/>
+      <stop offset="100%" stop-color="#c084fc"/>
+    </linearGradient>
+    <linearGradient id="pm-holo-b" x1="100%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#67e8f9"/>
+      <stop offset="50%" stop-color="#f0abfc"/>
+      <stop offset="100%" stop-color="#fde047"/>
+    </linearGradient>
+  </defs>
+  <style>
+    .pm-spin { transform-origin: 100px 100px; animation: pm-rot 12s linear infinite; }
+    .pm-spark { animation: pm-twinkle 1.9s ease-in-out infinite; }
+    @keyframes pm-rot { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+    @keyframes pm-twinkle { 0%, 100% { opacity: 0.45; } 50% { opacity: 1; } }
+    @media (prefers-reduced-motion: reduce) { .pm-spin, .pm-spark { animation: none; } }
+  </style>
+  <!-- Rotating diamond-cut outer holographic ring -->
+  <polygon class="pm-spin" points="100,14 143,26 174,57 186,100 174,143 143,174 100,186 57,174 26,143 14,100 26,57 57,26" fill="none" stroke="url(#pm-holo)" stroke-width="5" opacity="0.88"/>
+  <!-- Inner holographic crystal bezel -->
+  <circle cx="100" cy="100" r="68" fill="none" stroke="url(#pm-holo-b)" stroke-width="8"/>
+  <circle cx="100" cy="100" r="63.8" fill="none" stroke="#ffffff" stroke-width="1.8"/>
+  <!-- Faceted corner crystal shards -->
+  <g fill="url(#pm-holo)" stroke="#ffffff" stroke-width="0.9">
+    <polygon points="100,6 108,22 100,28 92,22"/>
+    <polygon points="100,194 108,178 100,172 92,178"/>
+    <polygon points="6,100 22,92 28,100 22,108"/>
+    <polygon points="194,100 178,92 172,100 178,108"/>
+  </g>
+  <!-- Starlight glints -->
+  <g class="pm-spark" fill="#ffffff">
+    <polygon points="44,44 46,50 52,52 46,54 44,60 42,54 36,52 42,50"/>
+    <polygon points="156,140 158,146 164,148 158,150 156,156 154,150 148,148 154,146"/>
+  </g>
+</svg>

@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">
+  <defs>
+    <radialGradient id="ar-aura" cx="50%" cy="50%" r="50%">
+      <stop offset="60%" stop-color="#a855f7" stop-opacity="0"/>
+      <stop offset="72%" stop-color="#ec4899" stop-opacity="0.52"/>
+      <stop offset="86%" stop-color="#06b6d4" stop-opacity="0.32"/>
+      <stop offset="100%" stop-color="#090312" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="ar-arc" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ec4899"/>
+      <stop offset="50%" stop-color="#a855f7"/>
+      <stop offset="100%" stop-color="#22d3ee"/>
+    </linearGradient>
+  </defs>
+  <circle cx="100" cy="100" r="98" fill="url(#ar-aura)"/>
+  <!-- Deep void ring -->
+  <circle cx="100" cy="100" r="69" fill="none" stroke="#0b031a" stroke-width="12"/>
+  <!-- Abyssal curving tendrils -->
+  <g fill="#19082e" stroke="#a855f7" stroke-width="1.2">
+    <path d="M36,54 Q14,38 20,18 Q30,36 46,42 Z"/>
+    <path d="M164,54 Q186,38 180,18 Q170,36 154,42 Z"/>
+    <path d="M36,146 Q14,162 20,182 Q30,164 46,158 Z"/>
+    <path d="M164,146 Q186,162 180,182 Q170,164 154,158 Z"/>
+  </g>
+  <!-- Spinning accretion arcs -->
+  <circle class="ar-spin" cx="100" cy="100" r="69" fill="none" stroke="url(#ar-arc)" stroke-width="4" stroke-dasharray="42 22 18 26" stroke-linecap="round"/>
+  <circle class="ar-spin-rev" cx="100" cy="100" r="76" fill="none" stroke="#22d3ee" stroke-width="2" stroke-dasharray="16 28 8 18" opacity="0.85"/>
+  <!-- Crisp inner portal rim -->
+  <circle cx="100" cy="100" r="63.8" fill="none" stroke="#f0abfc" stroke-width="1.8"/>
+  <!-- Eldritch glowing eyes peering from the void -->
+  <g class="ar-eye">
+    <ellipse cx="100" cy="25" rx="7" ry="3.5" fill="#fde047"/>
+    <ellipse cx="100" cy="25" rx="1.8" ry="3.2" fill="#090312"/>
+    <ellipse cx="174" cy="100" rx="3.2" ry="6" fill="#22d3ee"/>
+    <ellipse cx="174" cy="100" rx="1.4" ry="2.8" fill="#090312"/>
+    <ellipse cx="26" cy="100" rx="3.2" ry="6" fill="#e879f9"/>
+    <ellipse cx="26" cy="100" rx="1.4" ry="2.8" fill="#090312"/>
+  </g>
+</svg>

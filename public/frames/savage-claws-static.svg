@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">
+  <defs>
+    <linearGradient id="sc-iron" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#3f3f46"/>
+      <stop offset="50%" stop-color="#18181b"/>
+      <stop offset="100%" stop-color="#09090b"/>
+    </linearGradient>
+    <linearGradient id="sc-slash" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fef08a"/>
+      <stop offset="35%" stop-color="#f97316"/>
+      <stop offset="100%" stop-color="#dc2626"/>
+    </linearGradient>
+  </defs>
+  <!-- Obsidian iron trophy ring -->
+  <circle cx="100" cy="100" r="69.5" fill="none" stroke="url(#sc-iron)" stroke-width="12"/>
+  <circle cx="100" cy="100" r="63.8" fill="none" stroke="#991b1b" stroke-width="2.4"/>
+  <!-- Jagged bone spikes -->
+  <g fill="#e7d3ad" stroke="#27272a" stroke-width="1">
+    <polygon points="94,25 100,6 106,25"/>
+    <polygon points="94,175 100,194 106,175"/>
+    <polygon points="25,94 6,100 25,106"/>
+    <polygon points="175,94 194,100 175,106"/>
+  </g>
+  <!-- 3 Molten crimson claw slashes across top-left & bottom-right -->
+  <g class="sc-glow" fill="none" stroke="url(#sc-slash)" stroke-linecap="round">
+    <path d="M22,42 Q38,30 58,18" stroke-width="3.6"/>
+    <path d="M18,58 Q40,42 66,26" stroke-width="4.2"/>
+    <path d="M26,70 Q46,56 72,38" stroke-width="3.2"/>
+    <path d="M178,158 Q162,170 142,182" stroke-width="3.6"/>
+    <path d="M182,142 Q160,158 134,174" stroke-width="4.2"/>
+    <path d="M174,130 Q154,144 128,162" stroke-width="3.2"/>
+  </g>
+</svg>

@@ -58,6 +58,7 @@ export const de = {
     contests: 'Malwettbewerbe',
     faq: 'FAQ',
     disclaimer: 'Haftungsausschluss',
+    decorationsPreview: 'Kosmetik-Vorschau',
     messages: 'Nachrichten',
     borrowBag: 'Leihbeutel',
     loans: 'Ausleihen',
@@ -337,6 +338,7 @@ export const de = {
     approvedForLoans: 'Für das Ausleihbuch ist ein freigegebenes Konto erforderlich.',
     signInForUsers: 'Melde dich als Admin an, um Mitwirkende zu verwalten.',
     adminForUsers: 'Admin-Rechte sind erforderlich, um Mitwirkende zu verwalten.',
+    signInForPreview: 'Melde dich mit einem Moderator-Konto an, um die Kosmetik-Vorschau zu sehen.',
     signInForAccount: 'Melde dich an, um deine Kontoeinstellungen zu verwalten.',
   },
   users: {
@@ -916,25 +918,25 @@ export const de = {
         label: 'Großhüter:in des Kompendiums',
         desc: '200+ Miniaturen im Kompendium',
       },
-      lender_5: {
+      lender_1: {
         label: 'Hilfsbereite:r Verleiher:in',
-        desc: '5+ ausleihbare Miniaturen',
+        desc: '1+ abgeschlossene Miniatur-Ausleihe verliehen',
       },
-      lender_20: {
+      lender_5: {
         label: 'Großzügige:r Verleiher:in',
-        desc: '20+ ausleihbare Miniaturen',
+        desc: '5+ abgeschlossene Miniatur-Ausleihen verliehen',
       },
-      lender_50: {
+      lender_15: {
         label: 'Quartiermeister:in',
-        desc: '50+ ausleihbare Miniaturen',
+        desc: '15+ abgeschlossene Miniatur-Ausleihen verliehen',
       },
-      lender_100: {
+      lender_30: {
         label: 'Rüstkammer-Hüter:in',
-        desc: '100+ ausleihbare Miniaturen',
+        desc: '30+ abgeschlossene Miniatur-Ausleihen verliehen',
       },
-      lender_200: {
+      lender_60: {
         label: 'Große:r Mäzen:in',
-        desc: '200+ ausleihbare Miniaturen',
+        desc: '60+ abgeschlossene Miniatur-Ausleihen verliehen',
       },
       system_explorer: {
         label: 'System-Entdecker:in',
@@ -1020,26 +1022,6 @@ export const de = {
         label: 'Großhüter:in des Wissens',
         desc: '100+ Beiträge oder Antworten im Hobby-Forum',
       },
-      lending_veteran_1: {
-        label: 'Erste Übergabe',
-        desc: '1+ abgeschlossene Miniaturen-Leihe',
-      },
-      lending_veteran_5: {
-        label: 'Verlässliche:r Kurier:in',
-        desc: '5+ abgeschlossene Miniaturen-Leihen',
-      },
-      lending_veteran_15: {
-        label: 'Tavernen-Bote',
-        desc: '15+ abgeschlossene Miniaturen-Leihen',
-      },
-      lending_veteran_30: {
-        label: 'Gilden-Quartiermeister:in',
-        desc: '30+ abgeschlossene Miniaturen-Leihen',
-      },
-      lending_veteran_60: {
-        label: 'Eidtreue:r Verwalter:in',
-        desc: '60+ abgeschlossene Miniaturen-Leihen',
-      },
       tabletop_adventurer_1: {
         label: 'Gruppen-Rekrut:in',
         desc: 'Für 1+ LFG-Runde als Spieler:in bestätigt',
@@ -1116,6 +1098,10 @@ export const de = {
         label: 'Lich-Seelenbinder:in',
         desc: '10+ einzelne Untoten-Einträge',
       },
+      gargantuan_master: {
+        label: 'Koloss-Bändiger:in',
+        desc: '10+ einzelne Gigantisch-Miniaturen-Einträge',
+      },
       zero_pile_of_shame: {
         label: 'Kein grauer Berg',
         desc: '10+ Miniaturen und 100 % als bemalt markiert',
@@ -1157,6 +1143,25 @@ export const de = {
       blood_eclipse: 'Blutfinsternis',
       fae_prism: 'Feenmotten',
       void_shatter: 'Realitätsbruch',
+      crimson_dragonscale: 'Purpur-Drachenschuppe',
+      archivist_codex: 'Archivar-Kodex',
+      chronicler_quill: 'Chronisten-Feder',
+      quartermaster_shield: 'Quartiermeister-Schild',
+      adventurer_pennant: 'Abenteurer-Banner',
+      abyssal_rift: 'Abgrundriss',
+      primal_fang: 'Urfang',
+      seraph_wings: 'Seraph-Flügel',
+      arcane_blueprint: 'Arkan-Automat',
+      feywild_bloom: 'Feenwildnis-Blüte',
+      titan_runestone: 'Titanen-Runenstein',
+      vanguard_crest: 'Vorhut-Stahl',
+      savage_claws: 'Apex-Klauenmal',
+      acid_cauldron: 'Säurekessel',
+      living_vines: 'Grünhain-Ranken',
+      soulfire_crypt: 'Nekro-Seelenfeuer',
+      painted_sunburst: 'Farbglanz-Sonne',
+      prism_menagerie: 'Holo-Prisma',
+      colossus_monolith: 'Koloss-Monolith',
     },
     backdrops: {
       parchment_classic: 'Klassisches Pergament',
@@ -1564,5 +1569,54 @@ export const de = {
     aiDemoNotes: 'Demo-KI-Vorschlag – verbinde Supabase + GEMINI_API_KEY für echte Bildanalyse.',
     storageQuotaExceeded:
       'Das Browser-localStorage-Limit wurde erreicht. Nutze kleinere Bilder, eine externe URL oder „Demo-Daten zurücksetzen“.',
+  },
+  preview: {
+    title: 'Kosmetik-Vorschau',
+    subtitle:
+      'Moderatoren-Katalog aller Abzeichen, Avatar-Rahmen und Profil-Hintergründe mit Freischaltbedingungen.',
+    shareLabel: 'Kosmetik-Vorschau',
+    moderatorsOnly: 'Für die Kosmetik-Vorschau sind Moderations- oder Admin-Rechte erforderlich.',
+    tabAll: 'Alle',
+    tabBadges: 'Abzeichen',
+    tabFrames: 'Avatar-Rahmen',
+    tabBackdrops: 'Hintergründe',
+    searchPlaceholder: 'Nach Name, ID oder Bedingung filtern...',
+    sizeCompact: 'Avatare: 96px',
+    sizeLarge: 'Avatare: 64px',
+    sectionBadges: 'Abzeichen',
+    sectionFrames: 'Avatar-Rahmen',
+    sectionBackdrops: 'Profil-Hintergründe',
+    groupAwarded: 'Verliehene & Wettbewerbs-Abzeichen',
+    groupTracks: 'Mehrstufige Tracks (L1–L5)',
+    groupMastery: 'Kreaturentyp-, Größen-Meisterschaft & Meilensteine',
+    trackTitles: {
+      collector: 'Sammler-Track',
+      painted: 'Maler-Track',
+      lender: 'Verleiher-Track (abgeschlossene Ausleihen)',
+      terrain_architect: 'Gelände-Architekt-Track',
+      library_curator: 'Bibliotheks-Kurator-Track',
+      forum_activity: 'Forum-Aktivität-Track',
+      tabletop_adventurer: 'Tabletop-Abenteurer-Track',
+    },
+    unlockCondition: 'Freischaltbedingung',
+    statusStarter: 'Starter',
+    starterNote: 'Standardmäßig für alle Mitwirkenden verfügbar.',
+    statusReserved: 'Reserviert',
+    reservedNote:
+      'Im Katalog für ein zukünftiges Abzeichen oder Event gespeichert (derzeit nicht verfügbar).',
+    founderAlsoUnlocks: 'Wird auch für Gründer:innen automatisch freigeschaltet.',
+    tagAnimated: 'Animiert',
+    tagStatic: 'Statisch',
+    tagAsset: 'SVG/PNG-Asset',
+    tagCss: 'CSS',
+    tagImage: 'Bild',
+    tagAiGenerated: 'KI-generiert',
+    tagAwarded: 'Verliehen',
+    tagContest: 'Wettbewerbspreis',
+    tagAuto: 'Auto',
+    tagPrestige: 'Prestige',
+    backdropSampleTitle: "Mavis' Held",
+    backdropSampleSub: 'Vorschau der Profilkartentexte',
+    noMatches: 'Keine Abzeichen, Rahmen oder Hintergründe passen zum Filter.',
   },
 };

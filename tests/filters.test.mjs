@@ -2349,6 +2349,7 @@ test('contests, forum, direct message helpers, and modal routes work properly', 
     contestId: 'c-42',
   });
   assert.deepEqual(parseModalRoute('?modal=forum'), { type: 'forum' });
+  assert.deepEqual(parseModalRoute('?modal=preview'), { type: 'preview' });
   assert.deepEqual(parseModalRoute('?modal=messages'), { type: 'messages' });
   assert.equal(buildModalSearch('', { type: 'contests' }), '?modal=contests');
   assert.equal(
@@ -2356,6 +2357,11 @@ test('contests, forum, direct message helpers, and modal routes work properly', 
     '?modal=contests&contest=c-42'
   );
   assert.equal(buildModalSearch('', { type: 'forum' }), '?modal=forum');
+  assert.equal(buildModalSearch('', { type: 'preview' }), '?modal=preview');
+  assert.equal(
+    buildShareUrl('https://mavis.example', '/', { type: 'preview' }),
+    'https://mavis.example/?modal=preview'
+  );
   assert.equal(buildModalSearch('', { type: 'messages' }), '?modal=messages');
   assert.equal(buildStorageAvatarPath('uid-42', 'webp', 12345), 'uid-42/avatar/12345.webp');
   assert.equal(buildStorageAvatarPath('uid-42', '.jpg', 999), 'uid-42/avatar/999.jpg');
