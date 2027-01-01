@@ -40,6 +40,12 @@ export function renderManageUsersButton() {
     pill.textContent = String(state.pendingCount);
     els.manageUsersBtn.appendChild(pill);
   }
+
+  if (els.communityPendingBadge) {
+    const showBadge = isModerator(state.profile) && state.pendingCount > 0;
+    els.communityPendingBadge.textContent = showBadge ? String(state.pendingCount) : '';
+    els.communityPendingBadge.classList.toggle('hidden', !showBadge);
+  }
 }
 
 export async function refreshPendingCount() {

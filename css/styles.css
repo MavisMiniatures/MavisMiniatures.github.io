@@ -101,6 +101,23 @@ a:hover {
   display: flex;
   align-items: center;
   gap: 12px;
+  text-decoration: none;
+  color: inherit;
+  cursor: pointer;
+  border-radius: 4px;
+}
+
+.brand-group:hover {
+  text-decoration: none;
+}
+
+.brand-group:hover .site-title {
+  color: var(--crimson-bright);
+}
+
+.brand-group:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 4px;
 }
 
 .brand-crest {
@@ -387,6 +404,13 @@ a:hover {
   background: var(--gold-soft);
   color: var(--crimson);
   outline: none;
+}
+
+.account-menu-item-with-badge {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
 }
 
 .account-menu-item-danger {
@@ -1506,23 +1530,40 @@ a:hover {
 .owner-link-btn {
   background: transparent;
   border: 0;
-  padding: 0;
+  padding: 1px 6px;
+  margin: -1px -6px;
+  border-radius: 3px;
   font: inherit;
+  font-weight: 600;
   color: var(--crimson);
   text-decoration: underline;
   text-decoration-color: rgba(122, 32, 13, 0.35);
   text-underline-offset: 2px;
   cursor: pointer;
+  transition:
+    background-color 0.14s ease,
+    color 0.14s ease,
+    text-decoration-color 0.14s ease;
 }
 
-.owner-link-btn:hover {
+.owner-link-btn:hover,
+.owner-link-btn:focus-visible {
+  background: rgba(122, 32, 13, 0.12);
   color: var(--crimson-bright);
-  text-decoration-color: var(--crimson-bright);
+  text-decoration-color: currentColor;
+  text-decoration-thickness: 2px;
+  outline: none;
 }
 
 button.owner-badge {
   cursor: pointer;
   text-align: left;
+  transition:
+    background-color 0.14s ease,
+    border-color 0.14s ease,
+    color 0.14s ease,
+    box-shadow 0.14s ease,
+    transform 0.12s ease;
 }
 
 .card-owner-avatar-wrap {
@@ -1651,6 +1692,28 @@ button.owner-badge {
   color: var(--card-accent);
 }
 
+#detailModal[data-profile-theme] .property-line strong,
+#detailModal[data-profile-theme] .detail-loan-status-row strong,
+#detailModal[data-profile-theme] .field-label {
+  color: var(--card-accent);
+}
+
+#detailModal[data-profile-theme] .detail-notes {
+  border-left-color: var(--card-accent);
+}
+
+#detailModal[data-profile-theme] .owner-link-btn {
+  color: var(--card-accent);
+  text-decoration-color: color-mix(in srgb, var(--card-accent) 45%, transparent);
+}
+
+#detailModal[data-profile-theme] .owner-link-btn:hover,
+#detailModal[data-profile-theme] .owner-link-btn:focus-visible {
+  background: color-mix(in srgb, var(--card-accent) 16%, transparent);
+  color: var(--card-accent);
+  text-decoration-color: currentColor;
+}
+
 .mini-card[data-profile-theme] .tapered-rule polyline,
 #detailModal[data-profile-theme] .tapered-rule polyline {
   fill: var(--card-accent);
@@ -1731,9 +1794,23 @@ button.owner-badge {
   bottom: 8px;
 }
 
-button.owner-badge:hover {
-  border-color: var(--crimson-bright);
-  color: var(--crimson-bright);
+button.owner-badge:hover,
+button.owner-badge:focus-visible,
+.mini-card[data-profile-theme] button.owner-badge:hover,
+.mini-card[data-profile-theme] button.owner-badge:focus-visible,
+.mini-card.has-backdrop-image button.owner-badge:hover,
+.mini-card.has-backdrop-image button.owner-badge:focus-visible {
+  background: color-mix(in srgb, var(--card-accent, var(--crimson)) 18%, #fff8e7);
+  border-color: var(--card-accent, var(--crimson-bright));
+  color: var(--card-accent, var(--crimson-bright));
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--card-accent, var(--crimson)) 22%, transparent);
+  outline: none;
+}
+
+button.owner-badge:hover > span:last-child,
+button.owner-badge:focus-visible > span:last-child {
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
 .card-location-line {
@@ -5266,6 +5343,13 @@ button.user-badge:hover {
   color: var(--crimson-bright);
 }
 
+.tag-pill.active {
+  background: var(--crimson);
+  color: #fdf1dc;
+  border-color: #4f0404;
+  box-shadow: none;
+}
+
 /* Empty State */
 .empty-state {
   background: var(--bg-parchment);
@@ -6193,6 +6277,62 @@ button.user-badge:hover {
   border-radius: 3px;
 }
 
+.feedback-upload-dropzone {
+  padding: 12px;
+}
+
+.feedback-upload-dropzone .upload-preview {
+  max-height: 160px;
+}
+
+.feedback-image-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.feedback-attachment {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 8px 0 6px;
+}
+
+.feedback-attachment-btn {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: zoom-in;
+  border-radius: 3px;
+  line-height: 0;
+}
+
+.feedback-attachment-btn:focus-visible {
+  outline: 2px solid var(--crimson);
+  outline-offset: 2px;
+}
+
+.feedback-attachment-img {
+  max-width: 240px;
+  max-height: 150px;
+  object-fit: contain;
+  border-radius: 3px;
+  border: 1px solid var(--border-warm);
+  background: var(--bg-input);
+  display: block;
+}
+
+.feedback-attachment-link {
+  font-family: var(--font-ui);
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--crimson-bright);
+}
+
 .feedback-admin-section {
   margin-top: 16px;
   padding-top: 12px;
@@ -6334,6 +6474,10 @@ button.user-badge:hover {
   display: inline-flex;
   align-items: center;
   gap: 8px;
+}
+
+.detail-loan-status-row strong {
+  color: var(--crimson);
 }
 
 .detail-loan-triggers {
@@ -7060,16 +7204,70 @@ html[data-theme='dark'] .tag-pill {
   color: var(--ink);
 }
 
+html[data-theme='dark'] .filter-chip:hover,
+html[data-theme='dark'] .tag-pill:hover {
+  border-color: var(--gold);
+  background: #3a3028;
+  color: #ffd996;
+}
+
+html[data-theme='dark'] .filter-chip.active,
+html[data-theme='dark'] .tag-pill.active {
+  background: var(--crimson-btn);
+  border-color: var(--gold);
+  color: #fff6e6;
+  box-shadow: 0 0 0 1px rgba(230, 154, 40, 0.45);
+}
+
+html[data-theme='dark'] .filter-chip.active:hover,
+html[data-theme='dark'] .tag-pill.active:hover {
+  background: var(--crimson-btn-hover);
+  border-color: #f3b54e;
+  color: #ffffff;
+}
+
+html[data-theme='dark'] .filter-chip.active .chip-count {
+  opacity: 0.92;
+  color: #f8dcc3;
+}
+
 html[data-theme='dark'] .filter-chip.owner-chip {
   background: #382c1e;
   border-color: #9e7330;
   color: #f5dfb5;
 }
 
+html[data-theme='dark'] .filter-chip.owner-chip.active {
+  background: var(--crimson-btn);
+  border-color: var(--gold);
+  color: #fff6e6;
+  box-shadow: 0 0 0 1px rgba(230, 154, 40, 0.45);
+}
+
+html[data-theme='dark'] .filter-chip.fav-chip {
+  background: #382c1e;
+  border-color: #9e7330;
+  color: #f5dfb5;
+}
+
+html[data-theme='dark'] .filter-chip.fav-chip.active {
+  background: #c98a1f;
+  border-color: #f5c96b;
+  color: #1f1608;
+  box-shadow: 0 0 0 1px rgba(245, 201, 107, 0.5);
+}
+
 html[data-theme='dark'] .filter-chip.library-chip {
   background: #33291f;
   border-color: #7a5c32;
   color: #f3e4cb;
+}
+
+html[data-theme='dark'] .filter-chip.library-chip.active {
+  background: var(--crimson-btn);
+  border-color: var(--gold);
+  color: #fff6e6;
+  box-shadow: 0 0 0 1px rgba(230, 154, 40, 0.45);
 }
 
 html[data-theme='dark'] .stat-card-interactive.active {
@@ -7411,9 +7609,40 @@ html[data-theme='dark'] .contest-badge-preview {
   border-color: var(--border-warm);
 }
 
-html[data-theme='dark'] button.owner-badge:hover {
+html[data-theme='dark'] .owner-link-btn:hover,
+html[data-theme='dark'] .owner-link-btn:focus-visible {
+  background: rgba(230, 154, 40, 0.2);
+  color: #ffd996;
+  text-decoration-color: currentColor;
+}
+
+html[data-theme='dark'] #detailModal[data-profile-theme] .owner-link-btn:hover,
+html[data-theme='dark'] #detailModal[data-profile-theme] .owner-link-btn:focus-visible {
+  background: color-mix(in srgb, var(--card-accent) 26%, transparent);
   color: #ffffff;
-  border-color: var(--card-accent, var(--crimson-bright));
+  text-decoration-color: currentColor;
+}
+
+html[data-theme='dark'] button.owner-badge:hover,
+html[data-theme='dark'] button.owner-badge:focus-visible,
+html[data-theme='dark'] .mini-card[data-profile-theme] button.owner-badge:hover,
+html[data-theme='dark'] .mini-card[data-profile-theme] button.owner-badge:focus-visible,
+html[data-theme='dark'] .mini-card.has-backdrop-image button.owner-badge:hover,
+html[data-theme='dark'] .mini-card.has-backdrop-image button.owner-badge:focus-visible {
+  background: color-mix(in srgb, var(--card-accent, var(--gold)) 30%, #2b2520);
+  border-color: var(--card-accent, var(--gold));
+  color: #ffffff;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--card-accent, var(--gold)) 32%, transparent);
+  outline: none;
+}
+
+html[data-theme='dark'] .feedback-attachment-img {
+  background: #171310;
+  border-color: var(--border-warm);
+}
+
+html[data-theme='dark'] .feedback-attachment-link {
+  color: var(--gold);
 }
 
 html[data-theme='dark'] .profile-library-pill {

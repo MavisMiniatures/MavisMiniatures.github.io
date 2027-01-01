@@ -629,11 +629,6 @@ export function closeDecorationsPreviewPage({ syncUrl = true } = {}) {
 export function wireDecorationsPreviewEvents() {
   els.decorationsPreviewBtn?.addEventListener('click', () => openDecorationsPreviewPage());
   els.decorationsPreviewCloseBtn?.addEventListener('click', () => closeDecorationsPreviewPage());
-  els.siteBrandGroup?.addEventListener('click', () => {
-    if (isDecorationsPreviewPageOpen()) {
-      closeDecorationsPreviewPage();
-    }
-  });
   els.decorationsPreviewShareBtn?.addEventListener('click', () => {
     copyShareUrl({ type: 'preview' }, t('preview.shareLabel'));
   });

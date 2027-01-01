@@ -85,10 +85,15 @@ import {
   validateProfileDetailsInput,
   validateUsername,
 } from '../js/filters.js';
-import { buildStorageAvatarPath, buildStorageImagePaths } from '../js/image-utils.js';
+import {
+  buildStorageAvatarPath,
+  buildStorageFeedbackImagePath,
+  buildStorageImagePaths,
+} from '../js/image-utils.js';
 import { buildSentryEnvelope, parseSentryDsn, scrubUrlForTelemetry } from '../js/telemetry.js';
 import { setLocale } from '../js/i18n.js';
 import {
+  sanitizeFeedbackRecord,
   sanitizePublicContributorRecord,
   sanitizeWinningMiniatureRecord,
 } from '../js/stores/shared.js';
@@ -1303,14 +1308,20 @@ test('renderNotificationEmail renders all 6 notification templates and fallback 
         author_name: 'Alex',
         description: 'Tap Take Photo and it closes immediately.',
         page_url: 'https://mavisminiatures.github.io/',
+        image_url: 'https://example.com/shots/bug.png?a=1&b=<2>',
       },
     },
     marc
   );
   assert.equal(feedbackBug.subject, '[Bug Report] Safari camera crash <test>');
   assert.match(feedbackBug.text, /Alex submitted a new bug report:/);
+  assert.match(feedbackBug.text, /Screenshot: https:\/\/example\.com\/shots\/bug\.png\?a=1&b=<2>/);
   assert.match(feedbackBug.text, /\?modal=faq&tab=feedback/);
   assert.match(feedbackBug.html, /Safari camera crash &lt;test&gt;/);
+  assert.match(
+    feedbackBug.html,
+    /Screenshot:<\/td><td[^>]*>https:\/\/example\.com\/shots\/bug\.png\?a=1&amp;b=&lt;2&gt;<\/td>/
+  );
   assert.match(feedbackBug.html, /\?modal=faq&amp;tab=feedback/);
 
   const feedbackFeature = renderNotificationEmail(
@@ -1327,6 +1338,38 @@ test('renderNotificationEmail renders all 6 notification templates and fallback 
   );
   assert.equal(feedbackFeature.subject, '[Feature Request] Base size filter');
   assert.match(feedbackFeature.text, /Type: Feature Request/);
+  assert.equal(/Screenshot:/i.test(feedbackFeature.text), false);
+  assert.equal(/Screenshot:/i.test(feedbackFeature.html), false);
+
+  assert.equal(
+    buildStorageFeedbackImagePath('user-123', 'safari-crash', '.png', 1700000000000),
+    'user-123/feedback/1700000000000-safari-crash.png'
+  );
+  assert.equal(
+    buildStorageFeedbackImagePath('user-123', '', '', 1700000000000),
+    'user-123/feedback/1700000000000-bug-report.webp'
+  );
+
+  const sanitizedWithImg = sanitizeFeedbackRecord({
+    id: 'fb-1',
+    user_id: 'user-123',
+    author_name: 'Alex',
+    category: 'bug',
+    title: 'Button broken',
+    description: 'Cannot click save.',
+    image_url: '  https://example.com/bug.webp  ',
+    image_path: '  user-123/feedback/bug.webp  ',
+  });
+  assert.equal(sanitizedWithImg.image_url, 'https://example.com/bug.webp');
+  assert.equal(sanitizedWithImg.image_path, 'user-123/feedback/bug.webp');
+
+  const sanitizedWithoutImg = sanitizeFeedbackRecord({
+    id: 'fb-2',
+    title: 'Feature idea',
+    description: 'Add dark parchment.',
+  });
+  assert.equal(sanitizedWithoutImg.image_url, null);
+  assert.equal(sanitizedWithoutImg.image_path, null);
 
   const fallback = renderNotificationEmail(
     { event_type: 'unknown_event', subject: 'Custom', body_text: 'Body' },

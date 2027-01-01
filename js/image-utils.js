@@ -145,6 +145,29 @@ export function buildStorageAvatarPath(userId, extension = 'webp', timestamp = D
 }
 
 /**
+ * Builds an immutable storage path for a bug report screenshot attachment.
+ * @param {string} userId
+ * @param {string} slug
+ * @param {string} [extension]
+ * @param {number} [timestamp]
+ * @returns {string}
+ */
+export function buildStorageFeedbackImagePath(
+  userId,
+  slug,
+  extension = 'webp',
+  timestamp = Date.now()
+) {
+  const safeUser = String(userId ?? '').trim();
+  const safeSlug = String(slug ?? '').trim() || 'bug-report';
+  const safeExt =
+    String(extension ?? 'webp')
+      .trim()
+      .replace(/^\.+/, '') || 'webp';
+  return `${safeUser}/feedback/${timestamp}-${safeSlug}.${safeExt}`;
+}
+
+/**
  * Generates a compact gallery thumbnail from an image file in the browser.
  * @param {File|Blob} file
  * @param {{ maxDimension?: number, quality?: number }} [options]

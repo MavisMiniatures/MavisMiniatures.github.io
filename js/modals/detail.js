@@ -231,10 +231,9 @@ export function refreshDetailModalLanguage() {
     mini.subtitle ||
     [translateSize(mini.size), translateCreatureType(mini.creature_type)].filter(Boolean).join(' ');
   els.detailOwner.textContent = mini.owner || t('common.unknown');
-  els.detailOwner.setAttribute(
-    'aria-label',
-    t('detail.viewProfileAria', { name: mini.owner || t('common.unknown') })
-  );
+  const ownerAria = t('detail.viewProfileAria', { name: mini.owner || t('common.unknown') });
+  els.detailOwner.setAttribute('aria-label', ownerAria);
+  els.detailOwner.title = ownerAria;
   renderDetailLocation(mini);
   renderDetailDecorationsAndWins(mini);
   els.detailType.textContent = mini.creature_type
@@ -269,10 +268,9 @@ export function openDetailModal(mini, { historyMode = 'push' } = {}) {
   };
 
   els.detailOwner.textContent = mini.owner || t('common.unknown');
-  els.detailOwner.setAttribute(
-    'aria-label',
-    t('detail.viewProfileAria', { name: mini.owner || t('common.unknown') })
-  );
+  const ownerAria = t('detail.viewProfileAria', { name: mini.owner || t('common.unknown') });
+  els.detailOwner.setAttribute('aria-label', ownerAria);
+  els.detailOwner.title = ownerAria;
   renderDetailLocation(mini);
   renderDetailDecorationsAndWins(mini);
   els.detailType.textContent = mini.creature_type
@@ -386,6 +384,23 @@ export function openImageLightbox(mini) {
   els.imageLightbox.classList.remove('hidden');
   activateModal(els.imageLightbox, { initialFocusEl: els.lightboxCloseBtn });
   syncLightboxToMiniature(mini);
+}
+
+export function openCustomImageLightbox(imageUrl, caption = '') {
+  if (!imageUrl) return;
+  els.imageLightbox.classList.remove('hidden');
+  activateModal(els.imageLightbox, { initialFocusEl: els.lightboxCloseBtn });
+  els.lightboxImg.src = resolveImageUrl(imageUrl);
+  els.lightboxImg.alt = caption || t('detail.lightboxFallbackAlt');
+  els.lightboxImg.onerror = () => {
+    const fallback = getFallbackSvgUrl();
+    if (els.lightboxImg.src !== fallback) {
+      els.lightboxImg.src = fallback;
+    }
+  };
+  els.lightboxCaption.textContent = caption || '';
+  els.lightboxPrevBtn.classList.add('hidden');
+  els.lightboxNextBtn.classList.add('hidden');
 }
 
 export function closeImageLightbox() {

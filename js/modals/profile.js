@@ -609,11 +609,6 @@ export function wireProfileEvents({
   if (!els.profilePage) return;
 
   els.profileBackBtn?.addEventListener('click', () => closeProfilePage());
-  els.siteBrandGroup?.addEventListener('click', () => {
-    if (isProfilePageOpen()) {
-      closeProfilePage();
-    }
-  });
   els.profileEditBtn?.addEventListener('click', () => onEditProfileCb());
   els.profileMessageBtn?.addEventListener('click', () => {
     const contrib = getContributorProfileByName(activeProfileUsername);

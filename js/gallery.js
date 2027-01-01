@@ -409,6 +409,7 @@ function renderTagFacet(facets) {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = active ? 'filter-chip active' : 'filter-chip';
+      btn.setAttribute('aria-pressed', String(active));
       btn.addEventListener('click', () => toggleTagFilter(item.value));
 
       const label = document.createElement('span');
@@ -609,7 +610,9 @@ function buildMiniatureCard(mini) {
   const ownerText = document.createElement('span');
   ownerText.textContent = ownerName;
   ownerBadge.appendChild(ownerText);
-  ownerBadge.setAttribute('aria-label', t('detail.viewProfileAria', { name: ownerName }));
+  const ownerAria = t('detail.viewProfileAria', { name: ownerName });
+  ownerBadge.setAttribute('aria-label', ownerAria);
+  ownerBadge.title = ownerAria;
   ownerBadge.addEventListener('click', (e) => {
     e.stopPropagation();
     if (mini.owner) onOpenProfileCb(mini.owner);
@@ -650,9 +653,11 @@ function buildMiniatureCard(mini) {
   const tagsWrap = document.createElement('div');
   tagsWrap.className = 'mini-card-tags';
   for (const tag of mini.tags) {
+    const active = state.filters.tags.includes(normalizeTag(tag));
     const pill = document.createElement('button');
     pill.type = 'button';
-    pill.className = 'tag-pill';
+    pill.className = active ? 'tag-pill active' : 'tag-pill';
+    pill.setAttribute('aria-pressed', String(active));
     pill.textContent = tag;
     pill.addEventListener('click', (e) => {
       e.stopPropagation();

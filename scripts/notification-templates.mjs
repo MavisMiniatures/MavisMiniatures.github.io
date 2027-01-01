@@ -289,6 +289,7 @@ export const NOTIFICATION_TEMPLATES = {
     const authorName = String(payload.author_name ?? '').trim() || 'A contributor';
     const description = String(payload.description ?? '').trim();
     const pageUrl = String(payload.page_url ?? '').trim();
+    const imageUrl = String(payload.image_url ?? '').trim();
     const greet = greeting(recipientProfile);
     const url = `${SITE_URL}/?modal=faq&tab=feedback`;
     const introLine = `${authorName} submitted a new ${categoryLabel.toLowerCase()}:`;
@@ -303,6 +304,7 @@ export const NOTIFICATION_TEMPLATES = {
         `Type: ${categoryLabel}`,
         `Title: ${title}`,
         ...(pageUrl ? [`Page: ${pageUrl}`] : []),
+        ...(imageUrl ? [`Screenshot: ${imageUrl}`] : []),
         ...(description ? ['', description] : []),
         '',
         'Open Feedback & FAQ:',
@@ -316,6 +318,7 @@ export const NOTIFICATION_TEMPLATES = {
           { label: 'Submitted by', value: authorName },
           { label: 'Type', value: categoryLabel },
           { label: 'Page', value: pageUrl },
+          { label: 'Screenshot', value: imageUrl },
         ],
         ctaLabel: 'Open Feedback & FAQ',
         ctaUrl: url,

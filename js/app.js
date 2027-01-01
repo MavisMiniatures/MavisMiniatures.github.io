@@ -22,6 +22,7 @@ import {
 } from './state.js';
 import {
   applyFiltersFromUrl,
+  clearAllFilters,
   clearLoadingSkeletons,
   refreshServerFacets,
   render,
@@ -309,6 +310,8 @@ function renderAuth() {
 
     if (admin) {
       renderManageUsersButton();
+    } else {
+      els.communityPendingBadge?.classList.add('hidden');
     }
 
     if (!els.accountModal.classList.contains('hidden')) {
@@ -323,6 +326,7 @@ function renderAuth() {
     els.loansOpenBtn.classList.add('hidden');
     els.addMiniBtn.classList.add('hidden');
     els.manageUsersBtn.classList.add('hidden');
+    els.communityPendingBadge?.classList.add('hidden');
     els.decorationsPreviewDivider?.classList.add('hidden');
     els.decorationsPreviewBtn?.classList.add('hidden');
     closeAccountMenu();
@@ -691,10 +695,21 @@ function wireEvents() {
     els.lfgOpenBtn,
     els.forumOpenBtn,
     els.contestsOpenBtn,
+    els.faqMenuBtn,
+    els.disclaimerMenuBtn,
+    els.manageUsersBtn,
     els.decorationsPreviewBtn,
   ]) {
     item?.addEventListener('click', closeCommunityMenu);
   }
+
+  els.siteBrandGroup?.addEventListener('click', (e) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+    e.preventDefault();
+    closeAllModals({ syncUrl: true, includeProfilePage: true });
+    clearAllFilters();
+    window.scrollTo?.({ top: 0, behavior: 'smooth' });
+  });
 
   wireProfileEvents({
     onSelectMini: (mini) => openDetailModal(mini, { historyMode: 'none' }),

@@ -803,7 +803,14 @@ export function createDemoStore() {
       return { items: list.filter((entry) => entry.user_id === user.id), tableMissing: false };
     },
 
-    async submitFeedback({ category, title, description, pageUrl = '', userAgent = '' }) {
+    async submitFeedback({
+      category,
+      title,
+      description,
+      pageUrl = '',
+      userAgent = '',
+      imageFile = null,
+    }) {
       const user = getUser();
       const profile = getProfile();
       if (!user) {
@@ -815,6 +822,12 @@ export function createDemoStore() {
       const check = validateFeedbackSubmission({ category, title, description });
       if (!check.valid) {
         throw new Error(check.error);
+      }
+
+      let imageUrl = null;
+      if (check.category === 'bug' && imageFile) {
+        const compressed = await compressImage(imageFile, { maxDimension: 900, quality: 0.78 });
+        imageUrl = await blobToDataUrl(compressed.blob);
       }
 
       const now = new Date().toISOString();
@@ -833,6 +846,8 @@ export function createDemoStore() {
           String(userAgent ?? '')
             .trim()
             .slice(0, 300) || null,
+        image_url: imageUrl,
+        image_path: null,
         status: 'open',
         created_at: now,
         updated_at: now,

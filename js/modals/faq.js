@@ -1,9 +1,72 @@
 import { canContribute, isModerator, validateFeedbackSubmission } from '../filters.js';
 import { t } from '../i18n.js';
 import { activateModal, deactivateModal } from '../modal-a11y.js';
-import { copyShareUrl, els, showToast, state, store, syncModalUrl } from '../state.js';
+import { openCustomImageLightbox } from './detail.js';
+import {
+  copyShareUrl,
+  els,
+  isSafeImageUrl,
+  showToast,
+  state,
+  store,
+  syncModalUrl,
+} from '../state.js';
 
 const VALID_TABS = ['faq', 'disclaimer', 'feedback'];
+const MAX_FEEDBACK_IMAGE_BYTES = 10 * 1024 * 1024;
+let feedbackPreviewObjectUrl = null;
+
+function revokeFeedbackPreviewUrl() {
+  if (feedbackPreviewObjectUrl) {
+    URL.revokeObjectURL(feedbackPreviewObjectUrl);
+    feedbackPreviewObjectUrl = null;
+  }
+}
+
+function clearFeedbackImage() {
+  revokeFeedbackPreviewUrl();
+  state.feedbackFile = null;
+  if (els.feedbackFileInput) {
+    els.feedbackFileInput.value = '';
+  }
+  if (els.feedbackImagePreview) {
+    els.feedbackImagePreview.removeAttribute('src');
+    els.feedbackImagePreview.classList.add('hidden');
+  }
+  els.feedbackUploadPrompt?.classList.remove('hidden');
+  els.feedbackImageActions?.classList.add('hidden');
+  if (els.feedbackImageName) {
+    els.feedbackImageName.textContent = '';
+  }
+}
+
+function handleFeedbackImageFile(file) {
+  if (!file) return;
+  els.feedbackError.classList.add('hidden');
+  if (!String(file.type ?? '').startsWith('image/')) {
+    els.feedbackError.textContent = t('feedback.imageInvalidType');
+    els.feedbackError.classList.remove('hidden');
+    return;
+  }
+  if (file.size > MAX_FEEDBACK_IMAGE_BYTES) {
+    els.feedbackError.textContent = t('feedback.imageTooLarge');
+    els.feedbackError.classList.remove('hidden');
+    return;
+  }
+
+  revokeFeedbackPreviewUrl();
+  state.feedbackFile = file;
+  feedbackPreviewObjectUrl = URL.createObjectURL(file);
+  if (els.feedbackImagePreview) {
+    els.feedbackImagePreview.src = feedbackPreviewObjectUrl;
+    els.feedbackImagePreview.classList.remove('hidden');
+  }
+  els.feedbackUploadPrompt?.classList.add('hidden');
+  els.feedbackImageActions?.classList.remove('hidden');
+  if (els.feedbackImageName) {
+    els.feedbackImageName.textContent = file.name || 'screenshot.png';
+  }
+}
 
 function normalizeFaqTab(tab) {
   const clean = String(tab ?? '')
@@ -23,6 +86,7 @@ function updateFeedbackPlaceholder() {
       ? t('feedback.titlePlaceholderBug')
       : t('feedback.titlePlaceholderFeature');
   }
+  els.feedbackImageGroup?.classList.toggle('hidden', !isBug);
 }
 
 function formatSubmissionDate(iso) {
@@ -127,6 +191,37 @@ export function renderFeedbackList() {
       descEl.className = 'feedback-desc';
       descEl.textContent = item.description;
       li.appendChild(descEl);
+    }
+
+    if (item.image_url && isSafeImageUrl(item.image_url)) {
+      const attachWrap = document.createElement('div');
+      attachWrap.className = 'feedback-attachment';
+
+      const thumbBtn = document.createElement('button');
+      thumbBtn.type = 'button';
+      thumbBtn.className = 'feedback-attachment-btn';
+      thumbBtn.setAttribute('aria-label', t('feedback.imageAttachmentAlt', { title: item.title }));
+      thumbBtn.addEventListener('click', () => openCustomImageLightbox(item.image_url, item.title));
+
+      const img = document.createElement('img');
+      img.className = 'feedback-attachment-img';
+      img.src = item.image_url;
+      img.alt = t('feedback.imageAttachmentAlt', { title: item.title });
+      img.loading = 'lazy';
+      thumbBtn.appendChild(img);
+      attachWrap.appendChild(thumbBtn);
+
+      if (/^https?:\/\//i.test(item.image_url)) {
+        const openLink = document.createElement('a');
+        openLink.className = 'feedback-attachment-link';
+        openLink.href = item.image_url;
+        openLink.target = '_blank';
+        openLink.rel = 'noopener noreferrer';
+        openLink.textContent = t('feedback.imageOpenLink');
+        attachWrap.appendChild(openLink);
+      }
+
+      li.appendChild(attachWrap);
     }
 
     if (item.page_url && /^https?:\/\//i.test(item.page_url)) {
@@ -268,6 +363,58 @@ export function wireFaqEvents({ onRequireLogin } = {}) {
   els.feedbackCategory.addEventListener('change', updateFeedbackPlaceholder);
   els.feedbackRefreshBtn.addEventListener('click', () => loadFeedbackSubmissions());
 
+  els.feedbackDropzone?.addEventListener('click', () => {
+    els.feedbackFileInput?.click();
+  });
+  els.feedbackDropzone?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      els.feedbackFileInput?.click();
+    }
+  });
+  els.feedbackFileInput?.addEventListener('change', (e) => {
+    const file = e.target.files?.[0];
+    if (file) handleFeedbackImageFile(file);
+  });
+  els.feedbackDropzone?.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    els.feedbackDropzone.classList.add('drag-over');
+  });
+  els.feedbackDropzone?.addEventListener('dragleave', () => {
+    els.feedbackDropzone.classList.remove('drag-over');
+  });
+  els.feedbackDropzone?.addEventListener('drop', (e) => {
+    e.preventDefault();
+    els.feedbackDropzone.classList.remove('drag-over');
+    const file = e.dataTransfer?.files?.[0];
+    if (file) handleFeedbackImageFile(file);
+  });
+  els.feedbackRemoveImageBtn?.addEventListener('click', () => {
+    clearFeedbackImage();
+  });
+  document.addEventListener('paste', (e) => {
+    if (
+      els.faqModal.classList.contains('hidden') ||
+      state.faqTab !== 'feedback' ||
+      els.feedbackCategory?.value !== 'bug' ||
+      els.feedbackForm.classList.contains('hidden')
+    ) {
+      return;
+    }
+    const items = e.clipboardData?.items;
+    if (!items) return;
+    for (const item of items) {
+      if (item.type && item.type.startsWith('image/')) {
+        const file = item.getAsFile();
+        if (file) {
+          e.preventDefault();
+          handleFeedbackImageFile(file);
+          break;
+        }
+      }
+    }
+  });
+
   els.feedbackSignInBtn.addEventListener('click', () => {
     closeFaqModal({ syncUrl: false });
     if (typeof onRequireLogin === 'function') {
@@ -304,9 +451,11 @@ export function wireFaqEvents({ onRequireLogin } = {}) {
         pageUrl: typeof window !== 'undefined' ? window.location.href : '',
         userAgent:
           check.category === 'bug' && typeof navigator !== 'undefined' ? navigator.userAgent : '',
+        imageFile: check.category === 'bug' ? state.feedbackFile : null,
       });
 
       els.feedbackForm.reset();
+      clearFeedbackImage();
       els.feedbackCategory.value = check.category;
       updateFeedbackPlaceholder();
       els.feedbackSuccess.textContent = t('feedback.submittedNotice');

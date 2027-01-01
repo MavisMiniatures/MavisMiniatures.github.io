@@ -59,7 +59,15 @@
   <body>
     <header class="site-header">
       <div class="container header-inner">
-        <div id="siteBrandGroup" class="brand-group">
+        <a
+          id="siteBrandGroup"
+          href="./"
+          class="brand-group"
+          data-i18n-aria-label="header.homeAria"
+          data-i18n-title="header.homeAria"
+          aria-label="Return to main page and reset filters"
+          title="Return to main page and reset filters"
+        >
           <img
             src="/brand/crest-transparent.png"
             alt=""
@@ -74,7 +82,7 @@
               Collaborative D&amp;D Tabletop Miniature Compendium
             </p>
           </div>
-        </div>
+        </a>
         <div class="header-actions">
           <button id="userBadge" type="button" class="user-badge hidden"></button>
           <div id="communityMenuWrap" class="account-menu-wrap">
@@ -87,6 +95,7 @@
               aria-controls="communityMenuDropdown"
             >
               <span data-i18n="header.community">Community</span>
+              <span id="communityPendingBadge" class="count-pill hidden" aria-hidden="true"></span>
               <span class="account-menu-caret" aria-hidden="true">&#9662;</span>
             </button>
             <div id="communityMenuDropdown" class="account-menu-dropdown hidden" role="menu">
@@ -148,6 +157,14 @@
               </a>
               <hr id="decorationsPreviewDivider" class="account-menu-divider hidden" />
               <button
+                id="manageUsersBtn"
+                type="button"
+                class="account-menu-item account-menu-item-with-badge hidden"
+                role="menuitem"
+              >
+                Users
+              </button>
+              <button
                 id="decorationsPreviewBtn"
                 type="button"
                 class="account-menu-item hidden"
@@ -168,9 +185,6 @@
           </button>
           <button id="loansOpenBtn" type="button" class="btn btn-secondary hidden">
             Loans
-          </button>
-          <button id="manageUsersBtn" type="button" class="btn btn-secondary hidden">
-            Users
           </button>
           <button
             id="addMiniBtn"
@@ -239,7 +253,7 @@
                 role="menuitem"
                 data-i18n="header.profileSettingsMenu"
               >
-                Profile Settings
+                Edit Profile
               </button>
               <hr class="account-menu-divider" />
               <button
@@ -2188,6 +2202,34 @@
                   maxlength="2000"
                   required
                 ></textarea>
+              </div>
+              <div id="feedbackImageGroup" class="field-group">
+                <label class="field-label" for="feedbackFileInput" data-i18n="feedback.imageLabel">
+                  Screenshot / Picture (optional)
+                </label>
+                <div
+                  id="feedbackDropzone"
+                  class="upload-dropzone feedback-upload-dropzone"
+                  tabindex="0"
+                  role="button"
+                >
+                  <img id="feedbackImagePreview" class="upload-preview hidden" alt="" />
+                  <p id="feedbackUploadPrompt" class="upload-hint" data-i18n="feedback.imageDropPrompt">
+                    Click, drag &amp; drop, or paste a screenshot (optional)
+                  </p>
+                  <input id="feedbackFileInput" type="file" accept="image/*" class="sr-only" />
+                </div>
+                <div id="feedbackImageActions" class="feedback-image-actions hidden">
+                  <span id="feedbackImageName" class="upload-hint"></span>
+                  <button
+                    id="feedbackRemoveImageBtn"
+                    type="button"
+                    class="btn btn-secondary btn-sm"
+                    data-i18n="feedback.imageRemoveBtn"
+                  >
+                    Remove picture
+                  </button>
+                </div>
               </div>
               <p class="upload-hint" data-i18n="feedback.contextHint">
                 Your username is attached to your submission and admins receive an email notification. Bug reports also include the current page URL and browser info to help reproduce the issue.

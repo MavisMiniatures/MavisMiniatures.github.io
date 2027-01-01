@@ -300,6 +300,8 @@ export function sanitizeFeedbackRecord(raw) {
     description: String(raw.description ?? '').trim(),
     page_url: raw.page_url ? String(raw.page_url).trim() : null,
     user_agent: raw.user_agent ? String(raw.user_agent).trim() : null,
+    image_url: raw.image_url ? String(raw.image_url).trim() : null,
+    image_path: raw.image_path ? String(raw.image_path).trim() : null,
     status:
       String(raw.status ?? 'open')
         .trim()
@@ -320,6 +322,16 @@ export function isMissingFeedbackTableError(error) {
     code === 'PGRST205' ||
     (msg.includes('feedback_submissions') &&
       (msg.includes('does not exist') || msg.includes('schema cache')))
+  );
+}
+
+export function isMissingFeedbackImageColumnError(error) {
+  if (!error) return false;
+  const code = String(error.code ?? '');
+  const msg = String(error.message ?? '').toLowerCase();
+  return (
+    (code === '42703' || code === 'PGRST204') &&
+    (msg.includes('image_url') || msg.includes('image_path'))
   );
 }
 

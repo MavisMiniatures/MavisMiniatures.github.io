@@ -25,6 +25,7 @@ import { t } from '../i18n.js';
 import {
   blobToDataUrl,
   buildStorageAvatarPath,
+  buildStorageFeedbackImagePath,
   buildStorageImagePaths,
   compressImage,
   createGalleryThumbnail,
@@ -41,6 +42,7 @@ import {
   isMissingContestsSchemaError,
   isMissingDecorationsSchemaError,
   isMissingDmSchemaError,
+  isMissingFeedbackImageColumnError,
   isMissingFeedbackTableError,
   isMissingForumSchemaError,
   isMissingLfgTableError,
@@ -845,7 +847,14 @@ export function createSupabaseStore() {
       };
     },
 
-    async submitFeedback({ category, title, description, pageUrl = '', userAgent = '' }) {
+    async submitFeedback({
+      category,
+      title,
+      description,
+      pageUrl = '',
+      userAgent = '',
+      imageFile = null,
+    }) {
       const check = validateFeedbackSubmission({ category, title, description });
       if (!check.valid) {
         throw new Error(check.error);
@@ -865,6 +874,34 @@ export function createSupabaseStore() {
         throw new Error(t('store.feedbackApprovedOnly'));
       }
 
+      let uploadedPath = null;
+      let imageUrl = null;
+      if (check.category === 'bug' && imageFile) {
+        const compressed = await compressImage(imageFile, {
+          maxDimension: CONFIG.IMAGE_MAX_DIMENSION,
+          quality: CONFIG.IMAGE_QUALITY,
+        });
+        uploadedPath = buildStorageFeedbackImagePath(
+          user.id,
+          slugifyFilename(check.title),
+          compressed.extension
+        );
+        const { error: uploadError } = await supabase.storage
+          .from(CONFIG.STORAGE_BUCKET)
+          .upload(uploadedPath, compressed.blob, {
+            contentType: compressed.contentType,
+            cacheControl: CONFIG.IMAGE_CACHE_CONTROL,
+            upsert: false,
+          });
+        if (uploadError) {
+          throw uploadError;
+        }
+        const { data: urlData } = supabase.storage
+          .from(CONFIG.STORAGE_BUCKET)
+          .getPublicUrl(uploadedPath);
+        imageUrl = urlData?.publicUrl || null;
+      }
+
       const payload = {
         user_id: user.id,
         author_name: profile.username,
@@ -879,6 +916,7 @@ export function createSupabaseStore() {
           String(userAgent ?? '')
             .trim()
             .slice(0, 300) || null,
+        ...(uploadedPath ? { image_url: imageUrl, image_path: uploadedPath } : {}),
         status: 'open',
       };
 
@@ -889,8 +927,18 @@ export function createSupabaseStore() {
         .single();
 
       if (error) {
+        if (uploadedPath) {
+          try {
+            await supabase.storage.from(CONFIG.STORAGE_BUCKET).remove([uploadedPath]);
+          } catch {
+            // Best-effort cleanup
+          }
+        }
         if (isMissingFeedbackTableError(error)) {
           throw new Error(t('store.feedbackMigrationRequired'));
+        }
+        if (isMissingFeedbackImageColumnError(error)) {
+          throw new Error(t('store.feedbackImageMigrationRequired'));
         }
         throw error;
       }
