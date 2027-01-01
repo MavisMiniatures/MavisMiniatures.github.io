@@ -20,9 +20,29 @@ import { t } from './i18n.js';
  */
 
 /**
+ * The 14 creature types counted for Creature-Type Mastery (10+ individual uploads)
+ * and Monster Menagerie (1+ upload in every type). Terrain and Other are excluded.
+ */
+export const MENAGERIE_CREATURE_TYPES = Object.freeze([
+  'Aberration',
+  'Beast',
+  'Celestial',
+  'Construct',
+  'Dragon',
+  'Elemental',
+  'Fey',
+  'Fiend',
+  'Giant',
+  'Humanoid',
+  'Monstrosity',
+  'Ooze',
+  'Plant',
+  'Undead',
+]);
+
+/**
  * Supported badge silhouette shapes.
- * `spindle_scroll`, `orbit_gold`, `heraldic_crest`, `mini_painter`,
- * `brush_virtuoso`, `color_alchemist`, `brushstroke_banner`, and `golden_brush`
+ * `spindle_scroll`, `canvas_plaque`, `orbit_gold`, and `heraldic_crest`
  * are implemented and saved in CSS/JS for future badges.
  */
 export const BADGE_SHAPES = Object.freeze([
@@ -38,7 +58,40 @@ export const BADGE_SHAPES = Object.freeze([
   'color_alchemist',
   'brushstroke_banner',
   'golden_brush',
+  'octagonal_plaque',
+  'wax_seal_charter',
+  'heraldic_shield',
+  'quest_pennant',
+  'canvas_plaque',
+  'plant_vines',
+  'ooze_vial',
+  'lich_soulfire',
+  'wyrm_molten',
+  'void_rift',
+  'arcane_scan',
+  'storm_conduit',
+  'primal_fang',
+  'seraph_halo',
+  'elemental_vortex',
+  'fey_aurora',
+  'fiend_hellfire',
+  'vanguard_steel',
+  'apex_claw',
+  'sunburst_trophy',
+  'holo_prism',
 ]);
+
+/**
+ * Reusable inline SVG artwork data-URIs for creature-type badges.
+ */
+export const BADGE_ART_ICONS = Object.freeze({
+  seraph_wing:
+    "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none'%3E%3Cpath d='M21 5c-4.5 1-8.5 3.5-11 7.5-.7 1.1-1.3 2.5-1.5 4 2.3-.2 4.3-.9 6-2.2-.8 1.5-2.2 2.7-4 3.4 2.8.5 5.6-.3 7.5-2.4-1 1.6-2.6 2.7-4.5 3.2 2.4.8 5.2-.1 6.7-2.2.8-1.1 1.3-2.5 1.3-4.1C21.5 9.8 21.3 7.3 21 5Z' fill='%23f59e0b' stroke='%2378350f' stroke-width='1' stroke-linejoin='round'/%3E%3Cpath d='M19.5 6.8c-3.3 1-6.2 2.8-8.1 5.6 1.7-.4 3.4-1.2 4.7-2.4-1 1.5-2.4 2.6-4.1 3.2 2.1.2 4.2-.6 5.6-2.1' stroke='%23fef9c3' stroke-width='1.1' stroke-linecap='round'/%3E%3Ccircle cx='6' cy='7' r='2.2' fill='%23fde68a' stroke='%23b45309' stroke-width='0.9'/%3E%3C/svg%3E",
+  elemental_crystal:
+    "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none'%3E%3Cpath d='M12 2 L16 9 L12 12 L8 9 Z' fill='%23fde047'/%3E%3Cpath d='M22 12 L15 16 L12 12 L15 8 Z' fill='%2306b6d4'/%3E%3Cpath d='M12 22 L8 15 L12 12 L16 15 Z' fill='%2322c55e'/%3E%3Cpath d='M2 12 L9 8 L12 12 L9 16 Z' fill='%23f97316'/%3E%3Ccircle cx='12' cy='12' r='2.2' fill='%23f8fafc'/%3E%3C/svg%3E",
+  claw_marks:
+    "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none'%3E%3Cpath d='M6 4 C8 9, 9 14, 7 20' stroke='%23ef4444' stroke-width='2.2' stroke-linecap='round'/%3E%3Cpath d='M12 3 C14 9, 15 14, 12 21' stroke='%23f97316' stroke-width='2.4' stroke-linecap='round'/%3E%3Cpath d='M18 5 C19.5 10, 20 14, 17 19' stroke='%23dc2626' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E",
+});
 
 /**
  * Reusable inline SVG paintbrush artwork data-URIs for future painter badges.
@@ -303,6 +356,383 @@ export const BADGE_DEFINITIONS = [
     artUrl: null,
     check: (ctx) => ctx.terrainCount >= 200,
   },
+
+  // Library Curator track (libraries created: 1 / 2 / 5 / 10 / 20)
+  {
+    id: 'library_curator_1',
+    source: 'auto',
+    tier: 'hobby',
+    group: 'library_curator',
+    level: 1,
+    shape: 'octagonal_plaque',
+    icon: '📚',
+    artUrl: null,
+    check: (ctx) => ctx.librariesCount >= 1,
+  },
+  {
+    id: 'library_curator_2',
+    source: 'auto',
+    tier: 'hobby',
+    group: 'library_curator',
+    level: 2,
+    shape: 'octagonal_plaque',
+    icon: '📚',
+    artUrl: null,
+    check: (ctx) => ctx.librariesCount >= 2,
+  },
+  {
+    id: 'library_curator_5',
+    source: 'auto',
+    tier: 'hobby',
+    group: 'library_curator',
+    level: 3,
+    shape: 'octagonal_plaque',
+    icon: '📚',
+    artUrl: null,
+    check: (ctx) => ctx.librariesCount >= 5,
+  },
+  {
+    id: 'library_curator_10',
+    source: 'auto',
+    tier: 'hobby',
+    group: 'library_curator',
+    level: 4,
+    shape: 'octagonal_plaque',
+    icon: '📚',
+    artUrl: null,
+    check: (ctx) => ctx.librariesCount >= 10,
+  },
+  {
+    id: 'library_curator_20',
+    source: 'auto',
+    tier: 'prestige',
+    group: 'library_curator',
+    level: 5,
+    shape: 'octagonal_plaque',
+    icon: '📚',
+    artUrl: null,
+    check: (ctx) => ctx.librariesCount >= 20,
+  },
+
+  // Forum Activity track (combined posts + replies: 1 / 5 / 15 / 40 / 100)
+  {
+    id: 'forum_activity_1',
+    source: 'auto',
+    tier: 'hobby',
+    group: 'forum_activity',
+    level: 1,
+    shape: 'wax_seal_charter',
+    icon: '💬',
+    artUrl: null,
+    check: (ctx) => ctx.forumActivityCount >= 1,
+  },
+  {
+    id: 'forum_activity_5',
+    source: 'auto',
+    tier: 'hobby',
+    group: 'forum_activity',
+    level: 2,
+    shape: 'wax_seal_charter',
+    icon: '🥉',
+    artUrl: null,
+    check: (ctx) => ctx.forumActivityCount >= 5,
+  },
+  {
+    id: 'forum_activity_15',
+    source: 'auto',
+    tier: 'hobby',
+    group: 'forum_activity',
+    level: 3,
+    shape: 'wax_seal_charter',
+    icon: '🥈',
+    artUrl: null,
+    check: (ctx) => ctx.forumActivityCount >= 15,
+  },
+  {
+    id: 'forum_activity_40',
+    source: 'auto',
+    tier: 'hobby',
+    group: 'forum_activity',
+    level: 4,
+    shape: 'wax_seal_charter',
+    icon: '🥇',
+    artUrl: null,
+    check: (ctx) => ctx.forumActivityCount >= 40,
+  },
+  {
+    id: 'forum_activity_100',
+    source: 'auto',
+    tier: 'prestige',
+    group: 'forum_activity',
+    level: 5,
+    shape: 'wax_seal_charter',
+    icon: '👑',
+    artUrl: null,
+    check: (ctx) => ctx.forumActivityCount >= 100,
+  },
+
+  // Lending Veteran track (completed loans: 1 / 5 / 15 / 30 / 60)
+  {
+    id: 'lending_veteran_1',
+    source: 'auto',
+    tier: 'hobby',
+    group: 'lending_veteran',
+    level: 1,
+    shape: 'heraldic_shield',
+    icon: '🥉',
+    artUrl: null,
+    check: (ctx) => ctx.completedLoansCount >= 1,
+  },
+  {
+    id: 'lending_veteran_5',
+    source: 'auto',
+    tier: 'hobby',
+    group: 'lending_veteran',
+    level: 2,
+    shape: 'heraldic_shield',
+    icon: '🥈',
+    artUrl: null,
+    check: (ctx) => ctx.completedLoansCount >= 5,
+  },
+  {
+    id: 'lending_veteran_15',
+    source: 'auto',
+    tier: 'hobby',
+    group: 'lending_veteran',
+    level: 3,
+    shape: 'heraldic_shield',
+    icon: '🥇',
+    artUrl: null,
+    check: (ctx) => ctx.completedLoansCount >= 15,
+  },
+  {
+    id: 'lending_veteran_30',
+    source: 'auto',
+    tier: 'hobby',
+    group: 'lending_veteran',
+    level: 4,
+    shape: 'heraldic_shield',
+    icon: '💎',
+    artUrl: null,
+    check: (ctx) => ctx.completedLoansCount >= 30,
+  },
+  {
+    id: 'lending_veteran_60',
+    source: 'auto',
+    tier: 'prestige',
+    group: 'lending_veteran',
+    level: 5,
+    shape: 'heraldic_shield',
+    icon: '👑',
+    artUrl: null,
+    check: (ctx) => ctx.completedLoansCount >= 60,
+  },
+
+  // Tabletop Adventurer track (confirmed LFG signups: 1 / 5 / 10 / 20 / 50)
+  {
+    id: 'tabletop_adventurer_1',
+    source: 'auto',
+    tier: 'hobby',
+    group: 'tabletop_adventurer',
+    level: 1,
+    shape: 'quest_pennant',
+    icon: '🥉',
+    artUrl: null,
+    check: (ctx) => ctx.lfgSignupsCount >= 1,
+  },
+  {
+    id: 'tabletop_adventurer_5',
+    source: 'auto',
+    tier: 'hobby',
+    group: 'tabletop_adventurer',
+    level: 2,
+    shape: 'quest_pennant',
+    icon: '🥈',
+    artUrl: null,
+    check: (ctx) => ctx.lfgSignupsCount >= 5,
+  },
+  {
+    id: 'tabletop_adventurer_10',
+    source: 'auto',
+    tier: 'hobby',
+    group: 'tabletop_adventurer',
+    level: 3,
+    shape: 'quest_pennant',
+    icon: '🥇',
+    artUrl: null,
+    check: (ctx) => ctx.lfgSignupsCount >= 10,
+  },
+  {
+    id: 'tabletop_adventurer_20',
+    source: 'auto',
+    tier: 'hobby',
+    group: 'tabletop_adventurer',
+    level: 4,
+    shape: 'quest_pennant',
+    icon: '💎',
+    artUrl: null,
+    check: (ctx) => ctx.lfgSignupsCount >= 20,
+  },
+  {
+    id: 'tabletop_adventurer_50',
+    source: 'auto',
+    tier: 'prestige',
+    group: 'tabletop_adventurer',
+    level: 5,
+    shape: 'quest_pennant',
+    icon: '👑',
+    artUrl: null,
+    check: (ctx) => ctx.lfgSignupsCount >= 50,
+  },
+
+  // 14 Creature-Type Mastery badges (10+ individual uploads per type; quantity ignored)
+  {
+    id: 'aberration_master',
+    source: 'auto',
+    tier: 'hobby',
+    shape: 'void_rift',
+    icon: '🌀',
+    artUrl: null,
+    check: (ctx) => (ctx.typeUploadCounts.get('Aberration') || 0) >= 10,
+  },
+  {
+    id: 'beast_master',
+    source: 'auto',
+    tier: 'hobby',
+    shape: 'primal_fang',
+    icon: '🐺',
+    artUrl: null,
+    check: (ctx) => (ctx.typeUploadCounts.get('Beast') || 0) >= 10,
+  },
+  {
+    id: 'celestial_master',
+    source: 'auto',
+    tier: 'hobby',
+    shape: 'seraph_halo',
+    icon: '✨',
+    artUrl: BADGE_ART_ICONS.seraph_wing,
+    check: (ctx) => (ctx.typeUploadCounts.get('Celestial') || 0) >= 10,
+  },
+  {
+    id: 'construct_master',
+    source: 'auto',
+    tier: 'hobby',
+    shape: 'arcane_scan',
+    icon: '⚙️',
+    artUrl: null,
+    check: (ctx) => (ctx.typeUploadCounts.get('Construct') || 0) >= 10,
+  },
+  {
+    id: 'dragon_master',
+    source: 'auto',
+    tier: 'hobby',
+    shape: 'wyrm_molten',
+    icon: '🐉',
+    artUrl: null,
+    check: (ctx) => (ctx.typeUploadCounts.get('Dragon') || 0) >= 10,
+  },
+  {
+    id: 'elemental_master',
+    source: 'auto',
+    tier: 'hobby',
+    shape: 'elemental_vortex',
+    icon: '🌪️',
+    artUrl: BADGE_ART_ICONS.elemental_crystal,
+    check: (ctx) => (ctx.typeUploadCounts.get('Elemental') || 0) >= 10,
+  },
+  {
+    id: 'fey_master',
+    source: 'auto',
+    tier: 'hobby',
+    shape: 'fey_aurora',
+    icon: '🦋',
+    artUrl: null,
+    check: (ctx) => (ctx.typeUploadCounts.get('Fey') || 0) >= 10,
+  },
+  {
+    id: 'fiend_master',
+    source: 'auto',
+    tier: 'hobby',
+    shape: 'fiend_hellfire',
+    icon: '🔥',
+    artUrl: null,
+    check: (ctx) => (ctx.typeUploadCounts.get('Fiend') || 0) >= 10,
+  },
+  {
+    id: 'giant_master',
+    source: 'auto',
+    tier: 'hobby',
+    shape: 'storm_conduit',
+    icon: '⚡',
+    artUrl: null,
+    check: (ctx) => (ctx.typeUploadCounts.get('Giant') || 0) >= 10,
+  },
+  {
+    id: 'humanoid_master',
+    source: 'auto',
+    tier: 'hobby',
+    shape: 'vanguard_steel',
+    icon: '⚔️',
+    artUrl: null,
+    check: (ctx) => (ctx.typeUploadCounts.get('Humanoid') || 0) >= 10,
+  },
+  {
+    id: 'monstrosity_master',
+    source: 'auto',
+    tier: 'hobby',
+    shape: 'apex_claw',
+    icon: '🩸',
+    artUrl: BADGE_ART_ICONS.claw_marks,
+    check: (ctx) => (ctx.typeUploadCounts.get('Monstrosity') || 0) >= 10,
+  },
+  {
+    id: 'ooze_master',
+    source: 'auto',
+    tier: 'hobby',
+    shape: 'ooze_vial',
+    icon: '🧪',
+    artUrl: null,
+    check: (ctx) => (ctx.typeUploadCounts.get('Ooze') || 0) >= 10,
+  },
+  {
+    id: 'plant_master',
+    source: 'auto',
+    tier: 'hobby',
+    shape: 'plant_vines',
+    icon: '🌿',
+    artUrl: null,
+    check: (ctx) => (ctx.typeUploadCounts.get('Plant') || 0) >= 10,
+  },
+  {
+    id: 'undead_master',
+    source: 'auto',
+    tier: 'hobby',
+    shape: 'lich_soulfire',
+    icon: '💀',
+    artUrl: null,
+    check: (ctx) => (ctx.typeUploadCounts.get('Undead') || 0) >= 10,
+  },
+
+  // Special milestones
+  {
+    id: 'zero_pile_of_shame',
+    source: 'auto',
+    tier: 'prestige',
+    shape: 'sunburst_trophy',
+    icon: '✨',
+    artUrl: null,
+    check: (ctx) => ctx.totalCount >= 10 && ctx.allPainted,
+  },
+  {
+    id: 'monster_menagerie',
+    source: 'auto',
+    tier: 'prestige',
+    shape: 'holo_prism',
+    icon: '💎',
+    artUrl: null,
+    check: (ctx) =>
+      MENAGERIE_CREATURE_TYPES.every((type) => (ctx.typeUploadCounts.get(type) || 0) >= 1),
+  },
 ];
 
 const BADGE_MAP = new Map(BADGE_DEFINITIONS.map((def) => [def.id, def]));
@@ -483,18 +913,54 @@ export function getBadgeDisplay(badgeId) {
   };
 }
 
-const SCROLL_BANNER_SHAPES = new Set(['rolled_scroll', 'ribbon_banner', 'spindle_scroll']);
+const SCROLL_BANNER_SHAPES = new Set([
+  'rolled_scroll',
+  'ribbon_banner',
+  'spindle_scroll',
+  'heraldic_shield',
+  'quest_pennant',
+]);
 const FRAMED_PRESTIGE_SHAPES = new Set([
   'beveled_plaque',
   'orbit_gold',
   'heraldic_crest',
   'color_alchemist',
   'golden_brush',
+  'octagonal_plaque',
+  'lich_soulfire',
+  'wyrm_molten',
+  'void_rift',
+  'primal_fang',
+  'elemental_vortex',
+  'fiend_hellfire',
+  'vanguard_steel',
+  'holo_prism',
 ]);
+
+const FRAMED_OUTER_SPARKS = Object.freeze({
+  wyrm_molten: ['e1', 'e2', 'e3'],
+  void_rift: ['s1', 's2'],
+  primal_fang: ['e-l', 'e-r'],
+  fiend_hellfire: ['c1', 'c2'],
+});
+
+/**
+ * Helper to append decorative aria-hidden span elements.
+ * @param {HTMLElement} parent
+ * @param {Document} doc
+ * @param {string} className
+ */
+function appendDecorativeSpan(parent, doc, className) {
+  const span = doc.createElement('span');
+  span.className = className;
+  span.setAttribute('aria-hidden', 'true');
+  parent.appendChild(span);
+  return span;
+}
 
 /**
  * Builds the DOM element for a badge, adding structural wrappers for
- * scroll/banner, framed prestige, and brushstroke badge shapes.
+ * scroll/banner, framed prestige, multi-tier, and special-effect badge shapes.
  * @param {string} badgeId
  * @param {Document} [doc=document]
  * @returns {HTMLSpanElement}
@@ -527,24 +993,52 @@ export function createBadgeElement(badgeId, doc = document) {
   };
 
   if (SCROLL_BANNER_SHAPES.has(badge.shape)) {
-    const endLeft = doc.createElement('span');
-    endLeft.className = 'hobby-badge-end hobby-badge-end-l';
-    endLeft.setAttribute('aria-hidden', 'true');
-    el.appendChild(endLeft);
+    appendDecorativeSpan(el, doc, 'hobby-badge-end hobby-badge-end-l');
 
     const body = doc.createElement('span');
     body.className = 'hobby-badge-body';
     appendContent(body);
     el.appendChild(body);
 
-    const endRight = doc.createElement('span');
-    endRight.className = 'hobby-badge-end hobby-badge-end-r';
-    endRight.setAttribute('aria-hidden', 'true');
-    el.appendChild(endRight);
+    appendDecorativeSpan(el, doc, 'hobby-badge-end hobby-badge-end-r');
+    return el;
+  }
+
+  if (badge.shape === 'wax_seal_charter') {
+    const seal = doc.createElement('span');
+    seal.className = 'hobby-badge-wax-seal';
+    seal.setAttribute('aria-hidden', 'true');
+    seal.textContent = badge.icon;
+    el.appendChild(seal);
+
+    const body = doc.createElement('span');
+    body.className = 'hobby-badge-body';
+    const labelEl = doc.createElement('span');
+    labelEl.textContent = badge.label;
+    body.appendChild(labelEl);
+    el.appendChild(body);
+    return el;
+  }
+
+  if (badge.shape === 'canvas_plaque') {
+    const body = doc.createElement('span');
+    body.className = 'hobby-badge-body';
+    for (const pos of ['r-tl', 'r-tr', 'r-bl', 'r-br']) {
+      appendDecorativeSpan(body, doc, `hobby-badge-rivet ${pos}`);
+    }
+    appendContent(body);
+    el.appendChild(body);
     return el;
   }
 
   if (FRAMED_PRESTIGE_SHAPES.has(badge.shape)) {
+    const sparks = FRAMED_OUTER_SPARKS[badge.shape];
+    if (sparks) {
+      for (const pos of sparks) {
+        appendDecorativeSpan(el, doc, `hobby-badge-fx-spark ${pos}`);
+      }
+    }
+
     const frame = doc.createElement('span');
     frame.className = 'hobby-badge-frame';
 
@@ -557,6 +1051,16 @@ export function createBadgeElement(badgeId, doc = document) {
       starLeft.setAttribute('aria-hidden', 'true');
       starLeft.textContent = '✦';
       core.appendChild(starLeft);
+    } else if (badge.shape === 'octagonal_plaque') {
+      const gemLeft = doc.createElement('span');
+      gemLeft.className = 'hobby-badge-gem';
+      gemLeft.setAttribute('aria-hidden', 'true');
+      gemLeft.textContent = '◈';
+      core.appendChild(gemLeft);
+    } else if (badge.shape === 'vanguard_steel') {
+      for (const pos of ['r-tl', 'r-tr', 'r-bl', 'r-br']) {
+        appendDecorativeSpan(core, doc, `hobby-badge-rivet ${pos}`);
+      }
     }
 
     appendContent(core);
@@ -567,10 +1071,65 @@ export function createBadgeElement(badgeId, doc = document) {
       starRight.setAttribute('aria-hidden', 'true');
       starRight.textContent = '✦';
       core.appendChild(starRight);
+    } else if (badge.shape === 'octagonal_plaque') {
+      const gemRight = doc.createElement('span');
+      gemRight.className = 'hobby-badge-gem';
+      gemRight.setAttribute('aria-hidden', 'true');
+      gemRight.textContent = '◈';
+      core.appendChild(gemRight);
     }
 
     frame.appendChild(core);
     el.appendChild(frame);
+    return el;
+  }
+
+  if (badge.shape === 'plant_vines') {
+    appendDecorativeSpan(el, doc, 'hobby-badge-vine vine-l');
+    appendDecorativeSpan(el, doc, 'hobby-badge-vine vine-r');
+    for (const pos of ['f1', 'f2', 'f3']) {
+      appendDecorativeSpan(el, doc, `hobby-badge-fx-spark ${pos}`);
+    }
+    appendContent(el);
+    return el;
+  }
+
+  if (badge.shape === 'ooze_vial') {
+    for (const pos of ['d1', 'd2']) {
+      appendDecorativeSpan(el, doc, `hobby-badge-fx-spark ${pos}`);
+    }
+    appendContent(el);
+    return el;
+  }
+
+  if (badge.shape === 'storm_conduit') {
+    appendDecorativeSpan(el, doc, 'hobby-badge-bolt-overlay');
+    appendContent(el);
+    return el;
+  }
+
+  if (badge.shape === 'seraph_halo') {
+    appendDecorativeSpan(el, doc, 'hobby-badge-wing wing-l');
+    const core = doc.createElement('span');
+    core.className = 'hobby-badge-core';
+    appendContent(core);
+    el.appendChild(core);
+    appendDecorativeSpan(el, doc, 'hobby-badge-wing wing-r');
+    return el;
+  }
+
+  if (badge.shape === 'fey_aurora' || badge.shape === 'sunburst_trophy') {
+    appendDecorativeSpan(el, doc, 'hobby-badge-sheen-clip');
+    appendContent(el);
+    return el;
+  }
+
+  if (badge.shape === 'apex_claw') {
+    appendDecorativeSpan(el, doc, 'hobby-badge-claw-overlay');
+    const content = doc.createElement('span');
+    content.className = 'hobby-badge-mon-content';
+    appendContent(content);
+    el.appendChild(content);
     return el;
   }
 
@@ -710,26 +1269,63 @@ function buildBadgeContext(miniatures, contributorProfile) {
   let totalCount = 0;
   let lendableCount = 0;
   let terrainCount = 0;
+  let validEntryCount = 0;
+  let allEntriesPainted = true;
   const distinctSystems = new Set();
+  const typeUploadCounts = new Map();
 
   for (const mini of list) {
     if (!mini) continue;
+    validEntryCount += 1;
     const qty = Math.max(1, Number.parseInt(mini.quantity, 10) || 1);
     totalCount += qty;
     if (mini.lendable !== false) lendableCount += qty;
-    if (String(mini.creature_type ?? '').trim() === 'Terrain') terrainCount += qty;
+    const creatureType = String(mini.creature_type ?? '').trim();
+    if (creatureType === 'Terrain') terrainCount += qty;
+    if (creatureType) {
+      // Type mastery & Monster Menagerie count individual uploads, not entry quantity.
+      typeUploadCounts.set(creatureType, (typeUploadCounts.get(creatureType) || 0) + 1);
+    }
+    if (!Array.isArray(mini.tags) || !mini.tags.includes('painted')) {
+      allEntriesPainted = false;
+    }
     const sys = String(mini.system ?? '').trim();
     if (sys) distinctSystems.add(sys);
   }
 
   const lfgGamesCount = Math.max(0, Number.parseInt(contributorProfile?.lfg_games_count, 10) || 0);
+  const lfgSignupsCount = Math.max(
+    0,
+    Number.parseInt(contributorProfile?.lfg_signups_count, 10) || 0
+  );
+  const forumActivityCount = Math.max(
+    0,
+    Number.parseInt(contributorProfile?.forum_activity_count, 10) || 0
+  );
+  const completedLoansCount = Math.max(
+    0,
+    Number.parseInt(contributorProfile?.completed_loans_count, 10) || 0
+  );
+  const librariesCount = Math.max(
+    0,
+    Number.parseInt(contributorProfile?.libraries_count, 10) || 0,
+    Array.isArray(contributorProfile?.public_libraries)
+      ? contributorProfile.public_libraries.length
+      : 0
+  );
 
   return {
     totalCount,
     lendableCount,
     terrainCount,
     distinctSystems,
+    typeUploadCounts,
+    allPainted: validEntryCount > 0 && allEntriesPainted,
     lfgGamesCount,
+    lfgSignupsCount,
+    forumActivityCount,
+    completedLoansCount,
+    librariesCount,
   };
 }
 

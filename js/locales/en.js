@@ -969,6 +969,150 @@ export const en = {
         label: 'Realm Forger',
         desc: '200+ terrain pieces in the compendium',
       },
+      library_curator_1: {
+        label: 'Shelf Starter',
+        desc: 'Created 1+ library',
+      },
+      library_curator_2: {
+        label: 'Tome Keeper',
+        desc: 'Created 2+ libraries',
+      },
+      library_curator_5: {
+        label: 'Vault Curator',
+        desc: 'Created 5+ libraries',
+      },
+      library_curator_10: {
+        label: 'Master Archivist',
+        desc: 'Created 10+ libraries',
+      },
+      library_curator_20: {
+        label: 'Grand Librarian',
+        desc: 'Created 20+ libraries',
+      },
+      forum_activity_1: {
+        label: 'Tavern Regular',
+        desc: '1+ hobby forum post or reply',
+      },
+      forum_activity_5: {
+        label: 'Hobby Advisor',
+        desc: '5+ hobby forum posts or replies',
+      },
+      forum_activity_15: {
+        label: 'Lore Scribe',
+        desc: '15+ hobby forum posts or replies',
+      },
+      forum_activity_40: {
+        label: 'Guild Chronicler',
+        desc: '40+ hobby forum posts or replies',
+      },
+      forum_activity_100: {
+        label: 'Grand Lorekeeper',
+        desc: '100+ hobby forum posts or replies',
+      },
+      lending_veteran_1: {
+        label: 'First Hand-Off',
+        desc: '1+ completed miniature loan',
+      },
+      lending_veteran_5: {
+        label: 'Reliable Courier',
+        desc: '5+ completed miniature loans',
+      },
+      lending_veteran_15: {
+        label: 'Tavern Carrier',
+        desc: '15+ completed miniature loans',
+      },
+      lending_veteran_30: {
+        label: 'Guild Quartermaster',
+        desc: '30+ completed miniature loans',
+      },
+      lending_veteran_60: {
+        label: 'Oathbound Steward',
+        desc: '60+ completed miniature loans',
+      },
+      tabletop_adventurer_1: {
+        label: 'Party Recruit',
+        desc: 'Confirmed for 1+ LFG game as a player',
+      },
+      tabletop_adventurer_5: {
+        label: 'Dungeon Delver',
+        desc: 'Confirmed for 5+ LFG games as a player',
+      },
+      tabletop_adventurer_10: {
+        label: 'Seasoned Adventurer',
+        desc: 'Confirmed for 10+ LFG games as a player',
+      },
+      tabletop_adventurer_20: {
+        label: 'Realm Champion',
+        desc: 'Confirmed for 20+ LFG games as a player',
+      },
+      tabletop_adventurer_50: {
+        label: 'Tabletop Legend',
+        desc: 'Confirmed for 50+ LFG games as a player',
+      },
+      aberration_master: {
+        label: 'Planar Riftwalker',
+        desc: '10+ individual Aberration uploads',
+      },
+      beast_master: {
+        label: 'Wildpack Alpha',
+        desc: '10+ individual Beast uploads',
+      },
+      celestial_master: {
+        label: 'Aether Seraph',
+        desc: '10+ individual Celestial uploads',
+      },
+      construct_master: {
+        label: 'Arcane Artificer',
+        desc: '10+ individual Construct uploads',
+      },
+      dragon_master: {
+        label: 'Wyrm Keeper',
+        desc: '10+ individual Dragon uploads',
+      },
+      elemental_master: {
+        label: 'Primal Conduit',
+        desc: '10+ individual Elemental uploads',
+      },
+      fey_master: {
+        label: 'Feywild Dreamer',
+        desc: '10+ individual Fey uploads',
+      },
+      fiend_master: {
+        label: 'Infernal Pactkeeper',
+        desc: '10+ individual Fiend uploads',
+      },
+      giant_master: {
+        label: 'Stormforged Titan',
+        desc: '10+ individual Giant uploads',
+      },
+      humanoid_master: {
+        label: 'Guild Vanguard',
+        desc: '10+ individual Humanoid uploads',
+      },
+      monstrosity_master: {
+        label: 'Apex Slayer',
+        desc: '10+ individual Monstrosity uploads',
+      },
+      ooze_master: {
+        label: 'Venom Alchemist',
+        desc: '10+ individual Ooze uploads',
+      },
+      plant_master: {
+        label: 'Verdant Grovekeeper',
+        desc: '10+ individual Plant uploads',
+      },
+      undead_master: {
+        label: 'Lich Soulbinder',
+        desc: '10+ individual Undead uploads',
+      },
+      zero_pile_of_shame: {
+        label: 'Zero Pile of Shame',
+        desc: '10+ miniatures with 100% tagged painted',
+      },
+      monster_menagerie: {
+        label: 'Monster Menagerie',
+        desc: '1+ upload in all 14 creature types (excluding Terrain & Other)',
+      },
     },
   },
   decorations: {

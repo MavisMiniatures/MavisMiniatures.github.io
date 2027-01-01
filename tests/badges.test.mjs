@@ -2,10 +2,12 @@ import test, { afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
+  BADGE_ART_ICONS,
   BADGE_BRUSH_ICONS,
   BADGE_DEFINITIONS,
   BADGE_SHAPES,
   CONTEST_BADGE_DEFINITIONS,
+  MENAGERIE_CREATURE_TYPES,
   PREVIEW_CONTEST_WINS,
   computeAllEarnedBadges,
   computeContributorBadges,
@@ -175,7 +177,37 @@ test('badge shapes assign beveled_plaque to Founder, rolled_scroll to Compendium
     'color_alchemist',
     'brushstroke_banner',
     'golden_brush',
+    'octagonal_plaque',
+    'wax_seal_charter',
+    'heraldic_shield',
+    'quest_pennant',
+    'canvas_plaque',
+    'plant_vines',
+    'ooze_vial',
+    'lich_soulfire',
+    'wyrm_molten',
+    'void_rift',
+    'arcane_scan',
+    'storm_conduit',
+    'primal_fang',
+    'seraph_halo',
+    'elemental_vortex',
+    'fey_aurora',
+    'fiend_hellfire',
+    'vanguard_steel',
+    'apex_claw',
+    'sunburst_trophy',
+    'holo_prism',
   ]);
+
+  assert.deepEqual(Object.keys(BADGE_ART_ICONS), [
+    'seraph_wing',
+    'elemental_crystal',
+    'claw_marks',
+  ]);
+  for (const uri of Object.values(BADGE_ART_ICONS)) {
+    assert.ok(uri.startsWith('data:image/svg+xml,'));
+  }
 
   assert.deepEqual(Object.keys(BADGE_BRUSH_ICONS), [
     'detail_cobalt',
@@ -503,4 +535,273 @@ test('preview contest win and Marc profile badge merge cleanly without duplicate
     badges: ['founder'],
   });
   assert.deepEqual(otherPublic.badges, ['founder']);
+});
+
+test('all BADGE_DEFINITIONS have localized EN and DE labels and descriptions', () => {
+  for (const def of BADGE_DEFINITIONS) {
+    setLocale('en', { persist: false });
+    const enDisplay = getBadgeDisplay(def.id);
+    assert.notEqual(enDisplay.label, def.id, `Missing EN label for ${def.id}`);
+    assert.ok(enDisplay.desc.length > 0, `Missing EN desc for ${def.id}`);
+
+    setLocale('de', { persist: false });
+    const deDisplay = getBadgeDisplay(def.id);
+    assert.notEqual(deDisplay.label, def.id, `Missing DE label for ${def.id}`);
+    assert.ok(deDisplay.desc.length > 0, `Missing DE desc for ${def.id}`);
+  }
+});
+
+test('new multi-tier tracks (libraries, forum, lending, tabletop adventurer) show highest tier and return all earned tiers', () => {
+  const profile = {
+    libraries_count: 10,
+    forum_activity_count: 42,
+    completed_loans_count: 15,
+    lfg_signups_count: 50,
+  };
+
+  const shelf = computeContributorBadges([], profile);
+  assert.deepEqual(shelf, [
+    'library_curator_10',
+    'forum_activity_40',
+    'lending_veteran_15',
+    'tabletop_adventurer_50',
+  ]);
+
+  const all = computeAllEarnedBadges([], profile);
+  for (const id of [
+    'library_curator_1',
+    'library_curator_2',
+    'library_curator_5',
+    'library_curator_10',
+    'forum_activity_1',
+    'forum_activity_5',
+    'forum_activity_15',
+    'forum_activity_40',
+    'lending_veteran_1',
+    'lending_veteran_5',
+    'lending_veteran_15',
+    'tabletop_adventurer_1',
+    'tabletop_adventurer_5',
+    'tabletop_adventurer_10',
+    'tabletop_adventurer_20',
+    'tabletop_adventurer_50',
+  ]) {
+    assert.ok(all.includes(id), `Expected ${id} in computeAllEarnedBadges`);
+  }
+  assert.equal(all.includes('library_curator_20'), false);
+  assert.equal(all.includes('forum_activity_100'), false);
+  assert.equal(all.includes('lending_veteran_30'), false);
+
+  const sanitizedPublic = sanitizePublicContributorRecord({
+    id: 'u1',
+    username: 'Alex',
+    libraries_count: '3',
+    forum_activity_count: -2,
+    completed_loans_count: '7',
+    lfg_signups_count: '4',
+  });
+  assert.equal(sanitizedPublic.libraries_count, 3);
+  assert.equal(sanitizedPublic.forum_activity_count, 0);
+  assert.equal(sanitizedPublic.completed_loans_count, 7);
+  assert.equal(sanitizedPublic.lfg_signups_count, 4);
+
+  const sanitizedSelf = sanitizeProfileRecord({
+    id: 'u1',
+    username: 'Alex',
+    libraries_count: 5,
+    forum_activity_count: 12,
+    completed_loans_count: 6,
+    lfg_signups_count: 9,
+  });
+  assert.equal(sanitizedSelf.libraries_count, 5);
+  assert.equal(sanitizedSelf.forum_activity_count, 12);
+  assert.equal(sanitizedSelf.completed_loans_count, 6);
+  assert.equal(sanitizedSelf.lfg_signups_count, 9);
+});
+
+test('creature-type mastery badges count individual uploads (ignoring quantity) for all 14 types', () => {
+  assert.equal(MENAGERIE_CREATURE_TYPES.length, 14);
+  assert.equal(MENAGERIE_CREATURE_TYPES.includes('Terrain'), false);
+  assert.equal(MENAGERIE_CREATURE_TYPES.includes('Other'), false);
+
+  for (const type of MENAGERIE_CREATURE_TYPES) {
+    const badgeId = `${type.toLowerCase()}_master`;
+    assert.ok(getBadgeDefinition(badgeId), `Missing badge definition for ${badgeId}`);
+
+    // A single upload with quantity 15 must NOT unlock the 10+ individual uploads badge.
+    const bulkUpload = [{ name: `Bulk ${type}`, creature_type: type, quantity: 15 }];
+    assert.equal(
+      computeContributorBadges(bulkUpload, {}).includes(badgeId),
+      false,
+      `${badgeId} should not unlock from 1 bulk upload with qty 15`
+    );
+
+    // 9 individual uploads must NOT unlock it either.
+    const nineUploads = Array.from({ length: 9 }, (_, i) => ({
+      name: `${type} ${i}`,
+      creature_type: type,
+      quantity: 1,
+    }));
+    assert.equal(
+      computeContributorBadges(nineUploads, {}).includes(badgeId),
+      false,
+      `${badgeId} should not unlock from 9 uploads`
+    );
+
+    // 10 individual uploads DOES unlock it.
+    const tenUploads = Array.from({ length: 10 }, (_, i) => ({
+      name: `${type} ${i}`,
+      creature_type: type,
+      quantity: 1,
+    }));
+    assert.equal(
+      computeContributorBadges(tenUploads, {}).includes(badgeId),
+      true,
+      `${badgeId} should unlock from 10 individual uploads`
+    );
+  }
+});
+
+test('zero_pile_of_shame and monster_menagerie unlock rules', () => {
+  const ninePainted = Array.from({ length: 9 }, (_, i) => ({
+    name: `Painted ${i}`,
+    creature_type: 'Humanoid',
+    tags: ['painted'],
+  }));
+  assert.equal(computeContributorBadges(ninePainted, {}).includes('zero_pile_of_shame'), false);
+
+  const tenWithOneUnpainted = [
+    ...ninePainted,
+    { name: 'Grey Mini', creature_type: 'Humanoid', tags: ['unpainted'] },
+  ];
+  assert.equal(
+    computeContributorBadges(tenWithOneUnpainted, {}).includes('zero_pile_of_shame'),
+    false
+  );
+
+  const tenAllPainted = [
+    ...ninePainted,
+    { name: 'Painted 9', creature_type: 'Humanoid', tags: ['painted'] },
+  ];
+  assert.equal(computeContributorBadges(tenAllPainted, {}).includes('zero_pile_of_shame'), true);
+
+  // 13 of 14 types + Terrain + Other must NOT unlock Monster Menagerie
+  const thirteenTypes = [
+    ...MENAGERIE_CREATURE_TYPES.slice(0, 13).map((type) => ({
+      name: `One ${type}`,
+      creature_type: type,
+    })),
+    { name: 'Wall', creature_type: 'Terrain' },
+    { name: 'Misc', creature_type: 'Other' },
+  ];
+  assert.equal(computeContributorBadges(thirteenTypes, {}).includes('monster_menagerie'), false);
+
+  // All 14 types without Terrain or Other DOES unlock Monster Menagerie
+  const allFourteen = MENAGERIE_CREATURE_TYPES.map((type) => ({
+    name: `One ${type}`,
+    creature_type: type,
+  }));
+  assert.equal(computeContributorBadges(allFourteen, {}).includes('monster_menagerie'), true);
+});
+
+test('createBadgeElement builds expected DOM structures for all new shapes', () => {
+  const mockDoc = {
+    createElement(tag) {
+      return {
+        tagName: tag.toUpperCase(),
+        className: '',
+        title: '',
+        textContent: '',
+        src: '',
+        alt: '',
+        children: [],
+        setAttribute() {},
+        appendChild(child) {
+          this.children.push(child);
+        },
+      };
+    },
+  };
+
+  const octa = createBadgeElement('library_curator_5', mockDoc);
+  assert.ok(octa.className.includes('hobby-badge-shape-octagonal-plaque'));
+  assert.equal(octa.children[0].className, 'hobby-badge-frame');
+  assert.equal(octa.children[0].children[0].className, 'hobby-badge-core');
+  assert.equal(octa.children[0].children[0].children[0].textContent, '◈');
+  assert.equal(octa.children[0].children[0].children[3].textContent, '◈');
+
+  const charter = createBadgeElement('forum_activity_1', mockDoc);
+  assert.ok(charter.className.includes('hobby-badge-shape-wax-seal-charter'));
+  assert.equal(charter.children[0].className, 'hobby-badge-wax-seal');
+  assert.equal(charter.children[0].textContent, '💬');
+  assert.equal(charter.children[1].className, 'hobby-badge-body');
+
+  const shield = createBadgeElement('lending_veteran_15', mockDoc);
+  assert.ok(shield.className.includes('hobby-badge-shape-heraldic-shield'));
+  assert.equal(shield.children.length, 3);
+
+  const pennant = createBadgeElement('tabletop_adventurer_50', mockDoc);
+  assert.ok(pennant.className.includes('hobby-badge-shape-quest-pennant'));
+  assert.equal(pennant.children.length, 3);
+
+  const plant = createBadgeElement('plant_master', mockDoc);
+  assert.ok(plant.className.includes('hobby-badge-shape-plant-vines'));
+  assert.equal(plant.children.filter((c) => c.className.includes('hobby-badge-vine')).length, 2);
+  assert.equal(
+    plant.children.filter((c) => c.className.includes('hobby-badge-fx-spark')).length,
+    3
+  );
+
+  const ooze = createBadgeElement('ooze_master', mockDoc);
+  assert.ok(ooze.className.includes('hobby-badge-shape-ooze-vial'));
+  assert.equal(ooze.children.filter((c) => c.className.includes('hobby-badge-fx-spark')).length, 2);
+
+  const giant = createBadgeElement('giant_master', mockDoc);
+  assert.ok(giant.className.includes('hobby-badge-shape-storm-conduit'));
+  assert.equal(giant.children[0].className, 'hobby-badge-bolt-overlay');
+
+  const celestial = createBadgeElement('celestial_master', mockDoc);
+  assert.ok(celestial.className.includes('hobby-badge-shape-seraph-halo'));
+  assert.equal(celestial.children[0].className, 'hobby-badge-wing wing-l');
+  assert.equal(celestial.children[1].className, 'hobby-badge-core');
+  assert.equal(celestial.children[1].children[0].src, BADGE_ART_ICONS.seraph_wing);
+  assert.equal(celestial.children[2].className, 'hobby-badge-wing wing-r');
+
+  const monster = createBadgeElement('monstrosity_master', mockDoc);
+  assert.ok(monster.className.includes('hobby-badge-shape-apex-claw'));
+  assert.equal(monster.children[0].className, 'hobby-badge-claw-overlay');
+  assert.equal(monster.children[1].className, 'hobby-badge-mon-content');
+  assert.equal(monster.children[1].children[0].src, BADGE_ART_ICONS.claw_marks);
+
+  const fey = createBadgeElement('fey_master', mockDoc);
+  assert.ok(fey.className.includes('hobby-badge-shape-fey-aurora'));
+  assert.equal(fey.children[0].className, 'hobby-badge-sheen-clip');
+
+  const shame = createBadgeElement('zero_pile_of_shame', mockDoc);
+  assert.ok(shame.className.includes('hobby-badge-shape-sunburst-trophy'));
+  assert.equal(shame.children[0].className, 'hobby-badge-sheen-clip');
+
+  const construct = createBadgeElement('construct_master', mockDoc);
+  assert.ok(construct.className.includes('hobby-badge-shape-arcane-scan'));
+  assert.equal(construct.children.length, 2);
+
+  const dragon = createBadgeElement('dragon_master', mockDoc);
+  assert.ok(dragon.className.includes('hobby-badge-shape-wyrm-molten'));
+  assert.equal(
+    dragon.children.filter((c) => c.className.includes('hobby-badge-fx-spark')).length,
+    3
+  );
+
+  const vanguard = createBadgeElement('humanoid_master', mockDoc);
+  assert.ok(vanguard.className.includes('hobby-badge-shape-vanguard-steel'));
+  assert.equal(
+    vanguard.children[0].children[0].children.filter((c) =>
+      c.className.includes('hobby-badge-rivet')
+    ).length,
+    4
+  );
+
+  const menagerie = createBadgeElement('monster_menagerie', mockDoc);
+  assert.ok(menagerie.className.includes('hobby-badge-shape-holo-prism'));
+  assert.equal(menagerie.children[0].className, 'hobby-badge-frame');
 });

@@ -1369,16 +1369,77 @@ export function createDemoStore() {
         lfgList = SEED_DEMO_LFG;
       }
       const countsByHost = new Map();
+      const confirmedSignupsByUser = new Map();
       for (const game of Array.isArray(lfgList) ? lfgList : SEED_DEMO_LFG) {
-        if (!game?.host_id) continue;
-        countsByHost.set(game.host_id, (countsByHost.get(game.host_id) || 0) + 1);
+        if (game?.host_id) {
+          countsByHost.set(game.host_id, (countsByHost.get(game.host_id) || 0) + 1);
+        }
+        for (const signup of Array.isArray(game?.signups) ? game.signups : []) {
+          if (signup?.status === 'confirmed' && signup?.user_id) {
+            confirmedSignupsByUser.set(
+              signup.user_id,
+              (confirmedSignupsByUser.get(signup.user_id) || 0) + 1
+            );
+          }
+        }
+      }
+      let forumList;
+      try {
+        const rawForum = localStorage.getItem(DEMO_FORUM_KEY);
+        forumList = rawForum ? JSON.parse(rawForum) : SEED_DEMO_FORUM;
+      } catch {
+        forumList = SEED_DEMO_FORUM;
+      }
+      const forumActivityByUser = new Map();
+      for (const post of Array.isArray(forumList) ? forumList : SEED_DEMO_FORUM) {
+        if (post?.author_id) {
+          forumActivityByUser.set(
+            post.author_id,
+            (forumActivityByUser.get(post.author_id) || 0) + 1
+          );
+        }
+        for (const comment of Array.isArray(post?.comments) ? post.comments : []) {
+          if (comment?.author_id) {
+            forumActivityByUser.set(
+              comment.author_id,
+              (forumActivityByUser.get(comment.author_id) || 0) + 1
+            );
+          }
+        }
       }
       const minisById = new Map(loadMiniatures().map((m) => [m.id, m]));
+      const allLoans = loadLoans();
+      const profilesList = loadProfiles();
+      const completedLoansByUser = new Map();
+      for (const loan of allLoans) {
+        if (loan?.status !== 'returned') continue;
+        const mini = minisById.get(loan.miniature_id);
+        const ownerKey = String(mini?.owner ?? '')
+          .trim()
+          .toLowerCase();
+        for (const p of profilesList) {
+          const isBorrower = loan.borrower_id && loan.borrower_id === p.id;
+          const isOwner =
+            mini &&
+            ((mini.owner_id && mini.owner_id === p.id) ||
+              (!mini.owner_id &&
+                ownerKey &&
+                ownerKey ===
+                  String(p.username ?? '')
+                    .trim()
+                    .toLowerCase()));
+          if (isBorrower || isOwner) {
+            completedLoansByUser.set(p.id, (completedLoansByUser.get(p.id) || 0) + 1);
+          }
+        }
+      }
       let publicLibsForCurrent = [];
+      let totalLibsForCurrent = 0;
       try {
         const rawCols = localStorage.getItem(DEMO_COLLECTIONS_KEY);
         const parsedCols = rawCols ? JSON.parse(rawCols) : null;
         if (parsedCols && Array.isArray(parsedCols.libraries)) {
+          totalLibsForCurrent = parsedCols.libraries.filter(Boolean).length;
           publicLibsForCurrent = parsedCols.libraries
             .filter((lib) => lib && lib.is_public)
             .map((lib) => {
@@ -1398,15 +1459,20 @@ export function createDemoStore() {
         }
       } catch {
         publicLibsForCurrent = [];
+        totalLibsForCurrent = 0;
       }
       const activeUserId = getUser()?.id || null;
-      return loadProfiles()
+      return profilesList
         .filter((p) => p.approved)
         .map((p) =>
           sanitizePublicContributorRecord({
             ...p,
             public_libraries: p.id === activeUserId ? publicLibsForCurrent : [],
+            libraries_count: p.id === activeUserId ? totalLibsForCurrent : 0,
+            forum_activity_count: forumActivityByUser.get(p.id) || 0,
+            completed_loans_count: completedLoansByUser.get(p.id) || 0,
             lfg_games_count: countsByHost.get(p.id) || 0,
+            lfg_signups_count: confirmedSignupsByUser.get(p.id) || 0,
           })
         );
     },

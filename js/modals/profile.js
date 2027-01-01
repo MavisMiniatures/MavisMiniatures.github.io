@@ -243,8 +243,19 @@ export function renderProfilePage() {
     });
   }
 
-  const earnedBadges = computeContributorBadges(minis, contrib);
-  const allEarnedBadges = computeAllEarnedBadges(minis, contrib);
+  const badgeProfile =
+    isOwnProfile && contrib
+      ? {
+          ...contrib,
+          libraries_count: Math.max(
+            Number.parseInt(contrib.libraries_count, 10) || 0,
+            Array.isArray(contrib.public_libraries) ? contrib.public_libraries.length : 0,
+            Array.isArray(state.libraries) ? state.libraries.length : 0
+          ),
+        }
+      : contrib;
+  const earnedBadges = computeContributorBadges(minis, badgeProfile);
+  const allEarnedBadges = computeAllEarnedBadges(minis, badgeProfile);
   if (els.profileFeaturedBadgeWrap) {
     els.profileFeaturedBadgeWrap.replaceChildren();
     const pinnedId = String(contrib?.featured_badge ?? '').trim();

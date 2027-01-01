@@ -2122,7 +2122,10 @@ button.owner-badge:hover {
 /* Sweeping sheen on Levels 2–4 clipped cleanly inside the parchment body */
 .hobby-badge-shaped.hobby-badge-level-2 .hobby-badge-body::before,
 .hobby-badge-shaped.hobby-badge-level-3 .hobby-badge-body::before,
-.hobby-badge-shaped.hobby-badge-level-4 .hobby-badge-body::before {
+.hobby-badge-shaped.hobby-badge-level-4 .hobby-badge-body::before,
+.hobby-badge-shape-octagonal-plaque.hobby-badge-level-2 .hobby-badge-core::before,
+.hobby-badge-shape-octagonal-plaque.hobby-badge-level-3 .hobby-badge-core::before,
+.hobby-badge-shape-octagonal-plaque.hobby-badge-level-4 .hobby-badge-core::before {
   content: '';
   position: absolute;
   inset: 0;
@@ -2136,17 +2139,20 @@ button.owner-badge:hover {
   pointer-events: none;
 }
 
-.hobby-badge-shaped.hobby-badge-level-2 .hobby-badge-body::before {
+.hobby-badge-shaped.hobby-badge-level-2 .hobby-badge-body::before,
+.hobby-badge-shape-octagonal-plaque.hobby-badge-level-2 .hobby-badge-core::before {
   opacity: 0.55;
   animation: badge-sheen-sweep 5s ease-in-out infinite;
 }
 
-.hobby-badge-shaped.hobby-badge-level-3 .hobby-badge-body::before {
+.hobby-badge-shaped.hobby-badge-level-3 .hobby-badge-body::before,
+.hobby-badge-shape-octagonal-plaque.hobby-badge-level-3 .hobby-badge-core::before {
   opacity: 0.72;
   animation: badge-sheen-sweep 3.8s ease-in-out infinite;
 }
 
-.hobby-badge-shaped.hobby-badge-level-4 .hobby-badge-body::before {
+.hobby-badge-shaped.hobby-badge-level-4 .hobby-badge-body::before,
+.hobby-badge-shape-octagonal-plaque.hobby-badge-level-4 .hobby-badge-core::before {
   opacity: 0.85;
   animation: badge-sheen-sweep 2.9s ease-in-out infinite;
 }
@@ -2157,6 +2163,10 @@ button.owner-badge:hover {
   --tier-grad: linear-gradient(135deg, #f3dfc4 0%, #dfba8c 50%, #f5e5cf 100%);
   --tier-ink: #4f2c0b;
   --tier-border: #a66a30;
+  --tier-frame: linear-gradient(125deg, #7c4d1f 0%, #dfba8c 32%, #f5e5cf 50%, #b5793e 76%, #7c4d1f 100%);
+  --tier-gem: #7c4d1f;
+  --tier-accent: #b5793e;
+  --tier-seal: radial-gradient(circle at 35% 30%, #f2c994 0%, #b5793e 55%, #693b14 100%);
   --tier-text-shadow: 0 1px 0 rgba(255, 255, 255, 0.55);
   --roll-bg-l: linear-gradient(90deg, #9d6936 0%, #f2ddc0 42%, #d8ae78 78%, #7a4b1f 100%);
   --roll-bg-r: linear-gradient(90deg, #7a4b1f 0%, #d8ae78 22%, #f2ddc0 58%, #9d6936 100%);
@@ -2175,6 +2185,10 @@ button.owner-badge:hover {
   --tier-grad: linear-gradient(135deg, #d7f0e4 0%, #9ad1b8 50%, #e1f5eb 100%);
   --tier-ink: #133b2a;
   --tier-border: #2e7d5b;
+  --tier-frame: linear-gradient(125deg, #1e4f3a 0%, #86be9f 30%, #e1f5eb 50%, #2e7d5b 76%, #1e4f3a 100%);
+  --tier-gem: #1d513a;
+  --tier-accent: #2e7d5b;
+  --tier-seal: radial-gradient(circle at 35% 30%, #d7f0e4 0%, #2e7d5b 58%, #133b2a 100%);
   --tier-text-shadow: 0 1px 0 rgba(255, 255, 255, 0.55);
   --roll-bg-l: linear-gradient(90deg, #2b6e52 0%, #e2f5ec 42%, #8ec7ad 78%, #1e4f3a 100%);
   --roll-bg-r: linear-gradient(90deg, #1e4f3a 0%, #8ec7ad 22%, #e2f5ec 58%, #2b6e52 100%);
@@ -2193,6 +2207,10 @@ button.owner-badge:hover {
   --tier-grad: linear-gradient(135deg, #1d4ed8 0%, #2563eb 45%, #1e3a8a 100%);
   --tier-ink: #eef6ff;
   --tier-border: #6ea8f5;
+  --tier-frame: linear-gradient(125deg, #0f1f4d 0%, #6ea8f5 32%, #dbeafe 50%, #2563eb 76%, #0f1f4d 100%);
+  --tier-gem: #bfdbfe;
+  --tier-accent: #6ea8f5;
+  --tier-seal: radial-gradient(circle at 35% 30%, #93c5fd 0%, #2563eb 55%, #1e3a8a 100%);
   --tier-text-shadow: 0 1px 3px rgba(10, 20, 48, 0.72);
   --roll-bg-l: linear-gradient(90deg, #162e6e 0%, #7db4ff 42%, #2563eb 78%, #0f1f4d 100%);
   --roll-bg-r: linear-gradient(90deg, #0f1f4d 0%, #2563eb 22%, #7db4ff 58%, #162e6e 100%);
@@ -2211,6 +2229,10 @@ button.owner-badge:hover {
   --tier-grad: linear-gradient(135deg, #581c87 0%, #9333ea 45%, #be185d 85%, #6b21a8 100%);
   --tier-ink: #fdf4ff;
   --tier-border: #d8b4fe;
+  --tier-frame: linear-gradient(125deg, #2c0b42 0%, #d8b4fe 32%, #fdf4ff 50%, #9333ea 76%, #2c0b42 100%);
+  --tier-gem: #f5d0fe;
+  --tier-accent: #d8b4fe;
+  --tier-seal: radial-gradient(circle at 35% 30%, #f5d0fe 0%, #9333ea 52%, #581c87 100%);
   --tier-text-shadow: 0 1px 3px rgba(30, 7, 45, 0.78);
   --roll-bg-l: linear-gradient(90deg, #431263 0%, #e9d5ff 40%, #9333ea 76%, #2c0b42 100%);
   --roll-bg-r: linear-gradient(90deg, #2c0b42 0%, #9333ea 24%, #e9d5ff 60%, #431263 100%);
@@ -2229,6 +2251,10 @@ button.owner-badge:hover {
   --tier-grad: linear-gradient(125deg, #7a140d 0%, #c93b0b 32%, #f59e0b 65%, #9a1b11 100%);
   --tier-ink: #fff8db;
   --tier-border: #ffd666;
+  --tier-frame: linear-gradient(125deg, #7a140d 0%, #ffd666 28%, #fff8db 48%, #f59e0b 74%, #7a140d 100%);
+  --tier-gem: #fde68a;
+  --tier-accent: #ffd666;
+  --tier-seal: radial-gradient(circle at 35% 30%, #fff0a6 0%, #f59e0b 48%, #7a140d 100%);
   --tier-text-shadow: 0 1px 3px rgba(45, 8, 4, 0.85);
   --roll-bg-l: linear-gradient(90deg, #6e150b 0%, #fff0a6 42%, #f59e0b 74%, #4f0c06 100%);
   --roll-bg-r: linear-gradient(90deg, #4f0c06 0%, #f59e0b 26%, #fff0a6 58%, #6e150b 100%);
@@ -2912,6 +2938,1404 @@ button.owner-badge:hover {
   animation: badge-sheen-sweep 2.6s ease-in-out infinite;
 }
 
+/* New Multi-Tier Shapes: Octagonal Plaque (Libraries), Wax Seal Charter (Forum Activity),
+   Heraldic Shield (Lending Veteran), Quest Pennant (Tabletop Adventurer), and saved Canvas Plaque */
+.hobby-badge-shape-octagonal-plaque .hobby-badge-frame {
+  position: relative;
+  display: inline-flex;
+  padding: 2px;
+  background: var(--tier-frame);
+  background-size: 240% 240%;
+  clip-path: polygon(
+    8px 0%,
+    calc(100% - 8px) 0%,
+    100% 8px,
+    100% calc(100% - 8px),
+    calc(100% - 8px) 100%,
+    8px 100%,
+    0% calc(100% - 8px),
+    0% 8px
+  );
+  animation: badge-bg-shift var(--shift-dur) ease-in-out infinite;
+}
+
+.hobby-badge-shape-octagonal-plaque .hobby-badge-core {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3.5px 11px;
+  overflow: hidden;
+  color: var(--tier-ink);
+  background: var(--tier-grad);
+  background-size: 200% 200%;
+  clip-path: polygon(
+    7px 0%,
+    calc(100% - 7px) 0%,
+    100% 7px,
+    100% calc(100% - 7px),
+    calc(100% - 7px) 100%,
+    7px 100%,
+    0% calc(100% - 7px),
+    0% 7px
+  );
+  box-shadow:
+    inset 0 2px 0 -1px rgba(255, 255, 255, 0.45),
+    inset 0 -2px 0 -1px rgba(255, 255, 255, 0.3);
+  text-shadow: var(--tier-text-shadow);
+  animation: badge-bg-shift var(--shift-dur) ease-in-out infinite;
+}
+
+.hobby-badge-gem {
+  color: var(--tier-gem);
+  font-size: 0.7rem;
+  line-height: 1;
+}
+
+.hobby-badge-shape-wax-seal-charter .hobby-badge-wax-seal {
+  position: relative;
+  z-index: 4;
+  width: 24px;
+  height: 24px;
+  margin-top: -1px;
+  margin-bottom: -1px;
+  margin-right: -8px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.75rem;
+  background: var(--tier-seal);
+  border: 1.5px solid var(--tier-border);
+  box-shadow:
+    0 1px 3px rgba(0, 0, 0, 0.4),
+    inset 0 1px 1px rgba(255, 255, 255, 0.4);
+  flex-shrink: 0;
+}
+
+.hobby-badge-shape-wax-seal-charter .hobby-badge-body {
+  padding: 3.5px 12px 3.5px 13px;
+  border: 1px solid var(--tier-border);
+  border-left: 0;
+  border-radius: 0 4px 4px 0;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 6px) 50%, 100% 100%, 0 100%);
+}
+
+.hobby-badge-shape-heraldic-shield .hobby-badge-body {
+  padding: 3.5px 10px;
+  border-top: 1.5px solid var(--tier-border);
+  border-bottom: 1.5px solid var(--tier-border);
+}
+
+.hobby-badge-shape-heraldic-shield .hobby-badge-end {
+  width: 10px;
+  background: var(--ribbon-bg-l);
+  border: 1.5px solid var(--tier-border);
+  z-index: 3;
+}
+
+.hobby-badge-shape-heraldic-shield .hobby-badge-end-l {
+  border-right: 0;
+  margin-right: -1px;
+  border-radius: 4px 0 0 10px;
+}
+
+.hobby-badge-shape-heraldic-shield .hobby-badge-end-r {
+  background: var(--ribbon-bg-r);
+  border-left: 0;
+  margin-left: -1px;
+  border-radius: 0 4px 10px 0;
+}
+
+.hobby-badge-shape-quest-pennant .hobby-badge-body {
+  padding: 3.5px 14px;
+  border-top: 1px solid var(--tier-border);
+  border-bottom: 1px solid var(--tier-border);
+}
+
+.hobby-badge-shape-quest-pennant .hobby-badge-end {
+  width: 11px;
+  z-index: 1;
+}
+
+.hobby-badge-shape-quest-pennant .hobby-badge-end-l {
+  background: var(--roll-bg-l);
+  margin-right: -1px;
+  clip-path: polygon(100% 0, 100% 100%, 0 50%);
+}
+
+.hobby-badge-shape-quest-pennant .hobby-badge-end-r {
+  background: var(--roll-bg-r);
+  margin-left: -1px;
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+
+/* Saved for future badges: Canvas Plaque (Painted Army) */
+.hobby-badge-shape-canvas-plaque .hobby-badge-body {
+  padding: 3.5px 13px;
+  border: 1.5px solid var(--tier-border);
+  border-radius: 4px;
+  background-image:
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.06) 0 1px, transparent 1px 3px),
+    repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.05) 0 1px, transparent 1px 3px),
+    var(--tier-grad);
+  background-size: 6px 6px, 6px 6px, 200% 200%;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.2),
+    0 1px 3px rgba(0, 0, 0, 0.28);
+}
+
+.hobby-badge-rivet {
+  position: absolute;
+  width: 3.5px;
+  height: 3.5px;
+  border-radius: 999px;
+  background: var(--tier-accent, #e2e8f0);
+  box-shadow:
+    inset 0 0.5px 0 rgba(255, 255, 255, 0.7),
+    0 0.5px 1px rgba(0, 0, 0, 0.5);
+  pointer-events: none;
+  z-index: 4;
+}
+
+.hobby-badge-rivet.r-tl {
+  top: 3px;
+  left: 3px;
+}
+
+.hobby-badge-rivet.r-tr {
+  top: 3px;
+  right: 3px;
+}
+
+.hobby-badge-rivet.r-bl {
+  bottom: 3px;
+  left: 3px;
+}
+
+.hobby-badge-rivet.r-br {
+  bottom: 3px;
+  right: 3px;
+}
+
+/* =====================================================================
+   Creature-Type Mastery Badges (14) & Special Milestones (2)
+   ===================================================================== */
+@keyframes badge-fey-firefly-a {
+  0%,
+  100% {
+    transform: translate(0, 0) scale(0.8);
+    opacity: 0.35;
+  }
+  35% {
+    transform: translate(4px, -6px) scale(1.25);
+    opacity: 1;
+  }
+  70% {
+    transform: translate(-3px, -3px) scale(0.95);
+    opacity: 0.7;
+  }
+}
+
+@keyframes badge-fey-firefly-b {
+  0%,
+  100% {
+    transform: translate(0, 0) scale(1.1);
+    opacity: 0.85;
+  }
+  45% {
+    transform: translate(-5px, -5px) scale(0.75);
+    opacity: 0.28;
+  }
+  80% {
+    transform: translate(3px, 2px) scale(1.2);
+    opacity: 1;
+  }
+}
+
+@keyframes badge-leaf-sway {
+  0%,
+  100% {
+    transform: rotate(-4deg);
+  }
+  50% {
+    transform: rotate(5deg);
+  }
+}
+
+@keyframes badge-acid-bubbles {
+  0% {
+    background-position: 0 24px, 0% 50%;
+  }
+  100% {
+    background-position: 0 -24px, 100% 50%;
+  }
+}
+
+@keyframes badge-acid-drip {
+  0%,
+  60% {
+    transform: translateY(0) scaleY(0.8);
+    opacity: 0.75;
+  }
+  85% {
+    transform: translateY(5px) scaleY(1.25);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(9px) scaleY(0.6);
+    opacity: 0;
+  }
+}
+
+@keyframes badge-acid-glow {
+  0%,
+  100% {
+    box-shadow: 0 0 8px rgba(132, 204, 22, 0.45), 0 0 18px rgba(22, 163, 74, 0.25);
+  }
+  50% {
+    box-shadow: 0 0 14px rgba(163, 230, 53, 0.78), 0 0 24px rgba(34, 197, 94, 0.45);
+  }
+}
+
+@keyframes badge-soulfire-flicker {
+  0%,
+  100% {
+    transform: scaleY(0.92) translateY(0);
+    opacity: 0.72;
+  }
+  33% {
+    transform: scaleY(1.12) translateY(-2px);
+    opacity: 0.96;
+  }
+  66% {
+    transform: scaleY(0.98) translateY(-1px);
+    opacity: 0.82;
+  }
+}
+
+@keyframes badge-soul-wisp-rise {
+  0%,
+  100% {
+    opacity: 0.3;
+    transform: translateY(2px);
+  }
+  50% {
+    opacity: 1;
+    transform: translateY(-5px);
+  }
+}
+
+@keyframes badge-magma-pulse {
+  0%,
+  100% {
+    filter: drop-shadow(0 0 5px rgba(234, 88, 12, 0.55));
+  }
+  50% {
+    filter: drop-shadow(0 0 11px rgba(251, 146, 60, 0.92));
+  }
+}
+
+@keyframes badge-ember-rise {
+  0% {
+    transform: translateY(3px) scale(0.9);
+    opacity: 0;
+  }
+  35% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(-9px) scale(0.5);
+    opacity: 0;
+  }
+}
+
+@keyframes badge-void-orbit {
+  0% {
+    transform: rotate(0deg) translateX(2px) rotate(0deg);
+    opacity: 0.75;
+  }
+  50% {
+    opacity: 1;
+  }
+  100% {
+    transform: rotate(360deg) translateX(2px) rotate(-360deg);
+    opacity: 0.75;
+  }
+}
+
+@keyframes badge-uv-scanline {
+  0%,
+  100% {
+    top: 0%;
+    opacity: 0.85;
+  }
+  50% {
+    top: calc(100% - 2px);
+    opacity: 1;
+  }
+}
+
+@keyframes badge-uv-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 9px rgba(139, 92, 246, 0.5), 0 0 16px rgba(34, 211, 238, 0.25);
+  }
+  50% {
+    box-shadow: 0 0 15px rgba(167, 139, 250, 0.85), 0 0 24px rgba(34, 211, 238, 0.52);
+  }
+}
+
+@keyframes badge-lightning-flash {
+  0%,
+  78%,
+  100% {
+    opacity: 0.15;
+  }
+  80% {
+    opacity: 1;
+  }
+  83% {
+    opacity: 0.25;
+  }
+  86% {
+    opacity: 0.98;
+  }
+  91% {
+    opacity: 0.1;
+  }
+}
+
+@keyframes badge-storm-corona {
+  0%,
+  100% {
+    box-shadow: 0 0 8px rgba(56, 189, 248, 0.45), inset 0 0 8px rgba(56, 189, 248, 0.2);
+  }
+  50% {
+    box-shadow: 0 0 16px rgba(34, 211, 238, 0.85), inset 0 0 12px rgba(125, 211, 252, 0.4);
+  }
+}
+
+@keyframes badge-predator-eye {
+  0%,
+  100% {
+    opacity: 0.45;
+    transform: scale(0.9);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.25);
+  }
+}
+
+@keyframes badge-seraph-halo {
+  0%,
+  100% {
+    opacity: 0.55;
+    transform: scale(0.97);
+  }
+  50% {
+    opacity: 0.95;
+    transform: scale(1.06);
+  }
+}
+
+@keyframes badge-elem-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 8px rgba(6, 182, 212, 0.45), 0 0 14px rgba(249, 115, 22, 0.28);
+  }
+  50% {
+    box-shadow: 0 0 14px rgba(34, 197, 94, 0.55), 0 0 20px rgba(253, 224, 71, 0.4);
+  }
+}
+
+@keyframes badge-fairy-dust {
+  0%,
+  100% {
+    transform: translateY(1px) scale(0.9);
+    opacity: 0.45;
+  }
+  50% {
+    transform: translateY(-4px) scale(1.15);
+    opacity: 1;
+  }
+}
+
+@keyframes badge-claw-glow {
+  0%,
+  100% {
+    opacity: 0.55;
+    filter: drop-shadow(0 0 2px #dc2626);
+  }
+  50% {
+    opacity: 1;
+    filter: drop-shadow(0 0 5px #f97316);
+  }
+}
+
+@keyframes badge-confetti-dance {
+  0%,
+  100% {
+    transform: translateY(1px) scale(0.95);
+    opacity: 0.65;
+  }
+  50% {
+    transform: translateY(-3px) scale(1.1);
+    opacity: 1;
+  }
+}
+
+@keyframes badge-holo-sweep {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+/* Plant — Verdant Grovekeeper */
+.hobby-badge.hobby-badge-shaped.hobby-badge-shape-plant-vines {
+  gap: 5px;
+  padding: 4px 13px;
+  border-radius: 999px;
+  color: #f0fdf4;
+  background: linear-gradient(125deg, #07331d 0%, #166534 45%, #0f4c2c 80%, #14532d 100%);
+  background-size: 220% 220%;
+  border: 1.5px solid #86efac;
+  box-shadow:
+    0 0 10px rgba(74, 222, 128, 0.32),
+    inset 0 1px 0 rgba(217, 249, 157, 0.45),
+    inset 0 -2px 5px rgba(4, 24, 14, 0.55);
+  text-shadow: 0 1px 3px rgba(4, 24, 12, 0.85);
+  animation: badge-bg-shift 5s ease-in-out infinite;
+}
+
+.hobby-badge-shape-plant-vines::before {
+  content: '';
+  position: absolute;
+  inset: -4px -6px;
+  border-radius: 999px;
+  background: linear-gradient(
+    90deg,
+    rgba(34, 197, 94, 0.45),
+    rgba(190, 242, 100, 0.4),
+    rgba(16, 185, 129, 0.45)
+  );
+  filter: blur(6px);
+  z-index: -1;
+  pointer-events: none;
+}
+
+.hobby-badge-vine {
+  position: absolute;
+  top: 50%;
+  width: 16px;
+  height: 22px;
+  margin-top: -11px;
+  pointer-events: none;
+  z-index: 3;
+  background-repeat: no-repeat;
+  background-size: contain;
+  animation: badge-leaf-sway 3.8s ease-in-out infinite;
+}
+
+.hobby-badge-vine.vine-l {
+  left: -9px;
+  transform-origin: right center;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 24' fill='none'%3E%3Cpath d='M16 12C11 12 8 8 4 5M16 13C11 15 8 18 4 20' stroke='%234ade80' stroke-width='1.3' stroke-linecap='round'/%3E%3Cpath d='M7 7C3 6 2 3 5 2C7 3 8 5 7 7Z' fill='%2386efac' stroke='%2314532d' stroke-width='0.6'/%3E%3Cpath d='M8 17C4 18 3 21 6 22C8 21 9 19 8 17Z' fill='%234ade80' stroke='%2314532d' stroke-width='0.6'/%3E%3C/svg%3E");
+}
+
+.hobby-badge-vine.vine-r {
+  right: -9px;
+  transform-origin: left center;
+  animation-delay: -1.9s;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 24' fill='none'%3E%3Cpath d='M2 12C7 12 10 8 14 5M2 13C7 15 10 18 14 20' stroke='%234ade80' stroke-width='1.3' stroke-linecap='round'/%3E%3Cpath d='M11 7C15 6 16 3 13 2C11 3 10 5 11 7Z' fill='%2386efac' stroke='%2314532d' stroke-width='0.6'/%3E%3Cpath d='M10 17C14 18 15 21 12 22C10 21 9 19 10 17Z' fill='%234ade80' stroke='%2314532d' stroke-width='0.6'/%3E%3C/svg%3E");
+}
+
+.hobby-badge-fx-spark {
+  position: absolute;
+  pointer-events: none;
+  z-index: 4;
+  border-radius: 999px;
+}
+
+.hobby-badge-shape-plant-vines .hobby-badge-fx-spark {
+  width: 4px;
+  height: 4px;
+  background: #fef08a;
+  box-shadow: 0 0 6px #bef264, 0 0 10px #4ade80;
+}
+
+.hobby-badge-shape-plant-vines .f1 {
+  top: -4px;
+  left: 16%;
+  animation: badge-fey-firefly-a 3.2s ease-in-out infinite;
+}
+
+.hobby-badge-shape-plant-vines .f2 {
+  bottom: -4px;
+  right: 20%;
+  animation: badge-fey-firefly-b 2.7s ease-in-out infinite;
+}
+
+.hobby-badge-shape-plant-vines .f3 {
+  top: -2px;
+  right: 8%;
+  width: 3px;
+  height: 3px;
+  animation: badge-fey-firefly-a 2.4s ease-in-out infinite -1s;
+}
+
+/* Ooze — Venom Alchemist */
+.hobby-badge.hobby-badge-shaped.hobby-badge-shape-ooze-vial {
+  gap: 5px;
+  padding: 4px 12px;
+  border-radius: 6px 6px 12px 12px;
+  color: #f7fee7;
+  border: 1.5px solid #a3e635;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='24' viewBox='0 0 64 24'%3E%3Ccircle cx='10' cy='18' r='2.1' fill='none' stroke='%23d9f99d' stroke-opacity='0.65' stroke-width='0.9'/%3E%3Ccircle cx='28' cy='9' r='1.5' fill='%23bef264' fill-opacity='0.45'/%3E%3Ccircle cx='46' cy='16' r='2.4' fill='none' stroke='%23ecfccb' stroke-opacity='0.6' stroke-width='0.9'/%3E%3Ccircle cx='57' cy='6' r='1.3' fill='%23a3e635' fill-opacity='0.55'/%3E%3C/svg%3E"),
+    linear-gradient(125deg, #052e16 0%, #15803d 38%, #22c55e 65%, #064e3b 100%);
+  background-size: 64px 24px, 220% 220%;
+  text-shadow: 0 1px 3px rgba(5, 46, 22, 0.9);
+  animation:
+    badge-acid-bubbles 2.4s linear infinite,
+    badge-acid-glow 2.4s ease-in-out infinite;
+}
+
+.hobby-badge-shape-ooze-vial::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.28) 0%,
+    transparent 40%,
+    rgba(163, 230, 53, 0.18) 100%
+  );
+  pointer-events: none;
+}
+
+.hobby-badge-shape-ooze-vial .hobby-badge-fx-spark {
+  bottom: -5px;
+  width: 5px;
+  height: 7px;
+  background: radial-gradient(circle at 40% 35%, #ecfccb 0%, #84cc16 55%, #15803d 100%);
+  border-radius: 50% 50% 55% 55% / 65% 65% 40% 40%;
+  filter: drop-shadow(0 0 3px #84cc16);
+}
+
+.hobby-badge-shape-ooze-vial .d1 {
+  left: 22%;
+  animation: badge-acid-drip 2.6s ease-in infinite;
+}
+
+.hobby-badge-shape-ooze-vial .d2 {
+  right: 26%;
+  width: 4px;
+  height: 6px;
+  animation: badge-acid-drip 3.1s ease-in infinite -1.3s;
+}
+
+/* Undead — Lich Soulbinder */
+.hobby-badge-shape-lich-soulfire::before {
+  content: '';
+  position: absolute;
+  left: -4px;
+  right: -4px;
+  top: -9px;
+  bottom: -3px;
+  background: radial-gradient(
+    ellipse at 50% 30%,
+    rgba(52, 211, 153, 0.85) 0%,
+    rgba(16, 185, 129, 0.45) 45%,
+    transparent 74%
+  );
+  filter: blur(6px);
+  z-index: -1;
+  pointer-events: none;
+  transform-origin: center bottom;
+  animation: badge-soulfire-flicker 1.45s ease-in-out infinite;
+}
+
+.hobby-badge-shape-lich-soulfire::after {
+  content: '';
+  position: absolute;
+  inset: -12px -6px -4px -6px;
+  pointer-events: none;
+  z-index: 4;
+  background:
+    radial-gradient(circle at 18% 22%, #d1fae5 0 1.4px, transparent 2.8px),
+    radial-gradient(circle at 52% 8%, #6ee7b7 0 1.8px, transparent 3.4px),
+    radial-gradient(circle at 82% 20%, #a7f3d0 0 1.5px, transparent 3px),
+    radial-gradient(circle at 36% 12%, #34d399 0 1.3px, transparent 2.6px);
+  animation: badge-soul-wisp-rise 1.9s ease-in-out infinite;
+}
+
+.hobby-badge-shape-lich-soulfire .hobby-badge-frame {
+  display: inline-flex;
+  padding: 1.5px;
+  background: linear-gradient(135deg, #065f46 0%, #34d399 35%, #d1fae5 52%, #059669 78%, #064e3b 100%);
+  background-size: 240% 240%;
+  clip-path: polygon(
+    9px 0%,
+    calc(100% - 9px) 0%,
+    100% 50%,
+    calc(100% - 9px) 100%,
+    9px 100%,
+    0% 50%
+  );
+  animation: badge-bg-shift 2.8s ease-in-out infinite;
+}
+
+.hobby-badge-shape-lich-soulfire .hobby-badge-core {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3.5px 14px;
+  color: #ecfdf5;
+  background: linear-gradient(135deg, #04130f 0%, #0d3b2e 50%, #06281f 100%);
+  clip-path: polygon(
+    8px 0%,
+    calc(100% - 8px) 0%,
+    100% 50%,
+    calc(100% - 8px) 100%,
+    8px 100%,
+    0% 50%
+  );
+  text-shadow: 0 0 6px rgba(52, 211, 153, 0.8), 0 1px 2px #000;
+  overflow: hidden;
+}
+
+.hobby-badge-shape-lich-soulfire .hobby-badge-core::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 40%;
+  background: linear-gradient(90deg, transparent, rgba(167, 243, 208, 0.35), transparent);
+  pointer-events: none;
+  animation: badge-sheen-sweep 3.2s ease-in-out infinite;
+}
+
+/* Dragon — Wyrm Keeper */
+.hobby-badge.hobby-badge-shaped.hobby-badge-shape-wyrm-molten {
+  animation: badge-magma-pulse 2s ease-in-out infinite;
+}
+
+.hobby-badge-shape-wyrm-molten .hobby-badge-frame {
+  display: inline-flex;
+  padding: 2px;
+  background: linear-gradient(115deg, #7c2d12 0%, #f97316 25%, #fef08a 45%, #dc2626 70%, #f59e0b 100%);
+  background-size: 260% 260%;
+  clip-path: polygon(
+    8px 0%,
+    calc(100% - 8px) 0%,
+    100% 7px,
+    100% calc(100% - 7px),
+    calc(100% - 8px) 100%,
+    8px 100%,
+    0% calc(100% - 7px),
+    0% 7px
+  );
+  animation: badge-bg-shift 2.1s ease-in-out infinite;
+}
+
+.hobby-badge-shape-wyrm-molten .hobby-badge-core {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3.5px 12px;
+  color: #fff7ed;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='90' height='28' viewBox='0 0 90 28'%3E%3Cpath d='M0 19 L14 14 L22 21 L35 12 L48 18 L63 8 L75 16 L90 11' fill='none' stroke='%23f97316' stroke-opacity='0.55' stroke-width='1.1'/%3E%3Cpath d='M12 4 L22 14 M48 18 L54 27 M63 8 L69 2' fill='none' stroke='%23facc15' stroke-opacity='0.45' stroke-width='0.9'/%3E%3C/svg%3E"),
+    linear-gradient(135deg, #1c120d 0%, #2d160e 50%, #1a0c09 100%);
+  background-size: 90px 28px, 100% 100%;
+  clip-path: polygon(
+    7px 0%,
+    calc(100% - 7px) 0%,
+    100% 6px,
+    100% calc(100% - 6px),
+    calc(100% - 7px) 100%,
+    7px 100%,
+    0% calc(100% - 6px),
+    0% 6px
+  );
+  text-shadow: 0 0 6px rgba(249, 115, 22, 0.85), 0 1px 2px #000;
+}
+
+.hobby-badge-shape-wyrm-molten .hobby-badge-fx-spark {
+  width: 3px;
+  height: 3px;
+  background: #fef08a;
+  box-shadow: 0 0 5px #f97316;
+}
+
+.hobby-badge-shape-wyrm-molten .e1 {
+  left: 18%;
+  top: 0;
+  animation: badge-ember-rise 1.9s ease-out infinite;
+}
+
+.hobby-badge-shape-wyrm-molten .e2 {
+  left: 54%;
+  top: -1px;
+  animation: badge-ember-rise 1.6s ease-out infinite -0.7s;
+}
+
+.hobby-badge-shape-wyrm-molten .e3 {
+  right: 16%;
+  top: 1px;
+  animation: badge-ember-rise 2.2s ease-out infinite -1.2s;
+}
+
+/* Aberration — Planar Riftwalker */
+.hobby-badge-shape-void-rift::before {
+  content: '';
+  position: absolute;
+  inset: -5px -7px;
+  border-radius: 999px;
+  background: linear-gradient(
+    90deg,
+    rgba(168, 85, 247, 0.7),
+    rgba(236, 72, 153, 0.65),
+    rgba(34, 211, 238, 0.65)
+  );
+  filter: blur(7px);
+  z-index: -1;
+  pointer-events: none;
+  animation: badge-founder-halo 2.2s ease-in-out infinite;
+}
+
+.hobby-badge-shape-void-rift .hobby-badge-frame {
+  position: relative;
+  display: inline-flex;
+  padding: 2.5px;
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.hobby-badge-shape-void-rift .hobby-badge-frame::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 240%;
+  aspect-ratio: 1;
+  background: conic-gradient(from 0deg, #581c87, #ec4899, #0ea5e9, #a855f7, #06b6d4, #581c87);
+  animation: badge-border-spin 2.2s linear infinite;
+}
+
+.hobby-badge-shape-void-rift .hobby-badge-core {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3.5px 12px;
+  border-radius: 999px;
+  color: #f5f3ff;
+  background:
+    radial-gradient(circle at 22% 35%, #ffffff 0 0.7px, transparent 1.4px),
+    radial-gradient(circle at 72% 24%, #67e8f9 0 0.9px, transparent 1.7px),
+    radial-gradient(circle at 52% 76%, #f0abfc 0 0.8px, transparent 1.6px),
+    linear-gradient(135deg, #060312 0%, #140829 55%, #050a1f 100%);
+  text-shadow: -1px 0 3px rgba(236, 72, 153, 0.75), 1px 0 3px rgba(34, 211, 238, 0.75);
+}
+
+.hobby-badge-shape-void-rift .hobby-badge-fx-spark {
+  width: 3.5px;
+  height: 3.5px;
+  background: #e879f9;
+  box-shadow: 0 0 6px #22d3ee;
+}
+
+.hobby-badge-shape-void-rift .s1 {
+  top: -4px;
+  left: 20%;
+  animation: badge-void-orbit 3s linear infinite;
+}
+
+.hobby-badge-shape-void-rift .s2 {
+  bottom: -4px;
+  right: 20%;
+  background: #22d3ee;
+  animation: badge-void-orbit 2.5s linear infinite reverse;
+}
+
+/* Construct — Arcane Artificer */
+.hobby-badge.hobby-badge-shaped.hobby-badge-shape-arcane-scan {
+  gap: 5px;
+  padding: 4px 12px;
+  border-radius: 5px;
+  color: #f5f3ff;
+  background: linear-gradient(135deg, #141028 0%, #2a1854 48%, #0c2e40 100%);
+  border: 1.5px solid #a78bfa;
+  box-shadow: inset 0 0 0 1px rgba(245, 198, 92, 0.35);
+  overflow: hidden;
+  text-shadow: 0 0 5px rgba(34, 211, 238, 0.6), 0 1px 2px #000;
+  animation: badge-uv-pulse 2.2s ease-in-out infinite;
+}
+
+.hobby-badge-shape-arcane-scan::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, #22d3ee 20%, #e0f2fe 50%, #c084fc 80%, transparent);
+  box-shadow: 0 0 8px #22d3ee, 0 0 14px #a855f7;
+  z-index: 3;
+  pointer-events: none;
+  animation: badge-uv-scanline 1.9s ease-in-out infinite;
+}
+
+/* Giant — Stormforged Titan */
+.hobby-badge.hobby-badge-shaped.hobby-badge-shape-storm-conduit {
+  gap: 5px;
+  padding: 4px 12px;
+  border-radius: 6px;
+  color: #f0f9ff;
+  background: linear-gradient(135deg, #0f172a 0%, #1e3a5f 48%, #0c1f3d 100%);
+  border: 1.5px solid #38bdf8;
+  text-shadow: 0 0 6px rgba(56, 189, 248, 0.7), 0 1px 2px #020617;
+  animation: badge-storm-corona 2.1s ease-in-out infinite;
+}
+
+.hobby-badge-bolt-overlay {
+  position: absolute;
+  inset: -6px -5px;
+  pointer-events: none;
+  z-index: 4;
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 42' preserveAspectRatio='none' fill='none'%3E%3Cpath d='M12 4 L20 11 L15 16 L24 24' stroke='%23e0f2fe' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M12 4 L20 11 L15 16 L24 24' stroke='%2338bdf8' stroke-width='3.2' stroke-opacity='0.45' stroke-linecap='round'/%3E%3Cpath d='M168 38 L158 29 L164 24 L154 14' stroke='%23e0f2fe' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M168 38 L158 29 L164 24 L154 14' stroke='%2322d3ee' stroke-width='3.2' stroke-opacity='0.45' stroke-linecap='round'/%3E%3Cpath d='M88 2 L95 7 L90 11' stroke='%23bae6fd' stroke-width='1.4' stroke-linecap='round'/%3E%3C/svg%3E");
+  animation: badge-lightning-flash 2.6s linear infinite;
+}
+
+/* Beast — Wildpack Alpha */
+.hobby-badge.hobby-badge-shaped.hobby-badge-shape-primal-fang {
+  filter: drop-shadow(0 2px 5px rgba(45, 32, 10, 0.55));
+}
+
+.hobby-badge-shape-primal-fang .hobby-badge-frame {
+  display: inline-flex;
+  padding: 1.5px;
+  background: linear-gradient(120deg, #4d3312 0%, #d97706 32%, #fde68a 52%, #65a30d 78%, #3f280e 100%);
+  background-size: 240% 240%;
+  clip-path: polygon(
+    6px 0%,
+    calc(100% - 6px) 0%,
+    100% 32%,
+    calc(100% - 5px) 50%,
+    100% 68%,
+    calc(100% - 6px) 100%,
+    6px 100%,
+    0% 68%,
+    5px 50%,
+    0% 32%
+  );
+  animation: badge-bg-shift 3.8s ease-in-out infinite;
+}
+
+.hobby-badge-shape-primal-fang .hobby-badge-core {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3.5px 14px;
+  color: #fef3c7;
+  background: linear-gradient(135deg, #182d16 0%, #3f4d1a 52%, #6b4214 100%);
+  background-size: 200% 200%;
+  clip-path: polygon(
+    5px 0%,
+    calc(100% - 5px) 0%,
+    100% 32%,
+    calc(100% - 5px) 50%,
+    100% 68%,
+    calc(100% - 5px) 100%,
+    5px 100%,
+    0% 68%,
+    5px 50%,
+    0% 32%
+  );
+  text-shadow: 0 1px 3px rgba(10, 16, 6, 0.9);
+  overflow: hidden;
+  animation: badge-bg-shift 4.6s ease-in-out infinite;
+}
+
+.hobby-badge-shape-primal-fang .hobby-badge-core::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 38%;
+  background: linear-gradient(90deg, transparent, rgba(253, 230, 138, 0.34), transparent);
+  pointer-events: none;
+  animation: badge-sheen-sweep 4s ease-in-out infinite;
+}
+
+.hobby-badge-shape-primal-fang .hobby-badge-fx-spark {
+  width: 4px;
+  height: 4px;
+  background: #fbbf24;
+  box-shadow: 0 0 7px #f59e0b;
+  animation: badge-predator-eye 2.4s ease-in-out infinite;
+}
+
+.hobby-badge-shape-primal-fang .e-l {
+  top: -2px;
+  left: 16%;
+}
+
+.hobby-badge-shape-primal-fang .e-r {
+  bottom: -2px;
+  right: 16%;
+  animation-delay: -1.2s;
+}
+
+/* Celestial — Aether Seraph */
+.hobby-badge-shape-seraph-halo::before {
+  content: '';
+  position: absolute;
+  inset: -5px -8px;
+  border-radius: 999px;
+  background: radial-gradient(
+    ellipse at center,
+    rgba(254, 240, 138, 0.78) 0%,
+    rgba(186, 230, 253, 0.45) 55%,
+    transparent 78%
+  );
+  filter: blur(6px);
+  z-index: -1;
+  pointer-events: none;
+  animation: badge-seraph-halo 2.6s ease-in-out infinite;
+}
+
+.hobby-badge-shape-seraph-halo::after {
+  content: '';
+  position: absolute;
+  inset: -9px -8px;
+  pointer-events: none;
+  z-index: 4;
+  background:
+    radial-gradient(circle at 14% 18%, #ffffff 0 1.4px, transparent 2.6px),
+    radial-gradient(circle at 86% 14%, #fef08a 0 1.6px, transparent 2.8px),
+    radial-gradient(circle at 50% 4%, #e0f2fe 0 1.3px, transparent 2.5px),
+    radial-gradient(circle at 78% 94%, #fde68a 0 1.4px, transparent 2.5px);
+  animation: badge-founder-sparks 2.3s ease-in-out infinite;
+}
+
+.hobby-badge-wing {
+  width: 10px;
+  height: 18px;
+  align-self: center;
+  background: linear-gradient(135deg, #fffbeb 0%, #fde68a 55%, #f59e0b 100%);
+  z-index: 1;
+  flex-shrink: 0;
+  filter: drop-shadow(0 0 2px rgba(245, 158, 11, 0.5));
+}
+
+.hobby-badge-wing.wing-l {
+  margin-right: -4px;
+  clip-path: polygon(0 15%, 100% 0, 100% 100%, 28% 82%, 8% 58%, 32% 45%);
+}
+
+.hobby-badge-wing.wing-r {
+  margin-left: -4px;
+  clip-path: polygon(0 0, 100% 15%, 68% 45%, 92% 58%, 72% 82%, 0 100%);
+}
+
+.hobby-badge-shape-seraph-halo .hobby-badge-core {
+  position: relative;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3.5px 12px;
+  border-radius: 999px;
+  color: #422006;
+  border: 1.5px solid #eab308;
+  background: linear-gradient(125deg, #fffbeb 0%, #fef3c7 35%, #dbeafe 70%, #fffbeb 100%);
+  background-size: 220% 220%;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 1px 6px rgba(234, 179, 8, 0.4);
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.85);
+  overflow: hidden;
+  animation: badge-bg-shift 3.8s ease-in-out infinite;
+}
+
+.hobby-badge-shape-seraph-halo .hobby-badge-core::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 38%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.88), transparent);
+  pointer-events: none;
+  animation: badge-sheen-sweep 2.8s ease-in-out infinite;
+}
+
+/* Elemental — Primal Conduit */
+.hobby-badge-shape-elemental-vortex .hobby-badge-frame {
+  position: relative;
+  display: inline-flex;
+  padding: 2.5px;
+  border-radius: 999px;
+  overflow: hidden;
+  animation: badge-elem-pulse 2.8s ease-in-out infinite;
+}
+
+.hobby-badge-shape-elemental-vortex .hobby-badge-frame::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 240%;
+  aspect-ratio: 1;
+  background: conic-gradient(
+    from 0deg,
+    #f97316,
+    #ef4444,
+    #fde047,
+    #22c55e,
+    #06b6d4,
+    #3b82f6,
+    #f97316
+  );
+  animation: badge-border-spin 2.8s linear infinite;
+}
+
+.hobby-badge-shape-elemental-vortex .hobby-badge-core {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3.5px 12px;
+  border-radius: 999px;
+  color: #f8fafc;
+  background: linear-gradient(135deg, #0f172a 0%, #1e293b 52%, #0c1829 100%);
+  text-shadow: 0 1px 2px #000;
+}
+
+/* Fey — Feywild Dreamer */
+.hobby-badge.hobby-badge-shaped.hobby-badge-shape-fey-aurora {
+  gap: 5px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  color: #fdf4ff;
+  border: 1.5px solid #f0abfc;
+  background: linear-gradient(120deg, #3b0764 0%, #a21caf 30%, #0d9488 64%, #4c1d95 100%);
+  background-size: 260% 260%;
+  box-shadow: 0 0 10px rgba(232, 121, 249, 0.45), 0 0 18px rgba(45, 212, 191, 0.3);
+  text-shadow: 0 1px 3px rgba(34, 6, 48, 0.85);
+  animation: badge-bg-shift 4.2s ease-in-out infinite;
+}
+
+.hobby-badge-sheen-clip {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.hobby-badge-shape-fey-aurora .hobby-badge-sheen-clip::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 42%;
+  background: linear-gradient(90deg, transparent, rgba(240, 253, 250, 0.45), transparent);
+  animation: badge-sheen-sweep 3.2s ease-in-out infinite;
+}
+
+.hobby-badge-shape-fey-aurora::after {
+  content: '';
+  position: absolute;
+  inset: -10px -8px;
+  pointer-events: none;
+  z-index: 4;
+  background:
+    radial-gradient(circle at 14% 16%, #fbcfe8 0 1.5px, transparent 2.8px),
+    radial-gradient(circle at 48% 5%, #99f6e4 0 1.6px, transparent 2.8px),
+    radial-gradient(circle at 86% 20%, #e9d5ff 0 1.5px, transparent 2.7px),
+    radial-gradient(circle at 22% 92%, #5eead4 0 1.3px, transparent 2.4px),
+    radial-gradient(circle at 80% 90%, #f9a8d4 0 1.5px, transparent 2.7px);
+  animation: badge-fairy-dust 2.2s ease-in-out infinite;
+}
+
+/* Fiend — Infernal Pactkeeper */
+.hobby-badge-shape-fiend-hellfire::before {
+  content: '';
+  position: absolute;
+  inset: -5px -6px;
+  background: radial-gradient(
+    ellipse at center,
+    rgba(220, 38, 38, 0.72) 0%,
+    rgba(153, 27, 27, 0.35) 55%,
+    transparent 78%
+  );
+  filter: blur(6px);
+  z-index: -1;
+  pointer-events: none;
+  animation: badge-soulfire-flicker 1.6s ease-in-out infinite;
+}
+
+.hobby-badge-shape-fiend-hellfire .hobby-badge-frame {
+  display: inline-flex;
+  padding: 2px;
+  background: linear-gradient(125deg, #450a0a 0%, #ef4444 28%, #fca5a5 48%, #b91c1c 74%, #450a0a 100%);
+  background-size: 240% 240%;
+  clip-path: polygon(
+    0% 10%,
+    10% 0%,
+    24% 8%,
+    76% 8%,
+    90% 0%,
+    100% 10%,
+    96% 50%,
+    100% 90%,
+    90% 100%,
+    76% 92%,
+    24% 92%,
+    10% 100%,
+    0% 90%,
+    4% 50%
+  );
+  animation: badge-bg-shift 2.4s ease-in-out infinite;
+}
+
+.hobby-badge-shape-fiend-hellfire .hobby-badge-core {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 15px;
+  color: #fee2e2;
+  background: linear-gradient(135deg, #1c0505 0%, #7f1d1d 52%, #2b0707 100%);
+  background-size: 220% 220%;
+  clip-path: polygon(
+    1% 12%,
+    10% 2%,
+    24% 10%,
+    76% 10%,
+    90% 2%,
+    99% 12%,
+    95% 50%,
+    99% 88%,
+    90% 98%,
+    76% 90%,
+    24% 90%,
+    10% 98%,
+    1% 88%,
+    5% 50%
+  );
+  text-shadow: 0 0 6px rgba(239, 68, 68, 0.85), 0 1px 2px #000;
+  overflow: hidden;
+  animation: badge-bg-shift 2.9s ease-in-out infinite;
+}
+
+.hobby-badge-shape-fiend-hellfire .hobby-badge-core::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 40%;
+  background: linear-gradient(90deg, transparent, rgba(254, 202, 202, 0.36), transparent);
+  pointer-events: none;
+  animation: badge-sheen-sweep 2.6s ease-in-out infinite;
+}
+
+.hobby-badge-shape-fiend-hellfire .hobby-badge-fx-spark {
+  width: 3px;
+  height: 3px;
+  background: #fca5a5;
+  box-shadow: 0 0 5px #ef4444;
+}
+
+.hobby-badge-shape-fiend-hellfire .c1 {
+  left: 22%;
+  top: 0;
+  animation: badge-ember-rise 1.7s ease-out infinite;
+}
+
+.hobby-badge-shape-fiend-hellfire .c2 {
+  right: 24%;
+  top: 0;
+  animation: badge-ember-rise 2.1s ease-out infinite -0.9s;
+}
+
+/* Humanoid — Guild Vanguard */
+.hobby-badge.hobby-badge-shaped.hobby-badge-shape-vanguard-steel {
+  filter: drop-shadow(0 2px 4px rgba(15, 23, 42, 0.45));
+}
+
+.hobby-badge-shape-vanguard-steel .hobby-badge-frame {
+  display: inline-flex;
+  padding: 2px;
+  border-radius: 5px;
+  background: linear-gradient(125deg, #475569 0%, #f1f5f9 30%, #94a3b8 54%, #e2e8f0 78%, #334155 100%);
+  background-size: 240% 240%;
+  animation: badge-bg-shift 4.2s ease-in-out infinite;
+}
+
+.hobby-badge-shape-vanguard-steel .hobby-badge-core {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3.5px 13px;
+  border-radius: 3px;
+  color: #fff3d6;
+  background: linear-gradient(135deg, #3b0808 0%, #7f1d1d 50%, #4c0a0a 100%);
+  box-shadow: inset 0 0 0 1px rgba(230, 184, 92, 0.52);
+  text-shadow: 0 1px 2px rgba(20, 4, 2, 0.85);
+  overflow: hidden;
+}
+
+.hobby-badge-shape-vanguard-steel .hobby-badge-core::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 34%;
+  background: linear-gradient(90deg, transparent, rgba(241, 245, 249, 0.58), transparent);
+  pointer-events: none;
+  animation: badge-sheen-sweep 3s ease-in-out infinite;
+}
+
+.hobby-badge-shape-vanguard-steel .hobby-badge-rivet {
+  background: #e2e8f0;
+}
+
+/* Monstrosity — Apex Slayer */
+.hobby-badge.hobby-badge-shaped.hobby-badge-shape-apex-claw {
+  padding: 4px 13px;
+  border-radius: 4px;
+  color: #fef2f2;
+  background: linear-gradient(135deg, #18181b 0%, #27272a 52%, #1a1012 100%);
+  border: 1.5px solid #991b1b;
+  box-shadow: 0 0 10px rgba(153, 27, 27, 0.42), inset 0 0 8px rgba(0, 0, 0, 0.65);
+  text-shadow: 0 1px 3px #000;
+  overflow: hidden;
+}
+
+.hobby-badge-claw-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 34' preserveAspectRatio='none' fill='none'%3E%3Cpath d='M18 2 L46 32' stroke='%23dc2626' stroke-opacity='0.52' stroke-width='2.4' stroke-linecap='round'/%3E%3Cpath d='M28 1 L56 31' stroke='%23f97316' stroke-opacity='0.45' stroke-width='1.8' stroke-linecap='round'/%3E%3Cpath d='M126 3 L154 33' stroke='%23ef4444' stroke-opacity='0.42' stroke-width='2.1' stroke-linecap='round'/%3E%3Cpath d='M137 2 L162 30' stroke='%23f97316' stroke-opacity='0.35' stroke-width='1.4' stroke-linecap='round'/%3E%3C/svg%3E");
+  animation: badge-claw-glow 2.1s ease-in-out infinite;
+}
+
+.hobby-badge-mon-content {
+  position: relative;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+/* Special Milestone — Zero Pile of Shame */
+.hobby-badge.hobby-badge-shaped.hobby-badge-shape-sunburst-trophy {
+  gap: 5px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  color: #5b2c06;
+  border: 1.5px solid #f59e0b;
+  background: linear-gradient(120deg, #fffbeb 0%, #fde68a 30%, #fecdd3 58%, #fef3c7 85%, #fde68a 100%);
+  background-size: 240% 240%;
+  box-shadow: 0 0 12px rgba(251, 191, 36, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.7);
+  animation: badge-bg-shift 2.8s ease-in-out infinite;
+}
+
+.hobby-badge-shape-sunburst-trophy .hobby-badge-sheen-clip::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 34%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.82), transparent);
+  animation: badge-sheen-sweep 2.1s ease-in-out infinite;
+}
+
+.hobby-badge-shape-sunburst-trophy::after {
+  content: '';
+  position: absolute;
+  inset: -10px -8px;
+  pointer-events: none;
+  z-index: 4;
+  background:
+    radial-gradient(circle at 12% 16%, #fb7185 0 1.8px, transparent 2.8px),
+    radial-gradient(circle at 36% 4%, #facc15 0 1.6px, transparent 2.6px),
+    radial-gradient(circle at 68% 6%, #34d399 0 1.7px, transparent 2.7px),
+    radial-gradient(circle at 90% 22%, #60a5fa 0 1.6px, transparent 2.6px),
+    radial-gradient(circle at 8% 82%, #facc15 0 1.5px, transparent 2.5px),
+    radial-gradient(circle at 84% 88%, #fb7185 0 1.6px, transparent 2.6px);
+  animation: badge-confetti-dance 1.9s ease-in-out infinite;
+}
+
+/* Special Milestone — Monster Menagerie (Holographic Foil Prism) */
+.hobby-badge.hobby-badge-shaped.hobby-badge-shape-holo-prism {
+  filter: drop-shadow(0 2px 6px rgba(147, 51, 234, 0.35));
+}
+
+.hobby-badge-shape-holo-prism .hobby-badge-frame {
+  display: inline-flex;
+  padding: 2px;
+  background: linear-gradient(110deg, #ff7eb6, #fde047, #67e8f9, #86efac, #c084fc, #ff7eb6);
+  background-size: 320% 320%;
+  clip-path: polygon(
+    10px 0%,
+    calc(100% - 10px) 0%,
+    100% 50%,
+    calc(100% - 10px) 100%,
+    10px 100%,
+    0% 50%
+  );
+  animation: badge-holo-sweep 3.2s ease-in-out infinite;
+}
+
+.hobby-badge-shape-holo-prism .hobby-badge-core {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3.5px 14px;
+  color: #0f172a;
+  background: linear-gradient(115deg, #fce7f3 0%, #fef9c3 25%, #cffafe 50%, #dcfce7 75%, #f3e8ff 100%);
+  background-size: 320% 320%;
+  clip-path: polygon(
+    9px 0%,
+    calc(100% - 9px) 0%,
+    100% 50%,
+    calc(100% - 9px) 100%,
+    9px 100%,
+    0% 50%
+  );
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.75);
+  overflow: hidden;
+  animation: badge-holo-sweep 3.2s ease-in-out infinite;
+}
+
+.hobby-badge-shape-holo-prism .hobby-badge-core::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 40%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.78), transparent);
+  pointer-events: none;
+  animation: badge-sheen-sweep 2.2s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .hobby-badge.hobby-badge-shaped,
   .hobby-badge-shaped .hobby-badge-body,
@@ -2921,7 +4345,12 @@ button.owner-badge:hover {
   .hobby-badge-shaped .hobby-badge-frame,
   .hobby-badge-shaped .hobby-badge-frame::before,
   .hobby-badge-shaped .hobby-badge-core,
-  .hobby-badge-shaped .hobby-badge-core::before {
+  .hobby-badge-shaped .hobby-badge-core::before,
+  .hobby-badge-shaped .hobby-badge-fx-spark,
+  .hobby-badge-shaped .hobby-badge-vine,
+  .hobby-badge-shaped .hobby-badge-bolt-overlay,
+  .hobby-badge-shaped .hobby-badge-claw-overlay,
+  .hobby-badge-shaped .hobby-badge-sheen-clip::before {
     animation: none;
   }
 }

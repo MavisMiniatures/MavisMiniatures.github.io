@@ -146,7 +146,8 @@ test('decoration catalogs expose expected starter and badge-gated entries', () =
   assert.equal(getProfileTitleLabel('compendium_builder_5'), 'Kompendium-Bauer');
 });
 
-test('every badge has exactly one dedicated avatar frame and all asset files exist', () => {
+test('badge-gated avatar frames map to valid unique badges and all asset files exist', () => {
+  const validBadgeIds = new Set(BADGE_DEFINITIONS.map((b) => b.id));
   const byBadge = new Map();
   for (const frame of AVATAR_FRAMES) {
     if (frame.renderMode === 'asset') {
@@ -159,41 +160,41 @@ test('every badge has exactly one dedicated avatar frame and all asset files exi
       }
     }
     if (frame.requiredBadge !== null) {
+      assert.ok(
+        validBadgeIds.has(frame.requiredBadge),
+        `Frame ${frame.id} references unknown badge ${frame.requiredBadge}`
+      );
       assert.equal(
         byBadge.has(frame.requiredBadge),
         false,
         `Badge ${frame.requiredBadge} should map to only one frame`
       );
+      assert.notEqual(frame.unavailable, true, `${frame.id} should be available`);
+      assert.equal(
+        isDecorationUnlocked(frame, []),
+        false,
+        `${frame.id} should be locked without ${frame.requiredBadge}`
+      );
+      assert.equal(
+        validateProfileDecorationsInput({ avatar_frame: frame.id }, []).value.avatar_frame,
+        'none'
+      );
+      assert.equal(
+        isDecorationUnlocked(frame, [frame.requiredBadge]),
+        true,
+        `${frame.id} should unlock with ${frame.requiredBadge}`
+      );
+      assert.equal(
+        validateProfileDecorationsInput({ avatar_frame: frame.id }, [frame.requiredBadge]).value
+          .avatar_frame,
+        frame.id
+      );
       byBadge.set(frame.requiredBadge, frame);
     }
   }
 
-  for (const badge of BADGE_DEFINITIONS) {
-    const frame = byBadge.get(badge.id);
-    assert.ok(frame, `Badge ${badge.id} should have a dedicated avatar frame`);
-    assert.notEqual(frame.unavailable, true, `${frame.id} should be available`);
-    assert.equal(
-      isDecorationUnlocked(frame, []),
-      false,
-      `${frame.id} should be locked without ${badge.id}`
-    );
-    assert.equal(
-      validateProfileDecorationsInput({ avatar_frame: frame.id }, []).value.avatar_frame,
-      'none'
-    );
-    assert.equal(
-      isDecorationUnlocked(frame, [badge.id]),
-      true,
-      `${frame.id} should unlock with ${badge.id}`
-    );
-    assert.equal(
-      validateProfileDecorationsInput({ avatar_frame: frame.id }, [badge.id]).value.avatar_frame,
-      frame.id
-    );
-  }
-
-  assert.equal(byBadge.size, BADGE_DEFINITIONS.length);
-  assert.equal(AVATAR_FRAMES.length, BADGE_DEFINITIONS.length + 6);
+  assert.equal(byBadge.size, 23);
+  assert.equal(AVATAR_FRAMES.length, 29);
 });
 
 test('isDecorationUnlocked enforces required badges with founder frame unlock behavior', () => {

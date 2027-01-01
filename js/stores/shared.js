@@ -87,7 +87,11 @@ export function sanitizeProfileRecord(raw) {
       : [],
     featured_badge: String(raw.featured_badge ?? '').trim(),
     show_decorations_on_cards: raw.show_decorations_on_cards !== false,
+    libraries_count: Math.max(0, Number.parseInt(raw.libraries_count, 10) || 0),
+    forum_activity_count: Math.max(0, Number.parseInt(raw.forum_activity_count, 10) || 0),
+    completed_loans_count: Math.max(0, Number.parseInt(raw.completed_loans_count, 10) || 0),
     lfg_games_count: Math.max(0, Number.parseInt(raw.lfg_games_count, 10) || 0),
+    lfg_signups_count: Math.max(0, Number.parseInt(raw.lfg_signups_count, 10) || 0),
     created_at: raw.created_at || new Date().toISOString(),
     error: raw.error ? String(raw.error) : null,
   };
@@ -159,7 +163,11 @@ export function sanitizePublicContributorRecord(raw) {
             };
           })
       : [],
+    libraries_count: Math.max(0, Number.parseInt(raw.libraries_count, 10) || 0),
+    forum_activity_count: Math.max(0, Number.parseInt(raw.forum_activity_count, 10) || 0),
+    completed_loans_count: Math.max(0, Number.parseInt(raw.completed_loans_count, 10) || 0),
     lfg_games_count: Math.max(0, Number.parseInt(raw.lfg_games_count, 10) || 0),
+    lfg_signups_count: Math.max(0, Number.parseInt(raw.lfg_signups_count, 10) || 0),
     created_at: raw.created_at || null,
   };
 }

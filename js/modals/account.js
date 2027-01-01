@@ -182,6 +182,27 @@ export function renderAccountMenuAvatar() {
   });
 }
 
+function enrichProfileForBadges(profile, publicSelf) {
+  if (!profile) return profile;
+  const maxInt = (a, b) => Math.max(Number.parseInt(a, 10) || 0, Number.parseInt(b, 10) || 0);
+  const localLibsCount = Array.isArray(state.libraries) ? state.libraries.length : 0;
+  const publicLibsCount = Array.isArray(publicSelf?.public_libraries)
+    ? publicSelf.public_libraries.length
+    : 0;
+  return {
+    ...profile,
+    lfg_games_count: maxInt(profile.lfg_games_count, publicSelf?.lfg_games_count),
+    lfg_signups_count: maxInt(profile.lfg_signups_count, publicSelf?.lfg_signups_count),
+    forum_activity_count: maxInt(profile.forum_activity_count, publicSelf?.forum_activity_count),
+    completed_loans_count: maxInt(profile.completed_loans_count, publicSelf?.completed_loans_count),
+    libraries_count: Math.max(
+      maxInt(profile.libraries_count, publicSelf?.libraries_count),
+      localLibsCount,
+      publicLibsCount
+    ),
+  };
+}
+
 function renderDecorationAvatarPreview() {
   if (!els.accountAvatarPreview) return;
   const profile = state.profile;
@@ -337,15 +358,7 @@ export function renderProfileSettingsModal() {
       ownerKey && state.contributorsByName instanceof Map
         ? state.contributorsByName.get(ownerKey)
         : null;
-    const enrichedProfile = profile
-      ? {
-          ...profile,
-          lfg_games_count: Math.max(
-            Number.parseInt(profile.lfg_games_count, 10) || 0,
-            Number.parseInt(publicSelf?.lfg_games_count, 10) || 0
-          ),
-        }
-      : profile;
+    const enrichedProfile = enrichProfileForBadges(profile, publicSelf);
     const displayedBadges = computeContributorBadges(myMinis, enrichedProfile);
     const earnedBadges = computeAllEarnedBadges(myMinis, enrichedProfile);
 
@@ -989,15 +1002,7 @@ export function wireAccountEvents({ onRender = () => {} } = {}) {
       ownerKey && state.contributorsByName instanceof Map
         ? state.contributorsByName.get(ownerKey)
         : null;
-    const enrichedProfile = state.profile
-      ? {
-          ...state.profile,
-          lfg_games_count: Math.max(
-            Number.parseInt(state.profile.lfg_games_count, 10) || 0,
-            Number.parseInt(publicSelf?.lfg_games_count, 10) || 0
-          ),
-        }
-      : state.profile;
+    const enrichedProfile = enrichProfileForBadges(state.profile, publicSelf);
     const earnedBadges = computeAllEarnedBadges(myMinis, enrichedProfile);
     const check = validateProfileDecorationsInput(
       {

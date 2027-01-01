@@ -980,6 +980,150 @@ export const de = {
         label: 'Reiche-Schmied:in',
         desc: '200+ Geländestücke im Kompendium',
       },
+      library_curator_1: {
+        label: 'Regal-Starter:in',
+        desc: '1+ Bibliothek erstellt',
+      },
+      library_curator_2: {
+        label: 'Wälzer-Hüter:in',
+        desc: '2+ Bibliotheken erstellt',
+      },
+      library_curator_5: {
+        label: 'Archiv-Kurator:in',
+        desc: '5+ Bibliotheken erstellt',
+      },
+      library_curator_10: {
+        label: 'Meister-Archivar:in',
+        desc: '10+ Bibliotheken erstellt',
+      },
+      library_curator_20: {
+        label: 'Großbibliothekar:in',
+        desc: '20+ Bibliotheken erstellt',
+      },
+      forum_activity_1: {
+        label: 'Stammtisch-Gast',
+        desc: '1+ Beitrag oder Antwort im Hobby-Forum',
+      },
+      forum_activity_5: {
+        label: 'Hobby-Ratgeber:in',
+        desc: '5+ Beiträge oder Antworten im Hobby-Forum',
+      },
+      forum_activity_15: {
+        label: 'Chronist:in',
+        desc: '15+ Beiträge oder Antworten im Hobby-Forum',
+      },
+      forum_activity_40: {
+        label: 'Gilden-Chronist:in',
+        desc: '40+ Beiträge oder Antworten im Hobby-Forum',
+      },
+      forum_activity_100: {
+        label: 'Großhüter:in des Wissens',
+        desc: '100+ Beiträge oder Antworten im Hobby-Forum',
+      },
+      lending_veteran_1: {
+        label: 'Erste Übergabe',
+        desc: '1+ abgeschlossene Miniaturen-Leihe',
+      },
+      lending_veteran_5: {
+        label: 'Verlässliche:r Kurier:in',
+        desc: '5+ abgeschlossene Miniaturen-Leihen',
+      },
+      lending_veteran_15: {
+        label: 'Tavernen-Bote',
+        desc: '15+ abgeschlossene Miniaturen-Leihen',
+      },
+      lending_veteran_30: {
+        label: 'Gilden-Quartiermeister:in',
+        desc: '30+ abgeschlossene Miniaturen-Leihen',
+      },
+      lending_veteran_60: {
+        label: 'Eidtreue:r Verwalter:in',
+        desc: '60+ abgeschlossene Miniaturen-Leihen',
+      },
+      tabletop_adventurer_1: {
+        label: 'Gruppen-Rekrut:in',
+        desc: 'Für 1+ LFG-Runde als Spieler:in bestätigt',
+      },
+      tabletop_adventurer_5: {
+        label: 'Dungeon-Gänger:in',
+        desc: 'Für 5+ LFG-Runden als Spieler:in bestätigt',
+      },
+      tabletop_adventurer_10: {
+        label: 'Erfahrene:r Abenteurer:in',
+        desc: 'Für 10+ LFG-Runden als Spieler:in bestätigt',
+      },
+      tabletop_adventurer_20: {
+        label: 'Champion der Reiche',
+        desc: 'Für 20+ LFG-Runden als Spieler:in bestätigt',
+      },
+      tabletop_adventurer_50: {
+        label: 'Tabletop-Legende',
+        desc: 'Für 50+ LFG-Runden als Spieler:in bestätigt',
+      },
+      aberration_master: {
+        label: 'Planar Riftwalker',
+        desc: '10+ einzelne Aberration-Einträge',
+      },
+      beast_master: {
+        label: 'Wildrudel-Alpha',
+        desc: '10+ einzelne Tier-Einträge',
+      },
+      celestial_master: {
+        label: 'Äther-Seraph',
+        desc: '10+ einzelne Himmlisch-Einträge',
+      },
+      construct_master: {
+        label: 'Arkan-Tüftler:in',
+        desc: '10+ einzelne Konstrukt-Einträge',
+      },
+      dragon_master: {
+        label: 'Wyrm-Hüter:in',
+        desc: '10+ einzelne Drachen-Einträge',
+      },
+      elemental_master: {
+        label: 'Ur-Leiter:in',
+        desc: '10+ einzelne Elementar-Einträge',
+      },
+      fey_master: {
+        label: 'Feenwildnis-Träumer:in',
+        desc: '10+ einzelne Feen-Einträge',
+      },
+      fiend_master: {
+        label: 'Höllenpakt-Hüter:in',
+        desc: '10+ einzelne Unhold-Einträge',
+      },
+      giant_master: {
+        label: 'Sturmgeschmiedeter Titan',
+        desc: '10+ einzelne Riesen-Einträge',
+      },
+      humanoid_master: {
+        label: 'Gilden-Vorhut',
+        desc: '10+ einzelne Humanoid-Einträge',
+      },
+      monstrosity_master: {
+        label: 'Apex-Jäger:in',
+        desc: '10+ einzelne Monstrosität-Einträge',
+      },
+      ooze_master: {
+        label: 'Gift-Alchemist:in',
+        desc: '10+ einzelne Schlick-Einträge',
+      },
+      plant_master: {
+        label: 'Grünhain-Hüter:in',
+        desc: '10+ einzelne Pflanzen-Einträge',
+      },
+      undead_master: {
+        label: 'Lich-Seelenbinder:in',
+        desc: '10+ einzelne Untoten-Einträge',
+      },
+      zero_pile_of_shame: {
+        label: 'Kein grauer Berg',
+        desc: '10+ Miniaturen und 100 % als bemalt markiert',
+      },
+      monster_menagerie: {
+        label: 'Monster-Menagerie',
+        desc: '1+ Eintrag in allen 14 Kreaturentypen (ohne Gelände & Sonstige)',
+      },
     },
   },
   decorations: {
