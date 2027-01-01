@@ -59,38 +59,45 @@ const DEMO_CONTESTS_KEY = 'mavis_demo_contests_v1';
 const DEMO_FORUM_KEY = 'mavis_demo_forum_v1';
 const DEMO_DMS_KEY = 'mavis_demo_dms_v1';
 
-const SEED_DEMO_CONTESTS = [
-  {
-    id: 'demo-contest-1',
-    title: 'Winter Dragon Challenge',
-    theme: 'Frost, Ice & Snow Bases',
-    description:
-      'Paint your favorite cold-themed monster or hero with a snowy base. Voting opens after entries close!',
-    status: 'voting',
-    badge_id: 'contest_winner',
-    created_by: 'demo-mavis',
-    created_by_name: 'Mavis',
-    winner_entry_id: null,
-    winner_user_id: null,
-    winner_name: '',
-    entries: [
-      {
-        id: 'demo-entry-1',
-        contest_id: 'demo-contest-1',
-        user_id: 'demo-mavis',
-        author_name: 'Mavis',
-        miniature_id: SEED_MINIATURES[0]?.id || '',
-        miniature_name: SEED_MINIATURES[0]?.name || 'Miniature',
-        image_url: SEED_MINIATURES[0]?.image_url || '',
-        note: 'Drybrushed pale blue highlights and Valhallan Blizzard snow.',
-        votes: [],
-        created_at: '2026-12-19T12:00:00.000Z',
-      },
-    ],
-    created_at: '2026-12-15T10:00:00.000Z',
-    updated_at: '2026-12-19T12:00:00.000Z',
-  },
-];
+function buildSeedDemoContests() {
+  const now = Date.now();
+  const dayMs = 86400000;
+  return [
+    {
+      id: 'demo-contest-1',
+      title: 'Winter Dragon Challenge',
+      theme: 'Frost, Ice & Snow Bases',
+      description:
+        'Paint your favorite cold-themed monster or hero with a snowy base. Voting opens after entries close!',
+      status: 'voting',
+      badge_id: 'contest_winner',
+      created_by: 'demo-mavis',
+      created_by_name: 'Mavis',
+      winner_entry_id: null,
+      winner_user_id: null,
+      winner_name: '',
+      submissions_end_at: new Date(now - dayMs).toISOString(),
+      voting_end_at: new Date(now + 5 * dayMs).toISOString(),
+      winner_display_until: new Date(now + 12 * dayMs).toISOString(),
+      entries: [
+        {
+          id: 'demo-entry-1',
+          contest_id: 'demo-contest-1',
+          user_id: 'demo-mavis',
+          author_name: 'Mavis',
+          miniature_id: SEED_MINIATURES[0]?.id || '',
+          miniature_name: SEED_MINIATURES[0]?.name || 'Miniature',
+          image_url: SEED_MINIATURES[0]?.image_url || '',
+          note: 'Drybrushed pale blue highlights and Valhallan Blizzard snow.',
+          votes: [],
+          created_at: new Date(now - 3 * dayMs).toISOString(),
+        },
+      ],
+      created_at: new Date(now - 10 * dayMs).toISOString(),
+      updated_at: new Date(now - dayMs).toISOString(),
+    },
+  ];
+}
 
 const SEED_DEMO_FORUM = [
   {
@@ -1626,12 +1633,78 @@ export function createDemoStore() {
       let list;
       try {
         const raw = localStorage.getItem(DEMO_CONTESTS_KEY);
-        list = raw ? JSON.parse(raw) : SEED_DEMO_CONTESTS;
+        list = raw ? JSON.parse(raw) : buildSeedDemoContests();
       } catch {
-        list = SEED_DEMO_CONTESTS;
+        list = buildSeedDemoContests();
       }
+      const contests = (Array.isArray(list) ? list : buildSeedDemoContests()).map(
+        sanitizeContestRecord
+      );
+      const nowMs = Date.now();
+      const dayMs = 86400000;
+      let changed = false;
+      let profilesChanged = false;
+      let profiles = null;
+
+      for (let i = 0; i < contests.length; i++) {
+        const c = contests[i];
+        const subMs = c.submissions_end_at ? Date.parse(c.submissions_end_at) : null;
+        const voteMs = c.voting_end_at ? Date.parse(c.voting_end_at) : null;
+
+        if (c.status === 'open' && subMs !== null && Number.isFinite(subMs) && nowMs >= subMs) {
+          if (voteMs === null || !Number.isFinite(voteMs) || nowMs < voteMs) {
+            contests[i] = sanitizeContestRecord({
+              ...c,
+              status: 'voting',
+              updated_at: new Date(nowMs).toISOString(),
+            });
+            changed = true;
+            continue;
+          }
+        }
+
+        if (
+          (c.status === 'open' || c.status === 'voting') &&
+          voteMs !== null &&
+          Number.isFinite(voteMs) &&
+          nowMs >= voteMs
+        ) {
+          const sorted = [...c.entries].sort(
+            (a, b) => (b.votes?.length || 0) - (a.votes?.length || 0)
+          );
+          const winner = sorted[0] || null;
+          contests[i] = sanitizeContestRecord({
+            ...c,
+            status: 'completed',
+            winner_entry_id: winner?.id || null,
+            winner_user_id: winner?.user_id || null,
+            winner_name: winner?.author_name || '',
+            winner_display_until:
+              c.winner_display_until || new Date(nowMs + 7 * dayMs).toISOString(),
+            updated_at: new Date(nowMs).toISOString(),
+          });
+          changed = true;
+          if (winner?.user_id && c.badge_id) {
+            if (!profiles) profiles = loadProfiles();
+            const pIdx = profiles.findIndex((p) => p.id === winner.user_id);
+            if (pIdx !== -1 && !profiles[pIdx].badges.includes(c.badge_id)) {
+              profiles[pIdx].badges = [...profiles[pIdx].badges, c.badge_id];
+              profilesChanged = true;
+            }
+          }
+        }
+      }
+
+      if (changed) {
+        localStorage.setItem(DEMO_CONTESTS_KEY, JSON.stringify(contests));
+      }
+      if (profilesChanged && profiles) {
+        saveProfiles(profiles);
+        notifyAuth();
+      }
+
       return {
-        contests: (Array.isArray(list) ? list : SEED_DEMO_CONTESTS).map(sanitizeContestRecord),
+        contests,
         tableMissing: false,
       };
     },
@@ -1664,10 +1737,40 @@ export function createDemoStore() {
       const { contests } = await this.listPaintingContests();
       const idx = contests.findIndex((c) => c.id === contestId);
       if (idx === -1) throw new Error(t('store.contestsNotFound'));
+      const current = contests[idx];
+      let { submissions_end_at, voting_end_at, winner_display_until } = current;
+      const nowMs = Date.now();
+      const dayMs = 86400000;
+      if (status === 'voting') {
+        const subMs = submissions_end_at ? Date.parse(submissions_end_at) : null;
+        if (subMs !== null && Number.isFinite(subMs) && subMs > nowMs) {
+          const voteMs = voting_end_at ? Date.parse(voting_end_at) : null;
+          const winMs = winner_display_until ? Date.parse(winner_display_until) : null;
+          const votingDuration =
+            voteMs !== null && Number.isFinite(voteMs) && voteMs > subMs
+              ? voteMs - subMs
+              : 7 * dayMs;
+          const winnerDuration =
+            winMs !== null &&
+            Number.isFinite(winMs) &&
+            voteMs !== null &&
+            Number.isFinite(voteMs) &&
+            winMs > voteMs
+              ? winMs - voteMs
+              : 7 * dayMs;
+          const newVoteEnd = nowMs + votingDuration;
+          submissions_end_at = new Date(nowMs).toISOString();
+          voting_end_at = new Date(newVoteEnd).toISOString();
+          winner_display_until = new Date(newVoteEnd + winnerDuration).toISOString();
+        }
+      }
       contests[idx] = sanitizeContestRecord({
-        ...contests[idx],
+        ...current,
         status,
-        updated_at: new Date().toISOString(),
+        submissions_end_at,
+        voting_end_at,
+        winner_display_until,
+        updated_at: new Date(nowMs).toISOString(),
       });
       localStorage.setItem(DEMO_CONTESTS_KEY, JSON.stringify(contests));
       return contests[idx];
@@ -1756,13 +1859,43 @@ export function createDemoStore() {
         (a, b) => (b.votes?.length || 0) - (a.votes?.length || 0)
       );
       const winner = sorted[0] || null;
+      const nowMs = Date.now();
+      const dayMs = 86400000;
+      const subMs = contest.submissions_end_at ? Date.parse(contest.submissions_end_at) : null;
+      const voteMs = contest.voting_end_at ? Date.parse(contest.voting_end_at) : null;
+      const winMs = contest.winner_display_until ? Date.parse(contest.winner_display_until) : null;
+      const winnerDuration = Math.max(
+        winMs !== null &&
+          Number.isFinite(winMs) &&
+          voteMs !== null &&
+          Number.isFinite(voteMs) &&
+          winMs > voteMs
+          ? winMs - voteMs
+          : 7 * dayMs,
+        dayMs
+      );
       contests[idx] = sanitizeContestRecord({
         ...contest,
         status: 'completed',
         winner_entry_id: winner?.id || null,
         winner_user_id: winner?.user_id || null,
         winner_name: winner?.author_name || '',
-        updated_at: new Date().toISOString(),
+        submissions_end_at:
+          subMs !== null && Number.isFinite(subMs) && subMs > nowMs
+            ? new Date(nowMs).toISOString()
+            : contest.submissions_end_at,
+        voting_end_at:
+          voteMs !== null && Number.isFinite(voteMs) && voteMs > nowMs
+            ? new Date(nowMs).toISOString()
+            : contest.voting_end_at,
+        winner_display_until:
+          winMs !== null &&
+          Number.isFinite(winMs) &&
+          winMs > nowMs &&
+          (voteMs === null || !Number.isFinite(voteMs) || voteMs <= nowMs)
+            ? contest.winner_display_until
+            : new Date(nowMs + winnerDuration).toISOString(),
+        updated_at: new Date(nowMs).toISOString(),
       });
       localStorage.setItem(DEMO_CONTESTS_KEY, JSON.stringify(contests));
       if (winner?.user_id && contest.badge_id) {

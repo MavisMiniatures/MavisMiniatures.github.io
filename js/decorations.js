@@ -57,6 +57,15 @@ export const AVATAR_FRAMES = [
     staticArtUrl: null,
     bleed: null,
   },
+  {
+    id: 'crimson_wax_seal',
+    requiredBadge: null,
+    animated: false,
+    renderMode: 'asset',
+    artUrl: '/frames/crimson-wax-seal.png',
+    staticArtUrl: null,
+    bleed: '-42%',
+  },
 
   // Awarded prestige badges
   {

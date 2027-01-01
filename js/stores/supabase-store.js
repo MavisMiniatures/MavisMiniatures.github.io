@@ -1929,6 +1929,11 @@ export function createSupabaseStore() {
 
     async listPaintingContests() {
       const supabase = await getClient();
+      try {
+        await supabase.rpc('sync_painting_contest_phases');
+      } catch {
+        // Non-fatal; older deployments without the schedule RPC still list contests
+      }
       const { data: contests, error } = await supabase
         .from('painting_contests')
         .select('*')
@@ -1983,16 +1988,34 @@ export function createSupabaseStore() {
       const supabase = await getClient();
       const user = currentUser || (await supabase.auth.getUser()).data?.user;
       if (!user || !currentProfile) throw new Error(t('store.contestsModeratorsOnly'));
-      const { data, error } = await supabase
+      const insertRow = {
+        ...check.value,
+        status: 'open',
+        created_by: user.id,
+        created_by_name: currentProfile.username || displayNameFromUser(user),
+      };
+      let { data, error } = await supabase
         .from('painting_contests')
-        .insert({
-          ...check.value,
-          status: 'open',
-          created_by: user.id,
-          created_by_name: currentProfile.username || displayNameFromUser(user),
-        })
+        .insert(insertRow)
         .select()
         .single();
+      if (
+        error &&
+        ['42703', 'PGRST204'].includes(String(error.code ?? '')) &&
+        String(error.message ?? '')
+          .toLowerCase()
+          .includes('submissions_end_at')
+      ) {
+        const legacyRow = { ...insertRow };
+        delete legacyRow.submissions_end_at;
+        delete legacyRow.voting_end_at;
+        delete legacyRow.winner_display_until;
+        ({ data, error } = await supabase
+          .from('painting_contests')
+          .insert(legacyRow)
+          .select()
+          .single());
+      }
       if (error) {
         if (isMissingContestsSchemaError(error)) {
           throw new Error(t('store.contestsMigrationRequired'));
@@ -2004,12 +2027,63 @@ export function createSupabaseStore() {
 
     async updateContestStatus(contestId, status) {
       const supabase = await getClient();
-      const { data, error } = await supabase
+      const updatePayload = { status };
+      if (status === 'voting') {
+        const { data: current } = await supabase
+          .from('painting_contests')
+          .select('submissions_end_at, voting_end_at, winner_display_until')
+          .eq('id', contestId)
+          .maybeSingle();
+        if (current) {
+          const nowMs = Date.now();
+          const subMs = current.submissions_end_at ? Date.parse(current.submissions_end_at) : null;
+          if (subMs !== null && Number.isFinite(subMs) && subMs > nowMs) {
+            const voteMs = current.voting_end_at ? Date.parse(current.voting_end_at) : null;
+            const winMs = current.winner_display_until
+              ? Date.parse(current.winner_display_until)
+              : null;
+            const dayMs = 86400000;
+            const votingDuration =
+              voteMs !== null && Number.isFinite(voteMs) && voteMs > subMs
+                ? voteMs - subMs
+                : 7 * dayMs;
+            const winnerDuration =
+              winMs !== null &&
+              Number.isFinite(winMs) &&
+              voteMs !== null &&
+              Number.isFinite(voteMs) &&
+              winMs > voteMs
+                ? winMs - voteMs
+                : 7 * dayMs;
+            const newVoteEnd = nowMs + votingDuration;
+            updatePayload.submissions_end_at = new Date(nowMs).toISOString();
+            updatePayload.voting_end_at = new Date(newVoteEnd).toISOString();
+            updatePayload.winner_display_until = new Date(
+              newVoteEnd + winnerDuration
+            ).toISOString();
+          }
+        }
+      }
+      let { data, error } = await supabase
         .from('painting_contests')
-        .update({ status })
+        .update(updatePayload)
         .eq('id', contestId)
         .select()
         .single();
+      if (
+        error &&
+        ['42703', 'PGRST204'].includes(String(error.code ?? '')) &&
+        String(error.message ?? '')
+          .toLowerCase()
+          .includes('submissions_end_at')
+      ) {
+        ({ data, error } = await supabase
+          .from('painting_contests')
+          .update({ status })
+          .eq('id', contestId)
+          .select()
+          .single());
+      }
       if (error) {
         if (isMissingContestsSchemaError(error)) {
           throw new Error(t('store.contestsMigrationRequired'));

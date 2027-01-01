@@ -5,11 +5,14 @@ import {
   BADGE_BRUSH_ICONS,
   BADGE_DEFINITIONS,
   BADGE_SHAPES,
+  CONTEST_BADGE_DEFINITIONS,
   computeAllEarnedBadges,
   computeContributorBadges,
   createBadgeElement,
+  getAwardedContestBadgeIds,
   getBadgeDefinition,
   getBadgeDisplay,
+  getContestBadgeOptions,
 } from '../js/badges.js';
 import { setLocale } from '../js/i18n.js';
 
@@ -298,4 +301,105 @@ test('multi-quantity miniature entries count each mini individually for badges',
     'compendium_builder_5',
     'terrain_architect_5',
   ]);
+});
+
+test('contest winner badges are registered, render custom shapes, and exclude already-awarded badges', () => {
+  const expectedIds = [
+    'contest_winner',
+    'mini_painter',
+    'brush_virtuoso',
+    'color_alchemist',
+    'brushstroke_banner',
+    'golden_brush',
+  ];
+  assert.deepEqual(
+    CONTEST_BADGE_DEFINITIONS.map((d) => d.id),
+    expectedIds
+  );
+
+  for (const id of expectedIds) {
+    assert.ok(getBadgeDefinition(id), `Expected contest badge ${id} to be registered`);
+    setLocale('en', { persist: false });
+    const enDisplay = getBadgeDisplay(id);
+    assert.notEqual(enDisplay.label, id, `Missing EN label for ${id}`);
+    assert.ok(enDisplay.desc.length > 0, `Missing EN desc for ${id}`);
+    setLocale('de', { persist: false });
+    const deDisplay = getBadgeDisplay(id);
+    assert.notEqual(deDisplay.label, id, `Missing DE label for ${id}`);
+    assert.ok(deDisplay.desc.length > 0, `Missing DE desc for ${id}`);
+  }
+  setLocale('en', { persist: false });
+
+  const mockDoc = {
+    createElement(tag) {
+      return {
+        tagName: tag.toUpperCase(),
+        className: '',
+        title: '',
+        textContent: '',
+        src: '',
+        alt: '',
+        children: [],
+        setAttribute() {},
+        appendChild(child) {
+          this.children.push(child);
+        },
+      };
+    },
+  };
+
+  assert.equal(getBadgeDisplay('brushstroke_banner').icon, '');
+  const strokeEl = createBadgeElement('brushstroke_banner', mockDoc);
+  assert.ok(strokeEl.className.includes('hobby-badge-shape-brushstroke-banner'));
+  assert.equal(strokeEl.children[0].className, 'hobby-badge-stroke-bg');
+  assert.equal(strokeEl.children[1].className, 'hobby-badge-stroke-label');
+  assert.equal(strokeEl.children[1].children.length, 1);
+  assert.equal(strokeEl.children[2].className, 'hobby-badge-stroke-tool');
+
+  const goldenEl = createBadgeElement('golden_brush', mockDoc);
+  assert.ok(goldenEl.className.includes('hobby-badge-shape-golden-brush'));
+  assert.equal(goldenEl.children[0].className, 'hobby-badge-frame');
+  assert.equal(goldenEl.children[0].children[0].className, 'hobby-badge-core');
+
+  const contributorsMap = new Map([
+    ['mavis', { username: 'Mavis', badges: ['founder', 'mini_painter'] }],
+  ]);
+  const contests = [
+    {
+      id: 'c1',
+      status: 'completed',
+      badge_id: 'golden_brush',
+      winner_name: 'Alex',
+    },
+    {
+      id: 'c2',
+      status: 'completed',
+      badge_id: 'color_alchemist',
+      winner_name: '',
+      winner_user_id: null,
+      winner_entry_id: null,
+    },
+    {
+      id: 'c3',
+      status: 'voting',
+      badge_id: 'brush_virtuoso',
+      winner_name: '',
+    },
+  ];
+
+  const awarded = getAwardedContestBadgeIds(contests, contributorsMap);
+  assert.deepEqual([...awarded].sort(), ['golden_brush', 'mini_painter']);
+
+  const awardedFromArray = getAwardedContestBadgeIds(contests, [
+    { username: 'Mavis', badges: ['brushstroke_banner'] },
+  ]);
+  assert.deepEqual([...awardedFromArray].sort(), ['brushstroke_banner', 'golden_brush']);
+
+  const options = getContestBadgeOptions(contests, contributorsMap);
+  const byId = new Map(options.map((o) => [o.id, o]));
+  assert.equal(byId.get('mini_painter').awarded, true);
+  assert.equal(byId.get('golden_brush').awarded, true);
+  assert.equal(byId.get('color_alchemist').awarded, false);
+  assert.equal(byId.get('brush_virtuoso').awarded, false);
+  assert.equal(byId.get('contest_winner').awarded, false);
 });

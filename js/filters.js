@@ -1600,7 +1600,8 @@ export function parseModalRoute(search) {
     return { type: 'lfg' };
   }
   if (modal === 'contests') {
-    return { type: 'contests' };
+    const contestId = String(params.get('contest') ?? '').trim();
+    return contestId ? { type: 'contests', contestId } : { type: 'contests' };
   }
   if (modal === 'forum') {
     return { type: 'forum' };
@@ -1631,6 +1632,7 @@ export function buildModalSearch(currentSearch, route) {
   params.delete('modal');
   params.delete('tab');
   params.delete('user');
+  params.delete('contest');
 
   if (route && route.type === 'mini' && route.id) {
     params.set('mini', String(route.id));
@@ -1662,6 +1664,9 @@ export function buildModalSearch(currentSearch, route) {
     params.set('modal', 'lfg');
   } else if (route && route.type === 'contests') {
     params.set('modal', 'contests');
+    if (route.contestId) {
+      params.set('contest', String(route.contestId));
+    }
   } else if (route && route.type === 'forum') {
     params.set('modal', 'forum');
   } else if (route && route.type === 'messages') {
@@ -2077,12 +2082,33 @@ export function buildLoansStateFingerprint(loans = [], availability = new Map())
   return `${loanParts.join('|')}#${availParts.join('|')}`;
 }
 
+export const CONTEST_PHASE_DEFAULTS = {
+  submissionDays: 14,
+  votingDays: 7,
+  winnerDays: 7,
+};
+
+const DAY_MS = 86400000;
+const DEFAULT_WINNER_DISPLAY_MS = CONTEST_PHASE_DEFAULTS.winnerDays * DAY_MS;
+
+function parseContestDurationDays(rawValue, fallback, min, max, errorKey) {
+  if (rawValue === undefined || rawValue === null || String(rawValue).trim() === '') {
+    return { valid: true, value: fallback, error: '' };
+  }
+  const num = Number(rawValue);
+  if (!Number.isInteger(num) || num < min || num > max) {
+    return { valid: false, value: null, error: t(errorKey, { min, max }) };
+  }
+  return { valid: true, value: num, error: '' };
+}
+
 /**
  * Validates a painting contest creation form submission (#53).
  * @param {object} [input={}]
+ * @param {number} [now=Date.now()]
  * @returns {{ valid: boolean, value: object|null, error: string }}
  */
-export function validateContestInput(input = {}) {
+export function validateContestInput(input = {}, now = Date.now()) {
   const title = String(input.title ?? '').trim();
   const theme = String(input.theme ?? '').trim();
   const description = String(input.description ?? '').trim();
@@ -2101,10 +2127,154 @@ export function validateContestInput(input = {}) {
     return { valid: false, value: null, error: t('validation.contestBadgeLength') };
   }
 
+  const subCheck = parseContestDurationDays(
+    input.submission_days,
+    CONTEST_PHASE_DEFAULTS.submissionDays,
+    1,
+    180,
+    'validation.contestSubmissionDays'
+  );
+  if (!subCheck.valid) return { valid: false, value: null, error: subCheck.error };
+
+  const voteCheck = parseContestDurationDays(
+    input.voting_days,
+    CONTEST_PHASE_DEFAULTS.votingDays,
+    1,
+    90,
+    'validation.contestVotingDays'
+  );
+  if (!voteCheck.valid) return { valid: false, value: null, error: voteCheck.error };
+
+  const winCheck = parseContestDurationDays(
+    input.winner_days,
+    CONTEST_PHASE_DEFAULTS.winnerDays,
+    1,
+    90,
+    'validation.contestWinnerDays'
+  );
+  if (!winCheck.valid) return { valid: false, value: null, error: winCheck.error };
+
+  const submissionsEndMs = now + subCheck.value * DAY_MS;
+  const votingEndMs = submissionsEndMs + voteCheck.value * DAY_MS;
+  const winnerUntilMs = votingEndMs + winCheck.value * DAY_MS;
+
   return {
     valid: true,
-    value: { title, theme, description, badge_id },
+    value: {
+      title,
+      theme,
+      description,
+      badge_id,
+      submissions_end_at: new Date(submissionsEndMs).toISOString(),
+      voting_end_at: new Date(votingEndMs).toISOString(),
+      winner_display_until: new Date(winnerUntilMs).toISOString(),
+    },
     error: '',
+  };
+}
+
+function parseTimestampMs(value) {
+  if (!value) return null;
+  const ms = Date.parse(String(value));
+  return Number.isFinite(ms) ? ms : null;
+}
+
+/**
+ * Determines the effective 3-stage lifecycle phase of a painting contest.
+ * @param {object|null|undefined} contest
+ * @param {number} [now=Date.now()]
+ * @returns {'submissions'|'voting'|'winner'|'archived'}
+ */
+export function getEffectiveContestPhase(contest, now = Date.now()) {
+  if (!contest) return 'archived';
+  const submissionsEndMs = parseTimestampMs(contest.submissions_end_at);
+  const votingEndMs = parseTimestampMs(contest.voting_end_at);
+  const winnerUntilMs = parseTimestampMs(contest.winner_display_until);
+
+  if (contest.status === 'completed') {
+    if (winnerUntilMs !== null) {
+      return now < winnerUntilMs ? 'winner' : 'archived';
+    }
+    const updatedMs = parseTimestampMs(contest.updated_at ?? contest.created_at);
+    if (updatedMs !== null && now < updatedMs + DEFAULT_WINNER_DISPLAY_MS) {
+      return 'winner';
+    }
+    return 'archived';
+  }
+
+  if (votingEndMs !== null && now >= votingEndMs) {
+    if (winnerUntilMs !== null) {
+      return now < winnerUntilMs ? 'winner' : 'archived';
+    }
+    return now < votingEndMs + DEFAULT_WINNER_DISPLAY_MS ? 'winner' : 'archived';
+  }
+
+  if (contest.status === 'voting') {
+    return 'voting';
+  }
+
+  if (submissionsEndMs !== null && now >= submissionsEndMs) {
+    return 'voting';
+  }
+
+  return 'submissions';
+}
+
+const BANNER_PHASE_PRIORITY = {
+  voting: 0,
+  submissions: 1,
+  winner: 2,
+};
+
+/**
+ * Selects the highest-priority non-dismissed active contest for the site-wide banner.
+ * Dismissals are scoped per contest and phase (`${contest.id}:${phase}`).
+ * @param {Array<object>} contests
+ * @param {Set<string>|Array<string>} [dismissedKeys=new Set()]
+ * @param {number} [now=Date.now()]
+ * @returns {{ contest: object, phase: 'submissions'|'voting'|'winner', dismissKey: string, endsAt: string|null }|null}
+ */
+export function getContestBannerState(contests, dismissedKeys = new Set(), now = Date.now()) {
+  const list = Array.isArray(contests) ? contests : [];
+  const dismissed =
+    dismissedKeys instanceof Set
+      ? dismissedKeys
+      : new Set(Array.isArray(dismissedKeys) ? dismissedKeys : []);
+
+  const candidates = [];
+  for (const contest of list) {
+    if (!contest || !contest.id) continue;
+    const phase = getEffectiveContestPhase(contest, now);
+    if (phase === 'archived') continue;
+    const dismissKey = `${contest.id}:${phase}`;
+    if (dismissed.has(dismissKey)) continue;
+    const endsAt =
+      phase === 'submissions'
+        ? contest.submissions_end_at || null
+        : phase === 'voting'
+          ? contest.voting_end_at || null
+          : contest.winner_display_until || null;
+    candidates.push({
+      contest,
+      phase,
+      dismissKey,
+      endsAt,
+      priority: BANNER_PHASE_PRIORITY[phase] ?? 99,
+      createdMs: parseTimestampMs(contest.created_at) ?? 0,
+    });
+  }
+
+  if (candidates.length === 0) return null;
+  candidates.sort((a, b) => {
+    if (a.priority !== b.priority) return a.priority - b.priority;
+    return b.createdMs - a.createdMs;
+  });
+  const top = candidates[0];
+  return {
+    contest: top.contest,
+    phase: top.phase,
+    dismissKey: top.dismissKey,
+    endsAt: top.endsAt,
   };
 }
 

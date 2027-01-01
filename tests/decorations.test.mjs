@@ -28,6 +28,15 @@ test('decoration catalogs expose expected starter and badge-gated entries', () =
   assert.ok(AVATAR_FRAMES.some((f) => f.id === 'brass_compass' && f.requiredBadge === null));
   assert.ok(AVATAR_FRAMES.some((f) => f.id === 'crimson_seal' && f.requiredBadge === null));
   assert.ok(
+    AVATAR_FRAMES.some(
+      (f) =>
+        f.id === 'crimson_wax_seal' &&
+        f.requiredBadge === null &&
+        f.renderMode === 'asset' &&
+        f.artUrl === '/frames/crimson-wax-seal.png'
+    )
+  );
+  assert.ok(
     AVATAR_FRAMES.some((f) => f.id === 'antique_compass' && f.requiredBadge === 'system_explorer')
   );
   assert.ok(
@@ -147,7 +156,7 @@ test('every badge has exactly one dedicated avatar frame and all asset files exi
   }
 
   assert.equal(byBadge.size, BADGE_DEFINITIONS.length);
-  assert.equal(AVATAR_FRAMES.length, BADGE_DEFINITIONS.length + 3);
+  assert.equal(AVATAR_FRAMES.length, BADGE_DEFINITIONS.length + 4);
 });
 
 test('isDecorationUnlocked enforces required badges with founder frame unlock behavior', () => {

@@ -260,6 +260,35 @@
       </div>
     </div>
 
+    <div
+      id="contestBanner"
+      class="contest-banner hidden"
+      role="region"
+      data-i18n-aria-label="contests.bannerRegionAria"
+      aria-label="Active painting contest announcement"
+    >
+      <div class="container demo-banner-inner">
+        <div class="contest-banner-content">
+          <span id="contestBannerBadge" class="contest-banner-stage"></span>
+          <span id="contestBannerText"></span>
+        </div>
+        <div class="demo-banner-actions">
+          <a id="contestBannerLink" href="?modal=contests" class="btn btn-primary btn-sm"></a>
+          <button
+            id="contestBannerCloseBtn"
+            type="button"
+            class="contest-banner-close"
+            data-i18n-aria-label="contests.bannerCloseAria"
+            data-i18n-title="contests.bannerCloseAria"
+            aria-label="Dismiss contest banner"
+            title="Dismiss contest banner"
+          >
+            &times;
+          </button>
+        </div>
+      </div>
+    </div>
+
     <main class="main-content">
       <div id="compendiumView" class="container">
         <section
@@ -3225,6 +3254,78 @@
                   placeholder="e.g. Frost, Ice & Snow Bases"
                 />
               </div>
+            </div>
+            <div class="form-grid-3">
+              <div class="field-group">
+                <label
+                  class="field-label"
+                  for="contestsSubmissionDaysInput"
+                  data-i18n="contests.submissionDaysLabel"
+                >
+                  Submission Phase (days) *
+                </label>
+                <input
+                  id="contestsSubmissionDaysInput"
+                  type="number"
+                  class="input"
+                  min="1"
+                  max="180"
+                  step="1"
+                  value="14"
+                  required
+                />
+              </div>
+              <div class="field-group">
+                <label
+                  class="field-label"
+                  for="contestsVotingDaysInput"
+                  data-i18n="contests.votingDaysLabel"
+                >
+                  Voting Phase (days) *
+                </label>
+                <input
+                  id="contestsVotingDaysInput"
+                  type="number"
+                  class="input"
+                  min="1"
+                  max="90"
+                  step="1"
+                  value="7"
+                  required
+                />
+              </div>
+              <div class="field-group">
+                <label
+                  class="field-label"
+                  for="contestsWinnerDaysInput"
+                  data-i18n="contests.winnerDaysLabel"
+                >
+                  Winner Showcase (days) *
+                </label>
+                <input
+                  id="contestsWinnerDaysInput"
+                  type="number"
+                  class="input"
+                  min="1"
+                  max="90"
+                  step="1"
+                  value="7"
+                  required
+                />
+              </div>
+            </div>
+            <div class="field-group">
+              <span class="field-label" data-i18n="contests.winnerBadgeLabel">
+                Winner Badge *
+              </span>
+              <div
+                id="contestsBadgePicker"
+                class="contest-badge-picker"
+                role="radiogroup"
+                data-i18n-aria-label="contests.winnerBadgeLabel"
+                aria-label="Winner Badge"
+              ></div>
+              <div id="contestsBadgePreview" class="contest-badge-preview hidden"></div>
             </div>
             <div class="field-group">
               <label class="field-label" for="contestsDescInput" data-i18n="contests.descLabel">

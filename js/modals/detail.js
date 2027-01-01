@@ -80,6 +80,23 @@ function renderDetailDecorationsAndWins(mini) {
   } else {
     els.detailModal.removeAttribute('data-profile-theme');
   }
+  if (decor.showDecorations && decor.profileBackdrop) {
+    els.detailModal.setAttribute('data-backdrop', decor.profileBackdrop);
+    const hasImage = Boolean(decor.profileBackdropImageUrl);
+    els.detailModal.classList.toggle('has-backdrop-image', hasImage);
+    if (hasImage) {
+      els.detailModal.style.setProperty(
+        '--profile-backdrop-image',
+        `url("${decor.profileBackdropImageUrl}")`
+      );
+    } else {
+      els.detailModal.style.removeProperty('--profile-backdrop-image');
+    }
+  } else {
+    els.detailModal.removeAttribute('data-backdrop');
+    els.detailModal.classList.remove('has-backdrop-image');
+    els.detailModal.style.removeProperty('--profile-backdrop-image');
+  }
 
   if (els.detailOwnerAvatar) {
     const ownerProfile = decor.ownerProfile;
@@ -332,6 +349,9 @@ export function closeDetailModal({ syncUrl = true } = {}) {
   closeDetailLibrariesPopover();
   state.selectedMiniature = null;
   els.detailModal.removeAttribute('data-profile-theme');
+  els.detailModal.removeAttribute('data-backdrop');
+  els.detailModal.classList.remove('has-backdrop-image');
+  els.detailModal.style.removeProperty('--profile-backdrop-image');
   if (!els.detailModal.classList.contains('hidden')) {
     els.detailModal.classList.add('hidden');
     deactivateModal(els.detailModal);

@@ -490,6 +490,84 @@ a:hover {
   gap: 8px;
 }
 
+.contest-banner {
+  border-bottom: 1px solid var(--gold);
+  font-family: var(--font-ui);
+  font-size: 0.86rem;
+  color: var(--ink);
+  background: #f5efe0;
+}
+
+.contest-banner[data-stage='submissions'] {
+  background: linear-gradient(90deg, #edf7ee, #f8f2e2);
+  border-bottom-color: #6ea378;
+}
+
+.contest-banner[data-stage='voting'] {
+  background: linear-gradient(90deg, #fff1df, #fde7cc);
+  border-bottom-color: #d9822b;
+}
+
+.contest-banner[data-stage='winner'] {
+  background: linear-gradient(90deg, #fff4c6, #fae29b);
+  border-bottom-color: #c9921e;
+}
+
+.contest-banner-content {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1 1 260px;
+}
+
+.contest-banner-stage {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  background: rgba(122, 32, 13, 0.12);
+  color: var(--crimson);
+  white-space: nowrap;
+}
+
+.contest-banner[data-stage='submissions'] .contest-banner-stage {
+  background: #dcefe0;
+  color: #1f5c2e;
+}
+
+.contest-banner[data-stage='voting'] .contest-banner-stage {
+  background: #fce0be;
+  color: #7a3e00;
+}
+
+.contest-banner[data-stage='winner'] .contest-banner-stage {
+  background: #f3d26f;
+  color: #4f3200;
+}
+
+.contest-banner-close {
+  background: transparent;
+  border: 0;
+  padding: 2px 6px;
+  font-size: 1.25rem;
+  line-height: 1;
+  color: var(--ink-muted);
+  cursor: pointer;
+  border-radius: 4px;
+}
+
+.contest-banner-close:hover,
+.contest-banner-close:focus-visible {
+  color: var(--ink);
+  background: rgba(36, 28, 21, 0.08);
+}
+
 /* Main workspace */
 .main-content {
   flex: 1;
@@ -1588,6 +1666,25 @@ button.owner-badge {
     var(--card-accent-soft, var(--gold-soft)) 55%,
     rgba(253, 241, 220, 0.88)
   );
+}
+
+#detailModal.has-backdrop-image .modal-card {
+  background-image:
+    linear-gradient(180deg, rgba(253, 241, 220, 0.8), rgba(253, 241, 220, 0.87)),
+    var(--profile-backdrop-image);
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+
+#detailModal.has-backdrop-image .mini-card-subtitle,
+#detailModal.has-backdrop-image .detail-nav-counter {
+  color: #3d3126;
+}
+
+#detailModal.has-backdrop-image .detail-notes,
+#detailModal.has-backdrop-image .detail-loan-box {
+  background: rgba(253, 241, 220, 0.86);
 }
 
 button.owner-badge:hover {
@@ -3041,11 +3138,13 @@ button.user-badge:hover {
 }
 
 .profile-hero-card[data-backdrop='warm_tavern'],
-.mini-card[data-backdrop='warm_tavern'] .mini-card-body {
+.mini-card[data-backdrop='warm_tavern'] .mini-card-body,
+#detailModal[data-backdrop='warm_tavern'] .modal-card {
   background: linear-gradient(135deg, #f8e3be 0%, #f2cfa0 52%, #e8bc84 100%);
 }
 .profile-hero-card[data-backdrop='dungeon_stone'],
-.mini-card[data-backdrop='dungeon_stone'] .mini-card-body {
+.mini-card[data-backdrop='dungeon_stone'] .mini-card-body,
+#detailModal[data-backdrop='dungeon_stone'] .modal-card {
   background:
     repeating-linear-gradient(
       90deg,
@@ -3055,11 +3154,13 @@ button.user-badge:hover {
     linear-gradient(145deg, #e7e3dc 0%, #d9d3c9 100%);
 }
 .profile-hero-card[data-backdrop='elven_forest'],
-.mini-card[data-backdrop='elven_forest'] .mini-card-body {
+.mini-card[data-backdrop='elven_forest'] .mini-card-body,
+#detailModal[data-backdrop='elven_forest'] .modal-card {
   background: linear-gradient(135deg, #e7f1e3 0%, #d2e4c9 55%, #c1dab8 100%);
 }
 .profile-hero-card[data-backdrop='astral_starfield'],
-.mini-card[data-backdrop='astral_starfield'] .mini-card-body {
+.mini-card[data-backdrop='astral_starfield'] .mini-card-body,
+#detailModal[data-backdrop='astral_starfield'] .modal-card {
   background:
     radial-gradient(circle at 18% 24%, rgba(255, 255, 255, 0.65) 0 2px, transparent 3px),
     radial-gradient(circle at 76% 32%, rgba(255, 255, 255, 0.55) 0 1.5px, transparent 3px),
@@ -3067,7 +3168,8 @@ button.user-badge:hover {
     linear-gradient(135deg, #dde4f4 0%, #cdd7ef 55%, #d6cbe8 100%);
 }
 .profile-hero-card[data-backdrop='forged_anvil'],
-.mini-card[data-backdrop='forged_anvil'] .mini-card-body {
+.mini-card[data-backdrop='forged_anvil'] .mini-card-body,
+#detailModal[data-backdrop='forged_anvil'] .modal-card {
   background: linear-gradient(135deg, #eee2da 0%, #e1c7b8 55%, #d9b09a 100%);
 }
 
@@ -3323,10 +3425,12 @@ button.user-badge:hover {
   color: #fde8e8;
   border: 1px solid #7a200d;
 }
-.role-select {
-  padding: 4px 6px;
+.select.role-select {
+  width: auto;
+  padding: 4px 8px;
   font-size: 0.78rem;
   min-width: 120px;
+  flex-shrink: 0;
 }
 
 .mini-card.is-deactivated {
@@ -3765,6 +3869,21 @@ button.user-badge:hover {
   display: flex;
   flex-direction: column;
   gap: 3px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+#usersList .user-row {
+  flex-wrap: nowrap;
+  gap: 12px;
+}
+
+#usersList .user-row .item-actions {
+  flex-shrink: 0;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: flex-end;
+  margin-left: auto;
 }
 
 .user-name-line {
@@ -4021,6 +4140,12 @@ button.user-badge:hover {
 .form-grid-2 {
   display: grid;
   grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.form-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
   gap: 12px;
 }
 
@@ -4789,6 +4914,138 @@ button.user-badge:hover {
   background: #fff9ea;
 }
 
+.contest-card.is-highlighted {
+  border-color: var(--gold);
+  box-shadow: 0 0 0 3px rgba(230, 154, 40, 0.35);
+}
+
+.contest-stages-bar {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.contest-stage-step {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 9px;
+  border-radius: 4px;
+  border: 1px solid var(--border-warm);
+  background: var(--bg-parchment-alt);
+  font-family: var(--font-ui);
+  font-size: 0.72rem;
+  color: var(--ink-muted);
+}
+
+.contest-stage-step.is-done {
+  border-color: #93b89a;
+  color: #2f5b38;
+  background: #edf5ef;
+}
+
+.contest-stage-step.is-active {
+  border-color: var(--gold);
+  background: #fff5d9;
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.contest-stage-date {
+  font-size: 0.68rem;
+  font-weight: 400;
+  opacity: 0.85;
+}
+
+.contest-badge-picker {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(185px, 1fr));
+  gap: 8px;
+}
+
+.contest-badge-option {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 12px 10px;
+  border-radius: 6px;
+  border: 1.5px solid var(--border-warm);
+  background: var(--bg-parchment-alt);
+  cursor: pointer;
+  transition:
+    border-color 0.14s ease,
+    box-shadow 0.14s ease,
+    background 0.14s ease;
+  overflow: visible;
+}
+
+.contest-badge-option:hover:not(:disabled),
+.contest-badge-option:focus-visible:not(:disabled) {
+  border-color: var(--gold);
+  box-shadow: 0 0 0 2px rgba(230, 154, 40, 0.28);
+  outline: none;
+}
+
+.contest-badge-option.is-selected {
+  border-color: var(--crimson);
+  background: #fff6e0;
+  box-shadow: 0 0 0 2px rgba(122, 32, 13, 0.2);
+}
+
+.contest-badge-option.is-awarded {
+  opacity: 0.52;
+  cursor: not-allowed;
+  filter: grayscale(0.45);
+}
+
+.contest-badge-render-slot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 6px;
+  overflow: visible;
+}
+
+.contest-badge-status {
+  font-family: var(--font-ui);
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--ink-muted);
+}
+
+.contest-badge-preview {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 4px;
+  padding: 10px 12px;
+  border-radius: 6px;
+  background: var(--bg-parchment-alt);
+  border: 1px dashed var(--border-warm);
+}
+
+.contest-badge-preview-label,
+.contest-prize-label {
+  font-family: var(--font-ui);
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--ink-muted);
+}
+
+.contest-prize-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 0;
+  overflow: visible;
+}
+
 .contest-winner-banner {
   padding: 8px 12px;
   border-radius: 4px;
@@ -5066,8 +5323,15 @@ button.user-badge:hover {
 
   .filter-controls-row,
   .filters-panel-grid,
-  .form-grid-2 {
+  .form-grid-2,
+  .form-grid-3,
+  .contest-stages-bar {
     grid-template-columns: 1fr;
+  }
+
+  #usersList .user-row,
+  #usersList .user-row .item-actions {
+    flex-wrap: wrap;
   }
 
   .bag-item-controls {
@@ -5290,6 +5554,61 @@ html[data-theme='dark'] .contest-winner-banner {
   border-color: #a87b23;
 }
 
+html[data-theme='dark'] .contest-banner[data-stage='submissions'] {
+  background: linear-gradient(90deg, #1b2c20, #23201b);
+  border-bottom-color: #3f7a4f;
+  color: #e4efe6;
+}
+
+html[data-theme='dark'] .contest-banner[data-stage='voting'] {
+  background: linear-gradient(90deg, #3a2614, #2c2017);
+  border-bottom-color: #c27423;
+  color: #fce7cf;
+}
+
+html[data-theme='dark'] .contest-banner[data-stage='winner'] {
+  background: linear-gradient(90deg, #433315, #2f2516);
+  border-bottom-color: #c49022;
+  color: #ffeab3;
+}
+
+html[data-theme='dark'] .contest-banner[data-stage='submissions'] .contest-banner-stage {
+  background: #22422b;
+  color: #b5e6c2;
+}
+
+html[data-theme='dark'] .contest-banner[data-stage='voting'] .contest-banner-stage {
+  background: #523212;
+  color: #ffd39c;
+}
+
+html[data-theme='dark'] .contest-banner[data-stage='winner'] .contest-banner-stage {
+  background: #5c4314;
+  color: #ffeaad;
+}
+
+html[data-theme='dark'] .contest-banner-close {
+  color: #d4c4b2;
+}
+
+html[data-theme='dark'] .contest-banner-close:hover,
+html[data-theme='dark'] .contest-banner-close:focus-visible {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+html[data-theme='dark'] .contest-stage-step.is-done {
+  background: #1d2f22;
+  border-color: #3d754d;
+  color: #b5e6c2;
+}
+
+html[data-theme='dark'] .contest-stage-step.is-active {
+  background: #3d3018;
+  border-color: var(--gold);
+  color: #ffecc2;
+}
+
 /* Availability & status pills */
 html[data-theme='dark'] .avail-pill.available,
 html[data-theme='dark'] .status-pill.approved {
@@ -5342,12 +5661,14 @@ html[data-theme='dark'] .profile-hero-card.has-backdrop-image .profile-text-pane
 }
 
 html[data-theme='dark'] .profile-hero-card[data-backdrop='warm_tavern'],
-html[data-theme='dark'] .mini-card[data-backdrop='warm_tavern'] .mini-card-body {
+html[data-theme='dark'] .mini-card[data-backdrop='warm_tavern'] .mini-card-body,
+html[data-theme='dark'] #detailModal[data-backdrop='warm_tavern'] .modal-card {
   background: linear-gradient(135deg, #2d2117 0%, #3d2a1a 52%, #2a1c12 100%);
 }
 
 html[data-theme='dark'] .profile-hero-card[data-backdrop='dungeon_stone'],
-html[data-theme='dark'] .mini-card[data-backdrop='dungeon_stone'] .mini-card-body {
+html[data-theme='dark'] .mini-card[data-backdrop='dungeon_stone'] .mini-card-body,
+html[data-theme='dark'] #detailModal[data-backdrop='dungeon_stone'] .modal-card {
   background:
     repeating-linear-gradient(
       90deg,
@@ -5358,12 +5679,14 @@ html[data-theme='dark'] .mini-card[data-backdrop='dungeon_stone'] .mini-card-bod
 }
 
 html[data-theme='dark'] .profile-hero-card[data-backdrop='elven_forest'],
-html[data-theme='dark'] .mini-card[data-backdrop='elven_forest'] .mini-card-body {
+html[data-theme='dark'] .mini-card[data-backdrop='elven_forest'] .mini-card-body,
+html[data-theme='dark'] #detailModal[data-backdrop='elven_forest'] .modal-card {
   background: linear-gradient(135deg, #1b281d 0%, #243624 55%, #19241b 100%);
 }
 
 html[data-theme='dark'] .profile-hero-card[data-backdrop='astral_starfield'],
-html[data-theme='dark'] .mini-card[data-backdrop='astral_starfield'] .mini-card-body {
+html[data-theme='dark'] .mini-card[data-backdrop='astral_starfield'] .mini-card-body,
+html[data-theme='dark'] #detailModal[data-backdrop='astral_starfield'] .modal-card {
   background:
     radial-gradient(circle at 18% 24%, rgba(255, 255, 255, 0.35) 0 2px, transparent 3px),
     radial-gradient(circle at 76% 32%, rgba(255, 255, 255, 0.28) 0 1.5px, transparent 3px),
@@ -5372,7 +5695,8 @@ html[data-theme='dark'] .mini-card[data-backdrop='astral_starfield'] .mini-card-
 }
 
 html[data-theme='dark'] .profile-hero-card[data-backdrop='forged_anvil'],
-html[data-theme='dark'] .mini-card[data-backdrop='forged_anvil'] .mini-card-body {
+html[data-theme='dark'] .mini-card[data-backdrop='forged_anvil'] .mini-card-body,
+html[data-theme='dark'] #detailModal[data-backdrop='forged_anvil'] .modal-card {
   background: linear-gradient(135deg, #2b1e1b 0%, #3b261f 55%, #261815 100%);
 }
 
@@ -5467,6 +5791,38 @@ html[data-theme='dark'] .mini-card.has-backdrop-image .owner-badge {
     var(--card-accent-soft, rgba(213, 157, 58, 0.18)) 60%,
     rgba(24, 20, 17, 0.78)
   );
+}
+
+html[data-theme='dark'] #detailModal.has-backdrop-image .modal-card {
+  background-image:
+    linear-gradient(180deg, rgba(24, 20, 17, 0.76), rgba(24, 20, 17, 0.85)),
+    var(--profile-backdrop-image);
+}
+
+html[data-theme='dark'] #detailModal.has-backdrop-image .mini-card-subtitle,
+html[data-theme='dark'] #detailModal.has-backdrop-image .detail-nav-counter {
+  color: #d7c7b5;
+}
+
+html[data-theme='dark'] #detailModal.has-backdrop-image .detail-notes,
+html[data-theme='dark'] #detailModal.has-backdrop-image .detail-loan-box {
+  background: rgba(31, 27, 24, 0.86);
+}
+
+html[data-theme='dark'] .contest-badge-option {
+  background: #28221e;
+  border-color: var(--border-warm);
+}
+
+html[data-theme='dark'] .contest-badge-option.is-selected {
+  background: #3d2f1a;
+  border-color: var(--gold);
+  box-shadow: 0 0 0 2px rgba(230, 154, 40, 0.3);
+}
+
+html[data-theme='dark'] .contest-badge-preview {
+  background: #241f1b;
+  border-color: var(--border-warm);
 }
 
 html[data-theme='dark'] button.owner-badge:hover {

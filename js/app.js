@@ -133,6 +133,7 @@ import {
 } from './modals/lfg.js';
 import {
   closeContestsModal,
+  loadContestsBanner,
   openContestsModal,
   refreshContestsModalLanguage,
   wireContestsEvents,
@@ -505,7 +506,7 @@ function applyModalRoute(route, { fromPopstate = false } = {}) {
       openLfgModal({ historyMode: 'none' });
       break;
     case 'contests':
-      openContestsModal({ historyMode: 'none' });
+      openContestsModal({ historyMode: 'none', contestId: route.contestId || '' });
       break;
     case 'forum':
       openForumModal({ historyMode: 'none' });
@@ -843,6 +844,7 @@ async function init() {
         : Promise.resolve(null),
       loadPublicContributors(),
       loadWinningMiniatures(),
+      loadContestsBanner(),
     ]);
 
     if (serverFacets && serverFacets.source === 'postgres') {

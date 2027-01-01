@@ -308,6 +308,125 @@ export const BADGE_DEFINITIONS = [
 const BADGE_MAP = new Map(BADGE_DEFINITIONS.map((def) => [def.id, def]));
 
 /**
+ * Painting-contest winner badges available for selection when creating a contest.
+ * Kept separate from `BADGE_DEFINITIONS` so the 1:1 avatar frame catalog invariant
+ * for profile-track badges stays intact.
+ * @type {BadgeDefinition[]}
+ */
+export const CONTEST_BADGE_DEFINITIONS = [
+  BADGE_MAP.get('contest_winner'),
+  {
+    id: 'mini_painter',
+    source: 'awarded',
+    tier: 'award',
+    shape: 'mini_painter',
+    icon: '🖌️',
+    artUrl: BADGE_BRUSH_ICONS.detail_cobalt,
+    check: null,
+  },
+  {
+    id: 'brush_virtuoso',
+    source: 'awarded',
+    tier: 'award',
+    shape: 'brush_virtuoso',
+    icon: '🎨',
+    artUrl: BADGE_BRUSH_ICONS.crossed_brushes,
+    check: null,
+  },
+  {
+    id: 'color_alchemist',
+    source: 'awarded',
+    tier: 'award',
+    shape: 'color_alchemist',
+    icon: '🌈',
+    artUrl: BADGE_BRUSH_ICONS.glaze_prism,
+    check: null,
+  },
+  {
+    id: 'brushstroke_banner',
+    source: 'awarded',
+    tier: 'award',
+    shape: 'brushstroke_banner',
+    icon: '',
+    artUrl: null,
+    check: null,
+  },
+  {
+    id: 'golden_brush',
+    source: 'awarded',
+    tier: 'prestige',
+    shape: 'golden_brush',
+    icon: '🏆',
+    artUrl: BADGE_BRUSH_ICONS.golden_crimson,
+    check: null,
+  },
+];
+
+for (const def of CONTEST_BADGE_DEFINITIONS) {
+  if (def && !BADGE_MAP.has(def.id)) {
+    BADGE_MAP.set(def.id, def);
+  }
+}
+
+/**
+ * Collects painting-contest badge IDs that have already been awarded via
+ * contributor profiles or completed contests with a winner.
+ * @param {Array<object>} [contests=[]]
+ * @param {Map<string, object>|Array<object>} [contributors=[]]
+ * @returns {Set<string>}
+ */
+export function getAwardedContestBadgeIds(contests = [], contributors = []) {
+  const contestBadgeIds = new Set(CONTEST_BADGE_DEFINITIONS.map((def) => def.id));
+  const awarded = new Set();
+
+  const profiles =
+    contributors instanceof Map
+      ? Array.from(contributors.values())
+      : Array.isArray(contributors)
+        ? contributors
+        : [];
+  for (const profile of profiles) {
+    if (!profile || !Array.isArray(profile.badges)) continue;
+    for (const rawId of profile.badges) {
+      const id = String(rawId ?? '').trim();
+      if (contestBadgeIds.has(id)) {
+        awarded.add(id);
+      }
+    }
+  }
+
+  for (const contest of Array.isArray(contests) ? contests : []) {
+    if (!contest || contest.status !== 'completed') continue;
+    const hasWinner = Boolean(
+      contest.winner_user_id || contest.winner_name || contest.winner_entry_id
+    );
+    if (!hasWinner) continue;
+    const id = String(contest.badge_id ?? '').trim();
+    if (contestBadgeIds.has(id)) {
+      awarded.add(id);
+    }
+  }
+
+  return awarded;
+}
+
+/**
+ * Returns every registered painting-contest winner badge with display metadata
+ * and whether it has already been awarded.
+ * @param {Array<object>} [contests=[]]
+ * @param {Map<string, object>|Array<object>} [contributors=[]]
+ * @returns {Array<{ id: string, display: object, awarded: boolean }>}
+ */
+export function getContestBadgeOptions(contests = [], contributors = []) {
+  const awardedIds = getAwardedContestBadgeIds(contests, contributors);
+  return CONTEST_BADGE_DEFINITIONS.map((def) => ({
+    id: def.id,
+    display: getBadgeDisplay(def.id),
+    awarded: awardedIds.has(def.id),
+  }));
+}
+
+/**
  * Looks up a badge definition by ID.
  * @param {string} badgeId
  * @returns {BadgeDefinition|null}
@@ -355,7 +474,7 @@ export function getBadgeDisplay(badgeId) {
     id,
     label: rawLabel !== labelKey ? rawLabel : id,
     desc: rawDesc !== descKey ? rawDesc : '',
-    icon: def?.icon || '🏅',
+    icon: def?.icon ?? '🏅',
     artUrl: def?.artUrl || null,
     tier,
     level,

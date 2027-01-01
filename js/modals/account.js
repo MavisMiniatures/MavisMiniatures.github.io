@@ -475,7 +475,7 @@ export function renderProfileSettingsModal() {
         const badge = getBadgeDisplay(badgeId);
         const opt = document.createElement('option');
         opt.value = badgeId;
-        opt.textContent = `${badge.icon} ${badge.label}`;
+        opt.textContent = badge.icon ? `${badge.icon} ${badge.label}` : badge.label;
         els.accountFeaturedBadgeSelect.appendChild(opt);
       }
       els.accountFeaturedBadgeSelect.value = currentPinned;

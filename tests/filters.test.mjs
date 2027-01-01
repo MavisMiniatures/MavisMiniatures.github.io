@@ -62,6 +62,9 @@ import {
   parseAuthCallbackParams,
   parseFilterParams,
   parseModalRoute,
+  CONTEST_PHASE_DEFAULTS,
+  getContestBannerState,
+  getEffectiveContestPhase,
   parseSharedLibraryParams,
   sanitizeAiNameHint,
   sanitizeAiSuggestion,
@@ -2341,13 +2344,154 @@ test('contests, forum, direct message helpers, and modal routes work properly', 
   assert.equal(countUnreadMessages(convs, 'u1'), 1);
 
   assert.deepEqual(parseModalRoute('?modal=contests'), { type: 'contests' });
+  assert.deepEqual(parseModalRoute('?modal=contests&contest=c-42'), {
+    type: 'contests',
+    contestId: 'c-42',
+  });
   assert.deepEqual(parseModalRoute('?modal=forum'), { type: 'forum' });
   assert.deepEqual(parseModalRoute('?modal=messages'), { type: 'messages' });
   assert.equal(buildModalSearch('', { type: 'contests' }), '?modal=contests');
+  assert.equal(
+    buildModalSearch('', { type: 'contests', contestId: 'c-42' }),
+    '?modal=contests&contest=c-42'
+  );
   assert.equal(buildModalSearch('', { type: 'forum' }), '?modal=forum');
   assert.equal(buildModalSearch('', { type: 'messages' }), '?modal=messages');
   assert.equal(buildStorageAvatarPath('uid-42', 'webp', 12345), 'uid-42/avatar/12345.webp');
   assert.equal(buildStorageAvatarPath('uid-42', '.jpg', 999), 'uid-42/avatar/999.jpg');
+});
+
+test('contest 3-stage schedule, phase resolution, and banner dismissal work properly', () => {
+  const dayMs = 86400000;
+  const t0 = Date.parse('2027-01-01T12:00:00.000Z');
+
+  const defaultCheck = validateContestInput({ title: 'Winter', theme: 'Ice' }, t0);
+  assert.equal(defaultCheck.valid, true);
+  assert.equal(
+    defaultCheck.value.submissions_end_at,
+    new Date(t0 + CONTEST_PHASE_DEFAULTS.submissionDays * dayMs).toISOString()
+  );
+  assert.equal(
+    defaultCheck.value.voting_end_at,
+    new Date(
+      t0 + (CONTEST_PHASE_DEFAULTS.submissionDays + CONTEST_PHASE_DEFAULTS.votingDays) * dayMs
+    ).toISOString()
+  );
+  assert.equal(
+    defaultCheck.value.winner_display_until,
+    new Date(
+      t0 +
+        (CONTEST_PHASE_DEFAULTS.submissionDays +
+          CONTEST_PHASE_DEFAULTS.votingDays +
+          CONTEST_PHASE_DEFAULTS.winnerDays) *
+          dayMs
+    ).toISOString()
+  );
+
+  const customCheck = validateContestInput(
+    {
+      title: 'Spring Duel',
+      theme: 'Forest',
+      submission_days: 5,
+      voting_days: 3,
+      winner_days: 4,
+    },
+    t0
+  );
+  assert.equal(customCheck.valid, true);
+  assert.equal(customCheck.value.submissions_end_at, new Date(t0 + 5 * dayMs).toISOString());
+  assert.equal(customCheck.value.voting_end_at, new Date(t0 + 8 * dayMs).toISOString());
+  assert.equal(customCheck.value.winner_display_until, new Date(t0 + 12 * dayMs).toISOString());
+
+  assert.equal(
+    validateContestInput({ title: 'Bad', theme: 'Ice', submission_days: 0 }, t0).valid,
+    false
+  );
+  assert.equal(
+    validateContestInput({ title: 'Bad', theme: 'Ice', voting_days: 99 }, t0).valid,
+    false
+  );
+  assert.equal(
+    validateContestInput({ title: 'Bad', theme: 'Ice', winner_days: 2.5 }, t0).valid,
+    false
+  );
+
+  const timedContest = {
+    id: 'c-timed',
+    title: 'Timed Paint-Off',
+    status: 'open',
+    created_at: new Date(t0).toISOString(),
+    ...customCheck.value,
+  };
+  assert.equal(getEffectiveContestPhase(timedContest, t0 + 1 * dayMs), 'submissions');
+  assert.equal(getEffectiveContestPhase(timedContest, t0 + 6 * dayMs), 'voting');
+  assert.equal(getEffectiveContestPhase(timedContest, t0 + 9 * dayMs), 'winner');
+  assert.equal(getEffectiveContestPhase(timedContest, t0 + 13 * dayMs), 'archived');
+
+  const legacyCompleted = {
+    id: 'c-legacy',
+    title: 'Legacy',
+    status: 'completed',
+    updated_at: new Date(t0).toISOString(),
+  };
+  assert.equal(getEffectiveContestPhase(legacyCompleted, t0 + 2 * dayMs), 'winner');
+  assert.equal(getEffectiveContestPhase(legacyCompleted, t0 + 8 * dayMs), 'archived');
+
+  const list = [
+    {
+      id: 'c-sub',
+      title: 'Submissions One',
+      status: 'open',
+      created_at: new Date(t0).toISOString(),
+      submissions_end_at: new Date(t0 + 4 * dayMs).toISOString(),
+      voting_end_at: new Date(t0 + 8 * dayMs).toISOString(),
+      winner_display_until: new Date(t0 + 12 * dayMs).toISOString(),
+    },
+    {
+      id: 'c-vote',
+      title: 'Voting One',
+      status: 'voting',
+      created_at: new Date(t0 - dayMs).toISOString(),
+      submissions_end_at: new Date(t0 - dayMs).toISOString(),
+      voting_end_at: new Date(t0 + 2 * dayMs).toISOString(),
+      winner_display_until: new Date(t0 + 6 * dayMs).toISOString(),
+    },
+    {
+      id: 'c-win',
+      title: 'Winner One',
+      status: 'completed',
+      winner_name: 'Mavis',
+      created_at: new Date(t0 - 2 * dayMs).toISOString(),
+      winner_display_until: new Date(t0 + 5 * dayMs).toISOString(),
+    },
+  ];
+
+  // Voting takes priority over submissions and winner
+  assert.equal(getContestBannerState(list, new Set(), t0)?.dismissKey, 'c-vote:voting');
+  // Dismissing voting falls through to submissions
+  assert.equal(
+    getContestBannerState(list, new Set(['c-vote:voting']), t0)?.dismissKey,
+    'c-sub:submissions'
+  );
+  // Dismissing voting & submissions falls through to winner
+  assert.equal(
+    getContestBannerState(list, new Set(['c-vote:voting', 'c-sub:submissions']), t0)?.dismissKey,
+    'c-win:winner'
+  );
+  // Once the contest moves to its next stage, dismissal of the previous stage no longer hides it
+  assert.equal(
+    getContestBannerState([list[0]], new Set(['c-sub:submissions']), t0 + 5 * dayMs)?.dismissKey,
+    'c-sub:voting'
+  );
+  // All dismissed returns null
+  assert.equal(
+    getContestBannerState(
+      list,
+      new Set(['c-vote:voting', 'c-sub:submissions', 'c-win:winner']),
+      t0
+    ),
+    null
+  );
 });
 
 test('AI rate-limit formatting and auth redirect validation (#6, #10)', () => {
