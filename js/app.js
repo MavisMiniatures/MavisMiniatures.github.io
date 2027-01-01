@@ -1,3 +1,4 @@
+import { mergePreviewContestWins } from './badges.js';
 import { CONFIG, CREATURE_TYPES, SIZES, SYSTEMS } from './config.js';
 import {
   buildBorrowedQuantityMap,
@@ -386,19 +387,21 @@ function closeAllModals({ syncUrl = true, includeProfilePage = false } = {}) {
 }
 
 async function loadWinningMiniatures() {
-  if (typeof store.listWinningMiniatures !== 'function') return;
-  try {
-    const wins = await store.listWinningMiniatures();
-    const map = new Map();
-    for (const win of Array.isArray(wins) ? wins : []) {
-      if (!win || !win.miniature_id) continue;
-      if (!map.has(win.miniature_id)) map.set(win.miniature_id, []);
-      map.get(win.miniature_id).push(win);
+  let wins = [];
+  if (typeof store.listWinningMiniatures === 'function') {
+    try {
+      wins = await store.listWinningMiniatures();
+    } catch {
+      // Non-fatal
     }
-    state.contestWinsByMiniId = map;
-  } catch {
-    // Non-fatal
   }
+  const map = new Map();
+  for (const win of mergePreviewContestWins(wins)) {
+    if (!win || !win.miniature_id) continue;
+    if (!map.has(win.miniature_id)) map.set(win.miniature_id, []);
+    map.get(win.miniature_id).push(win);
+  }
+  state.contestWinsByMiniId = map;
 }
 
 async function hydrateMissingBagMiniatures() {

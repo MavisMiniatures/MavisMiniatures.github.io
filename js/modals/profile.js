@@ -1,5 +1,10 @@
 import { renderFramedAvatar } from '../avatar.js';
-import { computeAllEarnedBadges, computeContributorBadges, createBadgeElement } from '../badges.js';
+import {
+  computeAllEarnedBadges,
+  computeContributorBadges,
+  createBadgeElement,
+  createWinnerBadgeElement,
+} from '../badges.js';
 import { getProfileBackdropDefinition, getProfileTitleLabel } from '../decorations.js';
 import {
   canContribute,
@@ -144,11 +149,7 @@ function buildProfileMiniCard(mini) {
     const winRow = document.createElement('div');
     winRow.className = 'mini-winner-row';
     for (const win of wins) {
-      const winPill = document.createElement('span');
-      winPill.className = 'winner-contest-pill';
-      winPill.title = t('gallery.contestWinnerTooltip', { contest: win.contest_title });
-      winPill.textContent = `🏆 ${t('gallery.contestWinnerBadge')}`;
-      winRow.appendChild(winPill);
+      winRow.appendChild(createWinnerBadgeElement(win, { compact: true }));
     }
     body.appendChild(winRow);
   }

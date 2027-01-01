@@ -1017,7 +1017,6 @@ export const de = {
       moonlit_citadel: 'Mondschein-Zitadelle',
     },
     aiGeneratedBackdrop: 'KI-generierter Hintergrund',
-    aiGeneratedShort: 'KI-generiert',
     themes: {
       crimson: 'Klassisches Purpur',
       emerald: 'Smaragd-Druide',

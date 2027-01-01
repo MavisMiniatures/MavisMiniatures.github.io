@@ -1,4 +1,5 @@
 import { renderFramedAvatar } from '../avatar.js';
+import { createWinnerBadgeElement } from '../badges.js';
 import { getMiniatureCardDecorations } from '../decorations.js';
 import {
   canContribute,
@@ -134,11 +135,7 @@ function renderDetailDecorationsAndWins(mini) {
     els.detailWinnerBadges.replaceChildren();
     els.detailWinnerBadges.classList.toggle('hidden', wins.length === 0);
     for (const win of wins) {
-      const pill = document.createElement('span');
-      pill.className = 'winner-contest-pill';
-      pill.title = t('gallery.contestWinnerTooltip', { contest: win.contest_title });
-      pill.textContent = `🏆 ${t('gallery.contestWinnerBadge')} — ${win.contest_title}`;
-      els.detailWinnerBadges.appendChild(pill);
+      els.detailWinnerBadges.appendChild(createWinnerBadgeElement(win, { showContestTitle: true }));
     }
   }
 }

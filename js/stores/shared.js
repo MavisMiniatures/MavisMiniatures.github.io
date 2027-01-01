@@ -1,3 +1,4 @@
+import { getPreviewProfileBadges } from '../badges.js';
 import { normalizeTags } from '../filters.js';
 import { t } from '../i18n.js';
 
@@ -63,9 +64,14 @@ export function sanitizeProfileRecord(raw) {
     specialties: Array.isArray(raw.specialties)
       ? raw.specialties.map((v) => String(v ?? '').trim()).filter(Boolean)
       : [],
-    badges: Array.isArray(raw.badges)
-      ? Array.from(new Set(raw.badges.map((v) => String(v ?? '').trim()).filter(Boolean)))
-      : [],
+    badges: Array.from(
+      new Set([
+        ...(Array.isArray(raw.badges)
+          ? raw.badges.map((v) => String(v ?? '').trim()).filter(Boolean)
+          : []),
+        ...getPreviewProfileBadges(raw.id),
+      ])
+    ),
     avatar_url: String(raw.avatar_url ?? '').trim(),
     avatar_path: raw.avatar_path || null,
     avatar_miniature_id: raw.avatar_miniature_id || null,
@@ -106,9 +112,14 @@ export function sanitizePublicContributorRecord(raw) {
     specialties: Array.isArray(raw.specialties)
       ? raw.specialties.map((v) => String(v ?? '').trim()).filter(Boolean)
       : [],
-    badges: Array.isArray(raw.badges)
-      ? Array.from(new Set(raw.badges.map((v) => String(v ?? '').trim()).filter(Boolean)))
-      : [],
+    badges: Array.from(
+      new Set([
+        ...(Array.isArray(raw.badges)
+          ? raw.badges.map((v) => String(v ?? '').trim()).filter(Boolean)
+          : []),
+        ...getPreviewProfileBadges(raw.id),
+      ])
+    ),
     avatar_url: String(raw.avatar_url ?? '').trim(),
     avatar_miniature_id: raw.avatar_miniature_id || null,
     avatar_frame: String(raw.avatar_frame ?? 'none').trim() || 'none',

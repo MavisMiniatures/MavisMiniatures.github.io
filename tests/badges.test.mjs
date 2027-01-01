@@ -6,15 +6,20 @@ import {
   BADGE_DEFINITIONS,
   BADGE_SHAPES,
   CONTEST_BADGE_DEFINITIONS,
+  PREVIEW_CONTEST_WINS,
   computeAllEarnedBadges,
   computeContributorBadges,
   createBadgeElement,
+  createWinnerBadgeElement,
   getAwardedContestBadgeIds,
   getBadgeDefinition,
   getBadgeDisplay,
   getContestBadgeOptions,
+  getPreviewProfileBadges,
+  mergePreviewContestWins,
 } from '../js/badges.js';
 import { setLocale } from '../js/i18n.js';
+import { sanitizeProfileRecord, sanitizePublicContributorRecord } from '../js/stores/shared.js';
 
 afterEach(() => {
   setLocale('en', { persist: false });
@@ -402,4 +407,100 @@ test('contest winner badges are registered, render custom shapes, and exclude al
   assert.equal(byId.get('color_alchemist').awarded, false);
   assert.equal(byId.get('brush_virtuoso').awarded, false);
   assert.equal(byId.get('contest_winner').awarded, false);
+});
+
+test('createWinnerBadgeElement renders styled contest badges with optional contest title', () => {
+  const mockDoc = {
+    createElement(tag) {
+      const attrs = {};
+      return {
+        tagName: tag.toUpperCase(),
+        className: '',
+        title: '',
+        textContent: '',
+        src: '',
+        alt: '',
+        children: [],
+        attrs,
+        setAttribute(name, value) {
+          attrs[name] = value;
+        },
+        appendChild(child) {
+          this.children.push(child);
+        },
+      };
+    },
+  };
+
+  const compactEl = createWinnerBadgeElement(
+    { badge_id: 'mini_painter', contest_title: 'Spring Brush Off' },
+    { compact: true, doc: mockDoc }
+  );
+  assert.ok(compactEl.className.includes('hobby-badge-shape-mini-painter'));
+  assert.ok(compactEl.className.includes('mini-winner-badge'));
+  assert.ok(compactEl.className.includes('mini-winner-badge-compact'));
+  assert.equal(compactEl.title, 'Winner of "Spring Brush Off"');
+  assert.equal(compactEl.children[0].src, BADGE_BRUSH_ICONS.detail_cobalt);
+  assert.equal(compactEl.children[1].textContent, 'Mini Painter');
+
+  const detailEl = createWinnerBadgeElement(
+    { badge_id: 'mini_painter', contest_title: 'Spring Brush Off' },
+    { showContestTitle: true, doc: mockDoc }
+  );
+  assert.equal(detailEl.className, 'detail-winner-entry');
+  assert.equal(detailEl.children.length, 2);
+  assert.ok(detailEl.children[0].className.includes('hobby-badge-shape-mini-painter'));
+  assert.ok(detailEl.children[0].className.includes('mini-winner-badge'));
+  assert.equal(detailEl.children[0].className.includes('mini-winner-badge-compact'), false);
+  assert.equal(detailEl.children[0].title, 'Winner of "Spring Brush Off"');
+  assert.equal(detailEl.children[1].className, 'winner-contest-name');
+  assert.equal(detailEl.children[1].textContent, 'Spring Brush Off');
+});
+
+test('preview contest win and Marc profile badge merge cleanly without duplicates', () => {
+  const preview = PREVIEW_CONTEST_WINS[0];
+  assert.equal(preview.miniature_id, '05a8c9eb-5e33-4cc4-8022-63d81b67c946');
+  assert.equal(preview.badge_id, 'mini_painter');
+
+  const mergedEmpty = mergePreviewContestWins([]);
+  assert.equal(mergedEmpty.length, 1);
+  assert.equal(mergedEmpty[0].miniature_id, preview.miniature_id);
+  assert.equal(mergedEmpty[0].badge_id, 'mini_painter');
+
+  const liveWin = {
+    miniature_id: preview.miniature_id,
+    contest_id: 'live-1',
+    contest_title: 'Live Contest',
+    badge_id: 'mini_painter',
+  };
+  const mergedDup = mergePreviewContestWins([liveWin]);
+  assert.equal(mergedDup.length, 1);
+  assert.equal(mergedDup[0].contest_id, 'live-1');
+
+  assert.deepEqual(getPreviewProfileBadges('128e97b0-910d-4adc-80d6-556806c920b2'), [
+    'mini_painter',
+  ]);
+  assert.deepEqual(getPreviewProfileBadges('someone-else'), []);
+  assert.deepEqual(getPreviewProfileBadges(null), []);
+
+  const marcPublic = sanitizePublicContributorRecord({
+    id: '128e97b0-910d-4adc-80d6-556806c920b2',
+    username: 'Marc',
+    badges: ['founder'],
+  });
+  assert.deepEqual(marcPublic.badges, ['founder', 'mini_painter']);
+
+  const marcSelf = sanitizeProfileRecord({
+    id: '128e97b0-910d-4adc-80d6-556806c920b2',
+    username: 'Marc',
+    badges: ['founder', 'mini_painter'],
+  });
+  assert.deepEqual(marcSelf.badges, ['founder', 'mini_painter']);
+
+  const otherPublic = sanitizePublicContributorRecord({
+    id: 'other-user-id',
+    username: 'Mavis',
+    badges: ['founder'],
+  });
+  assert.deepEqual(otherPublic.badges, ['founder']);
 });

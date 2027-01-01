@@ -599,6 +599,108 @@ export function createBadgeElement(badgeId, doc = document) {
 }
 
 /**
+ * Frontend-only preview contest wins used to showcase awarded contest badges
+ * without writing fake contest rows to the database.
+ */
+export const PREVIEW_CONTEST_WINS = [
+  {
+    miniature_id: '05a8c9eb-5e33-4cc4-8022-63d81b67c946',
+    contest_id: 'preview-mini-painter',
+    contest_title: 'Painting Contest',
+    contest_theme: '',
+    badge_id: 'mini_painter',
+    winner_user_id: '128e97b0-910d-4adc-80d6-556806c920b2',
+    winner_name: 'Marc',
+    completed_at: null,
+  },
+];
+
+/**
+ * Merges live winning-miniature records with `PREVIEW_CONTEST_WINS`, skipping
+ * any preview entry already represented for the same miniature and badge ID.
+ * @param {Array<object>} [wins=[]]
+ * @returns {Array<object>}
+ */
+export function mergePreviewContestWins(wins = []) {
+  const merged = [];
+  const seen = new Set();
+  for (const win of Array.isArray(wins) ? wins : []) {
+    if (!win || !win.miniature_id) continue;
+    const badgeId = String(win.badge_id ?? 'contest_winner').trim() || 'contest_winner';
+    seen.add(`${win.miniature_id}:${badgeId}`);
+    merged.push(win);
+  }
+  for (const preview of PREVIEW_CONTEST_WINS) {
+    const key = `${preview.miniature_id}:${preview.badge_id}`;
+    if (!seen.has(key)) {
+      seen.add(key);
+      merged.push(preview);
+    }
+  }
+  return merged;
+}
+
+/**
+ * Returns deduplicated preview profile badge IDs matching a user ID.
+ * @param {string|null|undefined} userId
+ * @returns {string[]}
+ */
+export function getPreviewProfileBadges(userId) {
+  const cleanId = String(userId ?? '').trim();
+  if (!cleanId) return [];
+  const out = [];
+  const seen = new Set();
+  for (const preview of PREVIEW_CONTEST_WINS) {
+    if (preview.winner_user_id !== cleanId) continue;
+    const badgeId = String(preview.badge_id ?? '').trim();
+    if (badgeId && !seen.has(badgeId)) {
+      seen.add(badgeId);
+      out.push(badgeId);
+    }
+  }
+  return out;
+}
+
+/**
+ * Builds the styled badge DOM element for a winning miniature entry on cards
+ * and the miniature detail modal.
+ * @param {object} win
+ * @param {{ showContestTitle?: boolean, compact?: boolean, doc?: Document }} [options]
+ * @returns {HTMLSpanElement}
+ */
+export function createWinnerBadgeElement(
+  win,
+  { showContestTitle = false, compact = false, doc = document } = {}
+) {
+  const badgeId = String(win?.badge_id ?? 'contest_winner').trim() || 'contest_winner';
+  const badgeEl = createBadgeElement(badgeId, doc);
+  const extraClasses = ['mini-winner-badge'];
+  if (compact) {
+    extraClasses.push('mini-winner-badge-compact');
+  }
+  badgeEl.className = [badgeEl.className, ...extraClasses].filter(Boolean).join(' ');
+
+  const contestTitle = String(win?.contest_title ?? '').trim();
+  if (contestTitle) {
+    badgeEl.title = t('gallery.contestWinnerTooltip', { contest: contestTitle });
+  }
+
+  if (showContestTitle && contestTitle) {
+    const wrap = doc.createElement('span');
+    wrap.className = 'detail-winner-entry';
+    wrap.appendChild(badgeEl);
+
+    const titleEl = doc.createElement('span');
+    titleEl.className = 'winner-contest-name';
+    titleEl.textContent = contestTitle;
+    wrap.appendChild(titleEl);
+    return wrap;
+  }
+
+  return badgeEl;
+}
+
+/**
  * Builds the evaluation context for automatic badge checks.
  * @param {Array<object>} miniatures
  * @param {object|null} contributorProfile

@@ -1007,7 +1007,6 @@ export const en = {
       moonlit_citadel: 'Moonlit Citadel',
     },
     aiGeneratedBackdrop: 'AI-generated background',
-    aiGeneratedShort: 'AI-generated',
     themes: {
       crimson: 'Classic Crimson',
       emerald: 'Emerald Druid',

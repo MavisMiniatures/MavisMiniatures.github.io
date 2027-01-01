@@ -1,4 +1,5 @@
 import { renderFramedAvatar } from './avatar.js';
+import { createWinnerBadgeElement } from './badges.js';
 import { CONFIG } from './config.js';
 import { getMiniatureCardDecorations } from './decorations.js';
 import {
@@ -573,11 +574,7 @@ function buildMiniatureCard(mini) {
     const winRow = document.createElement('div');
     winRow.className = 'mini-winner-row';
     for (const win of wins) {
-      const winPill = document.createElement('span');
-      winPill.className = 'winner-contest-pill';
-      winPill.title = t('gallery.contestWinnerTooltip', { contest: win.contest_title });
-      winPill.textContent = `🏆 ${t('gallery.contestWinnerBadge')}`;
-      winRow.appendChild(winPill);
+      winRow.appendChild(createWinnerBadgeElement(win, { compact: true }));
     }
     body.appendChild(winRow);
   }
@@ -665,12 +662,6 @@ function buildMiniatureCard(mini) {
     tagsWrap.appendChild(pill);
   }
   body.appendChild(tagsWrap);
-  if (decor.showDecorations && decor.profileBackdropImageUrl && decor.profileBackdropAiGenerated) {
-    const aiCredit = document.createElement('span');
-    aiCredit.className = 'backdrop-ai-credit backdrop-ai-credit-compact';
-    aiCredit.textContent = t('decorations.aiGeneratedShort');
-    body.appendChild(aiCredit);
-  }
   card.appendChild(body);
 
   const bottomBar = document.createElement('span');
