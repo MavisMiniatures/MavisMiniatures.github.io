@@ -980,6 +980,8 @@ export const de = {
       brass_compass: 'Messing',
       crimson_seal: 'Purpur-Gold',
       crimson_wax_seal: 'Purpur-Wachssiegel',
+      crimson_wax_ring: 'Purpur-Wachsring',
+      molten_lava: 'Geschmolzene Lava',
       arcane_rune: 'Arkane Rune',
       dragonscale: 'Drachenschuppe',
       gilded_laurels: 'Goldener Lorbeer',

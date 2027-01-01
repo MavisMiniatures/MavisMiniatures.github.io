@@ -379,6 +379,7 @@ export function renderProfileSettingsModal() {
       selectEl.replaceChildren();
       const sortedItems = sortDecorationsByUnlock(items, earnedBadges);
       for (const item of sortedItems) {
+        if (item.unavailable) continue;
         const opt = document.createElement('option');
         opt.value = item.id;
         if (allowEmpty && !item.id) {

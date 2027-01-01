@@ -970,6 +970,8 @@ export const en = {
       brass_compass: 'Brass',
       crimson_seal: 'Crimson-Gold',
       crimson_wax_seal: 'Crimson Wax Seal',
+      crimson_wax_ring: 'Crimson Wax Ring',
+      molten_lava: 'Molten Lava',
       arcane_rune: 'Arcane Rune',
       dragonscale: 'Dragonscale',
       gilded_laurels: 'Gilded Laurels',

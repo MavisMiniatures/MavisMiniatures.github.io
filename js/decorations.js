@@ -25,6 +25,7 @@ import { t } from './i18n.js';
  * @property {string|null} artUrl
  * @property {string|null} staticArtUrl
  * @property {string|null} bleed
+ * @property {boolean} [unavailable]
  */
 
 /** @type {AvatarFrameDefinition[]} */
@@ -58,24 +59,24 @@ export const AVATAR_FRAMES = [
     bleed: null,
   },
   {
-    id: 'crimson_wax_seal',
-    requiredBadge: null,
-    animated: false,
-    renderMode: 'asset',
-    artUrl: '/frames/crimson-wax-seal.png',
-    staticArtUrl: null,
-    bleed: '-42%',
-  },
-
-  // Awarded prestige badges
-  {
     id: 'ember_forge',
-    requiredBadge: 'founder',
+    requiredBadge: null,
     animated: true,
     renderMode: 'css',
     artUrl: null,
     staticArtUrl: null,
     bleed: null,
+  },
+
+  // Awarded prestige badges
+  {
+    id: 'crimson_wax_seal',
+    requiredBadge: 'founder',
+    animated: true,
+    renderMode: 'asset',
+    artUrl: '/frames/crimson-wax-seal.svg',
+    staticArtUrl: '/frames/crimson-wax-seal.png',
+    bleed: '-42%',
   },
   {
     id: 'gilded_laurels',
@@ -285,6 +286,28 @@ export const AVATAR_FRAMES = [
     staticArtUrl: '/frames/void-shatter-static.svg',
     bleed: '-30%',
   },
+
+  // Reserved / unavailable frames (ready to assign to future badges)
+  {
+    id: 'crimson_wax_ring',
+    requiredBadge: null,
+    unavailable: true,
+    animated: true,
+    renderMode: 'asset',
+    artUrl: '/frames/crimson-wax-ring.svg',
+    staticArtUrl: '/frames/crimson-wax-ring-static.png',
+    bleed: '-42%',
+  },
+  {
+    id: 'molten_lava',
+    requiredBadge: null,
+    unavailable: true,
+    animated: true,
+    renderMode: 'asset',
+    artUrl: '/frames/molten-lava.png',
+    staticArtUrl: '/frames/molten-lava-static.png',
+    bleed: '-42%',
+  },
 ];
 
 export const PROFILE_BACKDROPS = [
@@ -410,12 +433,12 @@ export function getProfileTitleLabel(titleId) {
 /**
  * Returns true if the decoration item is unlocked for the given earned badge IDs.
  * Founders always unlock cosmetic prestige/hobby frames too.
- * @param {{ id: string, requiredBadge?: string|null, fromBadge?: boolean }|null|undefined} item
+ * @param {{ id: string, requiredBadge?: string|null, fromBadge?: boolean, unavailable?: boolean }|null|undefined} item
  * @param {string[]|Set<string>} [earnedBadgeIds=[]]
  * @returns {boolean}
  */
 export function isDecorationUnlocked(item, earnedBadgeIds = []) {
-  if (!item) return false;
+  if (!item || item.unavailable) return false;
   if (!item.requiredBadge) return true;
   const set = earnedBadgeIds instanceof Set ? earnedBadgeIds : new Set(earnedBadgeIds || []);
   if (set.has(item.requiredBadge)) return true;

@@ -31,11 +31,34 @@ test('decoration catalogs expose expected starter and badge-gated entries', () =
     AVATAR_FRAMES.some(
       (f) =>
         f.id === 'crimson_wax_seal' &&
-        f.requiredBadge === null &&
+        f.requiredBadge === 'founder' &&
+        f.animated === true &&
         f.renderMode === 'asset' &&
-        f.artUrl === '/frames/crimson-wax-seal.png'
+        f.artUrl === '/frames/crimson-wax-seal.svg' &&
+        f.staticArtUrl === '/frames/crimson-wax-seal.png' &&
+        f.bleed === '-42%'
     )
   );
+  for (const [id, artUrl, staticArtUrl] of [
+    ['crimson_wax_ring', '/frames/crimson-wax-ring.svg', '/frames/crimson-wax-ring-static.png'],
+    ['molten_lava', '/frames/molten-lava.png', '/frames/molten-lava-static.png'],
+  ]) {
+    const reserved = getAvatarFrameDefinition(id);
+    assert.equal(reserved.id, id);
+    assert.equal(reserved.unavailable, true);
+    assert.equal(reserved.requiredBadge, null);
+    assert.equal(reserved.animated, true);
+    assert.equal(reserved.renderMode, 'asset');
+    assert.equal(reserved.artUrl, artUrl);
+    assert.equal(reserved.staticArtUrl, staticArtUrl);
+    assert.equal(reserved.bleed, '-42%');
+    assert.equal(isDecorationUnlocked(reserved, []), false);
+    assert.equal(isDecorationUnlocked(reserved, ['founder']), false);
+    assert.equal(
+      validateProfileDecorationsInput({ avatar_frame: id }, ['founder']).value.avatar_frame,
+      'none'
+    );
+  }
   assert.ok(
     AVATAR_FRAMES.some((f) => f.id === 'antique_compass' && f.requiredBadge === 'system_explorer')
   );
@@ -148,6 +171,7 @@ test('every badge has exactly one dedicated avatar frame and all asset files exi
   for (const badge of BADGE_DEFINITIONS) {
     const frame = byBadge.get(badge.id);
     assert.ok(frame, `Badge ${badge.id} should have a dedicated avatar frame`);
+    assert.notEqual(frame.unavailable, true, `${frame.id} should be available`);
     assert.equal(
       isDecorationUnlocked(frame, []),
       false,
@@ -169,7 +193,7 @@ test('every badge has exactly one dedicated avatar frame and all asset files exi
   }
 
   assert.equal(byBadge.size, BADGE_DEFINITIONS.length);
-  assert.equal(AVATAR_FRAMES.length, BADGE_DEFINITIONS.length + 4);
+  assert.equal(AVATAR_FRAMES.length, BADGE_DEFINITIONS.length + 6);
 });
 
 test('isDecorationUnlocked enforces required badges with founder frame unlock behavior', () => {
@@ -197,19 +221,32 @@ test('isDecorationUnlocked enforces required badges with founder frame unlock be
 
   const arcanePulse = getAvatarFrameDefinition('arcane_pulse');
   const emberForge = getAvatarFrameDefinition('ember_forge');
+  const crimsonWaxSeal = getAvatarFrameDefinition('crimson_wax_seal');
   assert.equal(isDecorationUnlocked(arcanePulse, []), false);
   assert.equal(isDecorationUnlocked(arcanePulse, ['lender_20']), true);
-  assert.equal(isDecorationUnlocked(emberForge, []), false);
+  assert.equal(emberForge.requiredBadge, null);
+  assert.equal(isDecorationUnlocked(emberForge, []), true);
   assert.equal(isDecorationUnlocked(emberForge, ['founder']), true);
+  assert.equal(isDecorationUnlocked(crimsonWaxSeal, []), false);
+  assert.equal(isDecorationUnlocked(crimsonWaxSeal, ['founder']), true);
 
   assert.equal(
     validateProfileDecorationsInput({ avatar_frame: 'ember_forge' }, []).value.avatar_frame,
-    'none'
+    'ember_forge'
   );
   assert.equal(
     validateProfileDecorationsInput({ avatar_frame: 'ember_forge' }, ['founder']).value
       .avatar_frame,
     'ember_forge'
+  );
+  assert.equal(
+    validateProfileDecorationsInput({ avatar_frame: 'crimson_wax_seal' }, []).value.avatar_frame,
+    'none'
+  );
+  assert.equal(
+    validateProfileDecorationsInput({ avatar_frame: 'crimson_wax_seal' }, ['founder']).value
+      .avatar_frame,
+    'crimson_wax_seal'
   );
   assert.equal(
     validateProfileDecorationsInput({ avatar_frame: 'arcane_pulse' }, ['lender_20']).value
@@ -374,9 +411,22 @@ test('sortDecorationsByUnlock places unlocked items before locked items while pr
   }
   assert.ok(sortedFrames.some((f) => f.id === 'inferno_flames'));
   assert.ok(sortedFrames.some((f) => f.id === 'ember_forge'));
+  assert.ok(sortedFrames.some((f) => f.id === 'crimson_wax_seal'));
   assert.ok(
     sortedFrames.findIndex((f) => f.id === 'ember_forge') < firstLockedIdx,
-    'founder frame should be before locked frames'
+    'starter ember_forge frame should be before locked frames'
+  );
+  assert.ok(
+    sortedFrames.findIndex((f) => f.id === 'crimson_wax_seal') < firstLockedIdx,
+    'founder crimson wax seal frame should be before locked frames'
+  );
+  assert.ok(
+    sortedFrames.findIndex((f) => f.id === 'crimson_wax_ring') >= firstLockedIdx,
+    'unavailable crimson_wax_ring frame should sort with locked frames'
+  );
+  assert.ok(
+    sortedFrames.findIndex((f) => f.id === 'molten_lava') >= firstLockedIdx,
+    'unavailable molten_lava frame should sort with locked frames'
   );
 
   const sortedTitles = sortDecorationsByUnlock(PROFILE_TITLES, ['dungeon_master_5']);
