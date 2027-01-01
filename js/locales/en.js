@@ -204,6 +204,10 @@ export const en = {
     feedback: 'Report Bug / Feedback',
     github: 'GitHub Repository',
   },
+  community: {
+    discordLabel: 'Join our Discord',
+    discordDescription: 'Chat with other members: #painting-tips, #lfg, #mini-borrowing and more.',
+  },
   availability: {
     displayOnly: 'Display Only',
     allLentOut: 'All Lent Out',

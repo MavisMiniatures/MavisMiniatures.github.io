@@ -763,7 +763,19 @@ function wireEvents() {
   window.addEventListener('focus', triggerLiveRefresh);
 }
 
+/** Shows Discord invite links only when a valid https invite URL is configured (#50). */
+function initDiscordLinks() {
+  const url = String(CONFIG.DISCORD_INVITE_URL ?? '').trim();
+  if (!url.startsWith('https://')) return;
+  for (const el of document.querySelectorAll('[data-discord-link]')) {
+    el.setAttribute('href', url);
+    el.classList.remove('hidden');
+  }
+  document.querySelector('.discord-link-sep')?.classList.remove('hidden');
+}
+
 async function init() {
+  initDiscordLinks();
   initTheme();
   syncDarkModeToggleUI();
   initI18n();

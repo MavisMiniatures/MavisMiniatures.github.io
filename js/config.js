@@ -3,6 +3,11 @@ const envSentryDsn =
     ? String(import.meta.env.VITE_SENTRY_DSN ?? '').trim()
     : '';
 
+const envDiscordInviteUrl =
+  typeof import.meta !== 'undefined' && import.meta.env
+    ? String(import.meta.env.VITE_DISCORD_INVITE_URL ?? '').trim()
+    : '';
+
 export const CONFIG = {
   SUPABASE_URL: 'https://quvznysxbtiwtaumkyko.supabase.co',
   SUPABASE_ANON_KEY: 'sb_publishable_r_FLYWWB0JAJ8Tj_WJY6gw_GrKx2-Vo',
@@ -22,6 +27,9 @@ export const CONFIG = {
   LOAN_HISTORY_PAGE_SIZE: 20,
   LIVE_REFRESH_COOLDOWN_MS: 15000,
   SENTRY_DSN: envSentryDsn,
+  // Community Discord invite (#50). Set VITE_DISCORD_INVITE_URL or edit this value;
+  // if empty, all Discord links stay hidden.
+  DISCORD_INVITE_URL: envDiscordInviteUrl || 'https://discord.gg/EFwB4ncMD',
   APP_RELEASE: 'mavis-miniatures@1.0.0',
 };
 

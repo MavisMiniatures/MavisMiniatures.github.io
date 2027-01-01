@@ -204,6 +204,11 @@ export const de = {
     feedback: 'Bug / Feedback melden',
     github: 'GitHub-Repository',
   },
+  community: {
+    discordLabel: 'Unserem Discord beitreten',
+    discordDescription:
+      'Tausche dich mit anderen Mitgliedern aus: #painting-tips, #lfg, #mini-borrowing und mehr.',
+  },
   availability: {
     displayOnly: 'Nur Ausstellung',
     allLentOut: 'Alle verliehen',
