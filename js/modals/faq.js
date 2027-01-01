@@ -250,6 +250,8 @@ function switchFaqTab(tab) {
 
 export function wireFaqEvents({ onRequireLogin } = {}) {
   els.faqOpenBtn.addEventListener('click', () => openFaqModal({ tab: 'faq' }));
+  els.faqMenuBtn?.addEventListener('click', () => openFaqModal({ tab: 'faq' }));
+  els.disclaimerMenuBtn?.addEventListener('click', () => openFaqModal({ tab: 'disclaimer' }));
   els.feedbackOpenBtn.addEventListener('click', () => openFaqModal({ tab: 'feedback' }));
   els.faqShareBtn.addEventListener('click', () => {
     copyShareUrl({ type: 'faq', tab: state.faqTab }, t('faq.shareLabel'));

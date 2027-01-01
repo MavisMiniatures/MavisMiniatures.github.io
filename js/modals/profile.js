@@ -533,6 +533,7 @@ export function openProfilePage(username, { historyMode = 'push' } = {}) {
   if (!clean || !els.profilePage) return;
   activeProfileUsername = clean;
   els.compendiumView?.classList.add('hidden');
+  els.forumPage?.classList.add('hidden');
   els.profilePage.classList.remove('hidden');
   renderProfilePage();
   if (state.serverSearchActive && typeof store.searchMiniatures === 'function') {

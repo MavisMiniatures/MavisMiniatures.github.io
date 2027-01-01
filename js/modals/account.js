@@ -34,7 +34,7 @@ import {
 } from '../state.js';
 import { getTheme, toggleTheme } from '../theme.js';
 import { refreshLoans } from './loans.js';
-import { loadPublicContributors } from './profile.js';
+import { loadPublicContributors, openProfilePage } from './profile.js';
 
 function showLoginNotice(message, resendEmail = '') {
   state.pendingConfirmEmail = resendEmail || '';
@@ -768,6 +768,11 @@ export function wireAccountEvents({ onRender = () => {} } = {}) {
   els.accountCloseBtn.addEventListener('click', () => closeAccountModal());
   els.accountModal.addEventListener('click', (e) => {
     if (e.target === els.accountModal) closeAccountModal();
+  });
+  els.myProfileOpenBtn?.addEventListener('click', () => {
+    closeAccountMenu();
+    const username = String(state.profile?.username ?? '').trim();
+    if (username) openProfilePage(username);
   });
   els.profileSettingsOpenBtn?.addEventListener('click', () => {
     closeAccountMenu();

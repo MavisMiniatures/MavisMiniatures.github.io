@@ -1066,6 +1066,11 @@ export function render({ syncUrl = true } = {}) {
   });
   const pageInfo = paginateItems(filtered, state.currentPage, CONFIG.PAGE_SIZE);
   state.filteredMiniatures = filtered;
+  // Stats always reflect the currently filtered result set.
+  renderCollectionStatsBar(
+    computeCollectionStats(filtered, state.availability, state.loans, state.profile),
+    isMyScope
+  );
   applyGalleryPageOutput(pageInfo.items, filtered.length, state.miniatures.length, pageInfo);
 
   if (syncUrl && state.dataLoaded) {
@@ -1156,22 +1161,29 @@ export function wireGalleryEvents({
         state.loans,
         state.profile
       );
-      const scopedStats = isMyScope
+      const scopedStats = !state.serverSearchActive
         ? computeCollectionStats(
-            state.miniatures.filter(
-              (m) =>
-                String(m.owner ?? '')
-                  .trim()
-                  .toLowerCase() ===
-                String(state.profile?.username ?? '')
-                  .trim()
-                  .toLowerCase()
-            ),
+            state.filteredMiniatures ?? state.miniatures,
             state.availability,
             state.loans,
             state.profile
           )
-        : fullStats;
+        : isMyScope
+          ? computeCollectionStats(
+              state.miniatures.filter(
+                (m) =>
+                  String(m.owner ?? '')
+                    .trim()
+                    .toLowerCase() ===
+                  String(state.profile?.username ?? '')
+                    .trim()
+                    .toLowerCase()
+              ),
+              state.availability,
+              state.loans,
+              state.profile
+            )
+          : fullStats;
       renderCollectionStatsBar(scopedStats, isMyScope);
     });
   }

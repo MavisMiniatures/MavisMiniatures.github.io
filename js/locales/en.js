@@ -56,6 +56,8 @@ export const en = {
     lfg: 'LFG',
     forum: 'Hobby Forum',
     contests: 'Painting Contests',
+    faq: 'FAQ',
+    disclaimer: 'Disclaimer',
     messages: 'Messages',
     borrowBag: 'Borrow Bag',
     loans: 'Loans',
@@ -66,7 +68,8 @@ export const en = {
     accountMenuAria: 'Account menu',
     accountMenuUser: 'Account menu ({name})',
     accountSettingsMenu: 'Account Settings',
-    profileSettingsMenu: 'Profile',
+    profileSettingsMenu: 'Profile Settings',
+    myProfileMenu: 'My Profile',
     darkMode: 'Dark Mode',
     accountSettings: 'Account settings',
     accountSettingsUser: 'Account settings ({name})',
@@ -1090,6 +1093,9 @@ export const en = {
     copyLinkAria: 'Copy link to painting contests',
     shareLabel: 'Painting Contests',
     closeAria: 'Close painting contests',
+    howItWorksTitle: 'How painting contests work',
+    howItWorksBody:
+      'Each contest runs in three stages: first contributors submit one of their miniatures, then the community votes for its favourite, and finally the winner is announced. The winning miniature receives a contest badge that is shown on its Compendium card and in its detail view.',
     setupNotice:
       'Painting contests require the latest Supabase migration (painting_contests tables).',
     newContestBtn: '+ New Contest',

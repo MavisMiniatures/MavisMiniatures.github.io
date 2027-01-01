@@ -7,7 +7,6 @@ import {
   validateForumPostInput,
 } from '../filters.js';
 import { t, tp } from '../i18n.js';
-import { activateModal, deactivateModal } from '../modal-a11y.js';
 import {
   copyShareUrl,
   els,
@@ -71,7 +70,7 @@ export async function loadForumPosts() {
   if (typeof store.listForumPosts !== 'function') return;
   forumLoading = true;
   els.forumError?.classList.add('hidden');
-  renderForumModal();
+  renderForumPage();
   try {
     const res = await store.listForumPosts();
     forumPosts = Array.isArray(res?.posts) ? res.posts : [];
@@ -83,12 +82,12 @@ export async function loadForumPosts() {
     }
   } finally {
     forumLoading = false;
-    renderForumModal();
+    renderForumPage();
   }
 }
 
-export function renderForumModal() {
-  if (!els.forumModal || !els.forumList) return;
+export function renderForumPage() {
+  if (!els.forumPage || !els.forumList) return;
   els.forumSetupNotice?.classList.toggle('hidden', !forumTableMissing);
 
   const contributor = canContribute(state.profile);
@@ -248,7 +247,7 @@ export function renderForumModal() {
     authorBtn.className = 'owner-link-btn';
     authorBtn.textContent = t('forum.postedBy', { author: post.author_name });
     authorBtn.addEventListener('click', () => {
-      closeForumModal({ syncUrl: false });
+      closeForumPage({ syncUrl: false });
       onOpenProfileCb(post.author_name);
     });
     meta.appendChild(authorBtn);
@@ -271,7 +270,7 @@ export function renderForumModal() {
       miniBtn.className = 'btn btn-secondary btn-sm forum-mini-link';
       miniBtn.textContent = t('forum.viewMiniBtn', { name: post._linkedMini.name });
       miniBtn.addEventListener('click', () => {
-        closeForumModal({ syncUrl: false });
+        closeForumPage({ syncUrl: false });
         onSelectMiniCb(post._linkedMini);
       });
       card.appendChild(miniBtn);
@@ -294,7 +293,7 @@ export function renderForumModal() {
       } else {
         expandedPostIds.add(post.id);
       }
-      renderForumModal();
+      renderForumPage();
     });
     toggleRow.appendChild(toggleBtn);
     card.appendChild(toggleRow);
@@ -315,7 +314,7 @@ export function renderForumModal() {
         cAuthor.className = 'owner-link-btn';
         cAuthor.textContent = c.author_name;
         cAuthor.addEventListener('click', () => {
-          closeForumModal({ syncUrl: false });
+          closeForumPage({ syncUrl: false });
           onOpenProfileCb(c.author_name);
         });
         cHeader.appendChild(cAuthor);
@@ -403,31 +402,39 @@ export function renderForumModal() {
   }
 }
 
-export function refreshForumModalLanguage() {
+export function refreshForumPageLanguage() {
   populateForumSelects();
-  if (!els.forumModal || els.forumModal.classList.contains('hidden')) return;
-  renderForumModal();
+  if (!els.forumPage || els.forumPage.classList.contains('hidden')) return;
+  renderForumPage();
 }
 
-export async function openForumModal({ historyMode = 'push' } = {}) {
-  if (!els.forumModal) return;
+export async function openForumPage({ historyMode = 'push' } = {}) {
+  if (!els.forumPage) return;
   populateForumSelects();
   forumFormOpen = false;
   els.forumFormError?.classList.add('hidden');
-  els.forumModal.classList.remove('hidden');
-  activateModal(els.forumModal);
+  // The forum is a full page: hide the compendium and any open profile page.
+  els.compendiumView?.classList.add('hidden');
+  els.profilePage?.classList.add('hidden');
+  els.forumPage.classList.remove('hidden');
   if (historyMode !== 'none') {
     syncModalUrl({ type: 'forum' }, historyMode);
   }
+  window.scrollTo?.({ top: 0, behavior: 'instant' });
   await loadForumPosts();
 }
 
-export function closeForumModal({ syncUrl = true } = {}) {
-  if (els.forumModal && !els.forumModal.classList.contains('hidden')) {
-    els.forumModal.classList.add('hidden');
-    deactivateModal(els.forumModal);
+export function isForumPageOpen() {
+  return Boolean(els.forumPage && !els.forumPage.classList.contains('hidden'));
+}
+
+export function closeForumPage({ syncUrl = true } = {}) {
+  const wasOpen = isForumPageOpen();
+  if (wasOpen) {
+    els.forumPage.classList.add('hidden');
+    els.compendiumView?.classList.remove('hidden');
   }
-  if (syncUrl && (!els.profilePage || els.profilePage.classList.contains('hidden'))) {
+  if (syncUrl && wasOpen) {
     syncModalUrl(null, 'replace');
   }
 }
@@ -437,23 +444,20 @@ export function wireForumEvents({ onOpenProfile = () => {}, onSelectMini = () =>
   onSelectMiniCb = onSelectMini;
   populateForumSelects();
 
-  els.forumOpenBtn?.addEventListener('click', () => openForumModal());
-  els.forumCloseBtn?.addEventListener('click', () => closeForumModal());
+  els.forumOpenBtn?.addEventListener('click', () => openForumPage());
+  els.forumCloseBtn?.addEventListener('click', () => closeForumPage());
   els.forumRefreshBtn?.addEventListener('click', loadForumPosts);
   els.forumShareBtn?.addEventListener('click', () => {
     copyShareUrl({ type: 'forum' }, t('forum.shareLabel'));
   });
-  els.forumModal?.addEventListener('click', (e) => {
-    if (e.target === els.forumModal) closeForumModal();
-  });
   els.forumNewToggleBtn?.addEventListener('click', () => {
     populateForumSelects();
     forumFormOpen = !forumFormOpen;
-    renderForumModal();
+    renderForumPage();
   });
 
-  els.forumFilterCategory?.addEventListener('change', renderForumModal);
-  els.forumSearchInput?.addEventListener('input', renderForumModal);
+  els.forumFilterCategory?.addEventListener('change', renderForumPage);
+  els.forumSearchInput?.addEventListener('input', renderForumPage);
 
   els.forumCreateForm?.addEventListener('submit', async (e) => {
     e.preventDefault();

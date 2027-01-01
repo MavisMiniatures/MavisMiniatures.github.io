@@ -140,9 +140,9 @@ import {
   wireContestsEvents,
 } from './modals/contests.js';
 import {
-  closeForumModal,
-  openForumModal,
-  refreshForumModalLanguage,
+  closeForumPage,
+  openForumPage,
+  refreshForumPageLanguage,
   wireForumEvents,
 } from './modals/forum.js';
 import {
@@ -234,7 +234,7 @@ function applyLanguageUI() {
   refreshLibrariesModalLanguage();
   refreshLfgModalLanguage();
   refreshContestsModalLanguage();
-  refreshForumModalLanguage();
+  refreshForumPageLanguage();
   refreshMessagesModalLanguage();
   refreshProfilePageLanguage();
 }
@@ -376,9 +376,9 @@ function closeAllModals({ syncUrl = true, includeProfilePage = false } = {}) {
   closeLibrariesModal({ syncUrl: false });
   closeLfgModal({ syncUrl: false });
   closeContestsModal({ syncUrl: false });
-  closeForumModal({ syncUrl: false });
   closeMessagesModal({ syncUrl: false });
   if (includeProfilePage) {
+    closeForumPage({ syncUrl: false });
     closeProfilePage({ syncUrl: false });
   }
   if (syncUrl && !isProfilePageOpen()) {
@@ -512,7 +512,7 @@ function applyModalRoute(route, { fromPopstate = false } = {}) {
       openContestsModal({ historyMode: 'none', contestId: route.contestId || '' });
       break;
     case 'forum':
-      openForumModal({ historyMode: 'none' });
+      openForumPage({ historyMode: 'none' });
       break;
     case 'messages':
       if (canContribute(state.profile)) {
@@ -735,7 +735,7 @@ function wireEvents() {
         !els.librariesModal?.classList.contains('hidden') ||
         !els.lfgModal?.classList.contains('hidden') ||
         !els.contestsModal?.classList.contains('hidden') ||
-        !els.forumModal?.classList.contains('hidden') ||
+        !els.forumPage?.classList.contains('hidden') ||
         !els.messagesModal?.classList.contains('hidden') ||
         !els.cameraModal.classList.contains('hidden');
       if (blockedByOtherModal) return;

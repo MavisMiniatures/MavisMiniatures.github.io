@@ -117,6 +117,24 @@
               >
                 Painting Contests
               </button>
+              <button
+                id="faqMenuBtn"
+                type="button"
+                class="account-menu-item"
+                role="menuitem"
+                data-i18n="header.faq"
+              >
+                FAQ
+              </button>
+              <button
+                id="disclaimerMenuBtn"
+                type="button"
+                class="account-menu-item"
+                role="menuitem"
+                data-i18n="header.disclaimer"
+              >
+                Disclaimer
+              </button>
             </div>
           </div>
           <button
@@ -185,13 +203,22 @@
                 Account Settings
               </button>
               <button
+                id="myProfileOpenBtn"
+                type="button"
+                class="account-menu-item"
+                role="menuitem"
+                data-i18n="header.myProfileMenu"
+              >
+                My Profile
+              </button>
+              <button
                 id="profileSettingsOpenBtn"
                 type="button"
                 class="account-menu-item"
                 role="menuitem"
                 data-i18n="header.profileSettingsMenu"
               >
-                Profile
+                Profile Settings
               </button>
               <hr class="account-menu-divider" />
               <button
@@ -749,6 +776,141 @@
           <div id="profileMinisGrid" class="gallery-grid profile-gallery-grid"></div>
         </section>
       </section>
+    <!-- Community Hobby Forum Page (#48) -->
+    <section id="forumPage" class="container forum-page hidden" aria-labelledby="forumPageTitle">
+      <div class="modal-card forum-page-card">
+        <span class="orange-border"></span>
+        <div class="modal-inner">
+          <div class="modal-header">
+            <div>
+              <h2 id="forumPageTitle" class="mini-card-title" style="font-size: 1.35rem" data-i18n="forum.title">
+                Community Hobby Forum
+              </h2>
+              <p class="mini-card-subtitle" data-i18n="forum.subtitle">
+                Painting recipes, 3D printing tips, basing tricks, and hobby Q&amp;A
+              </p>
+            </div>
+            <div class="facet-tools">
+              <button
+                id="forumShareBtn"
+                type="button"
+                class="btn btn-secondary btn-sm"
+                data-i18n="common.copyLink"
+                data-i18n-aria-label="forum.copyLinkAria"
+                aria-label="Copy link to hobby forum"
+              >
+                Copy Link
+              </button>
+              <button
+                id="forumRefreshBtn"
+                type="button"
+                class="btn btn-secondary btn-sm"
+                data-i18n="common.refresh"
+              >
+                Refresh
+              </button>
+              <button
+                id="forumCloseBtn"
+                type="button"
+                class="btn btn-secondary btn-sm"
+                data-i18n="profile.backToCompendium"
+              >
+                &larr; Back to Compendium
+              </button>
+            </div>
+          </div>
+
+          <svg height="5" width="100%" class="tapered-rule" viewBox="0 0 400 5" preserveAspectRatio="none">
+            <polyline points="0,0 400,2.5 0,5"></polyline>
+          </svg>
+
+          <div id="forumSetupNotice" class="info-box hidden" data-i18n="forum.setupNotice">
+            The hobby forum requires the latest Supabase migration (forum_posts tables).
+          </div>
+
+          <div class="lfg-toolbar">
+            <select id="forumFilterCategory" class="select"></select>
+            <input
+              id="forumSearchInput"
+              type="search"
+              class="input"
+              style="flex: 1 1 180px; min-width: 140px"
+              data-i18n-placeholder="forum.searchPlaceholder"
+              placeholder="Search posts, tips, authors..."
+            />
+            <button
+              id="forumNewToggleBtn"
+              type="button"
+              class="btn btn-primary btn-sm hidden"
+              data-i18n="forum.newPostBtn"
+            >
+              + New Post
+            </button>
+          </div>
+
+          <form id="forumCreateForm" class="account-section form-stack hidden">
+            <div class="form-grid-2">
+              <div class="field-group">
+                <label class="field-label" for="forumCategoryInput" data-i18n="forum.categoryLabel">
+                  Category
+                </label>
+                <select id="forumCategoryInput" class="select"></select>
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="forumMiniSelect" data-i18n="forum.linkedMiniLabel">
+                  Link a Miniature (optional)
+                </label>
+                <select id="forumMiniSelect" class="select"></select>
+              </div>
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="forumTitleInput" data-i18n="forum.titleLabel">
+                Title *
+              </label>
+              <input
+                id="forumTitleInput"
+                type="text"
+                class="input"
+                maxlength="120"
+                required
+                data-i18n-placeholder="forum.titlePlaceholder"
+                placeholder="e.g. Quick rust & verdigris wash recipe"
+              />
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="forumBodyInput" data-i18n="forum.bodyLabel">
+                Post *
+              </label>
+              <textarea
+                id="forumBodyInput"
+                class="textarea"
+                maxlength="4000"
+                rows="4"
+                required
+                data-i18n-placeholder="forum.bodyPlaceholder"
+                placeholder="Share your tips, printer settings, colors, or question..."
+              ></textarea>
+            </div>
+            <div id="forumFormError" class="form-error hidden"></div>
+            <div>
+              <button
+                id="forumCreateSubmitBtn"
+                type="submit"
+                class="btn btn-primary btn-sm"
+                data-i18n="forum.publishBtn"
+              >
+                Publish Post
+              </button>
+            </div>
+          </form>
+
+          <div id="forumError" class="form-error hidden"></div>
+          <div id="forumList" class="users-list"></div>
+        </div>
+        <span class="orange-border"></span>
+      </div>
+    </section>
+
     </main>
 
     <footer class="site-footer">
@@ -1564,34 +1726,6 @@
             </label>
 
             <div class="field-group">
-              <span class="field-label" data-i18n="editor.tagsLabel">Tags</span>
-              <div class="tag-builder-box">
-                <div id="editorActiveTags" class="active-tags-row"></div>
-                <div class="tag-input-row">
-                  <input
-                    id="editorTagInput"
-                    class="input"
-                    type="text"
-                    data-i18n-placeholder="editor.tagInputPlaceholder"
-                    placeholder="Type a tag and press Enter (e.g. painted, boss)..."
-                  />
-                  <button
-                    id="editorAddTagBtn"
-                    type="button"
-                    class="btn btn-secondary"
-                    data-i18n="common.add"
-                  >
-                    Add
-                  </button>
-                </div>
-                <div class="suggested-tags-wrap">
-                  <span class="suggested-tags-label" data-i18n="editor.quickAdd">Quick add:</span>
-                  <div id="editorSuggestedTags" class="chip-list"></div>
-                </div>
-              </div>
-            </div>
-
-            <div class="field-group">
               <label
                 class="field-label"
                 for="editorLocationOverride"
@@ -1622,6 +1756,34 @@
                 data-i18n-placeholder="editor.notesPlaceholder"
                 placeholder="Paint scheme, storage box, base size, proxy uses..."
               ></textarea>
+            </div>
+
+            <div class="field-group">
+              <span class="field-label" data-i18n="editor.tagsLabel">Tags</span>
+              <div class="tag-builder-box">
+                <div id="editorActiveTags" class="active-tags-row"></div>
+                <div class="tag-input-row">
+                  <input
+                    id="editorTagInput"
+                    class="input"
+                    type="text"
+                    data-i18n-placeholder="editor.tagInputPlaceholder"
+                    placeholder="Type a tag and press Enter (e.g. painted, boss)..."
+                  />
+                  <button
+                    id="editorAddTagBtn"
+                    type="button"
+                    class="btn btn-secondary"
+                    data-i18n="common.add"
+                  >
+                    Add
+                  </button>
+                </div>
+                <div class="suggested-tags-wrap">
+                  <span class="suggested-tags-label" data-i18n="editor.quickAdd">Quick add:</span>
+                  <div id="editorSuggestedTags" class="chip-list"></div>
+                </div>
+              </div>
             </div>
 
             <div id="editorError" class="form-error hidden"></div>
@@ -3227,6 +3389,16 @@
             <polyline points="0,0 400,2.5 0,5"></polyline>
           </svg>
 
+          <div id="contestsHowItWorks" class="info-box">
+            <strong data-i18n="contests.howItWorksTitle">How painting contests work</strong>
+            <span data-i18n="contests.howItWorksBody">
+              Each contest runs in three stages: first contributors submit one of their
+              miniatures, then the community votes for its favourite, and finally the winner is
+              announced. The winning miniature receives a contest badge that is shown on its
+              Compendium card and in its detail view.
+            </span>
+          </div>
+
           <div id="contestsSetupNotice" class="info-box hidden" data-i18n="contests.setupNotice">
             Painting contests require the latest Supabase migration (painting_contests tables).
           </div>
@@ -3373,142 +3545,6 @@
 
           <div id="contestsError" class="form-error hidden"></div>
           <div id="contestsList" class="users-list"></div>
-        </div>
-        <span class="orange-border"></span>
-      </div>
-    </div>
-
-    <!-- Community Hobby Forum Modal (#48) -->
-    <div id="forumModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
-      <div class="modal-card">
-        <span class="orange-border"></span>
-        <div class="modal-inner">
-          <div class="modal-header">
-            <div>
-              <h2 class="mini-card-title" style="font-size: 1.35rem" data-i18n="forum.title">
-                Community Hobby Forum
-              </h2>
-              <p class="mini-card-subtitle" data-i18n="forum.subtitle">
-                Painting recipes, 3D printing tips, basing tricks, and hobby Q&amp;A
-              </p>
-            </div>
-            <div class="facet-tools">
-              <button
-                id="forumShareBtn"
-                type="button"
-                class="btn btn-secondary btn-sm"
-                data-i18n="common.copyLink"
-                data-i18n-aria-label="forum.copyLinkAria"
-                aria-label="Copy link to hobby forum"
-              >
-                Copy Link
-              </button>
-              <button
-                id="forumRefreshBtn"
-                type="button"
-                class="btn btn-secondary btn-sm"
-                data-i18n="common.refresh"
-              >
-                Refresh
-              </button>
-              <button
-                id="forumCloseBtn"
-                type="button"
-                class="modal-close"
-                data-i18n-aria-label="forum.closeAria"
-                aria-label="Close hobby forum"
-              >
-                &times;
-              </button>
-            </div>
-          </div>
-
-          <svg height="5" width="100%" class="tapered-rule" viewBox="0 0 400 5" preserveAspectRatio="none">
-            <polyline points="0,0 400,2.5 0,5"></polyline>
-          </svg>
-
-          <div id="forumSetupNotice" class="info-box hidden" data-i18n="forum.setupNotice">
-            The hobby forum requires the latest Supabase migration (forum_posts tables).
-          </div>
-
-          <div class="lfg-toolbar">
-            <select id="forumFilterCategory" class="select"></select>
-            <input
-              id="forumSearchInput"
-              type="search"
-              class="input"
-              style="flex: 1 1 180px; min-width: 140px"
-              data-i18n-placeholder="forum.searchPlaceholder"
-              placeholder="Search posts, tips, authors..."
-            />
-            <button
-              id="forumNewToggleBtn"
-              type="button"
-              class="btn btn-primary btn-sm hidden"
-              data-i18n="forum.newPostBtn"
-            >
-              + New Post
-            </button>
-          </div>
-
-          <form id="forumCreateForm" class="account-section form-stack hidden">
-            <div class="form-grid-2">
-              <div class="field-group">
-                <label class="field-label" for="forumCategoryInput" data-i18n="forum.categoryLabel">
-                  Category
-                </label>
-                <select id="forumCategoryInput" class="select"></select>
-              </div>
-              <div class="field-group">
-                <label class="field-label" for="forumMiniSelect" data-i18n="forum.linkedMiniLabel">
-                  Link a Miniature (optional)
-                </label>
-                <select id="forumMiniSelect" class="select"></select>
-              </div>
-            </div>
-            <div class="field-group">
-              <label class="field-label" for="forumTitleInput" data-i18n="forum.titleLabel">
-                Title *
-              </label>
-              <input
-                id="forumTitleInput"
-                type="text"
-                class="input"
-                maxlength="120"
-                required
-                data-i18n-placeholder="forum.titlePlaceholder"
-                placeholder="e.g. Quick rust & verdigris wash recipe"
-              />
-            </div>
-            <div class="field-group">
-              <label class="field-label" for="forumBodyInput" data-i18n="forum.bodyLabel">
-                Post *
-              </label>
-              <textarea
-                id="forumBodyInput"
-                class="textarea"
-                maxlength="4000"
-                rows="4"
-                required
-                data-i18n-placeholder="forum.bodyPlaceholder"
-                placeholder="Share your tips, printer settings, colors, or question..."
-              ></textarea>
-            </div>
-            <div id="forumFormError" class="form-error hidden"></div>
-            <div>
-              <button
-                id="forumCreateSubmitBtn"
-                type="submit"
-                class="btn btn-primary btn-sm"
-                data-i18n="forum.publishBtn"
-              >
-                Publish Post
-              </button>
-            </div>
-          </form>
-
-          <div id="forumError" class="form-error hidden"></div>
-          <div id="forumList" class="users-list"></div>
         </div>
         <span class="orange-border"></span>
       </div>

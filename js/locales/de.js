@@ -56,6 +56,8 @@ export const de = {
     lfg: 'LFG',
     forum: 'Hobby-Forum',
     contests: 'Malwettbewerbe',
+    faq: 'FAQ',
+    disclaimer: 'Haftungsausschluss',
     messages: 'Nachrichten',
     borrowBag: 'Leihbeutel',
     loans: 'Ausleihen',
@@ -66,7 +68,8 @@ export const de = {
     accountMenuAria: 'Kontomenü',
     accountMenuUser: 'Kontomenü ({name})',
     accountSettingsMenu: 'Kontoeinstellungen',
-    profileSettingsMenu: 'Profil',
+    profileSettingsMenu: 'Profileinstellungen',
+    myProfileMenu: 'Mein Profil',
     darkMode: 'Dunkelmodus',
     accountSettings: 'Kontoeinstellungen',
     accountSettingsUser: 'Kontoeinstellungen ({name})',
@@ -1099,6 +1102,9 @@ export const de = {
     subtitle: 'Thematische Community-Malwettbewerbe mit Abstimmung und Sieger-Abzeichen',
     copyLinkAria: 'Link zu den Malwettbewerben kopieren',
     shareLabel: 'Malwettbewerbe',
+    howItWorksTitle: 'So funktionieren die Malwettbewerbe',
+    howItWorksBody:
+      'Jeder Wettbewerb läuft in drei Phasen: Zuerst reichen Mitwirkende eine ihrer Miniaturen ein, dann stimmt die Community für ihren Favoriten ab, und schliesslich wird der Sieger bekannt gegeben. Die siegreiche Miniatur erhält ein Wettbewerbs-Abzeichen, das auf ihrer Compendium-Karte und in der Detailansicht angezeigt wird.',
     closeAria: 'Malwettbewerbe schließen',
     setupNotice:
       'Malwettbewerbe erfordern die neueste Supabase-Migration (painting_contests-Tabellen).',

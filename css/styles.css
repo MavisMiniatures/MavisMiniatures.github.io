@@ -3751,6 +3751,19 @@ button.user-badge:hover {
 }
 
 /* Modals */
+/* Hobby forum page (#64) */
+.forum-page {
+  padding-top: 18px;
+  padding-bottom: 32px;
+}
+
+.forum-page-card {
+  max-width: 960px;
+  max-height: none;
+  margin: 0 auto;
+  overflow: visible;
+}
+
 .modal-backdrop {
   position: fixed;
   inset: 0;
