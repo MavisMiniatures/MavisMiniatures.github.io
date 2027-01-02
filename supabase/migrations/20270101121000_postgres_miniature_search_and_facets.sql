@@ -12,6 +12,33 @@ create index if not exists idx_miniatures_size
 create index if not exists idx_miniatures_system
   on public.miniatures (system);
 
+create or replace function public.get_public_contributor_locations()
+returns table (
+  id uuid,
+  username text,
+  location_city text,
+  location_region text,
+  location_country text
+)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select
+    p.id,
+    p.username,
+    p.location_city,
+    p.location_region,
+    p.location_country
+  from public.profiles p
+  where p.approved = true
+    and coalesce(p.is_blocked, false) = false;
+$$;
+
+revoke all on function public.get_public_contributor_locations() from public, anon, authenticated;
+grant execute on function public.get_public_contributor_locations() to anon, authenticated;
+
 create or replace function public.search_miniatures(
   p_query text default null,
   p_owners text[] default null,
@@ -89,7 +116,7 @@ begin
   into v_total_count
   from public.miniatures m
   left join public.miniature_availability ma on ma.miniature_id = m.id
-  left join public.profiles pr
+  left join public.get_public_contributor_locations() pr
     on (m.owner_id is not null and pr.id = m.owner_id)
     or (m.owner_id is null and lower(btrim(pr.username)) = lower(btrim(m.owner)))
   where (not v_has_ids or m.id = any(p_ids))
@@ -114,12 +141,12 @@ begin
       or (
         v_availability = 'available'
         and coalesce(m.lendable, true) = true
-        and greatest(0, coalesce(m.quantity, 1) - coalesce(ma.borrowed_qty, 0)) > 0
+        and greatest(0, coalesce(m.quantity, 1) - coalesce(ma.borrowed_quantity, 0)) > 0
       )
       or (
         v_availability = 'borrowed'
         and coalesce(m.lendable, true) = true
-        and coalesce(ma.borrowed_qty, 0) > 0
+        and coalesce(ma.borrowed_quantity, 0) > 0
       )
     )
     and (
@@ -162,7 +189,7 @@ begin
     select m.*
     from public.miniatures m
     left join public.miniature_availability ma on ma.miniature_id = m.id
-    left join public.profiles pr
+    left join public.get_public_contributor_locations() pr
       on (m.owner_id is not null and pr.id = m.owner_id)
       or (m.owner_id is null and lower(btrim(pr.username)) = lower(btrim(m.owner)))
     where (not v_has_ids or m.id = any(p_ids))
@@ -187,12 +214,12 @@ begin
         or (
           v_availability = 'available'
           and coalesce(m.lendable, true) = true
-          and greatest(0, coalesce(m.quantity, 1) - coalesce(ma.borrowed_qty, 0)) > 0
+          and greatest(0, coalesce(m.quantity, 1) - coalesce(ma.borrowed_quantity, 0)) > 0
         )
         or (
           v_availability = 'borrowed'
           and coalesce(m.lendable, true) = true
-          and coalesce(ma.borrowed_qty, 0) > 0
+          and coalesce(ma.borrowed_quantity, 0) > 0
         )
       )
       and (
@@ -267,10 +294,10 @@ as $$
       greatest(1, coalesce(m.quantity, 1)) as qty,
       coalesce(m.lendable, true) as lendable,
       coalesce(m.tags, array[]::text[]) as tags,
-      least(greatest(1, coalesce(m.quantity, 1)), greatest(0, coalesce(ma.borrowed_qty, 0))) as borrowed_qty
+      least(greatest(1, coalesce(m.quantity, 1)), greatest(0, coalesce(ma.borrowed_quantity, 0))) as borrowed_qty
     from public.miniatures m
     left join public.miniature_availability ma on ma.miniature_id = m.id
-    left join public.profiles pr
+    left join public.get_public_contributor_locations() pr
       on (m.owner_id is not null and pr.id = m.owner_id)
       or (m.owner_id is null and lower(btrim(pr.username)) = lower(btrim(m.owner)))
   ),
