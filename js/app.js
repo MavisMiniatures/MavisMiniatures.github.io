@@ -18,6 +18,7 @@ import {
   showToast,
   state,
   store,
+  syncContestBadgeOverrides,
   syncModalUrl,
 } from './state.js';
 import {
@@ -426,13 +427,16 @@ async function loadWinningMiniatures() {
       // Non-fatal
     }
   }
+  const mergedWins = mergePreviewContestWins(wins);
+  state.winningMiniatures = mergedWins;
   const map = new Map();
-  for (const win of mergePreviewContestWins(wins)) {
+  for (const win of mergedWins) {
     if (!win || !win.miniature_id) continue;
     if (!map.has(win.miniature_id)) map.set(win.miniature_id, []);
     map.get(win.miniature_id).push(win);
   }
   state.contestWinsByMiniId = map;
+  syncContestBadgeOverrides();
 }
 
 async function hydrateMissingBagMiniatures() {
@@ -677,6 +681,9 @@ function wireEvents() {
     onContestsChanged: async () => {
       await Promise.all([loadWinningMiniatures(), loadPublicContributors()]);
       render();
+      if (isProfilePageOpen()) {
+        renderProfilePage();
+      }
     },
   });
   wireForumEvents({

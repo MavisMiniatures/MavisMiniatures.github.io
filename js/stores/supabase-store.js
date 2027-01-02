@@ -3,6 +3,7 @@ import {
   buildBorrowedQuantityMap,
   displayNameFromUser,
   formatAiRateLimitMessage,
+  getActivePaintingContest,
   isAdmin,
   isModerator,
   isRealEmail,
@@ -2432,6 +2433,21 @@ export function createSupabaseStore() {
       const supabase = await getClient();
       const user = currentUser || (await supabase.auth.getUser()).data?.user;
       if (!user || !currentProfile) throw new Error(t('store.contestsModeratorsOnly'));
+      try {
+        await supabase.rpc('sync_painting_contest_phases');
+      } catch {
+        // Non-fatal; older deployments without the schedule RPC still allow checking active contests
+      }
+      const { data: activeRows, error: activeErr } = await supabase
+        .from('painting_contests')
+        .select(
+          'id, status, submissions_end_at, voting_end_at, winner_display_until, updated_at, created_at'
+        )
+        .in('status', ['open', 'voting'])
+        .limit(10);
+      if (!activeErr && getActivePaintingContest(activeRows)) {
+        throw new Error(t('contests.activeContestExistsError'));
+      }
       const insertRow = {
         ...check.value,
         status: 'open',
@@ -2443,24 +2459,38 @@ export function createSupabaseStore() {
         .insert(insertRow)
         .select()
         .single();
-      if (
-        error &&
-        ['42703', 'PGRST204'].includes(String(error.code ?? '')) &&
-        String(error.message ?? '')
-          .toLowerCase()
-          .includes('submissions_end_at')
-      ) {
+      if (error && ['42703', 'PGRST204'].includes(String(error.code ?? ''))) {
+        const msg = String(error.message ?? '').toLowerCase();
         const legacyRow = { ...insertRow };
-        delete legacyRow.submissions_end_at;
-        delete legacyRow.voting_end_at;
-        delete legacyRow.winner_display_until;
-        ({ data, error } = await supabase
-          .from('painting_contests')
-          .insert(legacyRow)
-          .select()
-          .single());
+        let stripped = false;
+        if (msg.includes('badge_label') || msg.includes('badge_tooltip')) {
+          delete legacyRow.badge_label;
+          delete legacyRow.badge_tooltip;
+          stripped = true;
+        }
+        if (msg.includes('submissions_end_at')) {
+          delete legacyRow.submissions_end_at;
+          delete legacyRow.voting_end_at;
+          delete legacyRow.winner_display_until;
+          stripped = true;
+        }
+        if (stripped) {
+          ({ data, error } = await supabase
+            .from('painting_contests')
+            .insert(legacyRow)
+            .select()
+            .single());
+        }
       }
       if (error) {
+        if (
+          String(error.code ?? '') === '23505' ||
+          String(error.message ?? '')
+            .toLowerCase()
+            .includes('only one painting contest')
+        ) {
+          throw new Error(t('contests.activeContestExistsError'));
+        }
         if (isMissingContestsSchemaError(error)) {
           throw new Error(t('store.contestsMigrationRequired'));
         }

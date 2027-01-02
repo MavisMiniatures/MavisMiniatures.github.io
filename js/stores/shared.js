@@ -206,6 +206,8 @@ export function sanitizeWinningMiniatureRecord(raw) {
     contest_title: String(raw.contest_title ?? '').trim() || 'Painting Contest',
     contest_theme: String(raw.contest_theme ?? '').trim(),
     badge_id: String(raw.badge_id ?? 'contest_1').trim() || 'contest_1',
+    badge_label: String(raw.badge_label ?? '').trim(),
+    badge_tooltip: String(raw.badge_tooltip ?? '').trim(),
     winner_name: String(raw.winner_name ?? '').trim(),
     completed_at: raw.completed_at || null,
   };
@@ -730,6 +732,8 @@ export function sanitizeContestRecord(raw) {
     description: String(raw?.description ?? '').trim(),
     status,
     badge_id: String(raw?.badge_id ?? 'contest_1').trim() || 'contest_1',
+    badge_label: String(raw?.badge_label ?? '').trim(),
+    badge_tooltip: String(raw?.badge_tooltip ?? '').trim(),
     created_by: raw?.created_by || null,
     created_by_name: String(raw?.created_by_name ?? '').trim() || t('common.adventurer'),
     winner_entry_id: raw?.winner_entry_id || null,

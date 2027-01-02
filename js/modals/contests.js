@@ -1,10 +1,13 @@
 import {
   createBadgeElement,
   getAwardedContestBadgeIds,
+  getBadgeDisplay,
   getContestBadgeOptions,
 } from '../badges.js';
 import {
+  CONTEST_PHASE_DEFAULTS,
   canContribute,
+  getActivePaintingContest,
   getContestBannerState,
   getEffectiveContestPhase,
   isModerator,
@@ -20,6 +23,7 @@ import {
   showToast,
   state,
   store,
+  syncContestBadgeOverrides,
   syncModalUrl,
 } from '../state.js';
 import { openConfirmDialog } from './confirm.js';
@@ -33,6 +37,7 @@ let contestsTableMissing = false;
 let contestsLoading = false;
 let contestsFormOpen = false;
 let selectedBadgeId = '';
+let bannerPreviewStage = 'submissions';
 let activeBannerState = null;
 let focusedContestId = '';
 let onOpenProfileCb = () => {};
@@ -79,6 +84,111 @@ function formatContestDate(isoString) {
   }
 }
 
+function buildContestBannerCopy({ title, phase, endsAt, winnerName = '' }) {
+  const formattedDate = formatContestDate(endsAt);
+  const badgeText =
+    phase === 'submissions'
+      ? t('contests.bannerBadgeSubmissions')
+      : phase === 'voting'
+        ? t('contests.bannerBadgeVoting')
+        : t('contests.bannerBadgeWinner');
+
+  let bodyText;
+  if (phase === 'submissions') {
+    bodyText = formattedDate
+      ? t('contests.bannerTextSubmissionsUntil', { title, date: formattedDate })
+      : t('contests.bannerTextSubmissions', { title });
+  } else if (phase === 'voting') {
+    bodyText = formattedDate
+      ? t('contests.bannerTextVotingUntil', { title, date: formattedDate })
+      : t('contests.bannerTextVoting', { title });
+  } else if (winnerName) {
+    bodyText = formattedDate
+      ? t('contests.bannerTextWinnerUntil', {
+          title,
+          winner: winnerName,
+          date: formattedDate,
+        })
+      : t('contests.bannerTextWinner', {
+          title,
+          winner: winnerName,
+        });
+  } else {
+    bodyText = t('contests.bannerTextCompleted', { title });
+  }
+
+  const ctaText =
+    phase === 'submissions'
+      ? t('contests.bannerCtaSubmissions')
+      : phase === 'voting'
+        ? t('contests.bannerCtaVoting')
+        : t('contests.bannerCtaWinner');
+
+  return { badgeText, bodyText, ctaText };
+}
+
+function parsePreviewDurationDays(rawValue, fallbackDays, minDays, maxDays) {
+  const parsed = Number.parseInt(String(rawValue ?? '').trim(), 10);
+  if (!Number.isFinite(parsed) || parsed < minDays) return fallbackDays;
+  return Math.min(parsed, maxDays);
+}
+
+function renderContestBannerPreview() {
+  if (!els.contestsBannerPreviewBar) return;
+  const title = els.contestsTitleInput?.value.trim() || t('contests.bannerPreviewDefaultTitle');
+  const subDays = parsePreviewDurationDays(
+    els.contestsSubmissionDaysInput?.value,
+    CONTEST_PHASE_DEFAULTS.submissionDays,
+    1,
+    180
+  );
+  const voteDays = parsePreviewDurationDays(
+    els.contestsVotingDaysInput?.value,
+    CONTEST_PHASE_DEFAULTS.votingDays,
+    1,
+    90
+  );
+  const winDays = parsePreviewDurationDays(
+    els.contestsWinnerDaysInput?.value,
+    CONTEST_PHASE_DEFAULTS.winnerDays,
+    1,
+    90
+  );
+  const dayMs = 86400000;
+  const nowMs = Date.now();
+  const endsAtMs =
+    bannerPreviewStage === 'submissions'
+      ? nowMs + subDays * dayMs
+      : bannerPreviewStage === 'voting'
+        ? nowMs + (subDays + voteDays) * dayMs
+        : nowMs + (subDays + voteDays + winDays) * dayMs;
+
+  const { badgeText, bodyText, ctaText } = buildContestBannerCopy({
+    title,
+    phase: bannerPreviewStage,
+    endsAt: new Date(endsAtMs).toISOString(),
+    winnerName: state.profile?.username || t('common.adventurer'),
+  });
+
+  els.contestsBannerPreviewBar.setAttribute('data-stage', bannerPreviewStage);
+  if (els.contestsBannerPreviewBadge) {
+    els.contestsBannerPreviewBadge.textContent = badgeText;
+  }
+  if (els.contestsBannerPreviewText) {
+    els.contestsBannerPreviewText.textContent = bodyText;
+  }
+  if (els.contestsBannerPreviewCta) {
+    els.contestsBannerPreviewCta.textContent = ctaText;
+  }
+  if (els.contestsBannerPreviewStages) {
+    for (const btn of els.contestsBannerPreviewStages.querySelectorAll('[data-preview-stage]')) {
+      const isActive = btn.dataset.previewStage === bannerPreviewStage;
+      btn.classList.toggle('active', isActive);
+      btn.setAttribute('aria-pressed', String(isActive));
+    }
+  }
+}
+
 export function renderContestBanner() {
   if (!els.contestBanner) return;
   const banner = getContestBannerState(contests, getDismissedContestBannerKeys());
@@ -89,53 +199,25 @@ export function renderContestBanner() {
   }
 
   const { contest, phase, endsAt } = banner;
-  const formattedDate = formatContestDate(endsAt);
+  const { badgeText, bodyText, ctaText } = buildContestBannerCopy({
+    title: contest.title,
+    phase,
+    endsAt,
+    winnerName: contest.winner_name || '',
+  });
   els.contestBanner.setAttribute('data-stage', phase);
 
   if (els.contestBannerBadge) {
-    els.contestBannerBadge.textContent =
-      phase === 'submissions'
-        ? t('contests.bannerBadgeSubmissions')
-        : phase === 'voting'
-          ? t('contests.bannerBadgeVoting')
-          : t('contests.bannerBadgeWinner');
+    els.contestBannerBadge.textContent = badgeText;
   }
 
   if (els.contestBannerText) {
-    if (phase === 'submissions') {
-      els.contestBannerText.textContent = formattedDate
-        ? t('contests.bannerTextSubmissionsUntil', { title: contest.title, date: formattedDate })
-        : t('contests.bannerTextSubmissions', { title: contest.title });
-    } else if (phase === 'voting') {
-      els.contestBannerText.textContent = formattedDate
-        ? t('contests.bannerTextVotingUntil', { title: contest.title, date: formattedDate })
-        : t('contests.bannerTextVoting', { title: contest.title });
-    } else if (contest.winner_name) {
-      els.contestBannerText.textContent = formattedDate
-        ? t('contests.bannerTextWinnerUntil', {
-            title: contest.title,
-            winner: contest.winner_name,
-            date: formattedDate,
-          })
-        : t('contests.bannerTextWinner', {
-            title: contest.title,
-            winner: contest.winner_name,
-          });
-    } else {
-      els.contestBannerText.textContent = t('contests.bannerTextCompleted', {
-        title: contest.title,
-      });
-    }
+    els.contestBannerText.textContent = bodyText;
   }
 
   if (els.contestBannerLink) {
     els.contestBannerLink.href = `?modal=contests&contest=${encodeURIComponent(contest.id)}`;
-    els.contestBannerLink.textContent =
-      phase === 'submissions'
-        ? t('contests.bannerCtaSubmissions')
-        : phase === 'voting'
-          ? t('contests.bannerCtaVoting')
-          : t('contests.bannerCtaWinner');
+    els.contestBannerLink.textContent = ctaText;
   }
 
   els.contestBanner.classList.remove('hidden');
@@ -146,7 +228,9 @@ export async function loadContestsBanner() {
   try {
     const res = await store.listPaintingContests();
     contests = Array.isArray(res?.contests) ? res.contests : [];
+    state.contests = contests;
     contestsTableMissing = Boolean(res?.tableMissing);
+    syncContestBadgeOverrides();
   } catch {
     // Non-fatal on startup; banner stays hidden
   }
@@ -242,7 +326,9 @@ export async function loadContests() {
   try {
     const res = await store.listPaintingContests();
     contests = Array.isArray(res?.contests) ? res.contests : [];
+    state.contests = contests;
     contestsTableMissing = Boolean(res?.tableMissing);
+    syncContestBadgeOverrides();
   } catch (err) {
     if (els.contestsError) {
       els.contestsError.textContent = err?.message || t('contests.loadFailed');
@@ -291,7 +377,9 @@ function renderContestBadgePicker() {
 
     const slot = document.createElement('span');
     slot.className = 'contest-badge-render-slot';
-    slot.appendChild(createBadgeElement(opt.id));
+    slot.appendChild(
+      createBadgeElement(opt.id, document, opt.awarded ? null : { useDefaults: true })
+    );
     btn.appendChild(slot);
 
     if (opt.awarded) {
@@ -305,9 +393,33 @@ function renderContestBadgePicker() {
   }
 
   const chosen = options.find((opt) => opt.id === selectedBadgeId && !opt.awarded);
+  const customLabel = els.contestsBadgeLabelInput?.value.trim() || '';
+  const customTooltip = els.contestsBadgeTooltipInput?.value.trim() || '';
+
+  if (chosen) {
+    const defaultDisplay = getBadgeDisplay(chosen.id, { useDefaults: true });
+    if (els.contestsBadgeLabelInput) {
+      els.contestsBadgeLabelInput.placeholder = t('contests.badgeTextPlaceholder', {
+        label: defaultDisplay.label,
+      });
+    }
+    if (els.contestsBadgeTooltipInput) {
+      els.contestsBadgeTooltipInput.placeholder =
+        defaultDisplay.desc || t('contests.badgeTooltipPlaceholder');
+    }
+  } else {
+    if (els.contestsBadgeLabelInput) {
+      els.contestsBadgeLabelInput.placeholder = t('contests.badgeTextDefaultPlaceholder');
+    }
+    if (els.contestsBadgeTooltipInput) {
+      els.contestsBadgeTooltipInput.placeholder = t('contests.badgeTooltipPlaceholder');
+    }
+  }
+
   els.contestsBadgePreview.replaceChildren();
   els.contestsBadgePreview.classList.remove('hidden');
   if (chosen) {
+    const defaultDisplay = getBadgeDisplay(chosen.id, { useDefaults: true });
     const labelEl = document.createElement('span');
     labelEl.className = 'contest-badge-preview-label';
     labelEl.textContent = t('contests.badgePreviewLabel');
@@ -315,13 +427,20 @@ function renderContestBadgePicker() {
 
     const slot = document.createElement('span');
     slot.className = 'contest-badge-render-slot';
-    slot.appendChild(createBadgeElement(chosen.id));
+    slot.appendChild(
+      createBadgeElement(chosen.id, document, {
+        label: customLabel,
+        desc: customTooltip,
+        useDefaults: true,
+      })
+    );
     els.contestsBadgePreview.appendChild(slot);
 
-    if (chosen.display.desc) {
+    const effectiveTooltip = customTooltip || defaultDisplay.desc;
+    if (effectiveTooltip) {
       const descEl = document.createElement('span');
       descEl.className = 'user-sub';
-      descEl.textContent = chosen.display.desc;
+      descEl.textContent = t('contests.badgeTooltipPreviewLabel', { tooltip: effectiveTooltip });
       els.contestsBadgePreview.appendChild(descEl);
     }
   } else {
@@ -343,17 +462,35 @@ export function renderContestsModal() {
   const contributor = canContribute(state.profile);
   const mod = isModerator(state.profile);
   const currentUserId = state.user?.id || null;
+  const activeContest = getActivePaintingContest(contests);
+
+  if (mod && activeContest) {
+    contestsFormOpen = false;
+  }
+
+  if (els.contestsActiveNotice) {
+    const showActiveNotice = Boolean(mod && activeContest);
+    els.contestsActiveNotice.classList.toggle('hidden', !showActiveNotice);
+    els.contestsActiveNotice.textContent = showActiveNotice
+      ? t('contests.activeContestNotice', { title: activeContest.title })
+      : '';
+  }
 
   if (els.contestsNewToggleBtn) {
     els.contestsNewToggleBtn.classList.toggle('hidden', !mod);
+    els.contestsNewToggleBtn.disabled = Boolean(activeContest);
+    els.contestsNewToggleBtn.title = activeContest
+      ? t('contests.activeContestNotice', { title: activeContest.title })
+      : '';
     els.contestsNewToggleBtn.textContent = contestsFormOpen
       ? t('contests.hideFormBtn')
       : t('contests.newContestBtn');
   }
-  const showCreateForm = Boolean(mod && contestsFormOpen);
+  const showCreateForm = Boolean(mod && contestsFormOpen && !activeContest);
   els.contestsCreateForm?.classList.toggle('hidden', !showCreateForm);
   if (showCreateForm) {
     renderContestBadgePicker();
+    renderContestBannerPreview();
   }
 
   els.contestsList.replaceChildren();
@@ -511,7 +648,13 @@ export function renderContestsModal() {
     prizeLabel.className = 'contest-prize-label';
     prizeLabel.textContent = t('contests.prizeBadgeLabel');
     prizeRow.appendChild(prizeLabel);
-    prizeRow.appendChild(createBadgeElement(contest.badge_id || 'contest_1'));
+    prizeRow.appendChild(
+      createBadgeElement(contest.badge_id || 'contest_1', document, {
+        label: contest.badge_label,
+        desc: contest.badge_tooltip,
+        useDefaults: true,
+      })
+    );
     card.appendChild(prizeRow);
 
     if (contest.description) {
@@ -798,13 +941,41 @@ export function wireContestsEvents({
     if (e.target === els.contestsModal) closeContestsModal();
   });
   els.contestsNewToggleBtn?.addEventListener('click', () => {
+    if (getActivePaintingContest(contests)) return;
     contestsFormOpen = !contestsFormOpen;
+    if (contestsFormOpen) {
+      bannerPreviewStage = 'submissions';
+    }
     renderContestsModal();
+  });
+
+  els.contestsBadgeLabelInput?.addEventListener('input', () => renderContestBadgePicker());
+  els.contestsBadgeTooltipInput?.addEventListener('input', () => renderContestBadgePicker());
+  els.contestsTitleInput?.addEventListener('input', () => renderContestBannerPreview());
+  els.contestsSubmissionDaysInput?.addEventListener('input', () => renderContestBannerPreview());
+  els.contestsVotingDaysInput?.addEventListener('input', () => renderContestBannerPreview());
+  els.contestsWinnerDaysInput?.addEventListener('input', () => renderContestBannerPreview());
+  els.contestsBannerPreviewStages?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-preview-stage]');
+    if (!btn) return;
+    const nextStage = btn.dataset.previewStage;
+    if (nextStage === 'submissions' || nextStage === 'voting' || nextStage === 'winner') {
+      bannerPreviewStage = nextStage;
+      renderContestBannerPreview();
+    }
   });
 
   els.contestsCreateForm?.addEventListener('submit', async (e) => {
     e.preventDefault();
     els.contestsFormError?.classList.add('hidden');
+    if (getActivePaintingContest(contests)) {
+      if (els.contestsFormError) {
+        els.contestsFormError.textContent = t('contests.activeContestExistsError');
+        els.contestsFormError.classList.remove('hidden');
+      }
+      renderContestsModal();
+      return;
+    }
     const awarded = getAwardedContestBadgeIds(contests, state.contributorsByName);
     if (!selectedBadgeId || awarded.has(selectedBadgeId)) {
       if (els.contestsFormError) {
@@ -821,6 +992,8 @@ export function wireContestsEvents({
       title: els.contestsTitleInput?.value || '',
       theme: els.contestsThemeInput?.value || '',
       badge_id: selectedBadgeId,
+      badge_label: els.contestsBadgeLabelInput?.value || '',
+      badge_tooltip: els.contestsBadgeTooltipInput?.value || '',
       submission_days: els.contestsSubmissionDaysInput?.value,
       voting_days: els.contestsVotingDaysInput?.value,
       winner_days: els.contestsWinnerDaysInput?.value,
@@ -840,6 +1013,7 @@ export function wireContestsEvents({
       const created = await store.createPaintingContest(payload);
       els.contestsCreateForm.reset();
       selectedBadgeId = '';
+      bannerPreviewStage = 'submissions';
       contestsFormOpen = false;
       showToast(t('contests.createdToast', { title: created.title }));
       await loadContests();

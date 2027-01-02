@@ -8018,6 +8018,10 @@ html[data-theme='dark'] .account-symbol-option.is-selected {
   color: var(--ink-muted);
 }
 
+.contest-badge-custom-fields {
+  margin-top: 8px;
+}
+
 .contest-badge-preview {
   display: flex;
   flex-wrap: wrap;
@@ -8028,6 +8032,35 @@ html[data-theme='dark'] .account-symbol-option.is-selected {
   border-radius: 6px;
   background: var(--bg-parchment-alt);
   border: 1px dashed var(--border-warm);
+}
+
+.contest-banner-preview-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.contest-banner-preview-frame {
+  border: 1px dashed var(--border-warm);
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--bg-parchment-alt);
+}
+
+.contest-banner-preview-bar {
+  padding: 2px 10px;
+  border-bottom: 0;
+}
+
+.contest-banner-preview-bar .demo-banner-inner {
+  min-height: 40px;
+}
+
+.contest-banner-preview-cta {
+  pointer-events: none;
 }
 
 .contest-badge-preview-label,
@@ -9121,6 +9154,11 @@ html[data-theme='dark'] .contest-badge-option.is-selected {
 }
 
 html[data-theme='dark'] .contest-badge-preview {
+  background: #241f1b;
+  border-color: var(--border-warm);
+}
+
+html[data-theme='dark'] .contest-banner-preview-frame {
   background: #241f1b;
   border-color: var(--border-warm);
 }

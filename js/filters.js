@@ -2400,6 +2400,8 @@ export function validateContestInput(input = {}, now = Date.now()) {
   const theme = String(input.theme ?? '').trim();
   const description = String(input.description ?? '').trim();
   const badge_id = String(input.badge_id ?? 'contest_1').trim() || 'contest_1';
+  const badge_label = String(input.badge_label ?? '').trim();
+  const badge_tooltip = String(input.badge_tooltip ?? '').trim();
 
   if (title.length < 3 || title.length > 100) {
     return { valid: false, value: null, error: t('validation.contestTitleLength') };
@@ -2412,6 +2414,12 @@ export function validateContestInput(input = {}, now = Date.now()) {
   }
   if (badge_id.length > 64) {
     return { valid: false, value: null, error: t('validation.contestBadgeLength') };
+  }
+  if (badge_label.length > 50) {
+    return { valid: false, value: null, error: t('validation.contestBadgeLabelLength') };
+  }
+  if (badge_tooltip.length > 200) {
+    return { valid: false, value: null, error: t('validation.contestBadgeTooltipLength') };
   }
 
   const subCheck = parseContestDurationDays(
@@ -2452,6 +2460,8 @@ export function validateContestInput(input = {}, now = Date.now()) {
       theme,
       description,
       badge_id,
+      badge_label,
+      badge_tooltip,
       submissions_end_at: new Date(submissionsEndMs).toISOString(),
       voting_end_at: new Date(votingEndMs).toISOString(),
       winner_display_until: new Date(winnerUntilMs).toISOString(),
@@ -2505,6 +2515,24 @@ export function getEffectiveContestPhase(contest, now = Date.now()) {
   }
 
   return 'submissions';
+}
+
+/**
+ * Returns the first contest currently in an active phase ('submissions' or 'voting'),
+ * or null when no active contest is running.
+ * @param {Array<object>|null|undefined} contests
+ * @param {number} [now=Date.now()]
+ * @returns {object|null}
+ */
+export function getActivePaintingContest(contests, now = Date.now()) {
+  for (const contest of Array.isArray(contests) ? contests : []) {
+    if (!contest) continue;
+    const phase = getEffectiveContestPhase(contest, now);
+    if (phase === 'submissions' || phase === 'voting') {
+      return contest;
+    }
+  }
+  return null;
 }
 
 const BANNER_PHASE_PRIORITY = {

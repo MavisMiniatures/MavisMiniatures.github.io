@@ -21,12 +21,14 @@ import {
   getPreviewProfileBadges,
   getRealAwardedContestBadgeIds,
   mergePreviewContestWins,
+  setContestBadgeOverrides,
 } from '../js/badges.js';
 import { setLocale } from '../js/i18n.js';
 import { sanitizeProfileRecord, sanitizePublicContributorRecord } from '../js/stores/shared.js';
 
 afterEach(() => {
   setLocale('en', { persist: false });
+  setContestBadgeOverrides([]);
 });
 
 test('BADGE_DEFINITIONS contains unique IDs with valid metadata and removed obsolete badges', () => {
@@ -872,4 +874,111 @@ test('RESERVED_BADGE_DESIGNS are registered separately from BADGE_DEFINITIONS wi
     assert.ok(deDisplay.desc.length > 0);
   }
   setLocale('en', { persist: false });
+});
+
+test('customizable contest badge overrides work in display, registry, and winner badges (#61)', () => {
+  const mockDoc = {
+    createElement(tag) {
+      const attrs = {};
+      return {
+        tagName: tag.toUpperCase(),
+        className: '',
+        title: '',
+        textContent: '',
+        src: '',
+        alt: '',
+        children: [],
+        attrs,
+        setAttribute(name, value) {
+          attrs[name] = value;
+        },
+        appendChild(child) {
+          this.children.push(child);
+        },
+      };
+    },
+  };
+
+  // Explicit overrides preserve shape/classes and replace text/tooltip
+  const explicitDisplay = getBadgeDisplay('contest_3', {
+    label: 'Frost Lord',
+    desc: 'Won Winter Dragon 2027',
+  });
+  assert.equal(explicitDisplay.label, 'Frost Lord');
+  assert.equal(explicitDisplay.desc, 'Won Winter Dragon 2027');
+  assert.equal(explicitDisplay.shape, 'brush_virtuoso');
+  assert.ok(explicitDisplay.className.includes('hobby-badge-shape-brush-virtuoso'));
+
+  const explicitEl = createBadgeElement('contest_3', mockDoc, {
+    label: 'Frost Lord',
+    desc: 'Won Winter Dragon 2027',
+  });
+  assert.equal(explicitEl.title, 'Won Winter Dragon 2027');
+  assert.equal(explicitEl.children[1].textContent, 'Frost Lord');
+
+  // Registry ignores uncompleted / winnerless contests and applies completed winner records
+  setContestBadgeOverrides([
+    {
+      id: 'c-open',
+      status: 'open',
+      badge_id: 'contest_4',
+      badge_label: 'Ignored Open',
+      badge_tooltip: 'Should not apply',
+    },
+    {
+      id: 'c-no-winner',
+      status: 'completed',
+      badge_id: 'contest_4',
+      badge_label: 'Ignored Empty',
+      badge_tooltip: 'No winner',
+    },
+    {
+      id: 'c-done',
+      status: 'completed',
+      winner_name: 'Mavis',
+      badge_id: 'contest_4',
+      badge_label: 'Glaze Champion',
+      badge_tooltip: 'Best blending in Spring Contest',
+    },
+    {
+      miniature_id: 'm-1',
+      badge_id: 'contest_5',
+      badge_label: 'Ink Master',
+      badge_tooltip: 'Winner of Inktober',
+    },
+  ]);
+
+  assert.equal(getBadgeDisplay('contest_4').label, 'Glaze Champion');
+  assert.equal(getBadgeDisplay('contest_4').desc, 'Best blending in Spring Contest');
+  assert.equal(getBadgeDisplay('contest_5').label, 'Ink Master');
+  assert.equal(getBadgeDisplay('contest_5').desc, 'Winner of Inktober');
+
+  // useDefaults ignores registered overrides (used by Cosmetics Preview & picker tiles)
+  assert.equal(getBadgeDisplay('contest_4', { useDefaults: true }).label, 'Color Alchemist');
+
+  // Winner badge prefers custom tooltip over default contest title tooltip
+  const customWinEl = createWinnerBadgeElement(
+    {
+      badge_id: 'contest_2',
+      contest_title: 'Spring Brush Off',
+      badge_label: 'Snow Wyrm Victor',
+      badge_tooltip: 'Top cold-palette dragon!',
+    },
+    { compact: true, doc: mockDoc }
+  );
+  assert.equal(customWinEl.title, 'Top cold-palette dragon!');
+  assert.equal(customWinEl.children[1].textContent, 'Snow Wyrm Victor');
+
+  // Falls back cleanly to default tooltip when custom tooltip is blank
+  const fallbackWinEl = createWinnerBadgeElement(
+    {
+      badge_id: 'contest_2',
+      contest_title: 'Spring Brush Off',
+      badge_label: 'Snow Wyrm Victor',
+      badge_tooltip: '',
+    },
+    { doc: mockDoc }
+  );
+  assert.equal(fallbackWinEl.title, 'Winner of "Spring Brush Off"');
+  assert.equal(fallbackWinEl.children[1].textContent, 'Snow Wyrm Victor');
 });

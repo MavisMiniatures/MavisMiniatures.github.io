@@ -3811,6 +3811,8 @@
             </button>
           </div>
 
+          <div id="contestsActiveNotice" class="setup-notice hidden"></div>
+
           <form id="contestsCreateForm" class="account-section form-stack hidden">
             <div class="form-grid-2">
               <div class="field-group">
@@ -3912,6 +3914,42 @@
                 data-i18n-aria-label="contests.winnerBadgeLabel"
                 aria-label="Winner Badge"
               ></div>
+              <div class="form-grid-2 contest-badge-custom-fields">
+                <div class="field-group">
+                  <label
+                    class="field-label"
+                    for="contestsBadgeLabelInput"
+                    data-i18n="contests.badgeTextLabel"
+                  >
+                    Badge Text (optional)
+                  </label>
+                  <input
+                    id="contestsBadgeLabelInput"
+                    type="text"
+                    class="input"
+                    maxlength="50"
+                    data-i18n-placeholder="contests.badgeTextDefaultPlaceholder"
+                    placeholder="Leave blank to use default badge text"
+                  />
+                </div>
+                <div class="field-group">
+                  <label
+                    class="field-label"
+                    for="contestsBadgeTooltipInput"
+                    data-i18n="contests.badgeTooltipLabel"
+                  >
+                    Badge Tooltip (optional)
+                  </label>
+                  <input
+                    id="contestsBadgeTooltipInput"
+                    type="text"
+                    class="input"
+                    maxlength="200"
+                    data-i18n-placeholder="contests.badgeTooltipPlaceholder"
+                    placeholder="Hover description shown on badge"
+                  />
+                </div>
+              </div>
               <div id="contestsBadgePreview" class="contest-badge-preview hidden"></div>
             </div>
             <div class="field-group">
@@ -3926,6 +3964,69 @@
                 data-i18n-placeholder="contests.descPlaceholder"
                 placeholder="Deadlines, categories, painting guidelines..."
               ></textarea>
+            </div>
+            <div class="field-group">
+              <div class="contest-banner-preview-header">
+                <span class="field-label" data-i18n="contests.bannerPreviewLabel">
+                  Banner Preview
+                </span>
+                <div
+                  id="contestsBannerPreviewStages"
+                  class="mode-toggle"
+                  role="group"
+                  data-i18n-aria-label="contests.bannerPreviewStageAria"
+                  aria-label="Preview banner stage"
+                >
+                  <button
+                    type="button"
+                    class="mode-btn active"
+                    data-preview-stage="submissions"
+                    aria-pressed="true"
+                    data-i18n="contests.stage1Label"
+                  >
+                    1. Submissions
+                  </button>
+                  <button
+                    type="button"
+                    class="mode-btn"
+                    data-preview-stage="voting"
+                    aria-pressed="false"
+                    data-i18n="contests.stage2Label"
+                  >
+                    2. Voting
+                  </button>
+                  <button
+                    type="button"
+                    class="mode-btn"
+                    data-preview-stage="winner"
+                    aria-pressed="false"
+                    data-i18n="contests.stage3Label"
+                  >
+                    3. Winner
+                  </button>
+                </div>
+              </div>
+              <div class="contest-banner-preview-frame">
+                <div
+                  id="contestsBannerPreviewBar"
+                  class="contest-banner contest-banner-preview-bar"
+                  data-stage="submissions"
+                >
+                  <div class="demo-banner-inner">
+                    <div class="contest-banner-content">
+                      <span id="contestsBannerPreviewBadge" class="contest-banner-stage"></span>
+                      <span id="contestsBannerPreviewText"></span>
+                    </div>
+                    <div class="demo-banner-actions">
+                      <span
+                        id="contestsBannerPreviewCta"
+                        class="btn btn-primary btn-sm contest-banner-preview-cta"
+                        aria-hidden="true"
+                      ></span>
+                    </div>
+                  </div>
+                </div>
+              </div>
             </div>
             <div id="contestsFormError" class="form-error hidden"></div>
             <div>

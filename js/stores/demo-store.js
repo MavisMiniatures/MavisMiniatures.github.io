@@ -8,6 +8,7 @@ import {
   computeCollectionStats,
   filterMiniatures,
   filterProfilesByQuery,
+  getActivePaintingContest,
   getMiniatureAvailability,
   isAdmin,
   isModerator,
@@ -680,6 +681,8 @@ export function createDemoStore() {
           contest_title: c.title,
           contest_theme: c.theme,
           badge_id: c.badge_id || 'contest_1',
+          badge_label: c.badge_label || '',
+          badge_tooltip: c.badge_tooltip || '',
           winner_name: c.winner_name || entry.author_name,
           completed_at: c.updated_at,
         });
@@ -2004,6 +2007,9 @@ export function createDemoStore() {
       const check = validateContestInput(payload);
       if (!check.valid) throw new Error(check.error);
       const { contests } = await this.listPaintingContests();
+      if (getActivePaintingContest(contests)) {
+        throw new Error(t('contests.activeContestExistsError'));
+      }
       const now = new Date().toISOString();
       const created = sanitizeContestRecord({
         id: `demo-contest-${Date.now()}`,

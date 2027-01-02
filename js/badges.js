@@ -887,6 +887,32 @@ export function getContestBadgeOptions(contests = [], contributors = []) {
   }));
 }
 
+const contestBadgeOverrides = new Map();
+
+/**
+ * Registers custom label/tooltip overrides for awarded contest badges so
+ * profile shelves, pinned badges, and account dropdowns display custom text.
+ * @param {Array<object>} [records=[]]
+ */
+export function setContestBadgeOverrides(records = []) {
+  contestBadgeOverrides.clear();
+  const contestBadgeIds = new Set(CONTEST_BADGE_DEFINITIONS.filter(Boolean).map((d) => d.id));
+  for (const rec of Array.isArray(records) ? records : []) {
+    if (!rec) continue;
+    const badgeId = String(rec.badge_id ?? '').trim();
+    if (!badgeId || (!contestBadgeIds.has(badgeId) && !badgeId.startsWith('contest_'))) continue;
+    if ('status' in rec) {
+      const hasWinner = Boolean(rec.winner_user_id || rec.winner_name || rec.winner_entry_id);
+      if (rec.status !== 'completed' || !hasWinner) continue;
+    }
+    const label = String(rec.badge_label ?? '').trim();
+    const desc = String(rec.badge_tooltip ?? '').trim();
+    if ((label || desc) && !contestBadgeOverrides.has(badgeId)) {
+      contestBadgeOverrides.set(badgeId, { label, desc });
+    }
+  }
+}
+
 /**
  * Looks up a badge definition by ID.
  * @param {string} badgeId
@@ -901,15 +927,20 @@ export function getBadgeDefinition(badgeId) {
  * Returns localized display metadata and CSS classes for a badge ID.
  * Falls back gracefully for future custom/contest badge IDs not yet in locales.
  * @param {string} badgeId
+ * @param {{ label?: string, desc?: string, useDefaults?: boolean }|null} [overrides=null]
  * @returns {{ id: string, label: string, desc: string, icon: string, artUrl: string|null, tier: string, level: number|null, shape: string, className: string }}
  */
-export function getBadgeDisplay(badgeId) {
+export function getBadgeDisplay(badgeId, overrides = null) {
   const id = String(badgeId ?? '').trim();
   const def = getBadgeDefinition(id);
   const labelKey = `profile.badges.${id}.label`;
   const descKey = `profile.badges.${id}.desc`;
   const rawLabel = t(labelKey);
   const rawDesc = t(descKey);
+  const useDefaults = Boolean(overrides?.useDefaults);
+  const registered = useDefaults ? null : contestBadgeOverrides.get(id) || null;
+  const customLabel = String(overrides?.label ?? '').trim() || registered?.label || '';
+  const customDesc = String(overrides?.desc ?? '').trim() || registered?.desc || '';
   const tier = def?.tier || 'hobby';
   const shape = def?.shape || 'pill';
 
@@ -933,8 +964,8 @@ export function getBadgeDisplay(badgeId) {
 
   return {
     id,
-    label: rawLabel !== labelKey ? rawLabel : id,
-    desc: rawDesc !== descKey ? rawDesc : '',
+    label: customLabel || (rawLabel !== labelKey ? rawLabel : id),
+    desc: customDesc || (rawDesc !== descKey ? rawDesc : ''),
     icon: def?.icon ?? '🏅',
     artUrl: def?.artUrl || null,
     tier,
@@ -996,10 +1027,11 @@ function appendDecorativeSpan(parent, doc, className) {
  * scroll/banner, framed prestige, multi-tier, and special-effect badge shapes.
  * @param {string} badgeId
  * @param {Document} [doc=document]
+ * @param {{ label?: string, desc?: string, useDefaults?: boolean }|null} [overrides=null]
  * @returns {HTMLSpanElement}
  */
-export function createBadgeElement(badgeId, doc = document) {
-  const badge = getBadgeDisplay(badgeId);
+export function createBadgeElement(badgeId, doc = document, overrides = null) {
+  const badge = getBadgeDisplay(badgeId, overrides);
   const el = doc.createElement('span');
   el.className = badge.className;
   if (badge.id) {
@@ -1276,7 +1308,13 @@ export function createWinnerBadgeElement(
   { showContestTitle = false, compact = false, doc = document } = {}
 ) {
   const badgeId = String(win?.badge_id ?? 'contest_1').trim() || 'contest_1';
-  const badgeEl = createBadgeElement(badgeId, doc);
+  const customLabel = String(win?.badge_label ?? '').trim();
+  const customTooltip = String(win?.badge_tooltip ?? '').trim();
+  const badgeEl = createBadgeElement(
+    badgeId,
+    doc,
+    customLabel || customTooltip ? { label: customLabel, desc: customTooltip } : null
+  );
   const extraClasses = ['mini-winner-badge'];
   if (compact) {
     extraClasses.push('mini-winner-badge-compact');
@@ -1284,7 +1322,9 @@ export function createWinnerBadgeElement(
   badgeEl.className = [badgeEl.className, ...extraClasses].filter(Boolean).join(' ');
 
   const contestTitle = String(win?.contest_title ?? '').trim();
-  if (contestTitle) {
+  if (customTooltip) {
+    badgeEl.title = customTooltip;
+  } else if (contestTitle) {
     badgeEl.title = t('gallery.contestWinnerTooltip', { contest: contestTitle });
   }
 

@@ -1389,7 +1389,20 @@ export const de = {
     votingDaysLabel: 'Abstimmungsphase (Tage) *',
     winnerDaysLabel: 'Sieger-Anzeige (Tage) *',
     winnerBadgeLabel: 'Sieger-Abzeichen *',
+    badgeTextLabel: 'Abzeichen-Text (optional)',
+    badgeTextPlaceholder: 'Standard: {label}',
+    badgeTextDefaultPlaceholder: 'Leer lassen für Standardtext',
+    badgeTooltipLabel: 'Abzeichen-Tooltip (optional)',
+    badgeTooltipPlaceholder: 'Beschreibung beim Überfahren des Abzeichens',
+    badgeTooltipPreviewLabel: 'Tooltip: {tooltip}',
     badgePreviewLabel: 'Ausgewählt:',
+    activeContestNotice:
+      'Es kann immer nur ein Malwettbewerb gleichzeitig aktiv sein. Schließe „{title}“ ab oder lösche ihn, bevor du einen neuen erstellst.',
+    activeContestExistsError:
+      'Es kann immer nur ein Malwettbewerb gleichzeitig aktiv sein. Schließe zuerst den aktuellen Wettbewerb ab oder lösche ihn.',
+    bannerPreviewLabel: 'Banner-Vorschau',
+    bannerPreviewStageAria: 'Banner-Phase vorschauen',
+    bannerPreviewDefaultTitle: 'Dein Wettbewerbstitel',
     badgeAlreadyAwardedTag: 'Bereits vergeben',
     badgeAvailableTag: 'Verfügbar',
     allBadgesAwarded: 'Alle registrierten Sieger-Abzeichen wurden bereits vergeben.',
@@ -1537,6 +1550,8 @@ export const de = {
     contestThemeLength: 'Das Thema muss zwischen 2 und 100 Zeichen lang sein.',
     contestDescLength: 'Die Beschreibung darf höchstens 1000 Zeichen lang sein.',
     contestBadgeLength: 'Die Abzeichen-ID darf höchstens 64 Zeichen lang sein.',
+    contestBadgeLabelLength: 'Der Abzeichen-Text darf höchstens 50 Zeichen lang sein.',
+    contestBadgeTooltipLength: 'Der Abzeichen-Tooltip darf höchstens 200 Zeichen lang sein.',
     contestSubmissionDays:
       'Die Einreichungsphase muss eine ganze Zahl zwischen {min} und {max} Tagen sein.',
     contestVotingDays:

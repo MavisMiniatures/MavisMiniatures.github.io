@@ -69,6 +69,7 @@ import {
   parseModalRoute,
   partitionOwnerFacets,
   CONTEST_PHASE_DEFAULTS,
+  getActivePaintingContest,
   getContestBannerState,
   getEffectiveContestPhase,
   parseSharedLibraryParams,
@@ -108,6 +109,7 @@ import {
   isMissingFeedbackCommentsTableError,
   isMissingFollowsTableError,
   isMissingModelInfoUrlColumnError,
+  sanitizeContestRecord,
   sanitizeFeedbackCommentRecord,
   sanitizeFeedbackRecord,
   sanitizeMiniatureRecord,
@@ -2605,6 +2607,88 @@ test('contest 3-stage schedule, phase resolution, and banner dismissal work prop
   );
 });
 
+test('custom contest badge validation, sanitizers, and single active contest check (#61)', () => {
+  const dayMs = 86400000;
+  const t0 = Date.parse('2027-01-01T12:00:00.000Z');
+
+  // Defaults to empty strings when omitted
+  const defaults = validateContestInput({ title: 'Winter', theme: 'Ice' }, t0);
+  assert.equal(defaults.valid, true);
+  assert.equal(defaults.value.badge_label, '');
+  assert.equal(defaults.value.badge_tooltip, '');
+
+  // Trims valid custom label and tooltip
+  const custom = validateContestInput(
+    {
+      title: 'Winter',
+      theme: 'Ice',
+      badge_label: '  Frost Champion  ',
+      badge_tooltip: '  Winner of the icy painting duel  ',
+    },
+    t0
+  );
+  assert.equal(custom.valid, true);
+  assert.equal(custom.value.badge_label, 'Frost Champion');
+  assert.equal(custom.value.badge_tooltip, 'Winner of the icy painting duel');
+
+  // Rejects overly long custom badge text (> 50) and tooltip (> 200)
+  assert.equal(
+    validateContestInput({ title: 'Winter', theme: 'Ice', badge_label: 'A'.repeat(51) }, t0).valid,
+    false
+  );
+  assert.equal(
+    validateContestInput({ title: 'Winter', theme: 'Ice', badge_tooltip: 'B'.repeat(201) }, t0)
+      .valid,
+    false
+  );
+
+  // Sanitizers preserve trimmed custom badge text & tooltip
+  const sanitizedContest = sanitizeContestRecord({
+    id: 'c-1',
+    title: 'Winter',
+    theme: 'Ice',
+    badge_id: 'contest_3',
+    badge_label: '  Frost Champion ',
+    badge_tooltip: ' Best snowy base ',
+  });
+  assert.equal(sanitizedContest.badge_label, 'Frost Champion');
+  assert.equal(sanitizedContest.badge_tooltip, 'Best snowy base');
+
+  const sanitizedWin = sanitizeWinningMiniatureRecord({
+    miniature_id: 'm-1',
+    contest_id: 'c-1',
+    badge_id: 'contest_3',
+    badge_label: ' Frost Champion ',
+    badge_tooltip: ' Best snowy base ',
+  });
+  assert.equal(sanitizedWin.badge_label, 'Frost Champion');
+  assert.equal(sanitizedWin.badge_tooltip, 'Best snowy base');
+
+  // getActivePaintingContest considers submissions & voting active, winner/archived inactive
+  const winnerOnly = [
+    {
+      id: 'c-win',
+      title: 'Finished Contest',
+      status: 'completed',
+      updated_at: new Date(t0).toISOString(),
+      winner_display_until: new Date(t0 + 5 * dayMs).toISOString(),
+    },
+  ];
+  assert.equal(getActivePaintingContest(winnerOnly, t0), null);
+
+  const openContest = {
+    id: 'c-open',
+    title: 'Active One',
+    status: 'open',
+    submissions_end_at: new Date(t0 + 3 * dayMs).toISOString(),
+    voting_end_at: new Date(t0 + 6 * dayMs).toISOString(),
+    winner_display_until: new Date(t0 + 10 * dayMs).toISOString(),
+  };
+  assert.equal(getActivePaintingContest([...winnerOnly, openContest], t0)?.id, 'c-open');
+  assert.equal(getActivePaintingContest([openContest], t0 + 4 * dayMs)?.id, 'c-open');
+  assert.equal(getActivePaintingContest([openContest], t0 + 7 * dayMs), null);
+});
+
 test('AI rate-limit formatting and auth redirect validation (#6, #10)', () => {
   const hourly = formatAiRateLimitMessage({
     reason: 'hourly_limit',
@@ -2747,6 +2831,8 @@ test('transactional email builder, search expansion, and winning mini sanitizer 
       contest_title: 'Winter Paint-Off',
       contest_theme: 'Frost',
       badge_id: 'contest_1',
+      badge_label: '',
+      badge_tooltip: '',
       winner_name: 'Mavis',
       completed_at: '2027-01-01T00:00:00Z',
     }

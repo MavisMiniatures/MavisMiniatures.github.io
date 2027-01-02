@@ -1,3 +1,4 @@
+import { setContestBadgeOverrides } from './badges.js';
 import { buildFilterSearch, buildModalSearch, buildShareUrl } from './filters.js';
 import { t } from './i18n.js';
 import { createStore } from './store.js';
@@ -46,6 +47,8 @@ export const state = {
   serverFilteredCount: 0,
   serverTotalPages: 1,
   contestWinsByMiniId: new Map(),
+  contests: [],
+  winningMiniatures: [],
   loans: [],
   availability: new Map(),
   loansTableMissing: false,
@@ -525,6 +528,7 @@ export const els = {
   contestsRefreshBtn: document.getElementById('contestsRefreshBtn'),
   contestsCloseBtn: document.getElementById('contestsCloseBtn'),
   contestsSetupNotice: document.getElementById('contestsSetupNotice'),
+  contestsActiveNotice: document.getElementById('contestsActiveNotice'),
   contestsNewToggleBtn: document.getElementById('contestsNewToggleBtn'),
   contestsCreateForm: document.getElementById('contestsCreateForm'),
   contestsTitleInput: document.getElementById('contestsTitleInput'),
@@ -533,8 +537,15 @@ export const els = {
   contestsVotingDaysInput: document.getElementById('contestsVotingDaysInput'),
   contestsWinnerDaysInput: document.getElementById('contestsWinnerDaysInput'),
   contestsBadgePicker: document.getElementById('contestsBadgePicker'),
+  contestsBadgeLabelInput: document.getElementById('contestsBadgeLabelInput'),
+  contestsBadgeTooltipInput: document.getElementById('contestsBadgeTooltipInput'),
   contestsBadgePreview: document.getElementById('contestsBadgePreview'),
   contestsDescInput: document.getElementById('contestsDescInput'),
+  contestsBannerPreviewStages: document.getElementById('contestsBannerPreviewStages'),
+  contestsBannerPreviewBar: document.getElementById('contestsBannerPreviewBar'),
+  contestsBannerPreviewBadge: document.getElementById('contestsBannerPreviewBadge'),
+  contestsBannerPreviewText: document.getElementById('contestsBannerPreviewText'),
+  contestsBannerPreviewCta: document.getElementById('contestsBannerPreviewCta'),
   contestsFormError: document.getElementById('contestsFormError'),
   contestsCreateSubmitBtn: document.getElementById('contestsCreateSubmitBtn'),
   contestsError: document.getElementById('contestsError'),
@@ -605,6 +616,13 @@ export const els = {
   librariesList: document.getElementById('librariesList'),
   toastContainer: document.getElementById('toastContainer'),
 };
+
+export function syncContestBadgeOverrides() {
+  setContestBadgeOverrides([
+    ...(Array.isArray(state.contests) ? state.contests : []),
+    ...(Array.isArray(state.winningMiniatures) ? state.winningMiniatures : []),
+  ]);
+}
 
 export function showToast(message, isError = false) {
   const toast = document.createElement('div');

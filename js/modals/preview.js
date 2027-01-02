@@ -151,13 +151,14 @@ function buildBadgeCard(
   def,
   { isContest = false, isReservedDesign = false, isUnused = false } = {}
 ) {
-  const display = getBadgeDisplay(def.id);
+  const badgeOverrides = isContest ? { useDefaults: true } : null;
+  const display = getBadgeDisplay(def.id, badgeOverrides);
   const card = document.createElement('article');
   card.className = 'preview-card preview-badge-card';
 
   const stage = document.createElement('div');
   stage.className = 'preview-badge-stage';
-  stage.appendChild(createBadgeElement(def.id));
+  stage.appendChild(createBadgeElement(def.id, document, badgeOverrides));
   card.appendChild(stage);
 
   const info = document.createElement('div');
