@@ -82,6 +82,11 @@ function renderDetailLocation(mini) {
   els.detailLocation.textContent = parts.join(' • ');
   els.detailLocationRow.classList.toggle('hidden', parts.length === 0);
 
+  if (els.detailLocalGameStoreRow && els.detailLocalGameStore) {
+    els.detailLocalGameStore.textContent = loc.localGameStore || '';
+    els.detailLocalGameStoreRow.classList.toggle('hidden', !loc.localGameStore);
+  }
+
   els.detailExchangeWrap.replaceChildren();
   els.detailExchangeWrap.classList.toggle('hidden', loc.exchangePreferences.length === 0);
   for (const pref of loc.exchangePreferences) {
@@ -89,6 +94,11 @@ function renderDetailLocation(mini) {
     pill.className = 'exchange-pill';
     pill.textContent = t(`profile.exchange.${pref}`);
     els.detailExchangeWrap.appendChild(pill);
+  }
+
+  if (els.detailExchangeNotes) {
+    els.detailExchangeNotes.textContent = loc.exchangeNotes || '';
+    els.detailExchangeNotes.classList.toggle('hidden', !loc.exchangeNotes);
   }
 }
 

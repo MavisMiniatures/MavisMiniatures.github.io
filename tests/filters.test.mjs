@@ -2063,8 +2063,43 @@ test('location helpers, facets, filtering, and URL params support coarse locatio
   assert.deepEqual(getEffectiveMiniatureLocation(minis[0], contributorsByName), {
     label: 'Zurich, ZH, Switzerland',
     isOverride: false,
+    placeId: '',
+    localGameStore: '',
     pickupHubs: 'LGS Meetup',
     exchangePreferences: ['local_pickup'],
+    exchangeNotes: '',
+  });
+  assert.equal(
+    formatCoarseLocation({
+      location_city: 'Zurich',
+      location_region: 'Canton of Zurich',
+      location_country: 'Switzerland',
+    }),
+    'Zurich, Switzerland'
+  );
+  const fullContrib = new Map([
+    [
+      'mavis',
+      {
+        location_place_id: 'geonames:2657896',
+        location_city: 'Zurich',
+        location_region: 'Zurich',
+        location_country: 'Switzerland',
+        local_game_store: 'Tactica Games',
+        pickup_hubs: 'Club locker',
+        exchange_preferences: ['local_pickup', 'local_game_store'],
+        exchange_notes: 'Tuesday evenings at LGS',
+      },
+    ],
+  ]);
+  assert.deepEqual(getEffectiveMiniatureLocation(minis[0], fullContrib), {
+    label: 'Zurich, Switzerland',
+    isOverride: false,
+    placeId: 'geonames:2657896',
+    localGameStore: 'Tactica Games',
+    pickupHubs: 'Club locker',
+    exchangePreferences: ['local_pickup', 'local_game_store'],
+    exchangeNotes: 'Tuesday evenings at LGS',
   });
   assert.equal(getEffectiveMiniatureLocation(minis[1], contributorsByName).label, 'Club Locker');
   assert.equal(getEffectiveMiniatureLocation(minis[1], contributorsByName).isOverride, true);
@@ -2090,18 +2125,28 @@ test('location helpers, facets, filtering, and URL params support coarse locatio
 
 test('profile validation and modal routing work correctly', () => {
   const checked = validateProfileDetailsInput({
+    location_place_id: ' geonames:2657896 ',
     location_country: ' Switzerland ',
+    location_region: 'Zurich',
     location_city: 'Zurich',
-    exchange_preferences: ['local_pickup', 'invalid_pref', 'local_pickup'],
+    local_game_store: ' Tactica Games ',
+    exchange_preferences: ['local_pickup', 'local_game_store', 'invalid_pref', 'local_pickup'],
+    exchange_notes: '  Evenings at LGS  ',
     specialties: ['painter', 'dm', 'unknown'],
     favorite_systems: ['Dungeons and Dragons', ''],
     bio: '  Hello!  ',
   });
   assert.equal(checked.valid, true);
-  assert.deepEqual(checked.value.exchange_preferences, ['local_pickup']);
+  assert.equal(checked.value.location_place_id, 'geonames:2657896');
+  assert.equal(checked.value.location_region, '');
+  assert.equal(checked.value.local_game_store, 'Tactica Games');
+  assert.deepEqual(checked.value.exchange_preferences, ['local_game_store', 'local_pickup']);
+  assert.equal(checked.value.exchange_notes, 'Evenings at LGS');
   assert.deepEqual(checked.value.specialties, ['dm', 'painter']);
   assert.deepEqual(checked.value.favorite_systems, ['Dungeons and Dragons']);
   assert.equal(checked.value.bio, 'Hello!');
+  assert.equal(validateProfileDetailsInput({ local_game_store: 'x'.repeat(121) }).valid, false);
+  assert.equal(validateProfileDetailsInput({ exchange_notes: 'x'.repeat(241) }).valid, false);
   assert.equal(validateProfileDetailsInput({ bio: 'x'.repeat(301) }).valid, false);
 
   assert.deepEqual(parseModalRoute('?profile=Mavis'), {

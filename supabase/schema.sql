@@ -4331,9 +4331,6 @@ $$;
 
 revoke all on function public.get_public_contributor_profiles() from public, anon, authenticated;
 grant execute on function public.get_public_contributor_profiles() to anon, authenticated;
-
-notify pgrst, 'reload schema';
-
 -- 19. Count Only Lender-Side Completed Loans on Contributor Profiles
 create index if not exists idx_loans_miniature_returned
   on public.loans (miniature_id)
@@ -4446,5 +4443,249 @@ $$;
 
 revoke all on function public.get_public_contributor_profiles() from public, anon, authenticated;
 grant execute on function public.get_public_contributor_profiles() to anon, authenticated;
+
+-- 19. Improved Contributor Locations, Local Game Store & Custom Exchange Preferences (#57)
+alter table public.profiles
+  add column if not exists location_place_id text,
+  add column if not exists local_game_store text,
+  add column if not exists exchange_notes text;
+
+alter table public.profiles
+  drop constraint if exists profiles_location_place_id_len,
+  drop constraint if exists profiles_local_game_store_len,
+  drop constraint if exists profiles_exchange_notes_len;
+
+alter table public.profiles
+  add constraint profiles_location_place_id_len
+    check (location_place_id is null or length(location_place_id) <= 80),
+  add constraint profiles_local_game_store_len
+    check (local_game_store is null or length(local_game_store) <= 120),
+  add constraint profiles_exchange_notes_len
+    check (exchange_notes is null or length(exchange_notes) <= 240);
+
+create or replace function public.get_public_contributor_profiles()
+returns jsonb
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select coalesce(
+    jsonb_agg(
+      jsonb_build_object(
+        'id', p.id,
+        'username', p.username,
+        'location_place_id', p.location_place_id,
+        'location_country', p.location_country,
+        'location_region', p.location_region,
+        'location_city', p.location_city,
+        'local_game_store', p.local_game_store,
+        'pickup_hubs', p.pickup_hubs,
+        'exchange_preferences', p.exchange_preferences,
+        'exchange_notes', p.exchange_notes,
+        'bio', p.bio,
+        'favorite_systems', p.favorite_systems,
+        'specialties', p.specialties,
+        'badges', p.badges,
+        'avatar_url', p.avatar_url,
+        'avatar_miniature_id', p.avatar_miniature_id,
+        'avatar_frame', p.avatar_frame,
+        'profile_backdrop', p.profile_backdrop,
+        'profile_theme', p.profile_theme,
+        'profile_title', p.profile_title,
+        'featured_miniature_ids', p.featured_miniature_ids,
+        'featured_badge', p.featured_badge,
+        'show_decorations_on_cards', coalesce(p.show_decorations_on_cards, true),
+        'public_libraries', coalesce(
+          (
+            select jsonb_agg(
+              jsonb_build_object(
+                'id', ul.id,
+                'name', ul.name,
+                'description', ul.description,
+                'miniature_ids', coalesce(lib_items.miniature_ids, array[]::uuid[]),
+                'miniature_count', coalesce(lib_items.miniature_count, 0)
+              )
+              order by lower(btrim(ul.name)) asc
+            )
+            from public.user_libraries ul
+            left join lateral (
+              select
+                array_agg(uli.miniature_id order by uli.added_at asc) as miniature_ids,
+                coalesce(sum(greatest(1, coalesce(m.quantity, 1))), 0)::int as miniature_count
+              from public.user_library_items uli
+              join public.miniatures m on m.id = uli.miniature_id
+              where uli.library_id = ul.id
+            ) lib_items on true
+            where ul.user_id = p.id
+              and ul.is_public = true
+          ),
+          '[]'::jsonb
+        ),
+        'libraries_count', (
+          select count(*)::int
+          from public.user_libraries ul
+          where ul.user_id = p.id
+        ),
+        'lfg_games_count', (
+          select count(*)::int
+          from public.game_listings gl
+          where gl.host_id = p.id
+        ),
+        'lfg_signups_count', (
+          select count(*)::int
+          from public.game_signups gs
+          where gs.user_id = p.id
+            and gs.status = 'confirmed'
+        ),
+        'forum_activity_count', (
+          select count(*)::int
+          from public.forum_posts fp
+          where fp.author_id = p.id
+        ) + (
+          select count(*)::int
+          from public.forum_comments fc
+          where fc.author_id = p.id
+        ),
+        'completed_loans_count', (
+          select count(*)::int
+          from public.loans l
+          join public.miniatures m on m.id = l.miniature_id
+          where l.status = 'returned'
+            and (
+              m.owner_id = p.id
+              or (
+                m.owner_id is null
+                and lower(btrim(m.owner)) = lower(btrim(p.username))
+              )
+            )
+        ),
+        'created_at', p.created_at
+      )
+      order by lower(btrim(p.username)) asc
+    ),
+    '[]'::jsonb
+  )
+  from public.profiles p
+  where p.approved = true
+    and coalesce(p.is_blocked, false) = false;
+$$;
+
+revoke all on function public.get_public_contributor_profiles() from public, anon, authenticated;
+grant execute on function public.get_public_contributor_profiles() to anon, authenticated;
+
+drop function if exists public.update_own_profile_details(text, text, text, text, text[], text, text[], text[]);
+
+create or replace function public.update_own_profile_details(
+  p_location_country text default null,
+  p_location_region text default null,
+  p_location_city text default null,
+  p_pickup_hubs text default null,
+  p_exchange_preferences text[] default '{}',
+  p_bio text default null,
+  p_favorite_systems text[] default '{}',
+  p_specialties text[] default '{}',
+  p_location_place_id text default null,
+  p_local_game_store text default null,
+  p_exchange_notes text default null
+)
+returns public.profiles
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_place_id text := nullif(btrim(coalesce(p_location_place_id, '')), '');
+  v_country text := nullif(btrim(coalesce(p_location_country, '')), '');
+  v_region text := nullif(btrim(coalesce(p_location_region, '')), '');
+  v_city text := nullif(btrim(coalesce(p_location_city, '')), '');
+  v_lgs text := nullif(btrim(coalesce(p_local_game_store, '')), '');
+  v_hubs text := nullif(btrim(coalesce(p_pickup_hubs, '')), '');
+  v_exchange_notes text := nullif(btrim(coalesce(p_exchange_notes, '')), '');
+  v_bio text := nullif(btrim(coalesce(p_bio, '')), '');
+  v_exchange text[];
+  v_specialties text[];
+  v_systems text[];
+  v_profile public.profiles;
+begin
+  if v_uid is null then
+    raise exception 'Authentication required.' using errcode = '42501';
+  end if;
+
+  if v_place_id is not null and length(v_place_id) > 80 then
+    raise exception 'Place ID must be 80 characters or fewer.' using errcode = '22023';
+  end if;
+
+  if v_country is not null and length(v_country) > 60 then
+    raise exception 'Country must be 60 characters or fewer.' using errcode = '22023';
+  end if;
+
+  if v_region is not null and length(v_region) > 80 then
+    raise exception 'Region must be 80 characters or fewer.' using errcode = '22023';
+  end if;
+
+  if v_city is not null and length(v_city) > 80 then
+    raise exception 'City or postal prefix must be 80 characters or fewer.' using errcode = '22023';
+  end if;
+
+  if v_lgs is not null and length(v_lgs) > 120 then
+    raise exception 'Local game store must be 120 characters or fewer.' using errcode = '22023';
+  end if;
+
+  if v_hubs is not null and length(v_hubs) > 160 then
+    raise exception 'Pickup hubs must be 160 characters or fewer.' using errcode = '22023';
+  end if;
+
+  if v_exchange_notes is not null and length(v_exchange_notes) > 240 then
+    raise exception 'Custom exchange preferences must be 240 characters or fewer.' using errcode = '22023';
+  end if;
+
+  if v_bio is not null and length(v_bio) > 300 then
+    raise exception 'Bio must be 300 characters or fewer.' using errcode = '22023';
+  end if;
+
+  select coalesce(array_agg(distinct val order by val), '{}')
+  into v_exchange
+  from unnest(coalesce(p_exchange_preferences, '{}')) as val
+  where val in ('local_pickup', 'local_game_store', 'willing_to_ship', 'known_players_only');
+
+  select coalesce(array_agg(distinct val order by val), '{}')
+  into v_specialties
+  from unnest(coalesce(p_specialties, '{}')) as val
+  where val in ('painter', '3d_printer', 'dm', 'terrain_builder', 'sculptor', 'collector');
+
+  select coalesce(array_agg(distinct btrim(val) order by btrim(val)), '{}')
+  into v_systems
+  from unnest(coalesce(p_favorite_systems, '{}')) as val
+  where btrim(coalesce(val, '')) <> ''
+    and length(btrim(val)) <= 80;
+
+  update public.profiles
+  set
+    location_place_id = v_place_id,
+    location_country = v_country,
+    location_region = v_region,
+    location_city = v_city,
+    local_game_store = v_lgs,
+    pickup_hubs = v_hubs,
+    exchange_preferences = v_exchange,
+    exchange_notes = v_exchange_notes,
+    bio = v_bio,
+    favorite_systems = v_systems,
+    specialties = v_specialties
+  where id = v_uid
+  returning * into v_profile;
+
+  if not found then
+    raise exception 'Profile not found.' using errcode = 'P0002';
+  end if;
+
+  return v_profile;
+end;
+$$;
+
+revoke all on function public.update_own_profile_details(text, text, text, text, text[], text, text[], text[], text, text, text) from public, anon, authenticated;
+grant execute on function public.update_own_profile_details(text, text, text, text, text[], text, text[], text[], text, text, text) to authenticated;
 
 notify pgrst, 'reload schema';

@@ -51,13 +51,16 @@ export function sanitizeProfileRecord(raw) {
     is_blocked: Boolean(raw.is_blocked),
     blocked_at: raw.blocked_at || null,
     blocked_reason: String(raw.blocked_reason ?? '').trim(),
+    location_place_id: String(raw.location_place_id ?? '').trim(),
     location_country: String(raw.location_country ?? '').trim(),
     location_region: String(raw.location_region ?? '').trim(),
     location_city: String(raw.location_city ?? '').trim(),
+    local_game_store: String(raw.local_game_store ?? '').trim(),
     pickup_hubs: String(raw.pickup_hubs ?? '').trim(),
     exchange_preferences: Array.isArray(raw.exchange_preferences)
       ? raw.exchange_preferences.map((v) => String(v ?? '').trim()).filter(Boolean)
       : [],
+    exchange_notes: String(raw.exchange_notes ?? '').trim(),
     bio: String(raw.bio ?? '').trim(),
     favorite_systems: Array.isArray(raw.favorite_systems)
       ? raw.favorite_systems.map((v) => String(v ?? '').trim()).filter(Boolean)
@@ -103,13 +106,16 @@ export function sanitizePublicContributorRecord(raw) {
   return {
     id: raw.id || null,
     username: String(raw.username ?? '').trim() || t('common.adventurer'),
+    location_place_id: String(raw.location_place_id ?? '').trim(),
     location_country: String(raw.location_country ?? '').trim(),
     location_region: String(raw.location_region ?? '').trim(),
     location_city: String(raw.location_city ?? '').trim(),
+    local_game_store: String(raw.local_game_store ?? '').trim(),
     pickup_hubs: String(raw.pickup_hubs ?? '').trim(),
     exchange_preferences: Array.isArray(raw.exchange_preferences)
       ? raw.exchange_preferences.map((v) => String(v ?? '').trim()).filter(Boolean)
       : [],
+    exchange_notes: String(raw.exchange_notes ?? '').trim(),
     bio: String(raw.bio ?? '').trim(),
     favorite_systems: Array.isArray(raw.favorite_systems)
       ? raw.favorite_systems.map((v) => String(v ?? '').trim()).filter(Boolean)

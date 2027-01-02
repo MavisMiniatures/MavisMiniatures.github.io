@@ -14,6 +14,7 @@ import {
 import {
   canContribute,
   displayNameFromUser,
+  formatCoarseLocation,
   getEmailConfirmationState,
   isAdmin,
   validateContactEmail,
@@ -21,7 +22,12 @@ import {
   validateProfileDetailsInput,
   validateUsername,
 } from '../filters.js';
-import { t } from '../i18n.js';
+import { t, tp } from '../i18n.js';
+import {
+  collectCommunityGameStores,
+  collectCommunityPlaces,
+  searchVerifiedPlaces,
+} from '../locations.js';
 import { activateModal, deactivateModal } from '../modal-a11y.js';
 import {
   cleanAuthCallbackUrl,
@@ -35,6 +41,206 @@ import {
 import { getTheme, toggleTheme } from '../theme.js';
 import { refreshLoans } from './loans.js';
 import { loadPublicContributors, openProfilePage } from './profile.js';
+
+let selectedProfileLocation = {
+  location_place_id: '',
+  location_country: '',
+  location_region: '',
+  location_city: '',
+};
+let locationSuggestions = [];
+let activeLocationIndex = -1;
+let locationSearchTimer = null;
+let locationAbortController = null;
+
+function setSelectedProfileLocation(place = null) {
+  selectedProfileLocation = {
+    location_place_id: String(place?.location_place_id ?? place?.place_id ?? '').trim(),
+    location_country: String(place?.location_country ?? place?.country ?? '').trim(),
+    location_region: String(place?.location_region ?? place?.region ?? '').trim(),
+    location_city: String(place?.location_city ?? place?.city ?? '').trim(),
+  };
+  renderSelectedProfileLocation();
+}
+
+function renderSelectedProfileLocation() {
+  if (!els.accountSelectedLocationBox || !els.accountSelectedLocationText) return;
+  const label = formatCoarseLocation(selectedProfileLocation);
+  els.accountSelectedLocationBox.classList.toggle('hidden', !label);
+  if (!label) {
+    els.accountSelectedLocationText.textContent = '';
+    if (els.accountSelectedLocationBadge) {
+      els.accountSelectedLocationBadge.textContent = '';
+      els.accountSelectedLocationBadge.classList.remove('is-legacy');
+    }
+    return;
+  }
+  els.accountSelectedLocationText.textContent = `📍 ${label}`;
+  if (els.accountSelectedLocationBadge) {
+    const isVerified = Boolean(selectedProfileLocation.location_place_id);
+    els.accountSelectedLocationBadge.textContent = isVerified
+      ? t('account.locationVerifiedBadge')
+      : t('account.locationLegacyBadge');
+    els.accountSelectedLocationBadge.classList.toggle('is-legacy', !isVerified);
+  }
+}
+
+function setLocationSearchStatus(text) {
+  if (els.accountLocationSearchStatus) {
+    els.accountLocationSearchStatus.textContent = text;
+  }
+}
+
+function closeLocationSuggestions() {
+  locationSuggestions = [];
+  activeLocationIndex = -1;
+  if (els.accountLocationResults) {
+    els.accountLocationResults.replaceChildren();
+    els.accountLocationResults.classList.add('hidden');
+  }
+  els.accountLocationSearchInput?.setAttribute('aria-expanded', 'false');
+  els.accountLocationSearchInput?.removeAttribute('aria-activedescendant');
+}
+
+function renderLocationSuggestions(items, { usedFallback = false, query = '' } = {}) {
+  if (!els.accountLocationResults) return;
+  locationSuggestions = Array.isArray(items) ? items : [];
+  activeLocationIndex = -1;
+  els.accountLocationResults.replaceChildren();
+
+  if (locationSuggestions.length === 0) {
+    els.accountLocationResults.classList.add('hidden');
+    els.accountLocationSearchInput?.setAttribute('aria-expanded', 'false');
+    if (String(query ?? '').trim().length >= 2) {
+      setLocationSearchStatus(t('account.locationNoResults'));
+    } else {
+      setLocationSearchStatus(t('account.locationSearchHint'));
+    }
+    return;
+  }
+
+  locationSuggestions.forEach((place, idx) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.id = `accountLocationOption-${idx}`;
+    btn.className = 'location-result-btn';
+    btn.setAttribute('role', 'option');
+    btn.setAttribute('aria-selected', 'false');
+
+    const title = document.createElement('span');
+    title.className = 'location-result-label';
+    title.textContent = place.label;
+    btn.appendChild(title);
+
+    const meta = document.createElement('span');
+    meta.className = 'location-result-meta';
+    if (place.source === 'community' && place.contributorCount > 0) {
+      const badge = document.createElement('span');
+      badge.className = 'location-result-badge is-community';
+      badge.textContent = tp(
+        place.contributorCount,
+        'account.locationCommunityCount',
+        'account.locationCommunityCountPlural'
+      );
+      meta.appendChild(badge);
+    } else if (place.source === 'geonames' || place.source === 'fallback') {
+      const badge = document.createElement('span');
+      badge.className = 'location-result-badge';
+      badge.textContent = t('account.locationVerifiedBadge');
+      meta.appendChild(badge);
+    }
+    if (meta.childNodes.length > 0) {
+      btn.appendChild(meta);
+    }
+
+    btn.addEventListener('mousedown', (e) => {
+      // Prevent input blur before click registers
+      e.preventDefault();
+    });
+    btn.addEventListener('click', () => {
+      selectLocationSuggestion(place);
+    });
+    els.accountLocationResults.appendChild(btn);
+  });
+
+  els.accountLocationResults.classList.remove('hidden');
+  els.accountLocationSearchInput?.setAttribute('aria-expanded', 'true');
+  setLocationSearchStatus(
+    usedFallback ? t('account.locationOfflineHint') : t('account.locationSearchHint')
+  );
+}
+
+function updateActiveLocationOption(nextIndex) {
+  if (!els.accountLocationResults || locationSuggestions.length === 0) return;
+  const maxIdx = locationSuggestions.length - 1;
+  if (nextIndex < 0) activeLocationIndex = maxIdx;
+  else if (nextIndex > maxIdx) activeLocationIndex = 0;
+  else activeLocationIndex = nextIndex;
+
+  const buttons = els.accountLocationResults.querySelectorAll('.location-result-btn');
+  buttons.forEach((btn, idx) => {
+    const active = idx === activeLocationIndex;
+    btn.classList.toggle('is-active', active);
+    btn.setAttribute('aria-selected', String(active));
+    if (active) {
+      els.accountLocationSearchInput?.setAttribute('aria-activedescendant', btn.id);
+      btn.scrollIntoView?.({ block: 'nearest' });
+    }
+  });
+}
+
+function selectLocationSuggestion(place) {
+  if (!place) return;
+  setSelectedProfileLocation(place);
+  if (els.accountLocationSearchInput) {
+    els.accountLocationSearchInput.value = '';
+  }
+  closeLocationSuggestions();
+  setLocationSearchStatus(t('account.locationSearchHint'));
+  els.accountProfileError?.classList.add('hidden');
+}
+
+function renderLocalGameStoreSuggestions() {
+  if (!els.localGameStoreSuggestions) return;
+  els.localGameStoreSuggestions.replaceChildren();
+  for (const storeName of collectCommunityGameStores(state.contributorsByName)) {
+    const opt = document.createElement('option');
+    opt.value = storeName;
+    els.localGameStoreSuggestions.appendChild(opt);
+  }
+}
+
+async function runLocationSearch(rawQuery) {
+  const query = String(rawQuery ?? '').trim();
+  if (locationAbortController) {
+    locationAbortController.abort();
+    locationAbortController = null;
+  }
+
+  const communityPlaces = collectCommunityPlaces(state.contributorsByName);
+  if (query.length < 2) {
+    const { results } = await searchVerifiedPlaces(query, { communityPlaces });
+    renderLocationSuggestions(results, { usedFallback: false, query });
+    return;
+  }
+
+  setLocationSearchStatus(t('account.locationSearching'));
+  const controller = new AbortController();
+  locationAbortController = controller;
+  try {
+    const { results, usedFallback } = await searchVerifiedPlaces(query, {
+      signal: controller.signal,
+      communityPlaces,
+    });
+    if (locationAbortController !== controller) return;
+    locationAbortController = null;
+    renderLocationSuggestions(results, { usedFallback, query });
+  } catch (err) {
+    if (err?.name === 'AbortError') return;
+    locationAbortController = null;
+    setLocationSearchStatus(t('account.locationNoResults'));
+  }
+}
 
 function showLoginNotice(message, resendEmail = '') {
   state.pendingConfirmEmail = resendEmail || '';
@@ -322,10 +528,18 @@ export function renderProfileSettingsModal() {
     els.profileSettingsSubtitle.textContent = `${displayName} • ${roleLabel}`;
   }
 
-  if (els.accountCountryInput) els.accountCountryInput.value = profile?.location_country || '';
-  if (els.accountRegionInput) els.accountRegionInput.value = profile?.location_region || '';
-  if (els.accountCityInput) els.accountCityInput.value = profile?.location_city || '';
+  setSelectedProfileLocation(profile);
+  if (els.accountLocationSearchInput) els.accountLocationSearchInput.value = '';
+  closeLocationSuggestions();
+  setLocationSearchStatus(t('account.locationSearchHint'));
+  renderLocalGameStoreSuggestions();
+  if (els.accountLocalGameStoreInput) {
+    els.accountLocalGameStoreInput.value = profile?.local_game_store || '';
+  }
   if (els.accountPickupHubsInput) els.accountPickupHubsInput.value = profile?.pickup_hubs || '';
+  if (els.accountExchangeNotesInput) {
+    els.accountExchangeNotesInput.value = profile?.exchange_notes || '';
+  }
   if (els.accountBioInput) els.accountBioInput.value = profile?.bio || '';
   renderCheckboxGroup(
     els.accountExchangeGroup,
@@ -557,7 +771,7 @@ export function openProfileSettingsModal({ historyMode = 'push' } = {}) {
   clearProfileSettingsErrors();
   renderProfileSettingsModal();
   els.profileSettingsModal.classList.remove('hidden');
-  activateModal(els.profileSettingsModal, { initialFocusEl: els.accountCountryInput });
+  activateModal(els.profileSettingsModal, { initialFocusEl: els.accountLocationSearchInput });
   if (historyMode !== 'none') {
     syncModalUrl({ type: 'profile-settings' }, historyMode);
   }
@@ -940,15 +1154,81 @@ export function wireAccountEvents({ onRender = () => {} } = {}) {
     }
   });
 
+  els.accountLocationSearchInput?.addEventListener('focus', () => {
+    if (locationSearchTimer) clearTimeout(locationSearchTimer);
+    runLocationSearch(els.accountLocationSearchInput?.value || '');
+  });
+  els.accountLocationSearchInput?.addEventListener('input', () => {
+    if (locationSearchTimer) clearTimeout(locationSearchTimer);
+    const val = els.accountLocationSearchInput?.value || '';
+    locationSearchTimer = setTimeout(() => {
+      runLocationSearch(val);
+    }, 250);
+  });
+  els.accountLocationSearchInput?.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowDown') {
+      if (locationSuggestions.length > 0) {
+        e.preventDefault();
+        updateActiveLocationOption(activeLocationIndex + 1);
+      }
+    } else if (e.key === 'ArrowUp') {
+      if (locationSuggestions.length > 0) {
+        e.preventDefault();
+        updateActiveLocationOption(activeLocationIndex - 1);
+      }
+    } else if (e.key === 'Enter') {
+      if (activeLocationIndex >= 0 && locationSuggestions[activeLocationIndex]) {
+        e.preventDefault();
+        selectLocationSuggestion(locationSuggestions[activeLocationIndex]);
+      }
+    } else if (e.key === 'Escape') {
+      if (locationSuggestions.length > 0) {
+        e.preventDefault();
+        e.stopPropagation();
+        closeLocationSuggestions();
+      }
+    }
+  });
+  els.accountLocationClearBtn?.addEventListener('click', () => {
+    setSelectedProfileLocation(null);
+    if (els.accountLocationSearchInput) {
+      els.accountLocationSearchInput.value = '';
+      els.accountLocationSearchInput.focus();
+    }
+    closeLocationSuggestions();
+    setLocationSearchStatus(t('account.locationSearchHint'));
+  });
+  document.addEventListener('click', (e) => {
+    if (
+      els.accountLocationResults &&
+      !els.accountLocationResults.classList.contains('hidden') &&
+      !els.accountLocationResults.contains(e.target) &&
+      e.target !== els.accountLocationSearchInput
+    ) {
+      closeLocationSuggestions();
+    }
+  });
+
   els.accountProfileForm?.addEventListener('submit', async (e) => {
     e.preventDefault();
     els.accountProfileError?.classList.add('hidden');
+    if (els.accountLocationSearchInput?.value.trim()) {
+      if (els.accountProfileError) {
+        els.accountProfileError.textContent = t('validation.selectVerifiedPlace');
+        els.accountProfileError.classList.remove('hidden');
+      }
+      els.accountLocationSearchInput.focus();
+      return;
+    }
     const draft = {
-      location_country: els.accountCountryInput?.value || '',
-      location_region: els.accountRegionInput?.value || '',
-      location_city: els.accountCityInput?.value || '',
+      location_place_id: selectedProfileLocation.location_place_id || '',
+      location_country: selectedProfileLocation.location_country || '',
+      location_region: selectedProfileLocation.location_region || '',
+      location_city: selectedProfileLocation.location_city || '',
+      local_game_store: els.accountLocalGameStoreInput?.value || '',
       pickup_hubs: els.accountPickupHubsInput?.value || '',
       exchange_preferences: readCheckedValues(els.accountExchangeGroup),
+      exchange_notes: els.accountExchangeNotesInput?.value || '',
       bio: els.accountBioInput?.value || '',
       specialties: readCheckedValues(els.accountSpecialtiesGroup),
       favorite_systems: readCheckedValues(els.accountFavSystemsGroup),

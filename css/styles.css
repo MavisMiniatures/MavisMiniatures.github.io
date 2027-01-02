@@ -8448,3 +8448,187 @@ html[data-theme='dark'] .preview-pill.is-ai {
   background: rgba(192, 132, 252, 0.18);
   color: #d8b4fe;
 }
+
+/* Improved Location Picker & Exchange Notes (#57) */
+.location-picker-wrap {
+  position: relative;
+}
+
+.location-results-list {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  max-height: 260px;
+  overflow-y: auto;
+  background: var(--bg-parchment);
+  border: 1px solid var(--border-warm);
+  border-radius: 6px;
+  box-shadow: 0 10px 26px rgba(24, 18, 12, 0.22);
+  padding: 4px;
+}
+
+.location-result-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 10px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--font-ui);
+  font-size: 0.9rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.location-result-btn:hover,
+.location-result-btn.is-active {
+  background: var(--gold-soft);
+  color: var(--crimson);
+}
+
+.location-result-label {
+  font-weight: 600;
+  min-width: 0;
+}
+
+.location-result-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.location-result-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  background: rgba(29, 94, 58, 0.14);
+  color: #1d5e3a;
+  border: 1px solid rgba(29, 94, 58, 0.3);
+}
+
+.location-result-badge.is-community {
+  background: var(--gold-soft);
+  color: var(--crimson);
+  border-color: color-mix(in srgb, var(--crimson) 32%, transparent);
+}
+
+.selected-location-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 6px;
+  padding: 8px 12px;
+  border-radius: 6px;
+  background: var(--bg-parchment-alt);
+  border: 1px solid var(--border-warm);
+}
+
+.selected-location-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  min-width: 0;
+}
+
+.selected-location-text {
+  font-family: var(--font-ui);
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.selected-location-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-family: var(--font-ui);
+  font-size: 0.7rem;
+  font-weight: 700;
+  background: rgba(29, 94, 58, 0.14);
+  color: #1d5e3a;
+  border: 1px solid rgba(29, 94, 58, 0.3);
+}
+
+.selected-location-badge.is-legacy {
+  background: #fff4d6;
+  color: #7a4b00;
+  border-color: #e0b75e;
+}
+
+.detail-exchange-notes,
+.profile-exchange-notes {
+  margin: 6px 0 0;
+  padding: 6px 10px;
+  border-left: 3px solid color-mix(in srgb, var(--card-accent, var(--crimson)) 65%, transparent);
+  background: rgba(255, 255, 255, 0.45);
+  border-radius: 0 4px 4px 0;
+  font-size: 0.9rem;
+  line-height: 1.4;
+  white-space: pre-wrap;
+  color: var(--ink);
+}
+
+html[data-theme='dark'] .location-results-list {
+  background: #26201c;
+  border-color: var(--border-warm);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.55);
+}
+
+html[data-theme='dark'] .location-result-btn {
+  color: #f3e6cc;
+}
+
+html[data-theme='dark'] .location-result-btn:hover,
+html[data-theme='dark'] .location-result-btn.is-active {
+  background: rgba(230, 154, 40, 0.18);
+  color: #ffd996;
+}
+
+html[data-theme='dark'] .location-result-badge,
+html[data-theme='dark'] .selected-location-badge {
+  background: rgba(88, 201, 138, 0.16);
+  color: #9be8bd;
+  border-color: rgba(88, 201, 138, 0.35);
+}
+
+html[data-theme='dark'] .location-result-badge.is-community {
+  background: rgba(230, 154, 40, 0.18);
+  color: #ffd996;
+  border-color: rgba(230, 154, 40, 0.38);
+}
+
+html[data-theme='dark'] .selected-location-card {
+  background: #211c19;
+  border-color: var(--border-warm);
+}
+
+html[data-theme='dark'] .selected-location-text {
+  color: #f3e6cc;
+}
+
+html[data-theme='dark'] .selected-location-badge.is-legacy {
+  background: rgba(234, 179, 8, 0.18);
+  color: #fde68a;
+  border-color: rgba(234, 179, 8, 0.38);
+}
+
+html[data-theme='dark'] .detail-exchange-notes,
+html[data-theme='dark'] .profile-exchange-notes {
+  background: rgba(43, 37, 32, 0.72);
+  color: var(--ink);
+}

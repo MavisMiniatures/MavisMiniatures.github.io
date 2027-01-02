@@ -1215,7 +1215,12 @@
                 <strong data-i18n="detail.locationLabel">Location:</strong>
                 <span id="detailLocation"></span>
               </p>
+              <p id="detailLocalGameStoreRow" class="property-line hidden">
+                <strong data-i18n="detail.localGameStoreLabel">Local Game Store:</strong>
+                <span id="detailLocalGameStore"></span>
+              </p>
               <div id="detailExchangeWrap" class="detail-exchange-pills hidden"></div>
+              <p id="detailExchangeNotes" class="detail-exchange-notes hidden"></p>
             </div>
           </div>
           <div id="detailDeactivatedNotice" class="info-box form-error hidden"></div>
@@ -1925,9 +1930,11 @@
                 class="input"
                 type="text"
                 maxlength="120"
+                list="locationOverrideSuggestions"
                 data-i18n-placeholder="editor.locationOverridePlaceholder"
                 placeholder="e.g. Stored at Local Gaming Club"
               />
+              <datalist id="locationOverrideSuggestions"></datalist>
               <span class="upload-hint" data-i18n="editor.locationOverrideHint">
                 Leave empty to use the coarse location from your Account Settings.
               </span>
@@ -2831,55 +2838,76 @@
                 Optional coarse location and hobby info shown on your public contributor profile.
                 Never enter your street address.
               </p>
-              <div class="form-grid-2">
-                <div class="field-group">
-                  <label
-                    class="field-label"
-                    for="accountCountryInput"
-                    data-i18n="account.countryLabel"
-                  >
-                    Country
-                  </label>
+              <div class="field-group location-picker-group">
+                <label
+                  class="field-label"
+                  for="accountLocationSearchInput"
+                  data-i18n="account.locationSearchLabel"
+                >
+                  Town / City
+                </label>
+                <div class="location-picker-wrap">
                   <input
-                    id="accountCountryInput"
+                    id="accountLocationSearchInput"
                     class="input"
                     type="text"
-                    maxlength="60"
-                    data-i18n-placeholder="account.countryPlaceholder"
-                    placeholder="e.g. Switzerland"
+                    role="combobox"
+                    aria-autocomplete="list"
+                    aria-expanded="false"
+                    aria-controls="accountLocationResults"
+                    autocomplete="off"
+                    maxlength="100"
+                    data-i18n-placeholder="account.locationSearchPlaceholder"
+                    placeholder="Search a real town or city (e.g. Zurich, Basel, Munich)..."
                   />
+                  <div
+                    id="accountLocationResults"
+                    class="location-results-list hidden"
+                    role="listbox"
+                  ></div>
                 </div>
-                <div class="field-group">
-                  <label
-                    class="field-label"
-                    for="accountRegionInput"
-                    data-i18n="account.regionLabel"
+                <span
+                  id="accountLocationSearchStatus"
+                  class="upload-hint"
+                  data-i18n="account.locationSearchHint"
+                >
+                  Choose a verified town from the list so contributors in the same place share one
+                  location.
+                </span>
+                <div id="accountSelectedLocationBox" class="selected-location-card hidden">
+                  <div class="selected-location-main">
+                    <span id="accountSelectedLocationText" class="selected-location-text"></span>
+                    <span id="accountSelectedLocationBadge" class="selected-location-badge"></span>
+                  </div>
+                  <button
+                    id="accountLocationClearBtn"
+                    type="button"
+                    class="btn btn-secondary btn-sm"
+                    data-i18n="account.locationClearBtn"
                   >
-                    Region / Canton / State
-                  </label>
-                  <input
-                    id="accountRegionInput"
-                    class="input"
-                    type="text"
-                    maxlength="80"
-                    data-i18n-placeholder="account.regionPlaceholder"
-                    placeholder="e.g. Zurich"
-                  />
+                    Clear
+                  </button>
                 </div>
               </div>
               <div class="form-grid-2">
                 <div class="field-group">
-                  <label class="field-label" for="accountCityInput" data-i18n="account.cityLabel">
-                    City / Postal Prefix
+                  <label
+                    class="field-label"
+                    for="accountLocalGameStoreInput"
+                    data-i18n="account.localGameStoreLabel"
+                  >
+                    Local Game Store (optional)
                   </label>
                   <input
-                    id="accountCityInput"
+                    id="accountLocalGameStoreInput"
                     class="input"
                     type="text"
-                    maxlength="80"
-                    data-i18n-placeholder="account.cityPlaceholder"
-                    placeholder="e.g. 8000 Zurich"
+                    maxlength="120"
+                    list="localGameStoreSuggestions"
+                    data-i18n-placeholder="account.localGameStorePlaceholder"
+                    placeholder="e.g. Tactica Games, Kaboom"
                   />
+                  <datalist id="localGameStoreSuggestions"></datalist>
                 </div>
                 <div class="field-group">
                   <label
@@ -2904,6 +2932,23 @@
                   Exchange Preferences
                 </span>
                 <div id="accountExchangeGroup" class="profile-check-grid"></div>
+              </div>
+              <div class="field-group">
+                <label
+                  class="field-label"
+                  for="accountExchangeNotesInput"
+                  data-i18n="account.exchangeNotesLabel"
+                >
+                  Custom Exchange Preferences (optional)
+                </label>
+                <textarea
+                  id="accountExchangeNotesInput"
+                  class="textarea"
+                  maxlength="240"
+                  rows="2"
+                  data-i18n-placeholder="account.exchangeNotesPlaceholder"
+                  placeholder="e.g. Happy to hand over on Tuesday LGS nights or at Zürich HB after 18:00"
+                ></textarea>
               </div>
               <div class="field-group">
                 <label class="field-label" for="accountBioInput" data-i18n="account.bioLabel">

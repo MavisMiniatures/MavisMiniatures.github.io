@@ -18,6 +18,7 @@ import {
   parseFilterParams,
 } from './filters.js';
 import { t, tp, translateCreatureType, translateSize } from './i18n.js';
+import { collectCommunityGameStores, collectCommunityPlaces } from './locations.js';
 import { getBorrowBagQuantity } from './modals/borrow-bag.js';
 import {
   els,
@@ -446,6 +447,24 @@ function renderFacets(facets) {
     const opt = document.createElement('option');
     opt.value = item.value;
     els.ownerSuggestions.appendChild(opt);
+  }
+
+  if (els.locationOverrideSuggestions) {
+    els.locationOverrideSuggestions.replaceChildren();
+    const seen = new Set();
+    const candidates = [
+      ...collectCommunityPlaces(state.contributorsByName).map((p) => p.label),
+      ...collectCommunityGameStores(state.contributorsByName),
+    ];
+    for (const val of candidates) {
+      const clean = String(val ?? '').trim();
+      const key = clean.toLowerCase();
+      if (!clean || seen.has(key)) continue;
+      seen.add(key);
+      const opt = document.createElement('option');
+      opt.value = clean;
+      els.locationOverrideSuggestions.appendChild(opt);
+    }
   }
 }
 

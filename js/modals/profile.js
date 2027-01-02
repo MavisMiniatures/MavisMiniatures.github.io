@@ -338,7 +338,13 @@ export function renderProfilePage() {
       { owner: contrib?.username || targetName },
       state.contributorsByName
     );
-    const hasLoc = Boolean(loc.label || loc.pickupHubs || loc.exchangePreferences.length > 0);
+    const hasLoc = Boolean(
+      loc.label ||
+      loc.localGameStore ||
+      loc.pickupHubs ||
+      loc.exchangePreferences.length > 0 ||
+      loc.exchangeNotes
+    );
     els.profileLocationBox.classList.toggle('hidden', !hasLoc);
     if (hasLoc) {
       const heading = document.createElement('h3');
@@ -351,6 +357,12 @@ export function renderProfilePage() {
         line.className = 'property-line';
         line.textContent = `📍 ${loc.label}`;
         els.profileLocationBox.appendChild(line);
+      }
+      if (loc.localGameStore) {
+        const storeLine = document.createElement('p');
+        storeLine.className = 'user-sub';
+        storeLine.textContent = `🏪 ${t('profile.localGameStoreLine', { store: loc.localGameStore })}`;
+        els.profileLocationBox.appendChild(storeLine);
       }
       if (loc.pickupHubs) {
         const hubs = document.createElement('p');
@@ -368,6 +380,12 @@ export function renderProfilePage() {
           pills.appendChild(pill);
         }
         els.profileLocationBox.appendChild(pills);
+      }
+      if (loc.exchangeNotes) {
+        const notes = document.createElement('p');
+        notes.className = 'profile-exchange-notes';
+        notes.textContent = loc.exchangeNotes;
+        els.profileLocationBox.appendChild(notes);
       }
     }
   }

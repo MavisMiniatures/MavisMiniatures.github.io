@@ -77,7 +77,12 @@ export const SYSTEMS = [
   'Other',
 ];
 
-export const EXCHANGE_PREFERENCES = ['local_pickup', 'willing_to_ship', 'known_players_only'];
+export const EXCHANGE_PREFERENCES = [
+  'local_pickup',
+  'local_game_store',
+  'willing_to_ship',
+  'known_players_only',
+];
 
 export const HOBBY_SPECIALTIES = [
   'painter',

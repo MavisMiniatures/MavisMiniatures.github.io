@@ -3,6 +3,7 @@
  */
 
 import { t, translateCreatureType, translateSize } from './i18n.js';
+import { isRedundantRegion } from './locations.js';
 
 /**
  * Normalizes a single tag into a clean lowercase slug.
@@ -333,10 +334,12 @@ function sortFacetMap(map) {
  */
 export function formatCoarseLocation(loc) {
   if (!loc) return '';
-  return [loc.location_city, loc.location_region, loc.location_country]
-    .map((part) => String(part ?? '').trim())
-    .filter(Boolean)
-    .join(', ');
+  const city = String(loc.location_city ?? '').trim();
+  const region = isRedundantRegion(city, loc.location_region)
+    ? ''
+    : String(loc.location_region ?? '').trim();
+  const country = String(loc.location_country ?? '').trim();
+  return [city, region, country].filter(Boolean).join(', ');
 }
 
 /**
@@ -344,7 +347,7 @@ export function formatCoarseLocation(loc) {
  * preferring an optional per-miniature override over the owner's profile location.
  * @param {object|null|undefined} mini
  * @param {Map<string, object>|null|undefined} contributorsByName
- * @returns {{ label: string, isOverride: boolean, pickupHubs: string, exchangePreferences: string[] }}
+ * @returns {{ label: string, isOverride: boolean, placeId: string, localGameStore: string, pickupHubs: string, exchangePreferences: string[], exchangeNotes: string }}
  */
 export function getEffectiveMiniatureLocation(mini, contributorsByName = null) {
   const ownerKey = String(mini?.owner ?? '')
@@ -360,14 +363,22 @@ export function getEffectiveMiniatureLocation(mini, contributorsByName = null) {
   return {
     label: override || profileLoc,
     isOverride: Boolean(override),
+    placeId: String(contrib?.location_place_id ?? '').trim(),
+    localGameStore: String(contrib?.local_game_store ?? '').trim(),
     pickupHubs: String(contrib?.pickup_hubs ?? '').trim(),
     exchangePreferences: Array.isArray(contrib?.exchange_preferences)
       ? contrib.exchange_preferences
       : [],
+    exchangeNotes: String(contrib?.exchange_notes ?? '').trim(),
   };
 }
 
-const ALLOWED_EXCHANGE_PREFS = new Set(['local_pickup', 'willing_to_ship', 'known_players_only']);
+const ALLOWED_EXCHANGE_PREFS = new Set([
+  'local_pickup',
+  'local_game_store',
+  'willing_to_ship',
+  'known_players_only',
+]);
 const ALLOWED_HOBBY_SPECIALTIES = new Set([
   'painter',
   '3d_printer',
@@ -383,12 +394,19 @@ const ALLOWED_HOBBY_SPECIALTIES = new Set([
  * @returns {{ valid: boolean, value: object, error: string }}
  */
 export function validateProfileDetailsInput(input = {}) {
+  const location_place_id = String(input.location_place_id ?? '').trim();
   const location_country = String(input.location_country ?? '').trim();
-  const location_region = String(input.location_region ?? '').trim();
+  const rawRegion = String(input.location_region ?? '').trim();
   const location_city = String(input.location_city ?? '').trim();
+  const location_region = isRedundantRegion(location_city, rawRegion) ? '' : rawRegion;
+  const local_game_store = String(input.local_game_store ?? '').trim();
   const pickup_hubs = String(input.pickup_hubs ?? '').trim();
+  const exchange_notes = String(input.exchange_notes ?? '').trim();
   const bio = String(input.bio ?? '').trim();
 
+  if (location_place_id.length > 80) {
+    return { valid: false, value: null, error: t('validation.cityLength') };
+  }
   if (location_country.length > 60) {
     return { valid: false, value: null, error: t('validation.countryLength') };
   }
@@ -398,8 +416,14 @@ export function validateProfileDetailsInput(input = {}) {
   if (location_city.length > 80) {
     return { valid: false, value: null, error: t('validation.cityLength') };
   }
+  if (local_game_store.length > 120) {
+    return { valid: false, value: null, error: t('validation.localGameStoreLength') };
+  }
   if (pickup_hubs.length > 160) {
     return { valid: false, value: null, error: t('validation.pickupHubsLength') };
+  }
+  if (exchange_notes.length > 240) {
+    return { valid: false, value: null, error: t('validation.exchangeNotesLength') };
   }
   if (bio.length > 300) {
     return { valid: false, value: null, error: t('validation.bioLength') };
@@ -432,11 +456,14 @@ export function validateProfileDetailsInput(input = {}) {
   return {
     valid: true,
     value: {
+      location_place_id,
       location_country,
       location_region,
       location_city,
+      local_game_store,
       pickup_hubs,
       exchange_preferences,
+      exchange_notes,
       bio,
       favorite_systems,
       specialties,

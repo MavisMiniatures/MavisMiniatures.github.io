@@ -1830,7 +1830,7 @@ export function createSupabaseStore() {
         throw new Error(t('store.accountSignInUsername'));
       }
       const v = check.value;
-      const { data, error } = await supabase.rpc('update_own_profile_details', {
+      const legacyPayload = {
         p_location_country: v.location_country || null,
         p_location_region: v.location_region || null,
         p_location_city: v.location_city || null,
@@ -1839,7 +1839,30 @@ export function createSupabaseStore() {
         p_bio: v.bio || null,
         p_favorite_systems: v.favorite_systems,
         p_specialties: v.specialties,
+      };
+      let { data, error } = await supabase.rpc('update_own_profile_details', {
+        ...legacyPayload,
+        p_location_place_id: v.location_place_id || null,
+        p_local_game_store: v.local_game_store || null,
+        p_exchange_notes: v.exchange_notes || null,
       });
+      if (error) {
+        const code = String(error.code ?? '').toUpperCase();
+        const msg = String(error.message ?? '').toLowerCase();
+        const hasNewFields = Boolean(
+          v.location_place_id ||
+          v.local_game_store ||
+          v.exchange_notes ||
+          v.exchange_preferences.includes('local_game_store')
+        );
+        if (
+          !hasNewFields &&
+          (code === '42883' || code === 'PGRST202') &&
+          msg.includes('update_own_profile_details')
+        ) {
+          ({ data, error } = await supabase.rpc('update_own_profile_details', legacyPayload));
+        }
+      }
       if (error) {
         if (isMissingProfileDetailsSchemaError(error)) {
           throw new Error(t('store.accountMigrationProfileDetails'));
