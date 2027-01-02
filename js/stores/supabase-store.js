@@ -39,6 +39,7 @@ import {
 import { captureError } from '../telemetry.js';
 import {
   createLocalCollectionsAdapter,
+  createLocalFollowsAdapter,
   getAuthRedirectUrl,
   isMissingAccountRpcError,
   isMissingAdditionalImagesColumnError,
@@ -51,6 +52,7 @@ import {
   isMissingFeedbackCommentsTableError,
   isMissingFeedbackImageColumnError,
   isMissingFeedbackTableError,
+  isMissingFollowsTableError,
   isMissingForumSchemaError,
   isMissingLfgTableError,
   isMissingLoanBatchRpcError,
@@ -88,6 +90,8 @@ export function createSupabaseStore() {
   let authSyncSeq = 0;
   let collectionsUseLocal = false;
   const localCollections = createLocalCollectionsAdapter('mavis_local_collections_v1');
+  let followsUseLocal = false;
+  const localFollows = createLocalFollowsAdapter('mavis_local_follows_v1');
 
   async function getClient() {
     if (!clientPromise) {
@@ -153,6 +157,7 @@ export function createSupabaseStore() {
     currentUser = user ?? null;
     if ((currentUser?.id || null) !== prevId) {
       collectionsUseLocal = false;
+      followsUseLocal = false;
     }
     const profile = await fetchProfileForUser(supabase, currentUser);
     if (seq !== authSyncSeq) return currentProfile;
@@ -1853,6 +1858,62 @@ export function createSupabaseStore() {
         if (isMissingCollectionsTableError(err)) {
           collectionsUseLocal = true;
           return localCollections.toggleFavourite(miniatureId, nextValue);
+        }
+        throw err;
+      }
+    },
+
+    async loadFollows() {
+      if (!currentUser || followsUseLocal) {
+        return localFollows.loadFollows();
+      }
+      const supabase = await getClient();
+      try {
+        const { data, error } = await supabase
+          .from('user_follows')
+          .select('followed_user_id')
+          .eq('user_id', currentUser.id);
+        if (error) throw error;
+        return {
+          followedUserIds: (data || []).map((row) => row.followed_user_id).filter(Boolean),
+          source: 'supabase',
+        };
+      } catch (err) {
+        if (isMissingFollowsTableError(err)) {
+          followsUseLocal = true;
+          return localFollows.loadFollows();
+        }
+        throw err;
+      }
+    },
+
+    async toggleFollow(followedUserId, nextValue) {
+      if (!currentUser || followsUseLocal) {
+        return localFollows.toggleFollow(followedUserId, nextValue);
+      }
+      const supabase = await getClient();
+      try {
+        if (nextValue) {
+          const { error } = await supabase
+            .from('user_follows')
+            .upsert(
+              { user_id: currentUser.id, followed_user_id: followedUserId },
+              { onConflict: 'user_id,followed_user_id', ignoreDuplicates: true }
+            );
+          if (error) throw error;
+          return true;
+        }
+        const { error } = await supabase
+          .from('user_follows')
+          .delete()
+          .eq('user_id', currentUser.id)
+          .eq('followed_user_id', followedUserId);
+        if (error) throw error;
+        return false;
+      } catch (err) {
+        if (isMissingFollowsTableError(err)) {
+          followsUseLocal = true;
+          return localFollows.toggleFollow(followedUserId, nextValue);
         }
         throw err;
       }

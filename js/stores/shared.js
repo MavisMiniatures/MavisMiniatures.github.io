@@ -849,3 +849,66 @@ export function isMissingDmSchemaError(error) {
       (msg.includes('does not exist') || msg.includes('schema cache')))
   );
 }
+
+export function isMissingFollowsTableError(error) {
+  if (!error) return false;
+  const code = String(error.code ?? '');
+  const msg = String(error.message ?? '').toLowerCase();
+  return (
+    code === '42P01' ||
+    code === 'PGRST205' ||
+    (msg.includes('user_follows') &&
+      (msg.includes('does not exist') || msg.includes('schema cache')))
+  );
+}
+
+/**
+ * LocalStorage-backed adapter for followed contributor user IDs.
+ * Used in Demo Mode, for signed-out visitors, and as fallback before migrations deploy.
+ * @param {string} [storageKey='mavis_follows_v1']
+ */
+export function createLocalFollowsAdapter(storageKey = 'mavis_follows_v1') {
+  function readState() {
+    try {
+      const raw = localStorage.getItem(storageKey);
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      const list = Array.isArray(parsed)
+        ? parsed
+        : Array.isArray(parsed?.followedUserIds)
+          ? parsed.followedUserIds
+          : [];
+      return [...new Set(list.map((id) => String(id ?? '').trim()).filter(Boolean))];
+    } catch {
+      return [];
+    }
+  }
+
+  function writeState(ids) {
+    localStorage.setItem(storageKey, JSON.stringify({ followedUserIds: ids }));
+  }
+
+  return {
+    async loadFollows() {
+      return {
+        followedUserIds: readState(),
+        source: 'local',
+      };
+    },
+
+    async toggleFollow(followedUserId, nextValue) {
+      const id = String(followedUserId ?? '').trim();
+      const set = new Set(readState());
+      const shouldFollow = typeof nextValue === 'boolean' ? nextValue : !set.has(id);
+      if (id) {
+        if (shouldFollow) {
+          set.add(id);
+        } else {
+          set.delete(id);
+        }
+      }
+      writeState(Array.from(set));
+      return shouldFollow;
+    },
+  };
+}

@@ -67,6 +67,7 @@ import {
   parseAuthCallbackParams,
   parseFilterParams,
   parseModalRoute,
+  partitionOwnerFacets,
   CONTEST_PHASE_DEFAULTS,
   getContestBannerState,
   getEffectiveContestPhase,
@@ -102,8 +103,10 @@ import {
 import { buildSentryEnvelope, parseSentryDsn, scrubUrlForTelemetry } from '../js/telemetry.js';
 import { setLocale } from '../js/i18n.js';
 import {
+  createLocalFollowsAdapter,
   isMissingAdditionalImagesColumnError,
   isMissingFeedbackCommentsTableError,
+  isMissingFollowsTableError,
   isMissingModelInfoUrlColumnError,
   sanitizeFeedbackCommentRecord,
   sanitizeFeedbackRecord,
@@ -3100,4 +3103,152 @@ test('multiple miniature images helpers normalize, navigate without looping, and
     isMissingAdditionalImagesColumnError({ code: '42703', message: 'column other missing' }),
     false
   );
+});
+
+test('partitionOwnerFacets groups followed owners first while preserving order and without mutating input', () => {
+  const owners = [
+    { value: 'Alex', count: 2 },
+    { value: 'Bella', count: 5 },
+    { value: 'Mavis', count: 8 },
+    { value: 'Sarah', count: 1 },
+    { value: 'Unmatched', count: 1 },
+  ];
+  const snapshot = owners.map((o) => o.value);
+  const contributorsByName = new Map([
+    ['alex', { id: 'u-alex', username: 'Alex' }],
+    ['bella', { id: 'u-bella', username: 'Bella' }],
+    ['mavis', { id: 'u-mavis', username: 'Mavis' }],
+    ['sarah', { id: 'u-sarah', username: 'Sarah' }],
+  ]);
+
+  assert.deepEqual(partitionOwnerFacets(owners, null, contributorsByName), {
+    followed: [],
+    others: owners,
+  });
+
+  assert.deepEqual(partitionOwnerFacets(owners, new Set(), contributorsByName), {
+    followed: [],
+    others: owners,
+  });
+
+  const mixed = partitionOwnerFacets(owners, new Set(['u-sarah', 'u-bella']), contributorsByName);
+  assert.deepEqual(
+    mixed.followed.map((o) => o.value),
+    ['Bella', 'Sarah']
+  );
+  assert.deepEqual(
+    mixed.others.map((o) => o.value),
+    ['Alex', 'Mavis', 'Unmatched']
+  );
+
+  // Array input with mixed-case owner matching
+  const caseRes = partitionOwnerFacets(
+    [
+      { value: 'mAvIs', count: 1 },
+      { value: 'Alex', count: 1 },
+    ],
+    ['u-mavis'],
+    contributorsByName
+  );
+  assert.deepEqual(
+    caseRes.followed.map((o) => o.value),
+    ['mAvIs']
+  );
+  assert.deepEqual(
+    caseRes.others.map((o) => o.value),
+    ['Alex']
+  );
+
+  // All matched owners followed
+  const allFollowed = partitionOwnerFacets(
+    [
+      { value: 'Alex', count: 1 },
+      { value: 'Mavis', count: 2 },
+    ],
+    new Set(['u-alex', 'u-mavis']),
+    contributorsByName
+  );
+  assert.deepEqual(
+    allFollowed.followed.map((o) => o.value),
+    ['Alex', 'Mavis']
+  );
+  assert.deepEqual(allFollowed.others, []);
+
+  // Original input array untouched
+  assert.deepEqual(
+    owners.map((o) => o.value),
+    snapshot
+  );
+});
+
+test('isMissingFollowsTableError detects missing table or schema cache errors only', () => {
+  assert.equal(
+    isMissingFollowsTableError({ code: '42P01', message: 'relation "user_follows" missing' }),
+    true
+  );
+  assert.equal(
+    isMissingFollowsTableError({
+      code: 'PGRST205',
+      message: "Could not find the table 'public.user_follows' in the schema cache",
+    }),
+    true
+  );
+  assert.equal(
+    isMissingFollowsTableError({
+      code: '42703',
+      message: 'column user_follows.other does not exist',
+    }),
+    true
+  );
+  assert.equal(
+    isMissingFollowsTableError({ code: '42703', message: 'column miniatures.foo does not exist' }),
+    false
+  );
+  assert.equal(isMissingFollowsTableError(null), false);
+});
+
+test('createLocalFollowsAdapter persists deduplicated follows and toggles cleanly', async () => {
+  const prevDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  const store = new Map();
+  Object.defineProperty(globalThis, 'localStorage', {
+    configurable: true,
+    value: {
+      getItem: (key) => (store.has(key) ? store.get(key) : null),
+      setItem: (key, val) => {
+        store.set(key, String(val));
+      },
+      removeItem: (key) => {
+        store.delete(key);
+      },
+    },
+  });
+
+  try {
+    const adapter = createLocalFollowsAdapter('test_follows_key');
+    assert.deepEqual(await adapter.loadFollows(), { followedUserIds: [], source: 'local' });
+
+    assert.equal(await adapter.toggleFollow('u-1', true), true);
+    assert.equal(await adapter.toggleFollow(' u-1 ', true), true);
+    assert.equal(await adapter.toggleFollow('u-2', true), true);
+    assert.deepEqual(await adapter.loadFollows(), {
+      followedUserIds: ['u-1', 'u-2'],
+      source: 'local',
+    });
+
+    assert.equal(await adapter.toggleFollow('u-1', false), false);
+    assert.deepEqual(await adapter.loadFollows(), {
+      followedUserIds: ['u-2'],
+      source: 'local',
+    });
+
+    // Malformed JSON degrades gracefully
+    globalThis.localStorage.setItem('test_follows_key', '{not-json');
+    assert.deepEqual(await adapter.loadFollows(), { followedUserIds: [], source: 'local' });
+  } finally {
+    if (prevDescriptor) {
+      Object.defineProperty(globalThis, 'localStorage', prevDescriptor);
+    } else {
+      delete globalThis.localStorage;
+    }
+  }
 });

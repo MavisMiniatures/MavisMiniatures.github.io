@@ -17,6 +17,7 @@ import {
   normalizeTag,
   paginateItems,
   parseFilterParams,
+  partitionOwnerFacets,
 } from './filters.js';
 import { t, tp, translateCreatureType, translateSize } from './i18n.js';
 import { collectCommunityGameStores, collectCommunityPlaces } from './locations.js';
@@ -268,15 +269,35 @@ function getOwnerAutocompleteOptions(facets) {
     });
   }
 
-  for (const item of facets.owners) {
-    if (!query || item.value.toLowerCase().includes(query)) {
-      options.push({
-        value: item.value,
-        label: item.value,
-        count: item.count,
-      });
-    }
+  const { followed, others } = partitionOwnerFacets(
+    facets.owners,
+    state.followedUserIds,
+    state.contributorsByName
+  );
+  const matchingFollowed = followed.filter(
+    (item) => !query || item.value.toLowerCase().includes(query)
+  );
+  const matchingOthers = others.filter(
+    (item) => !query || item.value.toLowerCase().includes(query)
+  );
+
+  for (const item of matchingFollowed) {
+    options.push({
+      value: item.value,
+      label: item.value,
+      count: item.count,
+      dividerBefore: false,
+    });
   }
+
+  matchingOthers.forEach((item, idx) => {
+    options.push({
+      value: item.value,
+      label: item.value,
+      count: item.count,
+      dividerBefore: idx === 0 && matchingFollowed.length > 0,
+    });
+  });
 
   return options;
 }
@@ -300,6 +321,14 @@ function renderOwnerAutocompleteList(facets) {
   } else {
     const selectedSet = new Set(state.filters.owners.map((o) => o.toLowerCase()));
     options.forEach((opt, idx) => {
+      if (opt.dividerBefore) {
+        const divider = document.createElement('li');
+        divider.className = 'autocomplete-divider';
+        divider.setAttribute('role', 'separator');
+        divider.setAttribute('aria-hidden', 'true');
+        els.ownerAutocompleteList.appendChild(divider);
+      }
+
       const li = document.createElement('li');
       const isSelected =
         opt.value === '' ? selectedSet.size === 0 : selectedSet.has(opt.value.toLowerCase());

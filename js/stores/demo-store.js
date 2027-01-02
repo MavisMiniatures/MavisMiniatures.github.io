@@ -36,6 +36,7 @@ import { t } from '../i18n.js';
 import { blobToDataUrl, compressImage, createGalleryThumbnail } from '../image-utils.js';
 import {
   createLocalCollectionsAdapter,
+  createLocalFollowsAdapter,
   formatDisplayUsername,
   sanitizeContestEntryRecord,
   sanitizeContestRecord,
@@ -60,6 +61,7 @@ const DEMO_PROFILES_KEY = 'mavis_demo_profiles_v1';
 const DEMO_FEEDBACK_KEY = 'mavis_demo_feedback_v1';
 const DEMO_LOANS_KEY = 'mavis_demo_loans_v1';
 const DEMO_COLLECTIONS_KEY = 'mavis_demo_collections_v1';
+const DEMO_FOLLOWS_KEY = 'mavis_demo_follows_v1';
 const DEMO_LFG_KEY = 'mavis_demo_lfg_v1';
 const DEMO_CONTESTS_KEY = 'mavis_demo_contests_v1';
 const DEMO_FORUM_KEY = 'mavis_demo_forum_v1';
@@ -267,6 +269,7 @@ const DEFAULT_DEMO_PROFILES = [
 export function createDemoStore() {
   let authCallback = null;
   const collections = createLocalCollectionsAdapter(DEMO_COLLECTIONS_KEY);
+  const follows = createLocalFollowsAdapter(DEMO_FOLLOWS_KEY);
 
   function loadMiniatures() {
     try {
@@ -1529,6 +1532,8 @@ export function createDemoStore() {
     loadCollections: () => collections.loadCollections(),
     toggleFavourite: (miniatureId, nextValue) =>
       collections.toggleFavourite(miniatureId, nextValue),
+    loadFollows: () => follows.loadFollows(),
+    toggleFollow: (followedUserId, nextValue) => follows.toggleFollow(followedUserId, nextValue),
     createLibrary: (payload) => collections.createLibrary(payload),
     updateLibrary: (libraryId, payload) => collections.updateLibrary(libraryId, payload),
     deleteLibrary: (libraryId) => collections.deleteLibrary(libraryId),
@@ -2441,6 +2446,7 @@ export function createDemoStore() {
       saveProfiles(defaultProfiles);
       localStorage.removeItem(DEMO_FEEDBACK_KEY);
       localStorage.removeItem(DEMO_COLLECTIONS_KEY);
+      localStorage.removeItem(DEMO_FOLLOWS_KEY);
       localStorage.removeItem(DEMO_LFG_KEY);
       localStorage.removeItem(DEMO_CONTESTS_KEY);
       localStorage.removeItem(DEMO_FORUM_KEY);

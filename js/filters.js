@@ -548,6 +548,47 @@ export function collectFacets(miniatures, contributorsByName = null) {
 }
 
 /**
+ * Splits owner facet items into followed owners and other owners while preserving order.
+ * @param {Array<{ value: string, count?: number }>} owners
+ * @param {Set<string>|Array<string>|null|undefined} [followedUserIds=null]
+ * @param {Map<string, object>|null|undefined} [contributorsByName=null]
+ * @returns {{ followed: Array<{ value: string, count?: number }>, others: Array<{ value: string, count?: number }> }}
+ */
+export function partitionOwnerFacets(owners, followedUserIds = null, contributorsByName = null) {
+  const followedSet = new Set();
+  if (followedUserIds instanceof Set || Array.isArray(followedUserIds)) {
+    for (const id of followedUserIds) {
+      const clean = String(id ?? '').trim();
+      if (clean) followedSet.add(clean);
+    }
+  }
+
+  const followed = [];
+  const others = [];
+  const hasLookup =
+    followedSet.size > 0 && contributorsByName && typeof contributorsByName.get === 'function';
+
+  for (const item of owners || []) {
+    let isFollowed = false;
+    if (hasLookup) {
+      const key = String(item?.value ?? '')
+        .trim()
+        .toLowerCase();
+      const contrib = key ? contributorsByName.get(key) : null;
+      const contribId = String(contrib?.id ?? '').trim();
+      isFollowed = Boolean(contribId && followedSet.has(contribId));
+    }
+    if (isFollowed) {
+      followed.push(item);
+    } else {
+      others.push(item);
+    }
+  }
+
+  return { followed, others };
+}
+
+/**
  * Builds a map of miniature_id -> total actively borrowed quantity from
  * either a Map, summary rows ({ miniature_id, borrowed_quantity }), or loan rows.
  * @param {Map<string, number>|Array<object>|null|undefined} entries

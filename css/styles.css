@@ -846,6 +846,13 @@ a:hover {
   font-style: italic;
 }
 
+.autocomplete-divider {
+  height: 0;
+  margin: 4px 8px;
+  border-top: 1px solid var(--border-warm);
+  pointer-events: none;
+}
+
 .tag-section-tools {
   margin-bottom: 10px;
 }
@@ -5367,6 +5374,24 @@ button.user-badge:hover {
   flex-wrap: wrap;
   align-items: center;
   gap: 18px;
+}
+
+.profile-header-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.profile-header-top .profile-title-row {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.profile-follow-btn {
+  flex-shrink: 0;
+  margin-left: auto;
+  white-space: nowrap;
 }
 
 .profile-title-row {

@@ -18,6 +18,7 @@ import {
   els,
   getFallbackSvgUrl,
   resolveImageUrl,
+  showToast,
   state,
   store,
   syncModalUrl,
@@ -29,7 +30,80 @@ let onFilterOwnerCb = () => {};
 let onEditProfileCb = () => {};
 let onMessageUserCb = () => {};
 let onOpenPublicLibraryCb = () => {};
+let onFollowChangedCb = () => {};
 let activeProfileUsername = '';
+let followsLoadSeq = 0;
+
+export function isFollowingUser(userId) {
+  return Boolean(
+    userId && state.followedUserIds instanceof Set && state.followedUserIds.has(userId)
+  );
+}
+
+export async function loadFollows() {
+  if (typeof store.loadFollows !== 'function') return;
+  const seq = ++followsLoadSeq;
+  try {
+    const result = await store.loadFollows();
+    if (seq !== followsLoadSeq) return;
+    state.followedUserIds = new Set(
+      Array.isArray(result?.followedUserIds) ? result.followedUserIds : []
+    );
+    onFollowChangedCb();
+    if (isProfilePageOpen()) {
+      renderProfilePage();
+    }
+  } catch {
+    // Non-fatal; follow state degrades gracefully
+  }
+}
+
+export async function handleToggleFollow() {
+  const contrib = getContributorProfileByName(activeProfileUsername);
+  const targetId = contrib?.id;
+  if (!targetId || typeof store.toggleFollow !== 'function') return;
+  const targetKey = activeProfileUsername.trim().toLowerCase();
+  const isOwnProfile = Boolean(
+    state.user &&
+    ((state.user.id && targetId === state.user.id) ||
+      (state.profile?.username &&
+        String(state.profile.username).trim().toLowerCase() === targetKey))
+  );
+  if (isOwnProfile) return;
+
+  if (!(state.followedUserIds instanceof Set)) {
+    state.followedUserIds = new Set();
+  }
+  const prevFollowed = state.followedUserIds.has(targetId);
+  const nextFollowed = !prevFollowed;
+  const displayName = contrib?.username || activeProfileUsername;
+
+  if (nextFollowed) {
+    state.followedUserIds.add(targetId);
+  } else {
+    state.followedUserIds.delete(targetId);
+  }
+  renderProfilePage();
+  onFollowChangedCb();
+
+  try {
+    await store.toggleFollow(targetId, nextFollowed);
+    showToast(
+      nextFollowed
+        ? t('profile.followedToast', { name: displayName })
+        : t('profile.unfollowedToast', { name: displayName })
+    );
+  } catch (err) {
+    if (prevFollowed) {
+      state.followedUserIds.add(targetId);
+    } else {
+      state.followedUserIds.delete(targetId);
+    }
+    renderProfilePage();
+    onFollowChangedCb();
+    showToast(err?.message || t('profile.followFailed'), true);
+  }
+}
 
 export function isProfilePageOpen() {
   return Boolean(
@@ -188,11 +262,33 @@ export function renderProfilePage() {
 
   const isOwnProfile = Boolean(
     state.user &&
-    state.profile?.username &&
-    String(state.profile.username).trim().toLowerCase() === targetKey
+    ((contrib?.id && state.user.id && contrib.id === state.user.id) ||
+      (state.profile?.username &&
+        String(state.profile.username).trim().toLowerCase() === targetKey))
   );
   if (els.profileEditBtn) {
     els.profileEditBtn.classList.toggle('hidden', !isOwnProfile);
+  }
+  if (els.profileFollowBtn) {
+    const canFollow = Boolean(!isOwnProfile && contrib?.id);
+    els.profileFollowBtn.classList.toggle('hidden', !canFollow);
+    if (canFollow) {
+      const following = isFollowingUser(contrib.id);
+      const displayName = contrib.username || targetName;
+      els.profileFollowBtn.classList.toggle('btn-primary', following);
+      els.profileFollowBtn.classList.toggle('btn-secondary', !following);
+      els.profileFollowBtn.classList.toggle('is-following', following);
+      els.profileFollowBtn.setAttribute('aria-pressed', String(following));
+      els.profileFollowBtn.setAttribute(
+        'aria-label',
+        following
+          ? t('profile.unfollowAria', { name: displayName })
+          : t('profile.followAria', { name: displayName })
+      );
+      els.profileFollowBtn.textContent = following
+        ? t('profile.followingBtn')
+        : t('profile.followBtn');
+    }
   }
   if (els.profileMessageBtn) {
     const canMsg = Boolean(
@@ -632,16 +728,19 @@ export function wireProfileEvents({
   onEditProfile = () => {},
   onMessageUser = () => {},
   onOpenPublicLibrary = () => {},
+  onFollowChanged = () => {},
 } = {}) {
   onSelectMiniCb = onSelectMini;
   onFilterOwnerCb = onFilterOwner;
   onEditProfileCb = onEditProfile;
   onMessageUserCb = onMessageUser;
   onOpenPublicLibraryCb = onOpenPublicLibrary;
+  onFollowChangedCb = onFollowChanged;
   if (!els.profilePage) return;
 
   els.profileBackBtn?.addEventListener('click', () => closeProfilePage());
   els.profileEditBtn?.addEventListener('click', () => onEditProfileCb());
+  els.profileFollowBtn?.addEventListener('click', () => handleToggleFollow());
   els.profileMessageBtn?.addEventListener('click', () => {
     const contrib = getContributorProfileByName(activeProfileUsername);
     if (contrib?.id) onMessageUserCb(contrib.id);

@@ -166,6 +166,7 @@ import {
 import {
   closeProfilePage,
   isProfilePageOpen,
+  loadFollows,
   loadPublicContributors,
   openProfilePage,
   refreshProfilePageLanguage,
@@ -372,6 +373,9 @@ function renderAuth() {
 
   if (state.dataLoaded) {
     render({ syncUrl: false });
+  }
+  if (isProfilePageOpen()) {
+    renderProfilePage();
   }
 }
 
@@ -732,6 +736,9 @@ function wireEvents() {
     onEditProfile: () => openProfileSettingsModal({ historyMode: 'none' }),
     onMessageUser: openMessagesWithUser,
     onOpenPublicLibrary: (lib, ownerName) => openPublicLibraryInGallery(lib, ownerName),
+    onFollowChanged: () => {
+      if (state.dataLoaded) render({ syncUrl: false });
+    },
   });
 
   els.userBadge?.addEventListener('click', () => {
@@ -862,6 +869,7 @@ async function init() {
       if (state.dataLoaded) {
         refreshLoans();
         loadCollections();
+        loadFollows();
         refreshLiveSubscription();
       }
 
@@ -954,7 +962,7 @@ async function init() {
       rememberMiniatures(minis);
     }
 
-    await loadCollections();
+    await Promise.all([loadCollections(), loadFollows()]);
     state.loans = loanResult.loans;
     state.loansTableMissing = Boolean(loanResult.tableMissing);
     state.availability =
