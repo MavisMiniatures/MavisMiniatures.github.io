@@ -206,6 +206,7 @@ export const els = {
   detailNextBtn: document.getElementById('detailNextBtn'),
   detailNavCounter: document.getElementById('detailNavCounter'),
   detailImg: document.getElementById('detailImg'),
+  detailOwnerAvatarBtn: document.getElementById('detailOwnerAvatarBtn'),
   detailOwnerAvatar: document.getElementById('detailOwnerAvatar'),
   detailOwner: document.getElementById('detailOwner'),
   detailLocationRow: document.getElementById('detailLocationRow'),

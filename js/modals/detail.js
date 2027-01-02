@@ -141,7 +141,7 @@ function renderDetailDecorationsAndWins(mini) {
       initials: ownerName.slice(0, 2).toUpperCase() || 'MM',
       alt: '',
       frameId: decor.avatarFrame,
-      baseClass: 'card-owner-avatar-wrap',
+      baseClass: 'profile-avatar-wrap detail-owner-avatar',
     });
   }
 
@@ -252,6 +252,10 @@ export function refreshDetailModalLanguage() {
   const ownerAria = t('detail.viewProfileAria', { name: mini.owner || t('common.unknown') });
   els.detailOwner.setAttribute('aria-label', ownerAria);
   els.detailOwner.title = ownerAria;
+  els.detailOwnerAvatarBtn?.setAttribute('aria-label', ownerAria);
+  if (els.detailOwnerAvatarBtn) {
+    els.detailOwnerAvatarBtn.title = ownerAria;
+  }
   renderDetailLocation(mini);
   renderDetailDecorationsAndWins(mini);
   els.detailType.textContent = mini.creature_type
@@ -289,6 +293,10 @@ export function openDetailModal(mini, { historyMode = 'push' } = {}) {
   const ownerAria = t('detail.viewProfileAria', { name: mini.owner || t('common.unknown') });
   els.detailOwner.setAttribute('aria-label', ownerAria);
   els.detailOwner.title = ownerAria;
+  els.detailOwnerAvatarBtn?.setAttribute('aria-label', ownerAria);
+  if (els.detailOwnerAvatarBtn) {
+    els.detailOwnerAvatarBtn.title = ownerAria;
+  }
   renderDetailLocation(mini);
   renderDetailDecorationsAndWins(mini);
   els.detailType.textContent = mini.creature_type
@@ -471,13 +479,15 @@ export function wireDetailEvents({
     }
   });
 
-  els.detailOwner?.addEventListener('click', () => {
+  const openSelectedOwnerProfile = () => {
     const mini = state.selectedMiniature;
     if (mini?.owner) {
       closeDetailModal({ syncUrl: false });
       onOpenProfileCb(mini.owner);
     }
-  });
+  };
+  els.detailOwner?.addEventListener('click', openSelectedOwnerProfile);
+  els.detailOwnerAvatarBtn?.addEventListener('click', openSelectedOwnerProfile);
 
   // Detail modal borrow & hand-off forms
   if (els.detailAddToBagBtn) {

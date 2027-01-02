@@ -1605,8 +1605,11 @@ button.owner-badge {
 
 .detail-owner-line {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  justify-content: center;
+  gap: 4px 6px;
+  margin: 0;
 }
 
 .mini-winner-row,
@@ -5769,6 +5772,69 @@ button.user-badge:hover {
   color: var(--crimson);
 }
 
+.detail-meta-grid {
+  display: grid;
+  grid-template-columns: minmax(156px, 184px) minmax(0, 1fr);
+  gap: 16px 22px;
+  align-items: center;
+  margin: 14px 0 12px;
+}
+
+.detail-owner-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 6px;
+  padding: 8px 16px;
+  min-width: 0;
+}
+
+.detail-owner-avatar-btn {
+  background: transparent;
+  border: none;
+  padding: 0;
+  margin: 18px 0 16px;
+  border-radius: 50%;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.14s ease;
+}
+
+.detail-owner-avatar-btn:hover {
+  transform: scale(1.03);
+}
+
+.detail-owner-avatar-btn:focus-visible {
+  outline: 2px solid var(--card-accent, var(--crimson));
+  outline-offset: 6px;
+}
+
+.profile-avatar-wrap.detail-owner-avatar {
+  width: 112px;
+  height: 112px;
+  font-size: 2.3rem;
+  color: var(--card-accent, var(--crimson));
+}
+
+.detail-info-col {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding-left: 18px;
+  border-left: 1px solid color-mix(in srgb, var(--card-accent, var(--border-warm)) 28%, transparent);
+}
+
+.detail-info-col .detail-exchange-pills {
+  padding: 4px 0 0;
+  margin-top: 2px;
+  gap: 6px 8px;
+}
+
 .detail-model-info-link {
   color: var(--crimson-bright);
   font-weight: 600;
@@ -7233,6 +7299,28 @@ button.user-badge:hover {
     width: 132px;
     height: 132px;
     font-size: 2.8rem;
+  }
+
+  .detail-meta-grid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .detail-owner-col {
+    padding: 4px 12px;
+  }
+
+  .profile-avatar-wrap.detail-owner-avatar {
+    width: 96px;
+    height: 96px;
+    font-size: 2rem;
+  }
+
+  .detail-info-col {
+    padding-left: 0;
+    padding-top: 12px;
+    border-left: none;
+    border-top: 1px solid color-mix(in srgb, var(--card-accent, var(--border-warm)) 28%, transparent);
   }
 
   .filter-controls-row,

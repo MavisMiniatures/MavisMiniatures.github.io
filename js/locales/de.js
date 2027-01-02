@@ -229,7 +229,7 @@ export const de = {
     sizeLabel: 'Größe:',
     systemLabel: 'System:',
     quantityLabel: 'Anzahl:',
-    modelInfoLabel: 'Modellinformationen:',
+    modelInfoLabel: 'Modell-Link:',
     locationLabel: 'Standort:',
     locationOverrideTag: 'Abweichung',
     pickupHubsLabel: 'Übergabeorte: {hubs}',
@@ -427,13 +427,12 @@ export const de = {
     locationOverridePlaceholder: 'z. B. Im Spiellokal hinterlegt',
     locationOverrideHint:
       'Leer lassen, um den groben Standort aus deinen Kontoeinstellungen zu nutzen.',
-    modelInfoLabel: 'Modellinformationen',
+    modelInfoLabel: 'Modell-Link',
     modelInfoPlaceholder: 'https://... (Shop-Seite oder 3D-Druckdatei-Link)',
     modelInfoHint: 'Optionaler Link zur Shop-Seite oder 3D-Druckdatei dieser Miniatur.',
     modelInfoUrlProtocolError:
-      'Der Link unter Modellinformationen muss eine gültige URL sein, die mit https:// oder http:// beginnt.',
-    modelInfoUrlTooLong:
-      'Der Link unter Modellinformationen darf höchstens 1000 Zeichen lang sein.',
+      'Der Modell-Link muss eine gültige URL sein, die mit https:// oder http:// beginnt.',
+    modelInfoUrlTooLong: 'Der Modell-Link darf höchstens 1000 Zeichen lang sein.',
     saveBtn: 'Miniatur speichern',
     saveAndAddAnotherBtn: 'Speichern & weitere hinzufügen',
     savingBtn: 'Wird gespeichert...',
@@ -1520,7 +1519,7 @@ export const de = {
     libraryNotFound: 'Liste nicht gefunden.',
     editOwnOnly: 'Du kannst nur eigene Miniaturen bearbeiten oder löschen.',
     modelInfoMigrationRequired:
-      'Bitte führe zuerst die neueste Supabase-Migration aus, um Modellinformationen-Links zu speichern.',
+      'Bitte führe zuerst die neueste Supabase-Migration aus, um Modell-Links zu speichern.',
     feedbackSignInRequired: 'Bitte melde dich an, um Feedback zu senden.',
     feedbackApprovedOnly:
       'Nur freigegebene Mitwirkende können Bugs melden oder Feature-Wünsche senden.',
