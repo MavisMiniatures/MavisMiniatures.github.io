@@ -3,6 +3,7 @@ import { normalizeAdditionalImages, normalizeTags } from '../filters.js';
 import { t } from '../i18n.js';
 
 export function sanitizeMiniatureRecord(raw) {
+  const isPublic = raw.is_public !== false;
   return {
     id: raw.id,
     name: String(raw.name ?? '').trim(),
@@ -12,7 +13,8 @@ export function sanitizeMiniatureRecord(raw) {
     system: String(raw.system ?? '').trim(),
     subtitle: String(raw.subtitle ?? '').trim(),
     quantity: Math.max(1, Number.parseInt(raw.quantity, 10) || 1),
-    lendable: raw.lendable !== false,
+    is_public: isPublic,
+    lendable: isPublic ? raw.lendable !== false : false,
     tags: normalizeTags(raw.tags),
     notes: String(raw.notes ?? '').trim(),
     image_url: String(raw.image_url ?? '').trim(),
@@ -103,6 +105,10 @@ export function sanitizeProfileRecord(raw) {
     completed_loans_count: Math.max(0, Number.parseInt(raw.completed_loans_count, 10) || 0),
     lfg_games_count: Math.max(0, Number.parseInt(raw.lfg_games_count, 10) || 0),
     lfg_signups_count: Math.max(0, Number.parseInt(raw.lfg_signups_count, 10) || 0),
+    upload_count:
+      raw.upload_count !== undefined && raw.upload_count !== null
+        ? Math.max(0, Number.parseInt(raw.upload_count, 10) || 0)
+        : null,
     created_at: raw.created_at || new Date().toISOString(),
     error: raw.error ? String(raw.error) : null,
   };
@@ -914,5 +920,84 @@ export function createLocalFollowsAdapter(storageKey = 'mavis_follows_v1') {
       writeState(Array.from(set));
       return shouldFollow;
     },
+  };
+}
+
+/**
+ * Sanitizes an invite code record from Supabase or Demo Mode storage.
+ * @param {object|null|undefined} raw
+ * @returns {object|null}
+ */
+export function sanitizeInviteCodeRecord(raw) {
+  if (!raw || !raw.id) return null;
+  const maxUsesRaw = raw.max_uses;
+  const maxUsesParsed =
+    maxUsesRaw === null || maxUsesRaw === undefined || maxUsesRaw === ''
+      ? null
+      : Number.parseInt(maxUsesRaw, 10);
+  return {
+    id: String(raw.id),
+    code: String(raw.code ?? '')
+      .trim()
+      .toUpperCase(),
+    label: String(raw.label ?? '').trim(),
+    max_uses: Number.isFinite(maxUsesParsed) && maxUsesParsed > 0 ? maxUsesParsed : null,
+    uses_count: Math.max(0, Number.parseInt(raw.uses_count, 10) || 0),
+    expires_at: raw.expires_at || null,
+    is_active: raw.is_active !== false,
+    created_by: raw.created_by || null,
+    created_by_name: String(raw.created_by_name ?? '').trim(),
+    created_at: raw.created_at || new Date().toISOString(),
+    revoked_at: raw.revoked_at || null,
+  };
+}
+
+/**
+ * Returns true when an error indicates the invite_codes table or RPCs are not deployed yet.
+ * @param {any} error
+ * @returns {boolean}
+ */
+export function isMissingInviteCodesSchemaError(error) {
+  if (!error) return false;
+  const code = String(error.code ?? '').toUpperCase();
+  const msg = String(error.message ?? '').toLowerCase();
+  return (
+    code === '42P01' ||
+    code === 'PGRST205' ||
+    code === '42883' ||
+    code === 'PGRST202' ||
+    ((msg.includes('invite_codes') ||
+      msg.includes('redeem_invite_code') ||
+      msg.includes('validate_invite_code')) &&
+      (msg.includes('does not exist') || msg.includes('schema cache')))
+  );
+}
+
+/**
+ * Normalizes a server-side stats JSON object returned by get_miniature_facets or search_miniatures.
+ * @param {object|null|undefined} rawStats
+ * @returns {object|null}
+ */
+export function isMissingVisibilityColumnError(error) {
+  if (!error) return false;
+  const code = String(error.code ?? '').toUpperCase();
+  const msg = String(error.message ?? '').toLowerCase();
+  return (code === '42703' || code === 'PGRST204') && msg.includes('is_public');
+}
+
+export function normalizeServerStatsPayload(rawStats) {
+  if (!rawStats || typeof rawStats !== 'object') return null;
+  const totalUnits = Number(rawStats.total_units ?? 0);
+  const paintedCount = Number(rawStats.painted_count ?? 0);
+  return {
+    uniqueCount: Number(rawStats.unique_count ?? 0),
+    totalUnits,
+    paintedCount,
+    paintedPercent: totalUnits > 0 ? Math.round((paintedCount / totalUnits) * 100) : 0,
+    lendableCount: Number(rawStats.lendable_count ?? 0),
+    displayOnlyCount: Number(rawStats.display_only_count ?? 0),
+    availableCount: Number(rawStats.available_count ?? 0),
+    borrowedCount: Number(rawStats.borrowed_count ?? 0),
+    borrowedUnits: Number(rawStats.borrowed_units ?? 0),
   };
 }

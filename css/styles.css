@@ -10028,3 +10028,144 @@ html[data-theme='dark'] .profile-exchange-notes {
   background: rgba(43, 37, 32, 0.72);
   color: var(--ink);
 }
+
+/* Invite Codes (#11) */
+.pending-invite-form {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pending-invite-form .input-sm {
+  width: 150px;
+  padding: 5px 8px;
+  font-size: 0.82rem;
+  text-transform: uppercase;
+}
+
+.pending-invite-error {
+  padding-bottom: 8px;
+  font-family: var(--font-ui);
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #b91c1c;
+}
+
+html[data-theme='dark'] .pending-invite-error {
+  color: #f8b4b4;
+}
+
+.invite-create-form {
+  margin-top: 12px;
+  padding: 12px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-warm);
+  border-radius: 4px;
+}
+
+.invite-create-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.invite-create-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 10px;
+}
+
+.invite-code-pill {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 4px;
+  background: rgba(122, 32, 13, 0.1);
+  border: 1px solid rgba(122, 32, 13, 0.25);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.85rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--ink);
+}
+
+html[data-theme='dark'] .invite-code-pill {
+  background: rgba(201, 173, 106, 0.16);
+  border-color: rgba(201, 173, 106, 0.4);
+  color: #f3e6cc;
+}
+
+.status-pill.expired,
+.status-pill.exhausted {
+  background: #ede9fe;
+  color: #5b21b6;
+  border: 1px solid #c4b5fd;
+}
+
+html[data-theme='dark'] .status-pill.expired,
+html[data-theme='dark'] .status-pill.exhausted {
+  background: rgba(124, 58, 237, 0.22);
+  color: #ddd6fe;
+  border-color: rgba(167, 139, 250, 0.4);
+}
+
+@media (max-width: 640px) {
+  .invite-create-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .pending-invite-form {
+    flex-wrap: wrap;
+    width: 100%;
+  }
+
+  .pending-invite-form .input-sm {
+    flex: 1 1 140px;
+    width: auto;
+  }
+}
+
+/* Private vs. public miniature badge (#62) */
+.private-badge {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 7px;
+  border-radius: 999px;
+  background: rgba(24, 20, 18, 0.84);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  color: #f9fafb;
+  font-family: var(--font-ui);
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1.2;
+  backdrop-filter: blur(4px);
+  pointer-events: none;
+}
+
+.detail-private-badge {
+  top: 12px;
+  left: 12px;
+  padding: 4px 10px;
+  font-size: 0.78rem;
+}
+
+.status-pill.uploads {
+  background: rgba(134, 116, 83, 0.14);
+  color: var(--ink);
+  border: 1px solid var(--border-warm);
+}
+
+html[data-theme='dark'] .status-pill.uploads {
+  background: rgba(201, 173, 106, 0.16);
+  color: #f3e6cc;
+  border-color: rgba(201, 173, 106, 0.35);
+}
+
+.checkbox-row.is-disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}

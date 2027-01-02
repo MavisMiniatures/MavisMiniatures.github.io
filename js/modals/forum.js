@@ -2,6 +2,7 @@ import { FORUM_CATEGORIES } from '../config.js';
 import {
   canContribute,
   filterForumPosts,
+  isBlocked,
   isModerator,
   validateForumCommentInput,
   validateForumPostInput,
@@ -10,6 +11,10 @@ import { t, tp } from '../i18n.js';
 import {
   copyShareUrl,
   els,
+  ensureMiniaturesByIdsLoaded,
+  ensureOwnerMiniaturesLoaded,
+  findMiniatureById,
+  getMiniaturesMap,
   populateSelectOptions,
   showToast,
   state,
@@ -55,7 +60,7 @@ function populateForumSelects() {
     noneOpt.value = '';
     noneOpt.textContent = t('forum.linkedMiniNone');
     els.forumMiniSelect.appendChild(noneOpt);
-    const sorted = [...state.miniatures].sort((a, b) =>
+    const sorted = Array.from(getMiniaturesMap().values()).sort((a, b) =>
       String(a.name ?? '').localeCompare(String(b.name ?? ''))
     );
     for (const m of sorted) {
@@ -77,6 +82,15 @@ export async function loadForumPosts() {
     const res = await store.listForumPosts();
     forumPosts = Array.isArray(res?.posts) ? res.posts : [];
     forumTableMissing = Boolean(res?.tableMissing);
+    if (state.serverSearchActive) {
+      const linkedIds = forumPosts.map((p) => p.miniature_id).filter(Boolean);
+      const tasks = [ensureMiniaturesByIdsLoaded(linkedIds)];
+      if (state.profile?.username) {
+        tasks.push(ensureOwnerMiniaturesLoaded(state.profile.username));
+      }
+      await Promise.all(tasks);
+      populateForumSelects();
+    }
   } catch (err) {
     if (els.forumError) {
       els.forumError.textContent = err?.message || t('forum.loadFailed');
@@ -102,6 +116,10 @@ export function renderForumPage() {
       ? t('forum.hideFormBtn')
       : t('forum.newPostBtn');
   }
+  els.forumPendingNotice?.classList.toggle(
+    'hidden',
+    !(state.user && !contributor && !isBlocked(state.profile))
+  );
   els.forumCreateForm?.classList.toggle('hidden', !(contributor && forumFormOpen));
 
   els.forumList.replaceChildren();
@@ -114,9 +132,7 @@ export function renderForumPage() {
   }
 
   const enriched = forumPosts.map((p) => {
-    const linkedMini = p.miniature_id
-      ? state.miniatures.find((m) => m.id === p.miniature_id) || null
-      : null;
+    const linkedMini = p.miniature_id ? findMiniatureById(p.miniature_id) : null;
     return { ...p, miniature_name: linkedMini?.name || '', _linkedMini: linkedMini };
   });
 

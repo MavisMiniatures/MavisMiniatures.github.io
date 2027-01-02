@@ -17,6 +17,7 @@ import {
   formatCoarseLocation,
   getEmailConfirmationState,
   isAdmin,
+  isBlocked,
   validateContactEmail,
   validatePasswordChange,
   validateProfileDetailsInput,
@@ -31,13 +32,19 @@ import {
 import { activateModal, deactivateModal } from '../modal-a11y.js';
 import {
   cleanAuthCallbackUrl,
+  clearInviteCodeUrl,
   els,
+  ensureMiniaturesByIdsLoaded,
+  ensureOwnerMiniaturesLoaded,
+  findMiniatureById,
+  getMiniaturesMap,
   resolveImageUrl,
   showToast,
   state,
   store,
   syncModalUrl,
 } from '../state.js';
+import { refreshServerFacets } from '../gallery.js';
 import { getTheme, toggleTheme } from '../theme.js';
 import {
   getUnlockedUsernameSymbols,
@@ -293,6 +300,7 @@ function setAuthMode(mode, { keepNotice = false, keepError = false } = {}) {
 
   els.loginPasswordConfirmWrap.classList.toggle('hidden', !isSignUp);
   els.loginPasswordConfirm.required = isSignUp;
+  els.loginInviteCodeWrap?.classList.toggle('hidden', !isSignUp);
 
   els.signUpNote.classList.toggle('hidden', !isSignUp);
   els.forgotNote.classList.toggle('hidden', !isForgot);
@@ -320,9 +328,12 @@ export function refreshLoginModalLanguage() {
   setAuthMode(state.authMode, { keepNotice: true, keepError: true });
 }
 
-export function openLoginModal() {
+export function openLoginModal({ mode = 'signin', inviteCode = '' } = {}) {
   els.loginForm.reset();
-  setAuthMode('signin');
+  setAuthMode(mode === 'signup' ? 'signup' : 'signin');
+  if (inviteCode && els.loginInviteCode) {
+    els.loginInviteCode.value = String(inviteCode).trim().toUpperCase();
+  }
   els.loginModal.classList.remove('hidden');
   activateModal(els.loginModal, { initialFocusEl: els.loginUsername });
 }
@@ -379,9 +390,7 @@ export function renderAccountMenuAvatar() {
   const displayName =
     profile?.username || displayNameFromUser(state.user) || t('common.adventurer');
   const avatarMiniId = profile?.avatar_miniature_id;
-  const avatarMini = avatarMiniId
-    ? state.miniatures.find((m) => m.id === avatarMiniId) || null
-    : null;
+  const avatarMini = avatarMiniId ? findMiniatureById(avatarMiniId) : null;
   const imageUrl = profile?.avatar_url
     ? resolveImageUrl(profile.avatar_url)
     : avatarMini
@@ -415,7 +424,7 @@ function getCurrentUserMiniatures() {
     .trim()
     .toLowerCase();
   if (!ownerKey) return [];
-  return state.miniatures.filter(
+  return Array.from(getMiniaturesMap().values()).filter(
     (m) =>
       m &&
       m.is_active !== false &&
@@ -548,9 +557,7 @@ function renderDecorationAvatarPreview() {
   const displayName =
     profile?.username || displayNameFromUser(state.user) || t('common.adventurer');
   const selectedMiniId = els.accountAvatarMiniSelect?.value || profile?.avatar_miniature_id || '';
-  const avatarMini = selectedMiniId
-    ? state.miniatures.find((m) => m.id === selectedMiniId) || null
-    : null;
+  const avatarMini = selectedMiniId ? findMiniatureById(selectedMiniId) : null;
   const selectedFrame = els.accountAvatarFrameSelect?.value || profile?.avatar_frame || 'none';
   const imageUrl = profile?.avatar_url
     ? resolveImageUrl(profile.avatar_url)
@@ -603,6 +610,10 @@ export function renderAccountModal() {
       ? t('account.roleApproved')
       : t('account.rolePending');
   renderSubtitleWithSymbol(els.accountSubtitle, displayName, roleLabel);
+  els.accountPendingInfo?.classList.toggle(
+    'hidden',
+    !(state.user && !canContribute(profile) && !isBlocked(profile))
+  );
   els.accountUsernameInput.value = profile?.username || displayName;
   if (els.accountShowUsernameSymbol) {
     els.accountShowUsernameSymbol.checked = profile?.show_username_symbol !== false;
@@ -698,7 +709,7 @@ export function renderProfileSettingsModal() {
     const ownerKey = String(profile?.username ?? '')
       .trim()
       .toLowerCase();
-    const myMinis = state.miniatures
+    const myMinis = Array.from(getMiniaturesMap().values())
       .filter(
         (m) =>
           String(m.owner ?? '')
@@ -884,6 +895,17 @@ export function openAccountModal({ historyMode = 'push' } = {}) {
   if (historyMode !== 'none') {
     syncModalUrl({ type: 'account' }, historyMode);
   }
+  if (state.serverSearchActive && state.profile?.username) {
+    ensureOwnerMiniaturesLoaded(state.profile.username)
+      .then(() => {
+        if (!els.accountModal.classList.contains('hidden')) {
+          renderAccountModal();
+        }
+      })
+      .catch(() => {
+        // Non-fatal
+      });
+  }
 }
 
 export function closeAccountModal({ syncUrl = true } = {}) {
@@ -912,6 +934,26 @@ export function openProfileSettingsModal({ historyMode = 'push' } = {}) {
   activateModal(els.profileSettingsModal, { initialFocusEl: els.accountLocationSearchInput });
   if (historyMode !== 'none') {
     syncModalUrl({ type: 'profile-settings' }, historyMode);
+  }
+  if (state.serverSearchActive && state.profile?.username) {
+    const profileIds = [
+      state.profile.avatar_miniature_id,
+      ...(Array.isArray(state.profile.featured_miniature_ids)
+        ? state.profile.featured_miniature_ids
+        : []),
+    ].filter(Boolean);
+    Promise.all([
+      ensureOwnerMiniaturesLoaded(state.profile.username),
+      ensureMiniaturesByIdsLoaded(profileIds),
+    ])
+      .then(() => {
+        if (els.profileSettingsModal && !els.profileSettingsModal.classList.contains('hidden')) {
+          renderProfileSettingsModal();
+        }
+      })
+      .catch(() => {
+        // Non-fatal
+      });
   }
 }
 
@@ -968,7 +1010,26 @@ export function wireAccountEvents({ onRender = () => {} } = {}) {
   });
 
   // Auth & Sign-Up Modal
-  els.loginOpenBtn.addEventListener('click', openLoginModal);
+  els.loginOpenBtn.addEventListener('click', () => openLoginModal());
+  els.pendingInviteForm?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    els.pendingInviteError?.classList.add('hidden');
+    const code = els.pendingInviteInput?.value || '';
+    if (els.pendingInviteSubmitBtn) els.pendingInviteSubmitBtn.disabled = true;
+    try {
+      await store.redeemInviteCode(code);
+      if (els.pendingInviteInput) els.pendingInviteInput.value = '';
+      clearInviteCodeUrl();
+      showToast(t('auth.inviteRedeemedToast'));
+    } catch (err) {
+      if (els.pendingInviteError) {
+        els.pendingInviteError.textContent = err?.message || t('auth.inviteCodeInvalid');
+        els.pendingInviteError.classList.remove('hidden');
+      }
+    } finally {
+      if (els.pendingInviteSubmitBtn) els.pendingInviteSubmitBtn.disabled = false;
+    }
+  });
   els.loginCloseBtn.addEventListener('click', closeLoginModal);
   els.loginCancelBtn.addEventListener('click', closeLoginModal);
   els.loginModal.addEventListener('click', (e) => {
@@ -1078,15 +1139,23 @@ export function wireAccountEvents({ onRender = () => {} } = {}) {
         showLoginNotice(t('auth.resetSentNotice'));
         showToast(t('auth.resetSentToast'));
       } else if (isSignUp) {
-        const res = await store.signUp(username, email, password);
+        const inviteCode = els.loginInviteCode?.value || '';
+        const res = await store.signUp(username, email, password, inviteCode);
+        if (res.usedInviteCode) {
+          clearInviteCodeUrl();
+        }
         if (res.needsEmailConfirmation) {
           setAuthMode('signin', { keepNotice: true });
           showLoginNotice(t('auth.accountCreatedConfirmNotice', { email: res.email }), res.email);
-          showToast(t('auth.confirmationSentToast'));
+          showToast(
+            res.usedInviteCode ? t('auth.inviteApprovedToast') : t('auth.confirmationSentToast')
+          );
         } else {
           closeLoginModal();
           if (canContribute(res.profile)) {
-            showToast(t('auth.adminCreatedToast'));
+            showToast(
+              res.usedInviteCode ? t('auth.inviteApprovedToast') : t('auth.adminCreatedToast')
+            );
           } else {
             showToast(t('auth.accessRequestedToast'));
           }
@@ -1256,7 +1325,11 @@ export function wireAccountEvents({ onRender = () => {} } = {}) {
             String(owner).trim().toLowerCase() === oldLower ? check.value : owner
           );
         }
-        state.miniatures = await store.listMiniatures();
+        if (state.serverSearchActive) {
+          await Promise.all([refreshServerFacets(), ensureOwnerMiniaturesLoaded(check.value)]);
+        } else {
+          state.miniatures = await store.listMiniatures();
+        }
         await refreshLoans();
       }
       if (symbolChanged && typeof store.updateUsernameSymbol === 'function') {

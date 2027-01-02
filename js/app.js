@@ -4,14 +4,21 @@ import {
   buildBorrowedQuantityMap,
   canContribute,
   canEditMiniature,
+  canUploadMiniatures,
+  countUserUploadedImages,
   displayNameFromUser,
+  expandLocalizedSearchQuery,
   isBlocked,
   isModerator,
+  parseInviteCodeParam,
   parseModalRoute,
 } from './filters.js';
 import {
   cleanAuthCallbackUrl,
   els,
+  ensureMiniaturesByIdsLoaded,
+  ensureOwnerMiniaturesLoaded,
+  getMiniaturesMap,
   isEditableTarget,
   populateSelectOptions,
   rememberMiniatures,
@@ -25,7 +32,7 @@ import {
   applyFiltersFromUrl,
   clearAllFilters,
   clearLoadingSkeletons,
-  refreshServerFacets,
+  computeScopedIdsForServer,
   render,
   renderLoadingSkeletons,
   wireGalleryEvents,
@@ -251,11 +258,20 @@ function applyLanguageUI() {
   refreshProfilePageLanguage();
 }
 
-function renderAuth() {
+function renderAuth({ skipRender = false } = {}) {
   const approved = canContribute(state.profile);
+  const canUpload = canUploadMiniatures(state.profile);
   const blocked = isBlocked(state.profile);
   const admin = isModerator(state.profile);
   setMonitoringUser(state.profile);
+
+  if (els.visibilityFilterWrap) {
+    els.visibilityFilterWrap.classList.toggle('hidden', !state.user);
+  }
+  if (!state.user && state.filters.visibility) {
+    state.filters.visibility = '';
+    if (els.visibilitySelect) els.visibilitySelect.value = '';
+  }
 
   if (state.user) {
     const displayName = state.profile?.username || displayNameFromUser(state.user);
@@ -270,7 +286,7 @@ function renderAuth() {
     els.userBadge.classList.toggle('pending', !approved);
     els.userBadge.classList.remove('hidden');
 
-    els.addMiniBtn.classList.toggle('hidden', !approved);
+    els.addMiniBtn.classList.toggle('hidden', !canUpload);
     els.messagesOpenBtn?.classList.toggle('hidden', !approved);
     els.loansOpenBtn.classList.toggle('hidden', !approved);
     els.manageUsersBtn.classList.toggle('hidden', !admin);
@@ -312,8 +328,19 @@ function renderAuth() {
       } else {
         const titleEl = document.createElement('strong');
         titleEl.textContent = t('banners.pendingTitle');
-        renderRichText(els.pendingBannerText, 'banners.pendingText', { title: titleEl });
+        const usedImages = countUserUploadedImages(
+          Array.from(getMiniaturesMap().values()),
+          state.profile
+        );
+        renderRichText(els.pendingBannerText, 'banners.pendingTextWithQuota', {
+          title: titleEl,
+          used: String(usedImages),
+          max: String(CONFIG.UNAPPROVED_MAX_IMAGES),
+        });
       }
+      els.pendingInviteForm?.classList.toggle('hidden', Boolean(blocked || state.profile?.error));
+    } else {
+      els.pendingInviteForm?.classList.add('hidden');
     }
 
     if (admin) {
@@ -372,7 +399,7 @@ function renderAuth() {
     renderFaqModal();
   }
 
-  if (state.dataLoaded) {
+  if (state.dataLoaded && !skipRender) {
     render({ syncUrl: false });
   }
   if (isProfilePageOpen()) {
@@ -440,28 +467,18 @@ async function loadWinningMiniatures() {
 }
 
 async function hydrateMissingBagMiniatures() {
-  if (
-    !state.serverSearchActive ||
-    !Array.isArray(state.borrowBag) ||
-    state.borrowBag.length === 0
-  ) {
-    return;
-  }
-  const missingIds = state.borrowBag
-    .map((entry) => entry?.miniature_id)
-    .filter((id) => id && !state.miniaturesById.has(id));
-  if (missingIds.length === 0 || typeof store.searchMiniatures !== 'function') return;
-  try {
-    const res = await store.searchMiniatures({
-      ids: missingIds,
-      page: 1,
-      pageSize: missingIds.length,
-    });
-    if (res && !res.fallback && Array.isArray(res.items)) {
-      rememberMiniatures(res.items);
+  if (!state.serverSearchActive) return;
+  const idsToLoad = [];
+  if (Array.isArray(state.borrowBag)) {
+    for (const entry of state.borrowBag) {
+      if (entry?.miniature_id) idsToLoad.push(entry.miniature_id);
     }
-  } catch {
-    // Non-fatal
+  }
+  if (state.profile?.avatar_miniature_id) {
+    idsToLoad.push(state.profile.avatar_miniature_id);
+  }
+  if (idsToLoad.length > 0) {
+    await ensureMiniaturesByIdsLoaded(idsToLoad);
   }
 }
 
@@ -570,7 +587,7 @@ function applyModalRoute(route, { fromPopstate = false } = {}) {
         openLoginModal();
       } else {
         syncModalUrl(null, 'replace');
-        showToast(t('auth.approvedForLoans'), true);
+        showToast(t('auth.approvedForMessages'), true);
       }
       break;
     case 'account':
@@ -646,7 +663,10 @@ function wireEvents() {
     onCloseLoans: (opts) => closeLoansModal(opts),
   });
   wireEditorEvents({
-    onSaved: renderAndSync,
+    onSaved: (opts) => {
+      renderAuth({ skipRender: true });
+      renderAndSync(opts);
+    },
     onOpenCamera: openCameraModal,
     onRequireLogin: openLoginModal,
   });
@@ -657,7 +677,12 @@ function wireEvents() {
     onSelectMini: openDetailModal,
   });
   wireAccountEvents({ onRender: renderAndSync });
-  wireUsersEvents();
+  wireUsersEvents({
+    onOpenProfile: (username) => {
+      closeUsersModal({ syncUrl: false });
+      openProfilePage(username);
+    },
+  });
   wireFaqEvents({ onRequireLogin: openLoginModal });
   wireLibrariesEvents({
     onRender: render,
@@ -933,19 +958,28 @@ async function init() {
       loadPublicContributors(),
       loadWinningMiniatures(),
       loadContestsBanner(),
+      loadCollections(),
+      loadFollows(),
     ]);
 
+    await applySharedLibraryFromUrl(window.location.search, { render: false });
+
+    let initialServerPage = null;
     if (serverFacets && serverFacets.source === 'postgres') {
+      const scopedIds = computeScopedIdsForServer();
+      const expandedQuery = expandLocalizedSearchQuery(state.filters.query);
       const initialPage = await store.searchMiniatures({
-        query: state.filters.query,
+        query: expandedQuery,
         owners: state.filters.owners,
         creatureType: state.filters.creatureType,
         size: state.filters.size,
         system: state.filters.system,
         location: state.filters.location,
         availability: state.filters.availability,
+        visibility: state.filters.visibility,
         tags: state.filters.tags,
         tagMode: state.filters.tagMode,
+        ids: scopedIds,
         sortBy: state.filters.sortBy,
         page: state.currentPage,
         pageSize: CONFIG.PAGE_SIZE,
@@ -956,8 +990,10 @@ async function init() {
         state.serverTotalCount = serverFacets.totalCount;
         state.serverFilteredCount = initialPage.totalCount;
         state.serverTotalPages = initialPage.totalPages;
+        state.serverFilteredStats = initialPage.stats || serverFacets.stats || null;
         state.miniatures = initialPage.items;
         rememberMiniatures(initialPage.items);
+        initialServerPage = initialPage;
       } else {
         const minis = await store.listMiniatures();
         state.miniatures = minis;
@@ -969,7 +1005,6 @@ async function init() {
       rememberMiniatures(minis);
     }
 
-    await Promise.all([loadCollections(), loadFollows()]);
     state.loans = loanResult.loans;
     state.loansTableMissing = Boolean(loanResult.tableMissing);
     state.availability =
@@ -978,14 +1013,31 @@ async function init() {
         : buildBorrowedQuantityMap(loanResult.loans);
     state.dataLoaded = true;
     state.lastLiveRefreshAt = Date.now();
-    await applySharedLibraryFromUrl(window.location.search);
     await hydrateMissingBagMiniatures();
-    if (state.serverSearchActive) {
-      await refreshServerFacets();
+    if (
+      state.serverSearchActive &&
+      state.user &&
+      !canContribute(state.profile) &&
+      !isBlocked(state.profile) &&
+      state.profile?.username
+    ) {
+      await ensureOwnerMiniaturesLoaded(state.profile.username);
     }
     reconcileBorrowBag();
-    renderAuth();
+    renderAuth({ skipRender: true });
+    render({ syncUrl: false, initialServerPage });
     refreshLiveSubscription();
+    const inviteCodeParam = parseInviteCodeParam(window.location.search);
+    if (inviteCodeParam) {
+      if (!state.user) {
+        openLoginModal({ mode: 'signup', inviteCode: inviteCodeParam });
+      } else if (!canContribute(state.profile) && !isBlocked(state.profile)) {
+        if (els.pendingInviteInput) {
+          els.pendingInviteInput.value = inviteCodeParam;
+          els.pendingInviteInput.focus();
+        }
+      }
+    }
     applyModalRoute(parseModalRoute(window.location.search));
   } catch (err) {
     captureError(err, { area: 'startup' });

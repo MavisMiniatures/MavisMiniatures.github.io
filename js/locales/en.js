@@ -91,8 +91,13 @@ export const en = {
     blockedWithReason: '{title} {reason}',
     pendingText:
       "{title} You can browse the compendium now, and once an admin grants you access you'll be able to upload and edit miniatures.",
+    pendingTextWithQuota:
+      '{title} Upload at least 1 private miniature ({used}/{max} images used) so a moderator can review and approve your account. Forum, messaging, and public/lendable uploads unlock after approval.',
     profileCheckFailed: 'Profile check failed: {error}',
     checkApproval: 'Check Approval Status',
+    inviteCodePlaceholder: 'Invite code',
+    inviteCodeAria: 'Invite code for instant approval',
+    redeemInviteBtn: 'Redeem',
   },
   filters: {
     regionAria: 'Search and filter miniatures',
@@ -123,6 +128,10 @@ export const en = {
     allSystems: 'All Systems',
     location: 'Location',
     allLocations: 'All Locations',
+    visibility: 'Visibility',
+    visibilityAll: 'All',
+    visibilityPublic: 'Public',
+    visibilityPrivate: 'Private',
     filterByTags: 'Filter by Tags',
     findTagPlaceholder: 'Find tag...',
     filterTagChipsAria: 'Filter tag chips',
@@ -295,7 +304,7 @@ export const en = {
     demoHint:
       'Demo Mode: sign in as {admin} (admin) with any password to test approving pending contributor {pending}, or use Request Access.',
     signUpNote:
-      'Create a username, confirm your email address, and wait for an admin to approve your account.',
+      'Create a username and confirm your email. You can upload up to 5 private images right away — at least 1 upload is required before a moderator can approve your account for public uploads, forum, and messaging.',
     forgotNote:
       'Enter your username or confirmed email. Password reset is available once your email is confirmed.',
     usernameOrEmail: 'Username or Email',
@@ -307,6 +316,13 @@ export const en = {
     passwordLabel: 'Password',
     forgotPassword: 'Forgot password?',
     confirmPasswordLabel: 'Confirm Password',
+    inviteCodeLabel: 'Invite Code (Optional)',
+    inviteCodePlaceholder: 'e.g. MAVIS-K7P9Q2',
+    inviteCodeHint:
+      'Have an invite code from an admin or local group? Enter it for instant contributor approval.',
+    inviteCodeInvalid: 'That invite code is invalid, expired, or has reached its usage limit.',
+    inviteApprovedToast: 'Account created and approved via invite code!',
+    inviteRedeemedToast: 'Invite code redeemed! Your contributor account is now approved.',
     resendConfirmation: 'Resend Confirmation Email',
     backToSignIn: 'Back to Sign In',
     sendResetLink: 'Send Reset Link',
@@ -345,6 +361,7 @@ export const en = {
     adminForUsers: 'Admin access is required to manage contributors.',
     signInForPreview: 'Sign in with a moderator account to view the cosmetics preview.',
     signInForAccount: 'Sign in to manage your account settings.',
+    approvedForMessages: 'Approved contributor access is required to use direct messages.',
   },
   users: {
     title: 'Manage Contributors',
@@ -383,6 +400,52 @@ export const en = {
     approvedToast: 'Approved {username}!',
     updateFailed: 'Could not update contributor.',
     loadFailed: 'Could not load contributor profiles.',
+    viewProfileBtn: 'View Profile',
+    uploadsCountSingular: '1 upload',
+    uploadsCountPlural: '{count} uploads',
+    approveRequiresUploadError:
+      'User must upload at least one miniature before they can be approved.',
+    approveRequiresUploadHint: 'Requires at least 1 upload before approval.',
+    tabsAria: 'Contributor management sections',
+    tabContributors: 'Contributors',
+    tabInvites: 'Invite Codes',
+    inviteSetupNotice:
+      'Invite codes require the latest Supabase database migration before they can be saved.',
+    inviteLabelField: 'Label (Optional)',
+    inviteLabelPlaceholder: 'e.g. Zurich Game Night',
+    inviteCodeField: 'Custom Code (Optional)',
+    inviteCodeFieldPlaceholder: 'Auto-generate if blank',
+    inviteMaxUsesField: 'Max Uses (Optional)',
+    inviteUnlimitedPlaceholder: 'Unlimited',
+    inviteExpiresField: 'Expires In Days (Optional)',
+    inviteNeverExpiresPlaceholder: 'Never',
+    inviteCreateBtn: 'Create Invite Code',
+    inviteCreatingBtn: 'Creating...',
+    inviteCreatedToast: 'Created invite code {code}!',
+    inviteCreateFailed: 'Could not create invite code.',
+    inviteLoadFailed: 'Could not load invite codes.',
+    inviteLoading: 'Loading invite codes...',
+    inviteEmpty: 'No invite codes yet. Create one above to let trusted players join instantly.',
+    inviteStatusActive: 'Active',
+    inviteStatusRevoked: 'Revoked',
+    inviteStatusExpired: 'Expired',
+    inviteStatusExhausted: 'Used Up',
+    inviteUsesUnlimited: '{used} uses • Unlimited',
+    inviteUsesLimited: '{used} / {max} uses',
+    inviteExpiresOn: 'Expires {date}',
+    inviteNoExpiry: 'No expiry',
+    inviteCreatedBy: 'By {name}',
+    inviteCopyLinkBtn: 'Copy Link',
+    inviteLinkCopiedToast: 'Copied invite link for {code}!',
+    inviteReactivateBtn: 'Reactivate',
+    inviteRevokeBtn: 'Revoke',
+    inviteRevokedToast: 'Revoked invite code {code}.',
+    inviteReactivatedToast: 'Reactivated invite code {code}.',
+    inviteDeleteBtn: 'Delete',
+    inviteDeleteConfirmTitle: 'Delete Invite Code?',
+    inviteDeleteConfirmMessage:
+      'Delete invite code {code}? Existing approved accounts will not be affected.',
+    inviteDeletedToast: 'Deleted invite code {code}.',
   },
   editor: {
     addTitle: 'Add Miniature',
@@ -428,6 +491,15 @@ export const en = {
     subtitleLabel: 'Stat-Block Subtitle',
     subtitlePlaceholder: 'e.g. Small humanoid (goblinoid)',
     lendableLabel: 'Available for friends to borrow (uncheck for Display Only)',
+    publicLabel: 'Public (visible to everyone in the compendium)',
+    visibilityHint:
+      'Uncheck to keep this upload private (only visible to you, moderators, and admins). Private uploads cannot be lent out.',
+    privateLendableDisabledHint: 'Private uploads cannot be lent out.',
+    pendingUploadNotice:
+      'Pending approval: You have used {used}/{max} private images. Uploads are forced private and non-lendable until a moderator approves your account (requires at least 1 upload).',
+    unapprovedImageLimitError:
+      'Unapproved accounts can upload at most {max} private images. Remove an image or wait for approval.',
+    blockedUploadToast: 'Your account is blocked and cannot upload miniatures.',
     tagsLabel: 'Tags',
     tagInputPlaceholder: 'Type a tag and press Enter (e.g. painted, boss)...',
     quickAdd: 'Quick add:',
@@ -696,6 +768,8 @@ export const en = {
   },
   account: {
     title: 'Account Settings',
+    pendingRulesNotice:
+      'Pending account: You can upload up to 5 private images now. Forum posting, direct messaging, and public/lendable uploads unlock once a moderator approves your account (requires at least 1 upload).',
     closeAria: 'Close account settings',
     profileModalTitle: 'Profile',
     profileModalCloseAria: 'Close profile settings',
@@ -889,6 +963,10 @@ export const en = {
     saveFailed: 'Could not save library changes.',
     favFailed: 'Could not update favourites.',
   },
+  visibility: {
+    privateBadge: 'Private',
+    privateTooltip: 'Private — visible only to you, moderators, and admins',
+  },
   profile: {
     backToCompendium: '← Back to Compendium',
     editProfile: 'Edit Profile',
@@ -903,6 +981,10 @@ export const en = {
     closeAria: 'Close contributor profile',
     copyLinkAria: 'Copy link to contributor profile',
     shareLabel: 'Contributor Profile',
+    unavailableNotice:
+      'This profile is not publicly visible. Pending accounts can only be viewed by their owner, moderators, and admins.',
+    pendingNotice:
+      'Pending Approval: This profile and its private uploads are visible only to the owner, moderators, and admins until the account is approved.',
     subtitleDefault: 'Contributor Profile',
     subtitleWithDate: 'Member since {date}',
     locationHeading: 'Location & Exchange',
@@ -1483,6 +1565,8 @@ export const en = {
     publishBtn: 'Publish Post',
     loading: 'Loading forum posts...',
     empty: 'No forum posts match your filters yet.',
+    pendingNotice:
+      'Your account is pending approval. You can browse the forum now — posting and replying unlock after you upload at least 1 private miniature and get approved.',
     pinnedPill: 'Pinned',
     lockedPill: 'Locked',
     pinBtn: 'Pin',
@@ -1530,6 +1614,12 @@ export const en = {
     unreadAria: '{count} unread messages',
   },
   validation: {
+    inviteCodeRequired: 'Please enter an invite code.',
+    inviteCodeFormat:
+      'Invite codes must be 4–32 characters using letters, numbers, hyphens, or underscores.',
+    inviteLabelLength: 'Label must be 80 characters or fewer.',
+    inviteMaxUsesInvalid: 'Max uses must be a whole number between 1 and 10000.',
+    inviteExpiresInvalid: 'Expiry must be a whole number between 1 and 365 days.',
     contestTitleLength: 'Contest title must be between 3 and 100 characters.',
     contestThemeLength: 'Contest theme must be between 2 and 100 characters.',
     contestDescLength: 'Description must be 1000 characters or fewer.',
@@ -1584,6 +1674,10 @@ export const en = {
     readBlobError: 'Failed to read compressed image data.',
   },
   store: {
+    superAdminsOnlyInvites: 'Only Super Admins can manage invite codes.',
+    inviteMigrationRequired:
+      'Invite codes require the latest Supabase database migration to be applied.',
+    inviteCodeDuplicate: 'An invite code with that exact text already exists.',
     credentialsRequired: 'Please enter both a username and password.',
     usernameTakenSignIn: 'That username is already taken. Please sign in instead.',
     usernameTakenChooseAnother: 'That username is already taken. Please choose another or sign in.',

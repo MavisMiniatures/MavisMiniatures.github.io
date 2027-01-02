@@ -18,6 +18,7 @@ import {
 } from '../filters.js';
 import { t, translateCreatureType, translateSize } from '../i18n.js';
 import { activateModal, deactivateModal } from '../modal-a11y.js';
+import { refreshServerFacets } from '../gallery.js';
 import { addToBorrowBag, getBorrowBagQuantity } from './borrow-bag.js';
 import { openConfirmDialog } from './confirm.js';
 import {
@@ -29,7 +30,9 @@ import {
 import {
   copyShareUrl,
   els,
+  findMiniatureById,
   getFallbackSvgUrl,
+  rememberMiniatures,
   resolveImageUrl,
   showToast,
   state,
@@ -140,9 +143,7 @@ function renderDetailDecorationsAndWins(mini) {
     const ownerProfile = decor.ownerProfile;
     const ownerName = String(mini?.owner || ownerProfile?.username || '').trim();
     const avatarMini = ownerProfile?.avatar_miniature_id
-      ? state.miniaturesById?.get(ownerProfile.avatar_miniature_id) ||
-        state.miniatures.find((m) => m.id === ownerProfile.avatar_miniature_id) ||
-        null
+      ? findMiniatureById(ownerProfile.avatar_miniature_id)
       : null;
     const avatarUrl = ownerProfile?.avatar_url
       ? resolveImageUrl(ownerProfile.avatar_url)
@@ -291,6 +292,7 @@ function renderDetailImageCarousel(mini) {
         btn.addEventListener('click', () => {
           state.detailImageIndex = idx;
           renderDetailImageCarousel(mini);
+          els.detailPrivateBadge?.classList.toggle('hidden', mini.is_public !== false);
           if (!els.imageLightbox.classList.contains('hidden')) {
             syncLightboxToMiniature(mini);
           }
@@ -366,6 +368,7 @@ export function refreshDetailModalLanguage() {
   renderDetailLoanSection(mini);
   renderDetailCollections(mini);
   renderDetailImageCarousel(mini);
+  els.detailPrivateBadge?.classList.toggle('hidden', mini.is_public !== false);
   if (!els.detailBorrowForm.classList.contains('hidden')) {
     els.detailBorrowSubmitBtn.textContent =
       state.detailBorrowMode === 'handoff' ? t('detail.logHandOff') : t('detail.sendRequest');
@@ -387,6 +390,7 @@ export function openDetailModal(mini, { historyMode = 'push', imageIndex = 0 } =
     mini.subtitle ||
     [translateSize(mini.size), translateCreatureType(mini.creature_type)].filter(Boolean).join(' ');
   renderDetailImageCarousel(mini);
+  els.detailPrivateBadge?.classList.toggle('hidden', mini.is_public !== false);
 
   renderUsernameWithSymbol(els.detailOwner, mini.owner || t('common.unknown'), {
     contributorsByName: state.contributorsByName,
@@ -562,6 +566,7 @@ export function navigateDetailImage(direction) {
   if (nextIndex < 0 || nextIndex >= imgNav.total) return false;
   state.detailImageIndex = nextIndex;
   renderDetailImageCarousel(mini);
+  els.detailPrivateBadge?.classList.toggle('hidden', mini.is_public !== false);
   if (!els.imageLightbox.classList.contains('hidden')) {
     syncLightboxToMiniature(mini);
   } else {
@@ -599,6 +604,7 @@ export function navigateDetailByArrow(direction) {
   if (action.type === 'image') {
     state.detailImageIndex = action.index;
     renderDetailImageCarousel(mini);
+    els.detailPrivateBadge?.classList.toggle('hidden', mini.is_public !== false);
     if (!els.imageLightbox.classList.contains('hidden')) {
       syncLightboxToMiniature(mini);
     } else {
@@ -788,8 +794,12 @@ export function wireDetailEvents({
     els.detailModerateBtn.disabled = true;
     try {
       const updated = await store.setMiniatureActive(mini.id, activating, reason);
+      rememberMiniatures([updated]);
       state.miniatures = state.miniatures.map((m) => (m.id === updated.id ? updated : m));
       state.selectedMiniature = updated;
+      if (state.serverSearchActive) {
+        await refreshServerFacets();
+      }
       openDetailModal(updated, { historyMode: 'none' });
       onRenderCb();
       showToast(
@@ -819,7 +829,11 @@ export function wireDetailEvents({
     els.detailDeleteBtn.disabled = true;
     try {
       await store.deleteMiniature(mini);
+      state.miniaturesById?.delete(mini.id);
       state.miniatures = state.miniatures.filter((m) => m.id !== mini.id);
+      if (state.serverSearchActive) {
+        await refreshServerFacets();
+      }
       closeDetailModal();
       onRenderCb();
       showToast(t('detail.deletedToast', { name: mini.name }));

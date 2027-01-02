@@ -3,16 +3,21 @@ import { AI_FORBIDDEN_TAGS, CONFIG, CREATURE_TYPES, SIZES } from '../config.js';
 import { SEED_LOANS, SEED_MINIATURES } from '../seed-data.js';
 import {
   buildBorrowedQuantityMap,
+  canContribute,
   canEditMiniature,
   collectFacets,
   computeCollectionStats,
+  countUserUploadedImages,
   filterMiniatures,
   filterProfilesByQuery,
+  generateRandomInviteCode,
   getActivePaintingContest,
+  getInviteCodeStatus,
   getMiniatureAvailability,
   isAdmin,
   isModerator,
   normalizeAdditionalImages,
+  normalizeInviteCode,
   normalizeTags,
   paginateItems,
   parseAuthCallbackParams,
@@ -29,6 +34,8 @@ import {
   validateForumCommentInput,
   validateForumPostInput,
   validateGameListingInput,
+  validateInviteCodeCreateInput,
+  validateInviteCodeFormat,
   validateModelInfoUrl,
   validateProfileDetailsInput,
   validateUsername,
@@ -49,6 +56,7 @@ import {
   sanitizeForumPostRecord,
   sanitizeGameListingRecord,
   sanitizeGameSignupRecord,
+  sanitizeInviteCodeRecord,
   sanitizeLoanRecord,
   sanitizeMiniatureRecord,
   sanitizeProfileRecord,
@@ -67,6 +75,39 @@ const DEMO_LFG_KEY = 'mavis_demo_lfg_v1';
 const DEMO_CONTESTS_KEY = 'mavis_demo_contests_v1';
 const DEMO_FORUM_KEY = 'mavis_demo_forum_v1';
 const DEMO_DMS_KEY = 'mavis_demo_dms_v1';
+const DEMO_INVITES_KEY = 'mavis_demo_invite_codes_v1';
+
+function loadDemoInvites() {
+  try {
+    const raw = localStorage.getItem(DEMO_INVITES_KEY);
+    if (!raw) {
+      const seeded = [
+        sanitizeInviteCodeRecord({
+          id: 'demo-invite-1',
+          code: 'MAVIS-DEMO2027',
+          label: 'Local Game Night',
+          max_uses: 10,
+          uses_count: 0,
+          expires_at: new Date(Date.now() + 30 * 86400000).toISOString(),
+          is_active: true,
+          created_by: 'demo-mavis',
+          created_by_name: 'Mavis',
+          created_at: new Date().toISOString(),
+        }),
+      ];
+      localStorage.setItem(DEMO_INVITES_KEY, JSON.stringify(seeded));
+      return seeded;
+    }
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.map(sanitizeInviteCodeRecord).filter(Boolean) : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveDemoInvites(codes) {
+  localStorage.setItem(DEMO_INVITES_KEY, JSON.stringify(codes));
+}
 
 function buildSeedDemoContests() {
   const now = Date.now();
@@ -453,7 +494,7 @@ export function createDemoStore() {
       return { user, profile };
     },
 
-    async signUp(username, email, password) {
+    async signUp(username, email, password, inviteCode = '') {
       const userCheck = validateUsername(username);
       if (!userCheck.valid) {
         throw new Error(userCheck.error);
@@ -465,6 +506,26 @@ export function createDemoStore() {
       const cleanPass = String(password ?? '');
       if (cleanPass.length < 6) {
         throw new Error(t('validation.passwordMinLength'));
+      }
+
+      const inviteCheck = validateInviteCodeFormat(inviteCode, { required: false });
+      if (!inviteCheck.valid) {
+        throw new Error(inviteCheck.error);
+      }
+      const cleanInviteCode = inviteCheck.value;
+      let approvedByInvite = false;
+      if (cleanInviteCode) {
+        const invites = loadDemoInvites();
+        const inviteIdx = invites.findIndex((c) => c.code === cleanInviteCode);
+        if (inviteIdx === -1 || getInviteCodeStatus(invites[inviteIdx]) !== 'active') {
+          throw new Error(t('auth.inviteCodeInvalid'));
+        }
+        invites[inviteIdx] = {
+          ...invites[inviteIdx],
+          uses_count: invites[inviteIdx].uses_count + 1,
+        };
+        saveDemoInvites(invites);
+        approvedByInvite = true;
       }
 
       const profiles = loadProfiles();
@@ -487,7 +548,7 @@ export function createDemoStore() {
         pending_email: null,
         notify_borrow_requests: true,
         notify_admin_approvals: true,
-        approved: false,
+        approved: approvedByInvite,
         is_admin: false,
         created_at: new Date().toISOString(),
       });
@@ -503,6 +564,7 @@ export function createDemoStore() {
         profile,
         needsEmailConfirmation: false,
         email: emailCheck.value,
+        usedInviteCode: approvedByInvite,
       };
     },
 
@@ -543,16 +605,57 @@ export function createDemoStore() {
       if (!current?.is_admin) {
         throw new Error(t('store.adminsOnlyViewContributors'));
       }
+      const allMinis = loadMiniatures();
       const filtered = filterProfilesByQuery(loadProfiles(), query);
       const sorted = sortProfilesForAdmin(filtered);
       const paged = paginateItems(sorted, page, pageSize);
+      const profiles = paged.items.map((p) => {
+        const uid = String(p.id ?? '');
+        const pName = String(p.username ?? '')
+          .trim()
+          .toLowerCase();
+        const upload_count = allMinis.filter((m) => {
+          const ownerId = String(m.owner_id ?? '');
+          const createdBy = String(m.created_by ?? '');
+          const ownerName = String(m.owner ?? '')
+            .trim()
+            .toLowerCase();
+          return (
+            (uid && (ownerId === uid || createdBy === uid)) ||
+            (!ownerId && pName && ownerName === pName)
+          );
+        }).length;
+        return { ...p, upload_count };
+      });
       return {
-        profiles: paged.items,
+        profiles,
         totalCount: paged.totalItems,
         page: paged.currentPage,
         pageSize: paged.pageSize,
         totalPages: paged.totalPages,
       };
+    },
+
+    async getProfileByUsernameForModeration(username) {
+      const clean = String(username ?? '')
+        .trim()
+        .toLowerCase();
+      if (!clean) return null;
+      const current = getProfile();
+      const isOwn =
+        current &&
+        String(current.username ?? '')
+          .trim()
+          .toLowerCase() === clean;
+      if (!isOwn && !isModerator(current)) return null;
+      return (
+        loadProfiles().find(
+          (p) =>
+            String(p.username ?? '')
+              .trim()
+              .toLowerCase() === clean
+        ) || null
+      );
     },
 
     async setUserApproval(profileId, approved) {
@@ -564,6 +667,27 @@ export function createDemoStore() {
       const idx = profiles.findIndex((p) => p.id === profileId);
       if (idx === -1) {
         throw new Error(t('store.contributorNotFound'));
+      }
+      if (Boolean(approved) && !profiles[idx].approved) {
+        const target = profiles[idx];
+        const uid = String(target.id ?? '');
+        const pName = String(target.username ?? '')
+          .trim()
+          .toLowerCase();
+        const hasUpload = loadMiniatures().some((m) => {
+          const ownerId = String(m.owner_id ?? '');
+          const createdBy = String(m.created_by ?? '');
+          const ownerName = String(m.owner ?? '')
+            .trim()
+            .toLowerCase();
+          return (
+            (uid && (ownerId === uid || createdBy === uid)) ||
+            (!ownerId && pName && ownerName === pName)
+          );
+        });
+        if (!hasUpload) {
+          throw new Error(t('users.approveRequiresUploadError'));
+        }
       }
       profiles[idx] = sanitizeProfileRecord({
         ...profiles[idx],
@@ -577,13 +701,33 @@ export function createDemoStore() {
     },
 
     async listMiniatures() {
-      return loadMiniatures();
+      const current = getProfile();
+      const mod = isModerator(current);
+      const uid = String(current?.id ?? '');
+      const nameKey = String(current?.username ?? '')
+        .trim()
+        .toLowerCase();
+      return loadMiniatures().filter((m) => {
+        if (m.is_public !== false) return true;
+        if (mod) return true;
+        if (!current || current.is_blocked) return false;
+        const ownerId = String(m.owner_id ?? '');
+        const createdBy = String(m.created_by ?? '');
+        const ownerName = String(m.owner ?? '')
+          .trim()
+          .toLowerCase();
+        return (
+          (uid && (ownerId === uid || createdBy === uid)) ||
+          (!ownerId && nameKey && ownerName === nameKey)
+        );
+      });
     },
 
     async getMiniatureById(id) {
       const cleanId = String(id ?? '').trim();
       if (!cleanId) return null;
-      return loadMiniatures().find((m) => m.id === cleanId) || null;
+      const visible = await this.listMiniatures();
+      return visible.find((m) => m.id === cleanId) || null;
     },
 
     async searchMiniatures({
@@ -594,6 +738,7 @@ export function createDemoStore() {
       system = '',
       location = '',
       availability = '',
+      visibility = '',
       tags = [],
       tagMode = 'and',
       ids = null,
@@ -601,7 +746,7 @@ export function createDemoStore() {
       page = 1,
       pageSize = CONFIG.PAGE_SIZE,
     } = {}) {
-      const all = loadMiniatures();
+      const all = await this.listMiniatures();
       const idSet = Array.isArray(ids) ? new Set(ids) : null;
       const scoped = idSet ? all.filter((m) => idSet.has(m.id)) : all;
       const loans = loadLoans();
@@ -626,6 +771,7 @@ export function createDemoStore() {
           system,
           location,
           availability,
+          visibility,
           tags,
           tagMode,
           sortBy,
@@ -640,12 +786,13 @@ export function createDemoStore() {
         page: info.currentPage,
         pageSize,
         totalPages: info.totalPages,
+        stats: computeCollectionStats(filtered, availMap, loans, getProfile()),
         source: 'demo',
       };
     },
 
     async getMiniatureFacets() {
-      const all = loadMiniatures();
+      const all = await this.listMiniatures();
       const loans = loadLoans();
       const availMap = buildBorrowedQuantityMap(loans);
       const contribs = new Map(
@@ -697,9 +844,10 @@ export function createDemoStore() {
       if (!user) {
         throw new Error(t('store.signInRequiredEdit'));
       }
-      if (!profile?.approved) {
-        throw new Error(t('store.pendingApproval'));
+      if (profile?.is_blocked) {
+        throw new Error(t('banners.blockedTitle'));
       }
+      const approved = canContribute(profile);
 
       const modelInfoCheck = validateModelInfoUrl(data.model_info_url);
       if (!modelInfoCheck.valid) {
@@ -793,6 +941,20 @@ export function createDemoStore() {
       const effectiveOwner = isAdmin(profile)
         ? String(data.owner ?? '').trim() || profile.username
         : profile.username;
+      const isPublic = approved ? data.is_public !== false : false;
+      const lendable = isPublic && data.lendable !== false;
+
+      if (!approved) {
+        const existingImages = countUserUploadedImages(list, profile, {
+          excludeMiniatureId: data.id || null,
+        });
+        const newImages = 1 + additionalImages.length;
+        if (existingImages + newImages > CONFIG.UNAPPROVED_MAX_IMAGES) {
+          throw new Error(
+            t('editor.unapprovedImageLimitError', { max: CONFIG.UNAPPROVED_MAX_IMAGES })
+          );
+        }
+      }
 
       if (data.id) {
         const idx = list.findIndex((item) => item.id === data.id);
@@ -805,6 +967,8 @@ export function createDemoStore() {
         const nextRecord = {
           ...list[idx],
           ...data,
+          is_public: isPublic,
+          lendable,
           model_info_url: modelInfoCheck.value,
           owner: effectiveOwner,
           tags,
@@ -832,9 +996,12 @@ export function createDemoStore() {
 
       const nextRecord = {
         ...data,
+        is_public: isPublic,
+        lendable,
         model_info_url: modelInfoCheck.value,
         id: newId,
         owner: effectiveOwner,
+        owner_id: user.id,
         tags,
         quantity,
         image_url: imageUrl,
@@ -1771,6 +1938,26 @@ export function createDemoStore() {
       if (role !== null && !isAdmin(current)) {
         throw new Error(t('store.onlySuperAdminRoles'));
       }
+      if (approved === true && !target.approved) {
+        const uid = String(target.id ?? '');
+        const pName = String(target.username ?? '')
+          .trim()
+          .toLowerCase();
+        const hasUpload = loadMiniatures().some((m) => {
+          const ownerId = String(m.owner_id ?? '');
+          const createdBy = String(m.created_by ?? '');
+          const ownerName = String(m.owner ?? '')
+            .trim()
+            .toLowerCase();
+          return (
+            (uid && (ownerId === uid || createdBy === uid)) ||
+            (!ownerId && pName && ownerName === pName)
+          );
+        });
+        if (!hasUpload) {
+          throw new Error(t('users.approveRequiresUploadError'));
+        }
+      }
       const nextRole = role ?? target.role;
       profiles[idx] = sanitizeProfileRecord({
         ...target,
@@ -2445,6 +2632,106 @@ export function createDemoStore() {
       return profiles[idx];
     },
 
+    async listInviteCodes() {
+      const current = getProfile();
+      if (!isAdmin(current)) {
+        throw new Error(t('store.superAdminsOnlyInvites'));
+      }
+      const codes = loadDemoInvites().sort((a, b) => {
+        if (a.is_active !== b.is_active) return a.is_active ? -1 : 1;
+        return String(b.created_at).localeCompare(String(a.created_at));
+      });
+      return { codes, tableMissing: false };
+    },
+
+    async createInviteCode({ code = '', label = '', maxUses = '', expiresInDays = '' } = {}) {
+      const current = getProfile();
+      if (!isAdmin(current)) {
+        throw new Error(t('store.superAdminsOnlyInvites'));
+      }
+      const check = validateInviteCodeCreateInput({ code, label, maxUses, expiresInDays });
+      if (!check.valid) throw new Error(check.error);
+
+      const finalCode = check.value.code || generateRandomInviteCode('MAVIS');
+      const invites = loadDemoInvites();
+      if (invites.some((c) => c.code === finalCode)) {
+        throw new Error(t('store.inviteCodeDuplicate'));
+      }
+
+      const record = sanitizeInviteCodeRecord({
+        id: `demo-invite-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        code: finalCode,
+        label: check.value.label || '',
+        max_uses: check.value.maxUses,
+        uses_count: 0,
+        expires_at: check.value.expiresInDays
+          ? new Date(Date.now() + check.value.expiresInDays * 86400000).toISOString()
+          : null,
+        is_active: true,
+        created_by: current.id,
+        created_by_name: current.username,
+        created_at: new Date().toISOString(),
+        revoked_at: null,
+      });
+      invites.unshift(record);
+      saveDemoInvites(invites);
+      return record;
+    },
+
+    async setInviteCodeActive(id, isActive) {
+      const current = getProfile();
+      if (!isAdmin(current)) {
+        throw new Error(t('store.superAdminsOnlyInvites'));
+      }
+      const invites = loadDemoInvites();
+      const idx = invites.findIndex((c) => c.id === id);
+      if (idx === -1) throw new Error(t('auth.inviteCodeInvalid'));
+      const active = Boolean(isActive);
+      invites[idx] = {
+        ...invites[idx],
+        is_active: active,
+        revoked_at: active ? null : new Date().toISOString(),
+      };
+      saveDemoInvites(invites);
+      return invites[idx];
+    },
+
+    async deleteInviteCode(id) {
+      const current = getProfile();
+      if (!isAdmin(current)) {
+        throw new Error(t('store.superAdminsOnlyInvites'));
+      }
+      const next = loadDemoInvites().filter((c) => c.id !== id);
+      saveDemoInvites(next);
+    },
+
+    async redeemInviteCode(code) {
+      const current = getProfile();
+      if (!current) throw new Error(t('store.accountSignInUsername'));
+      if (current.is_blocked) throw new Error(t('banners.blockedTitle'));
+      if (current.approved) return current;
+
+      const check = validateInviteCodeFormat(code, { required: true });
+      if (!check.valid) throw new Error(check.error);
+      const cleanCode = normalizeInviteCode(check.value);
+
+      const invites = loadDemoInvites();
+      const idx = invites.findIndex((c) => c.code === cleanCode);
+      if (idx === -1 || getInviteCodeStatus(invites[idx]) !== 'active') {
+        throw new Error(t('auth.inviteCodeInvalid'));
+      }
+      invites[idx] = { ...invites[idx], uses_count: invites[idx].uses_count + 1 };
+      saveDemoInvites(invites);
+
+      const profiles = loadProfiles();
+      const pIdx = profiles.findIndex((p) => p.id === current.id);
+      if (pIdx === -1) throw new Error(t('store.accountProfileNotFound'));
+      profiles[pIdx] = sanitizeProfileRecord({ ...profiles[pIdx], approved: true });
+      saveProfiles(profiles);
+      notifyAuth();
+      return profiles[pIdx];
+    },
+
     resetDemoData() {
       const seeded = SEED_MINIATURES.map(sanitizeMiniatureRecord);
       saveMiniatures(seeded);
@@ -2457,6 +2744,7 @@ export function createDemoStore() {
       localStorage.removeItem(DEMO_CONTESTS_KEY);
       localStorage.removeItem(DEMO_FORUM_KEY);
       localStorage.removeItem(DEMO_DMS_KEY);
+      localStorage.removeItem(DEMO_INVITES_KEY);
       saveLoans(SEED_LOANS.map(sanitizeLoanRecord));
       localStorage.removeItem(DEMO_USER_KEY);
       notifyAuth();

@@ -314,6 +314,27 @@
           once an admin grants you access you'll be able to upload and edit miniatures.
         </span>
         <div class="demo-banner-actions">
+          <form id="pendingInviteForm" class="pending-invite-form hidden" novalidate>
+            <input
+              id="pendingInviteInput"
+              class="input input-sm"
+              type="text"
+              maxlength="32"
+              autocomplete="off"
+              data-i18n-placeholder="banners.inviteCodePlaceholder"
+              data-i18n-aria-label="banners.inviteCodeAria"
+              placeholder="Invite code"
+              aria-label="Invite code"
+            />
+            <button
+              id="pendingInviteSubmitBtn"
+              type="submit"
+              class="btn btn-primary btn-sm"
+              data-i18n="banners.redeemInviteBtn"
+            >
+              Redeem
+            </button>
+          </form>
           <button
             id="checkApprovalBtn"
             type="button"
@@ -324,6 +345,7 @@
           </button>
         </div>
       </div>
+      <div id="pendingInviteError" class="container pending-invite-error hidden"></div>
     </div>
 
     <div
@@ -491,6 +513,20 @@
                     </label>
                     <select id="locationSelect" class="select">
                       <option value="" data-i18n="filters.allLocations">All Locations</option>
+                    </select>
+                  </div>
+                  <div id="visibilityFilterWrap" class="field-group hidden">
+                    <label
+                      class="field-label"
+                      for="visibilitySelect"
+                      data-i18n="filters.visibility"
+                    >
+                      Visibility
+                    </label>
+                    <select id="visibilitySelect" class="select">
+                      <option value="" data-i18n="filters.visibilityAll">All</option>
+                      <option value="public" data-i18n="filters.visibilityPublic">Public</option>
+                      <option value="private" data-i18n="filters.visibilityPrivate">Private</option>
                     </select>
                   </div>
                 </div>
@@ -750,6 +786,24 @@
           </div>
         </div>
 
+        <div
+          id="profilePrivateNotice"
+          class="info-box hidden"
+          style="margin-bottom: 12px"
+          data-i18n="profile.unavailableNotice"
+        >
+          This profile is not publicly visible. Pending accounts can only be viewed by their owner, moderators, and admins.
+        </div>
+
+        <div
+          id="profilePendingNotice"
+          class="info-box hidden"
+          style="margin-bottom: 12px"
+          data-i18n="profile.pendingNotice"
+        >
+          Pending Approval: This profile and its private uploads are visible only to the owner, moderators, and admins until the account is approved.
+        </div>
+
         <article id="profileHeroCard" class="profile-hero-card" data-backdrop="parchment_classic">
           <span class="orange-border"></span>
           <div class="profile-hero-inner">
@@ -946,6 +1000,15 @@
               </button>
             </div>
           </form>
+
+          <div
+            id="forumPendingNotice"
+            class="info-box hidden"
+            style="margin: 10px 0"
+            data-i18n="forum.pendingNotice"
+          >
+            Your account is pending approval. You can browse the forum now — posting and replying unlock after you upload at least 1 private miniature and get approved.
+          </div>
 
           <div id="forumError" class="form-error hidden"></div>
           <div id="forumList" class="users-list"></div>
@@ -1194,6 +1257,16 @@
           </div>
 
           <div class="detail-image-wrap">
+            <span
+              id="detailPrivateBadge"
+              class="private-badge detail-private-badge hidden"
+              data-i18n-title="visibility.privateTooltip"
+              data-i18n-aria-label="visibility.privateBadge"
+              title="Private — visible only to you, moderators, and admins"
+              aria-label="Private"
+            >
+              &#128274; <span data-i18n="visibility.privateBadge">Private</span>
+            </span>
             <img
               id="detailImg"
               class="detail-img-zoomable"
@@ -1636,6 +1709,27 @@
               />
             </div>
 
+            <div id="loginInviteCodeWrap" class="field-group hidden">
+              <label
+                class="field-label"
+                for="loginInviteCode"
+                data-i18n="auth.inviteCodeLabel"
+                >Invite Code (Optional)</label
+              >
+              <input
+                id="loginInviteCode"
+                class="input"
+                type="text"
+                maxlength="32"
+                autocomplete="off"
+                data-i18n-placeholder="auth.inviteCodePlaceholder"
+                placeholder="e.g. MAVIS-K7P9Q2"
+              />
+              <p class="upload-hint" data-i18n="auth.inviteCodeHint">
+                Have an invite code from an admin or local group? Enter it for instant contributor approval.
+              </p>
+            </div>
+
             <div id="loginNotice" class="info-box hidden">
               <span id="loginNoticeText"></span>
               <div id="loginNoticeActions" class="login-notice-actions hidden">
@@ -1723,27 +1817,145 @@
             <polyline points="0,0 400,2.5 0,5"></polyline>
           </svg>
 
-          <div class="modal-search-row">
-            <input
-              id="usersSearchInput"
-              type="search"
-              class="input"
-              data-i18n-placeholder="users.searchPlaceholder"
-              data-i18n-aria-label="users.searchAria"
-              placeholder="Search by username or email..."
-              aria-label="Search contributors"
-            />
-            <span id="usersSummary" class="modal-pagination-summary"></span>
+          <div
+            id="usersTabs"
+            class="modal-tabs"
+            role="tablist"
+            data-i18n-aria-label="users.tabsAria"
+            aria-label="Contributor management sections"
+          >
+            <button
+              id="tabUsersContributors"
+              type="button"
+              class="modal-tab active"
+              role="tab"
+              aria-selected="true"
+              data-i18n="users.tabContributors"
+            >
+              Contributors
+            </button>
+            <button
+              id="tabUsersInvites"
+              type="button"
+              class="modal-tab"
+              role="tab"
+              aria-selected="false"
+              data-i18n="users.tabInvites"
+            >
+              Invite Codes
+            </button>
           </div>
 
-          <div id="usersError" class="form-error hidden"></div>
-          <div id="usersList" class="users-list"></div>
-          <div
-            id="usersPagination"
-            class="pagination-bar modal-pagination hidden"
-            data-i18n-aria-label="users.paginationAria"
-            aria-label="Contributors pagination"
-          ></div>
+          <div id="usersContributorsPanel">
+            <div class="modal-search-row">
+              <input
+                id="usersSearchInput"
+                type="search"
+                class="input"
+                data-i18n-placeholder="users.searchPlaceholder"
+                data-i18n-aria-label="users.searchAria"
+                placeholder="Search by username or email..."
+                aria-label="Search contributors"
+              />
+              <span id="usersSummary" class="modal-pagination-summary"></span>
+            </div>
+
+            <div id="usersError" class="form-error hidden"></div>
+            <div id="usersList" class="users-list"></div>
+            <div
+              id="usersPagination"
+              class="pagination-bar modal-pagination hidden"
+              data-i18n-aria-label="users.paginationAria"
+              aria-label="Contributors pagination"
+            ></div>
+          </div>
+
+          <div id="usersInvitesPanel" class="hidden">
+            <div
+              id="inviteCodesSetupNotice"
+              class="info-box hidden"
+              style="margin-top: 10px"
+              data-i18n="users.inviteSetupNotice"
+            >
+              Invite codes require the latest Supabase database migration before they can be saved.
+            </div>
+            <form id="inviteCreateForm" class="invite-create-form">
+              <div class="invite-create-grid">
+                <div class="field-group">
+                  <label class="field-label" for="inviteLabelInput" data-i18n="users.inviteLabelField"
+                    >Label (Optional)</label
+                  >
+                  <input
+                    id="inviteLabelInput"
+                    class="input"
+                    type="text"
+                    maxlength="80"
+                    data-i18n-placeholder="users.inviteLabelPlaceholder"
+                    placeholder="e.g. Zurich Game Night"
+                  />
+                </div>
+                <div class="field-group">
+                  <label class="field-label" for="inviteCodeInput" data-i18n="users.inviteCodeField"
+                    >Custom Code (Optional)</label
+                  >
+                  <input
+                    id="inviteCodeInput"
+                    class="input"
+                    type="text"
+                    maxlength="32"
+                    autocomplete="off"
+                    data-i18n-placeholder="users.inviteCodeFieldPlaceholder"
+                    placeholder="Auto-generate if blank"
+                  />
+                </div>
+                <div class="field-group">
+                  <label class="field-label" for="inviteMaxUsesInput" data-i18n="users.inviteMaxUsesField"
+                    >Max Uses (Optional)</label
+                  >
+                  <input
+                    id="inviteMaxUsesInput"
+                    class="input"
+                    type="number"
+                    min="1"
+                    max="10000"
+                    inputmode="numeric"
+                    data-i18n-placeholder="users.inviteUnlimitedPlaceholder"
+                    placeholder="Unlimited"
+                  />
+                </div>
+                <div class="field-group">
+                  <label
+                    class="field-label"
+                    for="inviteExpiresDaysInput"
+                    data-i18n="users.inviteExpiresField"
+                    >Expires In Days (Optional)</label
+                  >
+                  <input
+                    id="inviteExpiresDaysInput"
+                    class="input"
+                    type="number"
+                    min="1"
+                    max="365"
+                    inputmode="numeric"
+                    data-i18n-placeholder="users.inviteNeverExpiresPlaceholder"
+                    placeholder="Never"
+                  />
+                </div>
+              </div>
+              <div id="inviteCreateError" class="form-error hidden"></div>
+              <div class="invite-create-actions">
+                <button
+                  id="inviteCreateSubmitBtn"
+                  type="submit"
+                  class="btn btn-primary btn-sm"
+                  data-i18n="users.inviteCreateBtn"
+                >
+                  Create Invite Code
+                </button>
+              </div>
+            </form>
+            <div id="inviteCodesList" class="users-list"></div>
+          </div>
         </div>
         <span class="orange-border"></span>
       </div>
@@ -1776,6 +1988,7 @@
 
           <form id="editorForm" class="form-stack">
             <input id="editorId" type="hidden" />
+            <div id="editorPendingNotice" class="info-box hidden"></div>
 
             <div class="field-group">
               <span class="field-label" data-i18n="editor.photoLabel">Miniature Photo</span>
@@ -1990,6 +2203,18 @@
                 data-i18n-placeholder="editor.subtitlePlaceholder"
                 placeholder="e.g. Small humanoid (goblinoid)"
               />
+            </div>
+
+            <div id="editorIsPublicWrap" class="field-group">
+              <label class="checkbox-row" for="editorIsPublic">
+                <input id="editorIsPublic" type="checkbox" checked />
+                <span data-i18n="editor.publicLabel">
+                  Public (visible to everyone in the compendium)
+                </span>
+              </label>
+              <p id="editorVisibilityHint" class="upload-hint" data-i18n="editor.visibilityHint">
+                Uncheck to keep this upload private (only visible to you, moderators, and admins). Private uploads cannot be lent out.
+              </p>
             </div>
 
             <label class="checkbox-row" for="editorLendable">
@@ -2673,6 +2898,14 @@
             >
               &times;
             </button>
+          </div>
+          <div
+            id="accountPendingInfo"
+            class="info-box hidden"
+            style="margin-top: 10px"
+            data-i18n="account.pendingRulesNotice"
+          >
+            Pending account: You can upload up to 5 private images now. Forum posting, direct messaging, and public/lendable uploads unlock once a moderator approves your account (requires at least 1 upload).
           </div>
 
           <svg height="5" width="100%" class="tapered-rule" viewBox="0 0 400 5" preserveAspectRatio="none">

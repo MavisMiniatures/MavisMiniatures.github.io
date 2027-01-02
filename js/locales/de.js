@@ -91,8 +91,13 @@ export const de = {
     blockedWithReason: '{title} {reason}',
     pendingText:
       '{title} Du kannst das Kompendium bereits durchstöbern. Sobald ein Admin dich freischaltet, kannst du Miniaturen hochladen und bearbeiten.',
+    pendingTextWithQuota:
+      '{title} Lade mindestens 1 private Miniatur hoch ({used}/{max} Bilder genutzt), damit eine Moderation dein Konto prüfen und freigeben kann. Forum, Nachrichten und öffentliche/leihbare Uploads werden nach der Freigabe freigeschaltet.',
     profileCheckFailed: 'Profilprüfung fehlgeschlagen: {error}',
     checkApproval: 'Freigabestatus prüfen',
+    inviteCodePlaceholder: 'Einladungscode',
+    inviteCodeAria: 'Einladungscode für sofortige Freigabe',
+    redeemInviteBtn: 'Einlösen',
   },
   filters: {
     regionAria: 'Miniaturen suchen und filtern',
@@ -123,6 +128,10 @@ export const de = {
     allSystems: 'Alle Systeme',
     location: 'Standort',
     allLocations: 'Alle Standorte',
+    visibility: 'Sichtbarkeit',
+    visibilityAll: 'Alle',
+    visibilityPublic: 'Öffentlich',
+    visibilityPrivate: 'Privat',
     filterByTags: 'Nach Tags filtern',
     findTagPlaceholder: 'Tag suchen...',
     filterTagChipsAria: 'Tag-Filter durchsuchen',
@@ -297,7 +306,7 @@ export const de = {
     demoHint:
       'Demo-Modus: Melde dich mit einem beliebigen Passwort als {admin} (Admin) an, um das offene Konto {pending} freizuschalten, oder nutze „Zugang anfragen“.',
     signUpNote:
-      'Erstelle einen Benutzernamen, bestätige deine E-Mail-Adresse und warte auf die Freigabe durch einen Admin.',
+      'Erstelle einen Benutzernamen und bestätige deine E-Mail-Adresse. Du kannst sofort bis zu 5 private Bilder hochladen — mindestens 1 Upload ist erforderlich, bevor eine Moderation dein Konto für öffentliche Uploads, Forum und Nachrichten freigeben kann.',
     forgotNote:
       'Gib deinen Benutzernamen oder deine bestätigte E-Mail-Adresse ein. Das Zurücksetzen des Passworts ist erst nach bestätigter E-Mail möglich.',
     usernameOrEmail: 'Benutzername oder E-Mail',
@@ -309,6 +318,14 @@ export const de = {
     passwordLabel: 'Passwort',
     forgotPassword: 'Passwort vergessen?',
     confirmPasswordLabel: 'Passwort bestätigen',
+    inviteCodeLabel: 'Einladungscode (optional)',
+    inviteCodePlaceholder: 'z. B. MAVIS-K7P9Q2',
+    inviteCodeHint:
+      'Hast du einen Einladungscode von einem Admin oder deiner Spielgruppe? Gib ihn für die sofortige Freigabe ein.',
+    inviteCodeInvalid:
+      'Dieser Einladungscode ist ungültig, abgelaufen oder bereits vollständig aufgebraucht.',
+    inviteApprovedToast: 'Konto erstellt und per Einladungscode freigegeben!',
+    inviteRedeemedToast: 'Einladungscode eingelöst! Dein Konto ist jetzt freigegeben.',
     resendConfirmation: 'Bestätigungs-E-Mail erneut senden',
     backToSignIn: 'Zurück zur Anmeldung',
     sendResetLink: 'Link zum Zurücksetzen senden',
@@ -347,6 +364,7 @@ export const de = {
     adminForUsers: 'Admin-Rechte sind erforderlich, um Mitwirkende zu verwalten.',
     signInForPreview: 'Melde dich mit einem Moderator-Konto an, um die Kosmetik-Vorschau zu sehen.',
     signInForAccount: 'Melde dich an, um deine Kontoeinstellungen zu verwalten.',
+    approvedForMessages: 'Für Direktnachrichten ist ein freigegebenes Konto erforderlich.',
   },
   users: {
     title: 'Mitwirkende verwalten',
@@ -385,6 +403,53 @@ export const de = {
     approvedToast: '{username} freigegeben!',
     updateFailed: 'Mitwirkenden-Status konnte nicht aktualisiert werden.',
     loadFailed: 'Profile konnten nicht geladen werden.',
+    viewProfileBtn: 'Profil ansehen',
+    uploadsCountSingular: '1 Upload',
+    uploadsCountPlural: '{count} Uploads',
+    approveRequiresUploadError:
+      'Nutzer:innen müssen mindestens eine Miniatur hochladen, bevor sie freigegeben werden können.',
+    approveRequiresUploadHint: 'Mindestens 1 Upload vor der Freigabe erforderlich.',
+    tabsAria: 'Bereiche der Mitgliederverwaltung',
+    tabContributors: 'Mitwirkende',
+    tabInvites: 'Einladungscodes',
+    inviteSetupNotice:
+      'Für Einladungscodes muss zunächst die neueste Supabase-Datenbankmigration eingespielt werden.',
+    inviteLabelField: 'Bezeichnung (optional)',
+    inviteLabelPlaceholder: 'z. B. Spieleabend Zürich',
+    inviteCodeField: 'Eigener Code (optional)',
+    inviteCodeFieldPlaceholder: 'Leer lassen für Zufallscode',
+    inviteMaxUsesField: 'Max. Nutzungen (optional)',
+    inviteUnlimitedPlaceholder: 'Unbegrenzt',
+    inviteExpiresField: 'Gültig in Tagen (optional)',
+    inviteNeverExpiresPlaceholder: 'Unbegrenzt',
+    inviteCreateBtn: 'Einladungscode erstellen',
+    inviteCreatingBtn: 'Wird erstellt...',
+    inviteCreatedToast: 'Einladungscode {code} erstellt!',
+    inviteCreateFailed: 'Einladungscode konnte nicht erstellt werden.',
+    inviteLoadFailed: 'Einladungscodes konnten nicht geladen werden.',
+    inviteLoading: 'Einladungscodes werden geladen...',
+    inviteEmpty:
+      'Noch keine Einladungscodes vorhanden. Erstelle oben einen Code für sofortige Freigaben.',
+    inviteStatusActive: 'Aktiv',
+    inviteStatusRevoked: 'Widerrufen',
+    inviteStatusExpired: 'Abgelaufen',
+    inviteStatusExhausted: 'Aufgebraucht',
+    inviteUsesUnlimited: '{used} Nutzungen • Unbegrenzt',
+    inviteUsesLimited: '{used} / {max} Nutzungen',
+    inviteExpiresOn: 'Läuft ab am {date}',
+    inviteNoExpiry: 'Kein Ablaufdatum',
+    inviteCreatedBy: 'Von {name}',
+    inviteCopyLinkBtn: 'Link kopieren',
+    inviteLinkCopiedToast: 'Einladungslink für {code} kopiert!',
+    inviteReactivateBtn: 'Reaktivieren',
+    inviteRevokeBtn: 'Widerrufen',
+    inviteRevokedToast: 'Einladungscode {code} widerrufen.',
+    inviteReactivatedToast: 'Einladungscode {code} reaktiviert.',
+    inviteDeleteBtn: 'Löschen',
+    inviteDeleteConfirmTitle: 'Einladungscode löschen?',
+    inviteDeleteConfirmMessage:
+      'Einladungscode {code} löschen? Bereits freigegebene Konten bleiben unverändert.',
+    inviteDeletedToast: 'Einladungscode {code} gelöscht.',
   },
   editor: {
     addTitle: 'Miniatur hinzufügen',
@@ -430,6 +495,15 @@ export const de = {
     subtitleLabel: 'Stat-Block-Untertitel',
     subtitlePlaceholder: 'z. B. Kleiner Humanoider (Goblinoid)',
     lendableLabel: 'Für Freunde ausleihbar (deaktivieren für „Nur Ausstellung“)',
+    publicLabel: 'Öffentlich (für alle im Kompendium sichtbar)',
+    visibilityHint:
+      'Deaktivieren, um diesen Upload privat zu halten (nur für dich, Moderation und Admins sichtbar). Private Uploads können nicht verliehen werden.',
+    privateLendableDisabledHint: 'Private Uploads können nicht verliehen werden.',
+    pendingUploadNotice:
+      'Wartet auf Freigabe: Du hast {used}/{max} private Bilder genutzt. Uploads sind bis zur Freigabe zwingend privat und nicht ausleihbar (mindestens 1 Upload erforderlich).',
+    unapprovedImageLimitError:
+      'Nicht freigegebene Konten können höchstens {max} private Bilder hochladen. Entferne ein Bild oder warte auf die Freigabe.',
+    blockedUploadToast: 'Dein Konto ist gesperrt und kann keine Miniaturen hochladen.',
     tagsLabel: 'Tags',
     tagInputPlaceholder: 'Tag eingeben und Enter drücken (z. B. painted, boss)...',
     quickAdd: 'Schnellwahl:',
@@ -704,6 +778,8 @@ export const de = {
   },
   account: {
     title: 'Kontoeinstellungen',
+    pendingRulesNotice:
+      'Ausstehendes Konto: Du kannst jetzt bis zu 5 private Bilder hochladen. Forum-Beiträge, Direktnachrichten sowie öffentliche/leihbare Uploads werden nach der Freigabe durch eine Moderation aktiviert (mindestens 1 Upload erforderlich).',
     closeAria: 'Kontoeinstellungen schließen',
     profileModalTitle: 'Profil',
     profileModalCloseAria: 'Profileinstellungen schließen',
@@ -902,6 +978,10 @@ export const de = {
     saveFailed: 'Änderungen an der Liste konnten nicht gespeichert werden.',
     favFailed: 'Favoriten konnten nicht aktualisiert werden.',
   },
+  visibility: {
+    privateBadge: 'Privat',
+    privateTooltip: 'Privat — nur für dich, Moderation und Admins sichtbar',
+  },
   profile: {
     backToCompendium: '← Zurück zum Kompendium',
     editProfile: 'Profil bearbeiten',
@@ -916,6 +996,10 @@ export const de = {
     closeAria: 'Profil schließen',
     copyLinkAria: 'Link zum Profil kopieren',
     shareLabel: 'Profil',
+    unavailableNotice:
+      'Dieses Profil ist nicht öffentlich sichtbar. Noch nicht freigegebene Konten können nur vom Besitzer, der Moderation und Admins angesehen werden.',
+    pendingNotice:
+      'Wartet auf Freigabe: Dieses Profil und seine privaten Uploads sind bis zur Freigabe nur für den Besitzer, die Moderation und Admins sichtbar.',
     subtitleDefault: 'Mitwirkenden-Profil',
     subtitleWithDate: 'Mitglied seit {date}',
     locationHeading: 'Standort & Übergabe',
@@ -1497,6 +1581,8 @@ export const de = {
     publishBtn: 'Veröffentlichen',
     loading: 'Beiträge werden geladen...',
     empty: 'Keine Beiträge passen zu deinen Filtern.',
+    pendingNotice:
+      'Dein Konto wartet auf Freigabe. Du kannst das Forum bereits lesen — Beiträge und Antworten werden freigeschaltet, sobald du mindestens 1 private Miniatur hochgeladen hast und freigegeben wurdest.',
     pinnedPill: 'Angepinnt',
     lockedPill: 'Gesperrt',
     pinBtn: 'Anpinnen',
@@ -1546,6 +1632,12 @@ export const de = {
     unreadAria: '{count} ungelesene Nachrichten',
   },
   validation: {
+    inviteCodeRequired: 'Bitte gib einen Einladungscode ein.',
+    inviteCodeFormat:
+      'Einladungscodes müssen 4–32 Zeichen lang sein (Buchstaben, Zahlen, Bindestrich oder Unterstrich).',
+    inviteLabelLength: 'Die Bezeichnung darf höchstens 80 Zeichen lang sein.',
+    inviteMaxUsesInvalid: 'Die max. Nutzungen müssen eine ganze Zahl zwischen 1 und 10000 sein.',
+    inviteExpiresInvalid: 'Die Gültigkeit muss eine ganze Zahl zwischen 1 und 365 Tagen sein.',
     contestTitleLength: 'Der Titel muss zwischen 3 und 100 Zeichen lang sein.',
     contestThemeLength: 'Das Thema muss zwischen 2 und 100 Zeichen lang sein.',
     contestDescLength: 'Die Beschreibung darf höchstens 1000 Zeichen lang sein.',
@@ -1603,6 +1695,10 @@ export const de = {
     readBlobError: 'Komprimierte Bilddaten konnten nicht gelesen werden.',
   },
   store: {
+    superAdminsOnlyInvites: 'Nur Super-Admins können Einladungscodes verwalten.',
+    inviteMigrationRequired:
+      'Für Einladungscodes muss die neueste Supabase-Datenbankmigration eingespielt werden.',
+    inviteCodeDuplicate: 'Ein Einladungscode mit genau diesem Text existiert bereits.',
     credentialsRequired: 'Bitte gib sowohl einen Benutzernamen als auch ein Passwort ein.',
     usernameTakenSignIn:
       'Dieser Benutzername ist bereits vergeben. Bitte melde dich stattdessen an.',

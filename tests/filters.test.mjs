@@ -19,6 +19,7 @@ import { SEED_LOANS, SEED_MINIATURES } from '../js/seed-data.js';
 import {
   buildBorrowedQuantityMap,
   buildFilterSearch,
+  buildInviteUrl,
   buildLoansStateFingerprint,
   buildModalSearch,
   buildSharedLibraryUrl,
@@ -26,12 +27,15 @@ import {
   canContribute,
   canEditMiniature,
   canRequestBorrow,
+  canUploadMiniatures,
   categorizeLoansForUser,
   collectDistinctTags,
   collectFacets,
   computeCollectionStats,
   containsEmoji,
+  countMiniatureImages,
   countUnreadMessages,
+  countUserUploadedImages,
   describeAvailability,
   displayNameFromUser,
   expandLocalizedSearchQuery,
@@ -42,10 +46,12 @@ import {
   formatAiRateLimitMessage,
   formatCoarseLocation,
   formatModelInfoLinkLabel,
+  generateRandomInviteCode,
   getDetailNavigationState,
   getEffectiveMiniatureLocation,
   getEmailConfirmationState,
   getImageNavigationState,
+  getInviteCodeStatus,
   getMiniatureAvailability,
   getMiniatureImages,
   getPaginationRange,
@@ -61,11 +67,13 @@ import {
   isMyMiniaturesFilterActive,
   isRealEmail,
   normalizeAdditionalImages,
+  normalizeInviteCode,
   normalizeTag,
   normalizeTags,
   paginateItems,
   parseAuthCallbackParams,
   parseFilterParams,
+  parseInviteCodeParam,
   parseModalRoute,
   partitionOwnerFacets,
   CONTEST_PHASE_DEFAULTS,
@@ -90,6 +98,8 @@ import {
   validateForumCommentInput,
   validateForumPostInput,
   validateGameListingInput,
+  validateInviteCodeCreateInput,
+  validateInviteCodeFormat,
   validateLibraryInput,
   validateModelInfoUrl,
   validatePasswordChange,
@@ -108,10 +118,13 @@ import {
   isMissingAdditionalImagesColumnError,
   isMissingFeedbackCommentsTableError,
   isMissingFollowsTableError,
+  isMissingInviteCodesSchemaError,
   isMissingModelInfoUrlColumnError,
+  normalizeServerStatsPayload,
   sanitizeContestRecord,
   sanitizeFeedbackCommentRecord,
   sanitizeFeedbackRecord,
+  sanitizeInviteCodeRecord,
   sanitizeMiniatureRecord,
   sanitizePublicContributorRecord,
   sanitizeWinningMiniatureRecord,
@@ -1453,6 +1466,7 @@ test('parseFilterParams parses defaults, multi-value owners/tags, and ignores in
       system: '',
       location: '',
       availability: '',
+      visibility: '',
       tags: [],
       tagMode: 'and',
       sortBy: 'name-asc',
@@ -1474,6 +1488,7 @@ test('parseFilterParams parses defaults, multi-value owners/tags, and ignores in
       system: 'Warhammer Age of Sigmar',
       location: '',
       availability: 'available',
+      visibility: '',
       tags: ['boss', 'flying', 'painted'],
       tagMode: 'or',
       sortBy: 'newest',
@@ -3337,4 +3352,213 @@ test('createLocalFollowsAdapter persists deduplicated follows and toggles cleanl
       delete globalThis.localStorage;
     }
   }
+});
+
+test('invite code helpers normalize, validate, generate, evaluate status, and build links (#11)', () => {
+  assert.equal(normalizeInviteCode('  mavis-k7 p9  '), 'MAVIS-K7P9');
+  assert.equal(normalizeInviteCode(null), '');
+
+  assert.deepEqual(validateInviteCodeFormat(''), { valid: true, value: '', error: '' });
+  assert.equal(validateInviteCodeFormat('', { required: true }).valid, false);
+  assert.equal(validateInviteCodeFormat('ab').valid, false);
+  assert.equal(validateInviteCodeFormat('bad!code').valid, false);
+  assert.deepEqual(validateInviteCodeFormat(' mavis-2027_a '), {
+    valid: true,
+    value: 'MAVIS-2027_A',
+    error: '',
+  });
+
+  const generated = generateRandomInviteCode('zurich');
+  assert.match(generated, /^ZURICH-[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{6}$/);
+
+  const validCreate = validateInviteCodeCreateInput({
+    code: ' club-night ',
+    label: 'Friday Table',
+    maxUses: '15',
+    expiresInDays: '30',
+  });
+  assert.deepEqual(validCreate, {
+    valid: true,
+    value: {
+      code: 'CLUB-NIGHT',
+      label: 'Friday Table',
+      maxUses: 15,
+      expiresInDays: 30,
+    },
+    error: '',
+  });
+  assert.equal(validateInviteCodeCreateInput({ maxUses: '0' }).valid, false);
+  assert.equal(validateInviteCodeCreateInput({ expiresInDays: '400' }).valid, false);
+  assert.equal(validateInviteCodeCreateInput({ label: 'x'.repeat(81) }).valid, false);
+
+  const now = Date.parse('2027-01-02T12:00:00Z');
+  assert.equal(getInviteCodeStatus({ is_active: true, uses_count: 1, max_uses: 5 }, now), 'active');
+  assert.equal(getInviteCodeStatus({ is_active: false, uses_count: 0 }, now), 'revoked');
+  assert.equal(
+    getInviteCodeStatus(
+      { is_active: true, uses_count: 0, expires_at: '2027-01-01T00:00:00Z' },
+      now
+    ),
+    'expired'
+  );
+  assert.equal(
+    getInviteCodeStatus({ is_active: true, uses_count: 5, max_uses: 5 }, now),
+    'exhausted'
+  );
+
+  assert.equal(parseInviteCodeParam('?invite=mavis-k7p9q2&foo=1'), 'MAVIS-K7P9Q2');
+  assert.equal(parseInviteCodeParam('?invite=x!'), '');
+  assert.equal(parseInviteCodeParam('?foo=1'), '');
+  assert.equal(
+    buildInviteUrl('https://mavisminiatures.example/', '/', 'mavis-abc123'),
+    'https://mavisminiatures.example/?invite=MAVIS-ABC123'
+  );
+});
+
+test('sanitizeInviteCodeRecord, isMissingInviteCodesSchemaError, and normalizeServerStatsPayload (#1, #11)', () => {
+  assert.equal(sanitizeInviteCodeRecord(null), null);
+  const rec = sanitizeInviteCodeRecord({
+    id: 'inv-1',
+    code: ' mavis-demo ',
+    label: ' Demo ',
+    max_uses: '10',
+    uses_count: '2',
+    is_active: true,
+    created_by_name: ' Mavis ',
+  });
+  assert.equal(rec.code, 'MAVIS-DEMO');
+  assert.equal(rec.label, 'Demo');
+  assert.equal(rec.max_uses, 10);
+  assert.equal(rec.uses_count, 2);
+  assert.equal(rec.created_by_name, 'Mavis');
+
+  assert.equal(
+    isMissingInviteCodesSchemaError({ code: '42P01', message: 'relation missing' }),
+    true
+  );
+  assert.equal(isMissingInviteCodesSchemaError({ code: 'PGRST205', message: 'not found' }), true);
+  assert.equal(
+    isMissingInviteCodesSchemaError({
+      code: '42703',
+      message: 'column public.invite_codes.foo does not exist',
+    }),
+    true
+  );
+  assert.equal(isMissingInviteCodesSchemaError({ code: '23505', message: 'duplicate key' }), false);
+
+  assert.equal(normalizeServerStatsPayload(null), null);
+  assert.deepEqual(
+    normalizeServerStatsPayload({
+      unique_count: 10,
+      total_units: 20,
+      painted_count: 15,
+      lendable_count: 18,
+      display_only_count: 2,
+      available_count: 14,
+      borrowed_count: 4,
+      borrowed_units: 4,
+    }),
+    {
+      uniqueCount: 10,
+      totalUnits: 20,
+      paintedCount: 15,
+      paintedPercent: 75,
+      lendableCount: 18,
+      displayOnlyCount: 2,
+      availableCount: 14,
+      borrowedCount: 4,
+      borrowedUnits: 4,
+    }
+  );
+  assert.equal(normalizeServerStatsPayload({ total_units: 0, painted_count: 0 }).paintedPercent, 0);
+});
+
+test('private vs public visibility and unapproved upload rules (#62)', () => {
+  const pending = { id: 'u-pending', username: 'Newbie', approved: false, is_blocked: false };
+  const blocked = { id: 'u-blocked', username: 'Banned', approved: false, is_blocked: true };
+  const approved = { id: 'u-ok', username: 'Alex', approved: true, is_blocked: false };
+
+  assert.equal(canUploadMiniatures(null), false);
+  assert.equal(canUploadMiniatures(blocked), false);
+  assert.equal(canUploadMiniatures(pending), true);
+  assert.equal(canUploadMiniatures(approved), true);
+
+  const privateOwn = {
+    id: 'm1',
+    name: 'Private Test',
+    owner: 'Newbie',
+    owner_id: 'u-pending',
+    created_by: 'u-pending',
+    is_public: false,
+    lendable: true,
+    additional_images: [{ url: 'https://example.com/2.jpg' }],
+  };
+  const publicOwn = {
+    id: 'm2',
+    name: 'Public Own',
+    owner: 'Newbie',
+    owner_id: 'u-pending',
+    created_by: 'u-pending',
+    is_public: true,
+    lendable: true,
+  };
+  const otherPrivate = {
+    id: 'm3',
+    name: 'Other Private',
+    owner: 'Alex',
+    owner_id: 'u-ok',
+    created_by: 'u-ok',
+    is_public: false,
+    lendable: false,
+  };
+
+  assert.equal(countMiniatureImages(privateOwn), 2);
+  assert.equal(countMiniatureImages(publicOwn), 1);
+  assert.equal(countUserUploadedImages([privateOwn, publicOwn, otherPrivate], pending), 3);
+  assert.equal(
+    countUserUploadedImages([privateOwn, publicOwn, otherPrivate], pending, {
+      excludeMiniatureId: 'm1',
+    }),
+    1
+  );
+
+  // Unapproved users can edit/delete only their own private miniatures
+  assert.equal(canEditMiniature(privateOwn, pending), true);
+  assert.equal(canEditMiniature(publicOwn, pending), false);
+  assert.equal(canEditMiniature(otherPrivate, pending), false);
+  assert.equal(canEditMiniature(privateOwn, blocked), false);
+
+  // Private miniatures are never lendable or borrowable
+  const privAvail = getMiniatureAvailability(privateOwn, []);
+  assert.equal(privAvail.lendable, false);
+  assert.equal(privAvail.status, 'not-lendable');
+  assert.equal(canRequestBorrow(otherPrivate, pending, { lendable: true, availableQty: 1 }), false);
+  assert.equal(
+    canRequestBorrow(otherPrivate, approved, { lendable: true, availableQty: 1 }),
+    false
+  );
+
+  // Sanitizer defaults is_public to true and forces lendable false when private
+  const sanitizedPriv = sanitizeMiniatureRecord(privateOwn);
+  assert.equal(sanitizedPriv.is_public, false);
+  assert.equal(sanitizedPriv.lendable, false);
+  const sanitizedPub = sanitizeMiniatureRecord({ id: 'm4', name: 'Hero', owner: 'Alex' });
+  assert.equal(sanitizedPub.is_public, true);
+  assert.equal(sanitizedPub.lendable, true);
+
+  // Filter & URL round-trip support visibility
+  const all = [privateOwn, publicOwn, otherPrivate];
+  assert.deepEqual(
+    filterMiniatures(all, { visibility: 'public' }).map((m) => m.id),
+    ['m2']
+  );
+  assert.deepEqual(
+    filterMiniatures(all, { visibility: 'private' }).map((m) => m.id),
+    ['m3', 'm1']
+  );
+  assert.equal(parseFilterParams('?vis=private').filters.visibility, 'private');
+  assert.equal(parseFilterParams('?vis=public').filters.visibility, 'public');
+  assert.equal(parseFilterParams('?vis=invalid').filters.visibility, '');
+  assert.equal(buildFilterSearch('', { visibility: 'private' }), '?vis=private');
+  assert.equal(buildFilterSearch('?vis=private', { visibility: '' }), '');
 });

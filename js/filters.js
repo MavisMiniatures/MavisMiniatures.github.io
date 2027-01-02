@@ -634,7 +634,7 @@ export function buildBorrowedQuantityMap(entries) {
  */
 export function getMiniatureAvailability(mini, loanData = []) {
   const total = Math.max(1, Number.parseInt(mini?.quantity, 10) || 1);
-  const lendable = mini?.lendable !== false;
+  const lendable = mini?.is_public !== false && mini?.lendable !== false;
   const activeLoans = [];
   let borrowedQty = 0;
   let pendingCount = 0;
@@ -726,6 +726,7 @@ export function filterMiniatures(miniatures, state = {}, loans = [], collections
     system = '',
     location = '',
     availability = '',
+    visibility = '',
     tags = [],
     tagMode = 'and',
     sortBy = 'name-asc',
@@ -742,6 +743,7 @@ export function filterMiniatures(miniatures, state = {}, loans = [], collections
   const selectedSystem = String(system).trim().toLowerCase();
   const selectedLocation = String(location).trim().toLowerCase();
   const selectedAvailability = String(availability).trim().toLowerCase();
+  const selectedVisibility = String(visibility).trim().toLowerCase();
   const selectedTags = normalizeTags(tags);
   const selectedLibraryId = String(libraryId ?? '').trim();
   const contributorsByName = collections?.contributorsByName || null;
@@ -798,6 +800,9 @@ export function filterMiniatures(miniatures, state = {}, loans = [], collections
         .toLowerCase();
       if (miniSystem !== selectedSystem) return false;
     }
+
+    if (selectedVisibility === 'public' && mini.is_public === false) return false;
+    if (selectedVisibility === 'private' && mini.is_public !== false) return false;
 
     const effectiveLocation =
       selectedLocation || q
@@ -892,6 +897,60 @@ export function canContribute(profile) {
 }
 
 /**
+ * Returns true when a signed-in user can upload miniature images (approved users
+ * for public/private entries, and unapproved unblocked users for up to 5 private images).
+ * @param {object|null|undefined} profile
+ * @returns {boolean}
+ */
+export function canUploadMiniatures(profile) {
+  return Boolean(profile && !profile.is_blocked);
+}
+
+/**
+ * Counts how many total images (cover + additional images) belong to a miniature record.
+ * @param {object|null|undefined} mini
+ * @returns {number}
+ */
+export function countMiniatureImages(mini) {
+  if (!mini) return 0;
+  return 1 + normalizeAdditionalImages(mini.additional_images).length;
+}
+
+/**
+ * Counts total uploaded images across miniatures owned or created by a profile.
+ * @param {Array<object>} miniatures
+ * @param {object|null|undefined} profile
+ * @param {{ excludeMiniatureId?: string|null }} [options={}]
+ * @returns {number}
+ */
+export function countUserUploadedImages(miniatures, profile, { excludeMiniatureId = null } = {}) {
+  if (!profile) return 0;
+  const uid = String(profile.id ?? '').trim();
+  const nameKey = String(profile.username ?? '')
+    .trim()
+    .toLowerCase();
+  const excludeId = excludeMiniatureId ? String(excludeMiniatureId).trim() : '';
+  let total = 0;
+
+  for (const mini of Array.isArray(miniatures) ? miniatures : []) {
+    if (!mini) continue;
+    if (excludeId && String(mini.id ?? '') === excludeId) continue;
+    const ownerId = String(mini.owner_id ?? '').trim();
+    const createdBy = String(mini.created_by ?? '').trim();
+    const ownerName = String(mini.owner ?? '')
+      .trim()
+      .toLowerCase();
+    const belongsToUser =
+      (uid && (ownerId === uid || createdBy === uid)) ||
+      (!ownerId && nameKey && ownerName === nameKey);
+    if (belongsToUser) {
+      total += countMiniatureImages(mini);
+    }
+  }
+  return total;
+}
+
+/**
  * Returns true when a contributor profile is blocked by a moderator or admin.
  * @param {object|null|undefined} profile
  * @returns {boolean}
@@ -948,24 +1007,27 @@ export function isModerator(profile) {
  * @returns {boolean}
  */
 export function canEditMiniature(mini, profile) {
-  if (!mini || !canContribute(profile)) return false;
+  if (!mini || !profile || profile.is_blocked) return false;
   if (isAdmin(profile)) return true;
 
-  if (mini.created_by && profile.id && mini.created_by === profile.id) {
-    return true;
-  }
-
+  const isCreator = Boolean(mini.created_by && profile.id && mini.created_by === profile.id);
+  const isOwnerId = Boolean(mini.owner_id && profile.id && mini.owner_id === profile.id);
   const miniOwner = String(mini.owner ?? '')
     .trim()
     .toLowerCase();
   const profileName = String(profile.username ?? '')
     .trim()
     .toLowerCase();
-  if (miniOwner && profileName && miniOwner === profileName) {
-    return true;
+  const isOwnerName = Boolean(
+    !mini.owner_id && miniOwner && profileName && miniOwner === profileName
+  );
+  const isOwner = isCreator || isOwnerId || isOwnerName;
+
+  if (canContribute(profile)) {
+    return isOwner;
   }
 
-  return false;
+  return Boolean(isOwner && mini.is_public === false);
 }
 
 /**
@@ -1004,6 +1066,7 @@ export function isMiniatureOwner(mini, profile) {
  */
 export function canRequestBorrow(mini, profile, avail) {
   if (!mini || !canContribute(profile)) return false;
+  if (mini.is_public === false) return false;
   if (isMiniatureOwner(mini, profile)) return false;
   return Boolean(avail && avail.lendable && avail.availableQty > 0);
 }
@@ -1492,6 +1555,7 @@ export function categorizeLoansForUser(loans, miniaturesById, profile) {
 }
 
 const VALID_AVAILABILITY_FILTERS = new Set(['available', 'borrowed', 'display-only']);
+const VALID_VISIBILITY_FILTERS = new Set(['public', 'private']);
 const VALID_SORT_OPTIONS = new Set(['name-asc', 'name-desc', 'newest', 'owner']);
 
 function collectMultiParamValues(params, key) {
@@ -1535,6 +1599,11 @@ export function parseFilterParams(search = '') {
     .toLowerCase();
   const availability = VALID_AVAILABILITY_FILTERS.has(rawAvail) ? rawAvail : '';
 
+  const rawVis = String(params.get('vis') ?? '')
+    .trim()
+    .toLowerCase();
+  const visibility = VALID_VISIBILITY_FILTERS.has(rawVis) ? rawVis : '';
+
   const tags = normalizeTags(collectMultiParamValues(params, 'tags'));
 
   const rawTagMode = String(params.get('tagMode') ?? '')
@@ -1565,6 +1634,7 @@ export function parseFilterParams(search = '') {
       system,
       location,
       availability,
+      visibility,
       tags,
       tagMode,
       sortBy,
@@ -1593,6 +1663,7 @@ export function buildFilterSearch(currentSearch = '', filters = {}, page = 1) {
     'system',
     'loc',
     'avail',
+    'vis',
     'tags',
     'tagMode',
     'sort',
@@ -1647,6 +1718,13 @@ export function buildFilterSearch(currentSearch = '', filters = {}, page = 1) {
     .toLowerCase();
   if (VALID_AVAILABILITY_FILTERS.has(avail)) {
     params.set('avail', avail);
+  }
+
+  const vis = String(filters?.visibility ?? '')
+    .trim()
+    .toLowerCase();
+  if (VALID_VISIBILITY_FILTERS.has(vis)) {
+    params.set('vis', vis);
   }
 
   const tags = normalizeTags(filters?.tags);
@@ -2800,4 +2878,164 @@ export function expandLocalizedSearchQuery(rawQuery) {
     }
   }
   return clean;
+}
+
+const INVITE_CODE_REGEX = /^[A-Z0-9][A-Z0-9_-]{3,31}$/;
+const INVITE_CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+
+/**
+ * Normalizes an invite code by trimming, removing whitespace, and uppercasing.
+ * @param {string|null|undefined} raw
+ * @returns {string}
+ */
+export function normalizeInviteCode(raw) {
+  return String(raw ?? '')
+    .trim()
+    .replace(/\s+/g, '')
+    .toUpperCase();
+}
+
+/**
+ * Validates an invite code format. Empty input is allowed when `required` is false.
+ * @param {string|null|undefined} raw
+ * @param {{ required?: boolean }} [options={}]
+ * @returns {{ valid: boolean, value: string, error: string }}
+ */
+export function validateInviteCodeFormat(raw, { required = false } = {}) {
+  const value = normalizeInviteCode(raw);
+  if (!value) {
+    if (required) {
+      return { valid: false, value: '', error: t('validation.inviteCodeRequired') };
+    }
+    return { valid: true, value: '', error: '' };
+  }
+  if (!INVITE_CODE_REGEX.test(value)) {
+    return { valid: false, value, error: t('validation.inviteCodeFormat') };
+  }
+  return { valid: true, value, error: '' };
+}
+
+/**
+ * Generates a readable random uppercase invite code excluding ambiguous characters.
+ * @param {string} [prefix='MAVIS']
+ * @returns {string}
+ */
+export function generateRandomInviteCode(prefix = 'MAVIS') {
+  const cleanPrefix = normalizeInviteCode(prefix).replace(/[^A-Z0-9]/g, '') || 'MAVIS';
+  const length = 6;
+  let suffix = '';
+  const cryptoObj = globalThis.crypto;
+  if (cryptoObj && typeof cryptoObj.getRandomValues === 'function') {
+    const buf = new Uint8Array(length);
+    cryptoObj.getRandomValues(buf);
+    for (let i = 0; i < length; i++) {
+      suffix += INVITE_CODE_ALPHABET[buf[i] % INVITE_CODE_ALPHABET.length];
+    }
+  } else {
+    for (let i = 0; i < length; i++) {
+      suffix += INVITE_CODE_ALPHABET[Math.floor(Math.random() * INVITE_CODE_ALPHABET.length)];
+    }
+  }
+  return `${cleanPrefix.slice(0, 12)}-${suffix}`;
+}
+
+/**
+ * Validates admin input for creating a new invite code.
+ * @param {object} [input={}]
+ * @returns {{ valid: boolean, value: object|null, error: string }}
+ */
+export function validateInviteCodeCreateInput(input = {}) {
+  const codeCheck = validateInviteCodeFormat(input.code, { required: false });
+  if (!codeCheck.valid) {
+    return { valid: false, value: null, error: codeCheck.error };
+  }
+
+  const label = String(input.label ?? '').trim();
+  if (label.length > 80) {
+    return { valid: false, value: null, error: t('validation.inviteLabelLength') };
+  }
+
+  const rawMaxUses = String(input.maxUses ?? '').trim();
+  let maxUses = null;
+  if (rawMaxUses !== '') {
+    const parsed = Number.parseInt(rawMaxUses, 10);
+    if (!Number.isFinite(parsed) || String(parsed) !== rawMaxUses || parsed < 1 || parsed > 10000) {
+      return { valid: false, value: null, error: t('validation.inviteMaxUsesInvalid') };
+    }
+    maxUses = parsed;
+  }
+
+  const rawExpiresDays = String(input.expiresInDays ?? '').trim();
+  let expiresInDays = null;
+  if (rawExpiresDays !== '') {
+    const parsed = Number.parseInt(rawExpiresDays, 10);
+    if (
+      !Number.isFinite(parsed) ||
+      String(parsed) !== rawExpiresDays ||
+      parsed < 1 ||
+      parsed > 365
+    ) {
+      return { valid: false, value: null, error: t('validation.inviteExpiresInvalid') };
+    }
+    expiresInDays = parsed;
+  }
+
+  return {
+    valid: true,
+    value: {
+      code: codeCheck.value,
+      label: label || null,
+      maxUses,
+      expiresInDays,
+    },
+    error: '',
+  };
+}
+
+/**
+ * Computes the effective status of an invite code record.
+ * @param {object|null|undefined} invite
+ * @param {number} [nowMs=Date.now()]
+ * @returns {'revoked'|'expired'|'exhausted'|'active'}
+ */
+export function getInviteCodeStatus(invite, nowMs = Date.now()) {
+  if (!invite || invite.is_active === false) return 'revoked';
+  if (invite.expires_at) {
+    const exp = Date.parse(invite.expires_at);
+    if (Number.isFinite(exp) && exp <= nowMs) return 'expired';
+  }
+  const maxUses =
+    invite.max_uses === null || invite.max_uses === undefined ? null : Number(invite.max_uses);
+  const usesCount = Number(invite.uses_count ?? 0);
+  if (maxUses !== null && Number.isFinite(maxUses) && usesCount >= maxUses) {
+    return 'exhausted';
+  }
+  return 'active';
+}
+
+/**
+ * Parses an optional `?invite=CODE` query parameter from a URL search string.
+ * @param {string} [search='']
+ * @returns {string}
+ */
+export function parseInviteCodeParam(search = '') {
+  const params = new URLSearchParams(String(search ?? ''));
+  const raw = params.get('invite');
+  if (!raw) return '';
+  const check = validateInviteCodeFormat(raw, { required: false });
+  return check.valid ? check.value : '';
+}
+
+/**
+ * Builds a clean shareable signup URL containing an invite code.
+ * @param {string} origin
+ * @param {string} pathname
+ * @param {string} code
+ * @returns {string}
+ */
+export function buildInviteUrl(origin, pathname, code) {
+  const cleanCode = normalizeInviteCode(code);
+  const base = `${String(origin ?? '').replace(/\/+$/, '')}${String(pathname ?? '/')}`;
+  if (!cleanCode) return base;
+  return `${base}?invite=${encodeURIComponent(cleanCode)}`;
 }

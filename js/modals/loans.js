@@ -8,6 +8,7 @@ import {
 } from '../filters.js';
 import { renderRichText, t } from '../i18n.js';
 import { activateModal, deactivateModal } from '../modal-a11y.js';
+import { refreshServerFacets } from '../gallery.js';
 import { createUsernameNode } from '../username-symbols.js';
 import { reconcileBorrowBag, renderBorrowBagPanel } from './borrow-bag.js';
 import {
@@ -82,6 +83,9 @@ export async function refreshLoans({ silent = false, forceRender = true } = {}) 
       }
 
       reconcileBorrowBag({ notify: silent && changed });
+      if (changed && state.serverSearchActive) {
+        await refreshServerFacets();
+      }
       renderLoansButton();
       onRenderCb();
       if (state.selectedMiniature && !els.detailModal.classList.contains('hidden')) {

@@ -24,6 +24,7 @@ import { collectCommunityGameStores, collectCommunityPlaces } from './locations.
 import { getBorrowBagQuantity } from './modals/borrow-bag.js';
 import {
   els,
+  findMiniatureById,
   getFallbackSvgUrl,
   rememberMiniatures,
   resolveImageUrl,
@@ -157,6 +158,7 @@ export function applyFiltersFromUrl(search = window.location.search) {
   state.filters.system = filters.system;
   state.filters.location = String(filters.location ?? '');
   state.filters.availability = filters.availability;
+  state.filters.visibility = String(filters.visibility ?? '');
   state.filters.tags = filters.tags;
   state.filters.tagMode = filters.tagMode;
   state.filters.sortBy = filters.sortBy;
@@ -174,6 +176,7 @@ export function applyFiltersFromUrl(search = window.location.search) {
   els.sizeSelect.value = filters.size;
   els.systemSelect.value = filters.system;
   if (els.locationSelect) els.locationSelect.value = filters.location || '';
+  if (els.visibilitySelect) els.visibilitySelect.value = filters.visibility || '';
   els.availabilitySelect.value = filters.availability;
   els.sortSelect.value = filters.sortBy;
 }
@@ -188,6 +191,7 @@ function hasActiveFilters() {
     f.system ||
     f.location ||
     f.availability ||
+    f.visibility ||
     f.tags.length > 0 ||
     f.favouritesOnly ||
     f.libraryId ||
@@ -228,6 +232,7 @@ export function clearAllFilters() {
   state.filters.system = '';
   state.filters.location = '';
   state.filters.availability = '';
+  state.filters.visibility = '';
   state.filters.tags = [];
   state.filters.tagMode = 'and';
   state.filters.sortBy = 'name-asc';
@@ -247,6 +252,7 @@ export function clearAllFilters() {
   els.sizeSelect.value = '';
   els.systemSelect.value = '';
   if (els.locationSelect) els.locationSelect.value = '';
+  if (els.visibilitySelect) els.visibilitySelect.value = '';
   els.availabilitySelect.value = '';
   els.sortSelect.value = 'name-asc';
   els.ownerFilterInput.value = '';
@@ -265,7 +271,11 @@ function getOwnerAutocompleteOptions(facets) {
     options.push({
       value: '',
       label: allOwnersLabel,
-      count: query ? null : state.miniatures.length,
+      count: query
+        ? null
+        : state.serverSearchActive
+          ? state.serverTotalCount
+          : state.miniatures.length,
     });
   }
 
@@ -388,6 +398,7 @@ function renderFiltersFacet(facets) {
   const activeFiltersCount =
     state.filters.owners.length +
     (state.filters.availability ? 1 : 0) +
+    (state.filters.visibility ? 1 : 0) +
     (state.filters.system ? 1 : 0) +
     (state.filters.location ? 1 : 0);
   els.filtersActiveBadge.textContent = t('filters.activeCount', { count: activeFiltersCount });
@@ -570,6 +581,14 @@ function buildMiniatureCard(mini) {
   });
   media.appendChild(img);
 
+  if (mini.is_public === false) {
+    const privBadge = document.createElement('span');
+    privBadge.className = 'private-badge';
+    privBadge.textContent = `🔒 ${t('visibility.privateBadge')}`;
+    privBadge.title = t('visibility.privateTooltip');
+    privBadge.setAttribute('aria-label', t('visibility.privateBadge'));
+    media.appendChild(privBadge);
+  }
   const isFav = state.favouriteIds instanceof Set && state.favouriteIds.has(mini.id);
   const favBtn = document.createElement('button');
   favBtn.type = 'button';
@@ -654,9 +673,7 @@ function buildMiniatureCard(mini) {
   const ownerAvatarEl = document.createElement('span');
   const ownerProfile = decor.ownerProfile;
   const avatarMini = ownerProfile?.avatar_miniature_id
-    ? state.miniaturesById?.get(ownerProfile.avatar_miniature_id) ||
-      state.miniatures.find((m) => m.id === ownerProfile.avatar_miniature_id) ||
-      null
+    ? findMiniatureById(ownerProfile.avatar_miniature_id)
     : null;
   const ownerAvatarUrl = ownerProfile?.avatar_url
     ? resolveImageUrl(ownerProfile.avatar_url)
@@ -681,14 +698,16 @@ function buildMiniatureCard(mini) {
       currentProfile: state.profile,
       explicitProfile: ownerProfile,
     });
-    const ownerMinis = state.miniatures.filter(
-      (m) =>
-        m &&
-        m.is_active !== false &&
-        String(m.owner ?? '')
-          .trim()
-          .toLowerCase() === String(mini.owner).trim().toLowerCase()
-    );
+    const ownerMinis = state.serverSearchActive
+      ? []
+      : state.miniatures.filter(
+          (m) =>
+            m &&
+            m.is_active !== false &&
+            String(m.owner ?? '')
+              .trim()
+              .toLowerCase() === String(mini.owner).trim().toLowerCase()
+        );
     const ownerSymbol = resolveActiveUsernameSymbol(resolvedOwnerProfile, ownerMinis);
     if (ownerSymbol) {
       ownerBadge.appendChild(createUsernameSymbolElement(ownerSymbol));
@@ -921,7 +940,7 @@ function renderCollectionStatsBar(stats, isMyScope) {
   );
 }
 
-function computeScopedIdsForServer() {
+export function computeScopedIdsForServer() {
   let idList = null;
   if (state.filters.favouritesOnly) {
     idList = state.favouriteIds instanceof Set ? Array.from(state.favouriteIds) : [];
@@ -938,6 +957,70 @@ function computeScopedIdsForServer() {
     idList = idList === null ? [...rawSharedIds] : idList.filter((id) => sharedSet.has(id));
   }
   return idList;
+}
+
+function enrichServerStats(rawStats) {
+  const base = rawStats || {
+    uniqueCount: 0,
+    totalUnits: 0,
+    paintedCount: 0,
+    paintedPercent: 0,
+    lendableCount: 0,
+    displayOnlyCount: 0,
+    availableCount: 0,
+    borrowedCount: 0,
+    borrowedUnits: 0,
+  };
+  const ownerKey = String(state.profile?.username ?? '')
+    .trim()
+    .toLowerCase();
+  const ownerFacet = ownerKey
+    ? state.serverFacets?.owners?.find(
+        (o) =>
+          String(o.value ?? '')
+            .trim()
+            .toLowerCase() === ownerKey
+      )
+    : null;
+  return {
+    ...base,
+    myMiniCount: ownerFacet ? (ownerFacet.unit_count ?? ownerFacet.count ?? 0) : 0,
+    myPendingIncomingCount: ownerKey
+      ? state.loans.filter(
+          (l) =>
+            l.status === 'pending' &&
+            String(l.owner_name ?? '')
+              .trim()
+              .toLowerCase() === ownerKey
+        ).length
+      : 0,
+  };
+}
+
+export function applyServerSearchResult(res, { syncUrl = true } = {}) {
+  rememberMiniatures(res.items);
+  state.serverFilteredCount = res.totalCount;
+  state.serverTotalPages = res.totalPages;
+  state.serverFilteredStats = res.stats || state.serverFacets?.stats || null;
+  const startItem = res.totalCount === 0 ? 0 : (res.page - 1) * res.pageSize + 1;
+  const endItem = Math.min(res.totalCount, res.page * res.pageSize);
+  const pageInfo = {
+    items: res.items,
+    currentPage: res.page,
+    totalPages: res.totalPages,
+    totalItems: res.totalCount,
+    startItem,
+    endItem,
+    hasPrev: res.page > 1,
+    hasNext: res.page < res.totalPages,
+  };
+  const totalAll = Math.max(state.serverTotalCount || 0, res.totalCount);
+  const isMyScope = isMyMiniaturesFilterActive(state.filters, state.profile);
+  renderCollectionStatsBar(enrichServerStats(state.serverFilteredStats), isMyScope);
+  applyGalleryPageOutput(res.items, res.totalCount, totalAll, pageInfo);
+  if (syncUrl && state.dataLoaded) {
+    syncFilterUrl(state.filters, pageInfo.currentPage, 'replace');
+  }
 }
 
 function applyGalleryPageOutput(items, totalFiltered, totalAll, pageInfo) {
@@ -1003,7 +1086,7 @@ export async function refreshServerFacets() {
   }
 }
 
-export function render({ syncUrl = true } = {}) {
+export function render({ syncUrl = true, initialServerPage = null } = {}) {
   els.galleryGrid.removeAttribute('aria-busy');
   lastFacets =
     state.serverSearchActive && state.serverFacets
@@ -1012,36 +1095,12 @@ export function render({ syncUrl = true } = {}) {
   renderFacets(lastFacets);
 
   const isMyScope = isMyMiniaturesFilterActive(state.filters, state.profile);
-  const fullStats =
-    state.serverSearchActive && state.serverFacets?.stats
-      ? {
-          ...state.serverFacets.stats,
-          myMiniCount: (() => {
-            const ownerFacet = state.serverFacets.owners.find(
-              (o) =>
-                String(o.value ?? '')
-                  .trim()
-                  .toLowerCase() ===
-                String(state.profile?.username ?? '')
-                  .trim()
-                  .toLowerCase()
-            );
-            return ownerFacet ? (ownerFacet.unit_count ?? ownerFacet.count ?? 0) : 0;
-          })(),
-          myPendingIncomingCount: state.loans.filter(
-            (l) =>
-              l.status === 'pending' &&
-              String(l.owner_name ?? '')
-                .trim()
-                .toLowerCase() ===
-                String(state.profile?.username ?? '')
-                  .trim()
-                  .toLowerCase()
-          ).length,
-        }
-      : computeCollectionStats(state.miniatures, state.availability, state.loans, state.profile);
-  const scopedStats =
-    isMyScope && !state.serverSearchActive
+  const fullStats = state.serverSearchActive
+    ? enrichServerStats(state.serverFacets?.stats)
+    : computeCollectionStats(state.miniatures, state.availability, state.loans, state.profile);
+  const scopedStats = state.serverSearchActive
+    ? enrichServerStats(state.serverFilteredStats || state.serverFacets?.stats)
+    : isMyScope
       ? computeCollectionStats(
           state.miniatures.filter(
             (m) =>
@@ -1090,6 +1149,10 @@ export function render({ syncUrl = true } = {}) {
   renderCollectionStatsBar(scopedStats, isMyScope);
 
   if (state.serverSearchActive && typeof store.searchMiniatures === 'function') {
+    if (initialServerPage && !initialServerPage.fallback) {
+      applyServerSearchResult(initialServerPage, { syncUrl });
+      return;
+    }
     const seq = ++gallerySearchSeq;
     const scopedIds = computeScopedIdsForServer();
     const expandedQuery = expandLocalizedSearchQuery(state.filters.query);
@@ -1105,6 +1168,7 @@ export function render({ syncUrl = true } = {}) {
         system: state.filters.system,
         location: state.filters.location,
         availability: state.filters.availability,
+        visibility: state.filters.visibility,
         tags: state.filters.tags,
         tagMode: state.filters.tagMode,
         ids: scopedIds,
@@ -1119,26 +1183,7 @@ export function render({ syncUrl = true } = {}) {
           render({ syncUrl: false });
           return;
         }
-        rememberMiniatures(res.items);
-        state.serverFilteredCount = res.totalCount;
-        state.serverTotalPages = res.totalPages;
-        const startItem = res.totalCount === 0 ? 0 : (res.page - 1) * res.pageSize + 1;
-        const endItem = Math.min(res.totalCount, res.page * res.pageSize);
-        const pageInfo = {
-          items: res.items,
-          currentPage: res.page,
-          totalPages: res.totalPages,
-          totalItems: res.totalCount,
-          startItem,
-          endItem,
-          hasPrev: res.page > 1,
-          hasNext: res.page < res.totalPages,
-        };
-        const totalAll = Math.max(state.serverTotalCount || 0, res.totalCount);
-        applyGalleryPageOutput(res.items, res.totalCount, totalAll, pageInfo);
-        if (syncUrl && state.dataLoaded) {
-          syncFilterUrl(state.filters, pageInfo.currentPage, 'replace');
-        }
+        applyServerSearchResult(res, { syncUrl });
       })
       .catch(() => {
         if (seq !== gallerySearchSeq) return;
@@ -1244,35 +1289,14 @@ export function wireGalleryEvents({
       state.statsBarOpen = !state.statsBarOpen;
       saveStatsOpenPref(state.statsBarOpen);
       const isMyScope = isMyMiniaturesFilterActive(state.filters, state.profile);
-      const fullStats = computeCollectionStats(
-        state.miniatures,
-        state.availability,
-        state.loans,
-        state.profile
-      );
-      const scopedStats = !state.serverSearchActive
-        ? computeCollectionStats(
+      const scopedStats = state.serverSearchActive
+        ? enrichServerStats(state.serverFilteredStats || state.serverFacets?.stats)
+        : computeCollectionStats(
             state.filteredMiniatures ?? state.miniatures,
             state.availability,
             state.loans,
             state.profile
-          )
-        : isMyScope
-          ? computeCollectionStats(
-              state.miniatures.filter(
-                (m) =>
-                  String(m.owner ?? '')
-                    .trim()
-                    .toLowerCase() ===
-                  String(state.profile?.username ?? '')
-                    .trim()
-                    .toLowerCase()
-              ),
-              state.availability,
-              state.loans,
-              state.profile
-            )
-          : fullStats;
+          );
       renderCollectionStatsBar(scopedStats, isMyScope);
     });
   }
@@ -1324,6 +1348,12 @@ export function wireGalleryEvents({
 
   els.locationSelect?.addEventListener('change', (e) => {
     state.filters.location = e.target.value;
+    state.currentPage = 1;
+    render();
+  });
+
+  els.visibilitySelect?.addEventListener('change', (e) => {
+    state.filters.visibility = e.target.value;
     state.currentPage = 1;
     render();
   });

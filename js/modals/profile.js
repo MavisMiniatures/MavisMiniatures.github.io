@@ -11,12 +11,16 @@ import {
   describeAvailability,
   getEffectiveMiniatureLocation,
   getMiniatureAvailability,
+  isModerator,
 } from '../filters.js';
 import { t, tp, translateCreatureType, translateSize } from '../i18n.js';
 import {
   copyShareUrl,
   els,
+  ensureOwnerMiniaturesLoaded,
+  findMiniatureById,
   getFallbackSvgUrl,
+  getMiniaturesMap,
   resolveImageUrl,
   showToast,
   state,
@@ -33,6 +37,7 @@ let onOpenPublicLibraryCb = () => {};
 let onFollowChangedCb = () => {};
 let activeProfileUsername = '';
 let followsLoadSeq = 0;
+const moderatedProfileCache = new Map();
 
 export function isFollowingUser(userId) {
   return Boolean(
@@ -142,6 +147,9 @@ function getContributorProfileByName(username) {
   if (state.contributorsByName instanceof Map && state.contributorsByName.has(key)) {
     return state.contributorsByName.get(key);
   }
+  if (moderatedProfileCache.has(key)) {
+    return moderatedProfileCache.get(key);
+  }
   if (
     state.profile &&
     String(state.profile.username ?? '')
@@ -189,6 +197,14 @@ function buildProfileMiniCard(mini) {
   });
   media.appendChild(img);
 
+  if (mini.is_public === false) {
+    const privBadge = document.createElement('span');
+    privBadge.className = 'private-badge';
+    privBadge.textContent = `🔒 ${t('visibility.privateBadge')}`;
+    privBadge.title = t('visibility.privateTooltip');
+    privBadge.setAttribute('aria-label', t('visibility.privateBadge'));
+    media.appendChild(privBadge);
+  }
   if (mini.quantity > 1) {
     const qty = document.createElement('span');
     qty.className = 'qty-badge';
@@ -251,7 +267,7 @@ export function renderProfilePage() {
   const targetName = activeProfileUsername;
   const targetKey = targetName.trim().toLowerCase();
   const contrib = getContributorProfileByName(targetName);
-  const minis = state.miniatures
+  const minis = Array.from(getMiniaturesMap().values())
     .filter(
       (m) =>
         String(m.owner ?? '')
@@ -266,6 +282,26 @@ export function renderProfilePage() {
       (state.profile?.username &&
         String(state.profile.username).trim().toLowerCase() === targetKey))
   );
+
+  const isUnavailable = !contrib && !isOwnProfile;
+  els.profilePrivateNotice?.classList.toggle('hidden', !isUnavailable);
+  els.profileHeroCard?.classList.toggle('hidden', isUnavailable);
+  els.profileStatsGrid?.classList.toggle('hidden', isUnavailable);
+  els.profileMinisGrid?.classList.toggle('hidden', isUnavailable);
+  els.profileShowcaseSection?.classList.toggle('hidden', isUnavailable);
+  if (isUnavailable) {
+    els.profilePendingNotice?.classList.add('hidden');
+    if (els.profileEditBtn) els.profileEditBtn.classList.add('hidden');
+    if (els.profileFollowBtn) els.profileFollowBtn.classList.add('hidden');
+    if (els.profileMessageBtn) els.profileMessageBtn.classList.add('hidden');
+    if (els.profileFilterOwnerBtn) els.profileFilterOwnerBtn.classList.add('hidden');
+    return;
+  }
+
+  const isPendingProfile = Boolean(
+    (isOwnProfile && !canContribute(state.profile)) || (contrib && contrib.approved === false)
+  );
+  els.profilePendingNotice?.classList.toggle('hidden', !isPendingProfile);
   if (els.profileEditBtn) {
     els.profileEditBtn.classList.toggle('hidden', !isOwnProfile);
   }
@@ -327,8 +363,7 @@ export function renderProfilePage() {
 
   if (els.profileAvatarWrap) {
     const avatarMini = contrib?.avatar_miniature_id
-      ? minis.find((m) => m.id === contrib.avatar_miniature_id) ||
-        state.miniatures.find((m) => m.id === contrib.avatar_miniature_id)
+      ? findMiniatureById(contrib.avatar_miniature_id)
       : null;
     const nameStr = String(contrib?.username || targetName).trim();
     const avatarImageUrl = contrib?.avatar_url
@@ -676,29 +711,31 @@ export function openProfilePage(username, { historyMode = 'push' } = {}) {
   els.decorationsPreviewPage?.classList.add('hidden');
   els.profilePage.classList.remove('hidden');
   renderProfilePage();
-  if (state.serverSearchActive && typeof store.searchMiniatures === 'function') {
+  const targetKey = clean.toLowerCase();
+  if (
+    !getContributorProfileByName(clean) &&
+    isModerator(state.profile) &&
+    typeof store.getProfileByUsernameForModeration === 'function'
+  ) {
     store
-      .searchMiniatures({ owners: [clean], page: 1, pageSize: 500 })
-      .then((res) => {
-        if (
-          res &&
-          !res.fallback &&
-          Array.isArray(res.items) &&
-          activeProfileUsername.toLowerCase() === clean.toLowerCase()
-        ) {
-          const existingIds = new Set(state.miniatures.map((m) => m.id));
-          let added = false;
-          for (const item of res.items) {
-            if (item && item.id) {
-              state.miniaturesById?.set(item.id, item);
-              if (!existingIds.has(item.id)) {
-                state.miniatures.push(item);
-                existingIds.add(item.id);
-                added = true;
-              }
-            }
+      .getProfileByUsernameForModeration(clean)
+      .then((found) => {
+        if (found) {
+          moderatedProfileCache.set(targetKey, found);
+          if (activeProfileUsername.toLowerCase() === targetKey) {
+            renderProfilePage();
           }
-          if (added) renderProfilePage();
+        }
+      })
+      .catch(() => {
+        // Non-fatal
+      });
+  }
+  if (state.serverSearchActive && typeof store.searchMiniatures === 'function') {
+    ensureOwnerMiniaturesLoaded(clean)
+      .then(() => {
+        if (activeProfileUsername.toLowerCase() === clean.toLowerCase()) {
+          renderProfilePage();
         }
       })
       .catch(() => {

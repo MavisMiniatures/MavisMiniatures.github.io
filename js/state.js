@@ -43,6 +43,7 @@ export const state = {
   miniaturesById: new Map(),
   serverSearchActive: false,
   serverFacets: null,
+  serverFilteredStats: null,
   serverTotalCount: 0,
   serverFilteredCount: 0,
   serverTotalPages: 1,
@@ -62,6 +63,7 @@ export const state = {
     system: '',
     location: '',
     availability: '',
+    visibility: '',
     tags: [],
     tagMode: 'and',
     sortBy: 'name-asc',
@@ -151,6 +153,10 @@ export const els = {
   dismissDemoBtn: document.getElementById('dismissDemoBtn'),
   pendingBanner: document.getElementById('pendingBanner'),
   pendingBannerText: document.getElementById('pendingBannerText'),
+  pendingInviteForm: document.getElementById('pendingInviteForm'),
+  pendingInviteInput: document.getElementById('pendingInviteInput'),
+  pendingInviteSubmitBtn: document.getElementById('pendingInviteSubmitBtn'),
+  pendingInviteError: document.getElementById('pendingInviteError'),
   checkApprovalBtn: document.getElementById('checkApprovalBtn'),
   contestBanner: document.getElementById('contestBanner'),
   contestBannerBadge: document.getElementById('contestBannerBadge'),
@@ -163,6 +169,8 @@ export const els = {
   availabilitySelect: document.getElementById('availabilitySelect'),
   systemSelect: document.getElementById('systemSelect'),
   locationSelect: document.getElementById('locationSelect'),
+  visibilityFilterWrap: document.getElementById('visibilityFilterWrap'),
+  visibilitySelect: document.getElementById('visibilitySelect'),
   sortSelect: document.getElementById('sortSelect'),
   filtersSectionToggle: document.getElementById('filtersSectionToggle'),
   filtersToggleChevron: document.getElementById('filtersToggleChevron'),
@@ -215,6 +223,7 @@ export const els = {
   detailNextBtn: document.getElementById('detailNextBtn'),
   detailNavCounter: document.getElementById('detailNavCounter'),
   detailImg: document.getElementById('detailImg'),
+  detailPrivateBadge: document.getElementById('detailPrivateBadge'),
   detailImgPrevBtn: document.getElementById('detailImgPrevBtn'),
   detailImgNextBtn: document.getElementById('detailImgNextBtn'),
   detailImgCounter: document.getElementById('detailImgCounter'),
@@ -279,6 +288,8 @@ export const els = {
   forgotPasswordBtn: document.getElementById('forgotPasswordBtn'),
   loginPasswordConfirmWrap: document.getElementById('loginPasswordConfirmWrap'),
   loginPasswordConfirm: document.getElementById('loginPasswordConfirm'),
+  loginInviteCodeWrap: document.getElementById('loginInviteCodeWrap'),
+  loginInviteCode: document.getElementById('loginInviteCode'),
   loginNotice: document.getElementById('loginNotice'),
   loginNoticeText: document.getElementById('loginNoticeText'),
   loginNoticeActions: document.getElementById('loginNoticeActions'),
@@ -288,11 +299,25 @@ export const els = {
   usersModal: document.getElementById('usersModal'),
   usersRefreshBtn: document.getElementById('usersRefreshBtn'),
   usersCloseBtn: document.getElementById('usersCloseBtn'),
+  usersTabs: document.getElementById('usersTabs'),
+  tabUsersContributors: document.getElementById('tabUsersContributors'),
+  tabUsersInvites: document.getElementById('tabUsersInvites'),
+  usersContributorsPanel: document.getElementById('usersContributorsPanel'),
+  usersInvitesPanel: document.getElementById('usersInvitesPanel'),
   usersSearchInput: document.getElementById('usersSearchInput'),
   usersSummary: document.getElementById('usersSummary'),
   usersError: document.getElementById('usersError'),
   usersList: document.getElementById('usersList'),
   usersPagination: document.getElementById('usersPagination'),
+  inviteCodesSetupNotice: document.getElementById('inviteCodesSetupNotice'),
+  inviteCreateForm: document.getElementById('inviteCreateForm'),
+  inviteLabelInput: document.getElementById('inviteLabelInput'),
+  inviteCodeInput: document.getElementById('inviteCodeInput'),
+  inviteMaxUsesInput: document.getElementById('inviteMaxUsesInput'),
+  inviteExpiresDaysInput: document.getElementById('inviteExpiresDaysInput'),
+  inviteCreateError: document.getElementById('inviteCreateError'),
+  inviteCreateSubmitBtn: document.getElementById('inviteCreateSubmitBtn'),
+  inviteCodesList: document.getElementById('inviteCodesList'),
   editorModal: document.getElementById('editorModal'),
   editorTitle: document.getElementById('editorTitle'),
   editorCloseBtn: document.getElementById('editorCloseBtn'),
@@ -329,6 +354,10 @@ export const els = {
   editorSystem: document.getElementById('editorSystem'),
   editorSubtitle: document.getElementById('editorSubtitle'),
   editorQuantity: document.getElementById('editorQuantity'),
+  editorIsPublicWrap: document.getElementById('editorIsPublicWrap'),
+  editorIsPublic: document.getElementById('editorIsPublic'),
+  editorVisibilityHint: document.getElementById('editorVisibilityHint'),
+  editorPendingNotice: document.getElementById('editorPendingNotice'),
   editorLendable: document.getElementById('editorLendable'),
   editorActiveTags: document.getElementById('editorActiveTags'),
   editorTagInput: document.getElementById('editorTagInput'),
@@ -408,6 +437,7 @@ export const els = {
   loansBagPanel: document.getElementById('loansBagPanel'),
   accountModal: document.getElementById('accountModal'),
   accountSubtitle: document.getElementById('accountSubtitle'),
+  accountPendingInfo: document.getElementById('accountPendingInfo'),
   accountCloseBtn: document.getElementById('accountCloseBtn'),
   profileSettingsModal: document.getElementById('profileSettingsModal'),
   profileSettingsSubtitle: document.getElementById('profileSettingsSubtitle'),
@@ -477,6 +507,8 @@ export const els = {
   compendiumView: document.getElementById('compendiumView'),
   profilePage: document.getElementById('profilePage'),
   profileBackBtn: document.getElementById('profileBackBtn'),
+  profilePrivateNotice: document.getElementById('profilePrivateNotice'),
+  profilePendingNotice: document.getElementById('profilePendingNotice'),
   profileEditBtn: document.getElementById('profileEditBtn'),
   profileMessageBtn: document.getElementById('profileMessageBtn'),
   profileAvatarWrap: document.getElementById('profileAvatarWrap'),
@@ -555,6 +587,7 @@ export const els = {
   forumRefreshBtn: document.getElementById('forumRefreshBtn'),
   forumCloseBtn: document.getElementById('forumCloseBtn'),
   forumSetupNotice: document.getElementById('forumSetupNotice'),
+  forumPendingNotice: document.getElementById('forumPendingNotice'),
   forumFilterCategory: document.getElementById('forumFilterCategory'),
   forumSearchInput: document.getElementById('forumSearchInput'),
   forumNewToggleBtn: document.getElementById('forumNewToggleBtn'),
@@ -756,6 +789,16 @@ export function cleanAuthCallbackUrl() {
   window.history.replaceState(window.history.state, '', nextUrl);
 }
 
+export function clearInviteCodeUrl() {
+  if (typeof window === 'undefined' || !window.history || !window.location) return;
+  const params = new URLSearchParams(window.location.search);
+  if (!params.has('invite')) return;
+  params.delete('invite');
+  const search = params.toString();
+  const nextUrl = `${window.location.pathname}${search ? `?${search}` : ''}${window.location.hash}`;
+  window.history.replaceState(window.history.state, '', nextUrl);
+}
+
 export function rememberMiniatures(items) {
   if (!(state.miniaturesById instanceof Map)) {
     state.miniaturesById = new Map();
@@ -765,6 +808,95 @@ export function rememberMiniatures(items) {
       state.miniaturesById.set(m.id, m);
     }
   }
+}
+
+export function findMiniatureById(id) {
+  const cleanId = String(id ?? '').trim();
+  if (!cleanId) return null;
+  if (state.miniaturesById instanceof Map && state.miniaturesById.has(cleanId)) {
+    return state.miniaturesById.get(cleanId);
+  }
+  return state.miniatures.find((m) => m && m.id === cleanId) || null;
+}
+
+export async function ensureMiniaturesByIdsLoaded(ids) {
+  if (!state.serverSearchActive || typeof store.searchMiniatures !== 'function') {
+    return 0;
+  }
+  const missing = Array.from(
+    new Set(
+      (Array.isArray(ids) ? ids : [])
+        .map((id) => String(id ?? '').trim())
+        .filter((id) => id && !state.miniaturesById?.has(id))
+    )
+  );
+  if (missing.length === 0) return 0;
+
+  let added = 0;
+  const CHUNK = 500;
+  for (let i = 0; i < missing.length; i += CHUNK) {
+    const chunk = missing.slice(i, i + CHUNK);
+    try {
+      const res = await store.searchMiniatures({
+        ids: chunk,
+        page: 1,
+        pageSize: chunk.length,
+      });
+      if (res && !res.fallback && Array.isArray(res.items)) {
+        for (const item of res.items) {
+          if (item && item.id && !state.miniaturesById?.has(item.id)) {
+            added += 1;
+          }
+        }
+        rememberMiniatures(res.items);
+      }
+    } catch {
+      // Non-fatal hydration error
+    }
+  }
+  return added;
+}
+
+export async function ensureOwnerMiniaturesLoaded(ownerName) {
+  const clean = String(ownerName ?? '').trim();
+  if (!clean) return [];
+  const ownerKey = clean.toLowerCase();
+
+  if (!state.serverSearchActive || typeof store.searchMiniatures !== 'function') {
+    return Array.from(getMiniaturesMap().values()).filter(
+      (m) =>
+        m &&
+        String(m.owner ?? '')
+          .trim()
+          .toLowerCase() === ownerKey
+    );
+  }
+
+  let page = 1;
+  let totalPages = 1;
+  try {
+    while (page <= totalPages && page <= 10) {
+      const res = await store.searchMiniatures({
+        owners: [clean],
+        page,
+        pageSize: 500,
+      });
+      if (!res || res.fallback || !Array.isArray(res.items)) break;
+      rememberMiniatures(res.items);
+      totalPages = Math.max(1, Number(res.totalPages) || 1);
+      page += 1;
+    }
+  } catch {
+    // Non-fatal hydration error
+  }
+
+  return Array.from(getMiniaturesMap().values()).filter(
+    (m) =>
+      m &&
+      String(m.owner ?? '')
+        .trim()
+        .toLowerCase() === ownerKey
+  );
 }
 
 export function getMiniaturesMap() {

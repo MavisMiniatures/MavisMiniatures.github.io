@@ -2,9 +2,12 @@ import { CONFIG, SUGGESTED_TAGS } from '../config.js';
 import {
   canContribute,
   canEditMiniature,
+  canUploadMiniatures,
+  countUserUploadedImages,
   displayNameFromUser,
   getMiniatureImages,
   isAdmin,
+  isBlocked,
   normalizeAdditionalImages,
   normalizeTag,
   sanitizeAiNameHint,
@@ -12,7 +15,17 @@ import {
 } from '../filters.js';
 import { t } from '../i18n.js';
 import { activateModal, deactivateModal } from '../modal-a11y.js';
-import { els, isSafeImageUrl, rememberMiniatures, showToast, state, store } from '../state.js';
+import {
+  els,
+  findMiniatureById,
+  getMiniaturesMap,
+  isSafeImageUrl,
+  rememberMiniatures,
+  showToast,
+  state,
+  store,
+} from '../state.js';
+import { refreshServerFacets } from '../gallery.js';
 import { captureError } from '../telemetry.js';
 
 const AI_AUTO_PREF_KEY = 'mavis_ai_autofill_auto';
@@ -21,6 +34,73 @@ let onSavedCb = () => {};
 let onOpenCameraCb = () => {};
 let onRequireLoginCb = () => {};
 let editorSubmitMode = 'close';
+
+function getEditorMaxImages() {
+  if (canContribute(state.profile)) {
+    return CONFIG.MAX_MINIATURE_IMAGES;
+  }
+  const existingId = els.editorId?.value || null;
+  const usedOther = countUserUploadedImages(
+    Array.from(getMiniaturesMap().values()),
+    state.profile,
+    {
+      excludeMiniatureId: existingId,
+    }
+  );
+  return Math.max(0, CONFIG.UNAPPROVED_MAX_IMAGES - usedOther);
+}
+
+function syncEditorVisibilityUI() {
+  const approved = canContribute(state.profile);
+  const existingId = els.editorId?.value || null;
+  if (els.editorPendingNotice) {
+    if (!approved && state.user && !isBlocked(state.profile)) {
+      const usedOther = countUserUploadedImages(
+        Array.from(getMiniaturesMap().values()),
+        state.profile,
+        { excludeMiniatureId: existingId }
+      );
+      const totalUsed = Math.min(
+        CONFIG.UNAPPROVED_MAX_IMAGES,
+        usedOther + state.editorImages.length
+      );
+      els.editorPendingNotice.textContent = t('editor.pendingUploadNotice', {
+        used: totalUsed,
+        max: CONFIG.UNAPPROVED_MAX_IMAGES,
+      });
+      els.editorPendingNotice.classList.remove('hidden');
+    } else {
+      els.editorPendingNotice.classList.add('hidden');
+    }
+  }
+
+  if (els.editorIsPublic) {
+    if (!approved) {
+      els.editorIsPublic.checked = false;
+      els.editorIsPublic.disabled = true;
+    } else {
+      els.editorIsPublic.disabled = false;
+    }
+    els.editorIsPublic.closest('.checkbox-row')?.classList.toggle('is-disabled', !approved);
+  }
+
+  const isPublic = Boolean(approved && els.editorIsPublic?.checked);
+  if (els.editorLendable) {
+    if (!isPublic) {
+      els.editorLendable.checked = false;
+      els.editorLendable.disabled = true;
+    } else {
+      els.editorLendable.disabled = false;
+    }
+    els.editorLendable.closest('.checkbox-row')?.classList.toggle('is-disabled', !isPublic);
+  }
+
+  if (els.editorVisibilityHint) {
+    els.editorVisibilityHint.textContent = isPublic
+      ? t('editor.visibilityHint')
+      : t('editor.privateLendableDisabledHint');
+  }
+}
 
 function renderEditorTags() {
   els.editorActiveTags.replaceChildren();
@@ -54,8 +134,14 @@ function renderEditorTags() {
   }
 
   const allSuggestions = new Set(SUGGESTED_TAGS);
-  for (const mini of state.miniatures) {
-    for (const tag of mini.tags) allSuggestions.add(tag);
+  if (state.serverSearchActive && Array.isArray(state.serverFacets?.tags)) {
+    for (const tagItem of state.serverFacets.tags) {
+      if (tagItem?.value) allSuggestions.add(tagItem.value);
+    }
+  } else {
+    for (const mini of state.miniatures) {
+      for (const tag of mini.tags) allSuggestions.add(tag);
+    }
   }
   const available = Array.from(allSuggestions)
     .filter((tag) => !state.editorTags.includes(tag))
@@ -262,6 +348,7 @@ function renderEditorImagesStrip() {
     tile.appendChild(controls);
     els.editorImagesStrip.appendChild(tile);
   });
+  syncEditorVisibilityUI();
 }
 
 function loadAiAutoPref() {
@@ -430,7 +517,8 @@ export function handleSelectedFiles(fileList) {
       skippedInvalid += 1;
       continue;
     }
-    if (state.editorImages.length >= CONFIG.MAX_MINIATURE_IMAGES) {
+    const maxImages = getEditorMaxImages();
+    if (state.editorImages.length >= maxImages) {
       hitCap = true;
       break;
     }
@@ -450,7 +538,12 @@ export function handleSelectedFiles(fileList) {
     showToast(t('editor.chooseImageToast'), true);
   }
   if (hitCap) {
-    showToast(t('editor.maxImagesToast', { max: CONFIG.MAX_MINIATURE_IMAGES }), true);
+    showToast(
+      canContribute(state.profile)
+        ? t('editor.maxImagesToast', { max: CONFIG.MAX_MINIATURE_IMAGES })
+        : t('editor.unapprovedImageLimitError', { max: CONFIG.UNAPPROVED_MAX_IMAGES }),
+      true
+    );
   }
   if (added === 0) return;
 
@@ -482,8 +575,14 @@ function addEditorImageUrl(rawUrl) {
     els.editorError.classList.remove('hidden');
     return false;
   }
-  if (state.editorImages.length >= CONFIG.MAX_MINIATURE_IMAGES) {
-    showToast(t('editor.maxImagesToast', { max: CONFIG.MAX_MINIATURE_IMAGES }), true);
+  const maxImages = getEditorMaxImages();
+  if (state.editorImages.length >= maxImages) {
+    showToast(
+      canContribute(state.profile)
+        ? t('editor.maxImagesToast', { max: CONFIG.MAX_MINIATURE_IMAGES })
+        : t('editor.unapprovedImageLimitError', { max: CONFIG.UNAPPROVED_MAX_IMAGES }),
+      true
+    );
     return false;
   }
   if (state.editorImages.some((img) => img.url === url)) {
@@ -508,7 +607,7 @@ export function refreshEditorModalLanguage() {
   if (els.editorModal.classList.contains('hidden')) return;
   const existingId = els.editorId.value || null;
   if (existingId) {
-    const mini = state.miniatures.find((m) => m.id === existingId);
+    const mini = findMiniatureById(existingId);
     els.editorTitle.textContent = t('editor.editTitle', {
       name: mini?.name || els.editorName.value,
     });
@@ -537,8 +636,8 @@ export function openEditorModal(mini = null) {
     onRequireLoginCb();
     return;
   }
-  if (!canContribute(state.profile)) {
-    showToast(t('editor.pendingApprovalToast'), true);
+  if (!canUploadMiniatures(state.profile)) {
+    showToast(t('editor.blockedUploadToast'), true);
     return;
   }
   if (mini && !canEditMiniature(mini, state.profile)) {
@@ -577,7 +676,11 @@ export function openEditorModal(mini = null) {
     els.editorSystem.value = mini.system || '';
     els.editorSubtitle.value = mini.subtitle || '';
     els.editorQuantity.value = String(mini.quantity || 1);
-    els.editorLendable.checked = mini.lendable !== false;
+    if (els.editorIsPublic) {
+      els.editorIsPublic.checked = canContribute(state.profile) && mini.is_public !== false;
+    }
+    els.editorLendable.checked =
+      canContribute(state.profile) && mini.is_public !== false && mini.lendable !== false;
     els.editorNotes.value = mini.notes || '';
     if (els.editorLocationOverride) {
       els.editorLocationOverride.value = mini.location_override || '';
@@ -607,7 +710,10 @@ export function openEditorModal(mini = null) {
     els.editorId.value = '';
     els.editorOwner.value = state.profile?.username || displayNameFromUser(state.user);
     els.editorQuantity.value = '1';
-    els.editorLendable.checked = true;
+    if (els.editorIsPublic) {
+      els.editorIsPublic.checked = canContribute(state.profile);
+    }
+    els.editorLendable.checked = canContribute(state.profile);
     if (els.editorLocationOverride) {
       els.editorLocationOverride.value = '';
     }
@@ -621,6 +727,7 @@ export function openEditorModal(mini = null) {
   }
 
   renderEditorTags();
+  syncEditorVisibilityUI();
   updateAiAutofillButtonState();
   els.editorModal.classList.remove('hidden');
   activateModal(els.editorModal, { initialFocusEl: els.editorName });
@@ -651,6 +758,7 @@ export function wireEditorEvents({
   els.addMiniBtn.addEventListener('click', () => openEditorModal(null));
   els.editorCloseBtn.addEventListener('click', closeEditorModal);
   els.editorCancelBtn.addEventListener('click', closeEditorModal);
+  els.editorIsPublic?.addEventListener('change', syncEditorVisibilityUI);
   els.editorModal.addEventListener('click', (e) => {
     if (e.target === els.editorModal) closeEditorModal();
   });
@@ -768,7 +876,7 @@ export function wireEditorEvents({
     const existingId = els.editorId.value || null;
     const addAnother = !existingId && editorSubmitMode === 'add-another';
     editorSubmitMode = 'close';
-    const existingMini = existingId ? state.miniatures.find((m) => m.id === existingId) : null;
+    const existingMini = existingId ? findMiniatureById(existingId) : null;
 
     const imageUrlInput = els.editorImageUrl.value.trim();
     if (imageUrlInput) {
@@ -777,7 +885,7 @@ export function wireEditorEvents({
         els.editorError.classList.remove('hidden');
         return;
       }
-      if (state.editorImages.length < CONFIG.MAX_MINIATURE_IMAGES) {
+      if (state.editorImages.length < getEditorMaxImages()) {
         if (!state.editorImages.some((img) => img.url === imageUrlInput)) {
           state.editorImages.push({
             file: null,
@@ -794,6 +902,13 @@ export function wireEditorEvents({
 
     if (state.editorImages.length === 0) {
       els.editorError.textContent = t('editor.imageRequiredError');
+      els.editorError.classList.remove('hidden');
+      return;
+    }
+    if (!canContribute(state.profile) && state.editorImages.length > getEditorMaxImages()) {
+      els.editorError.textContent = t('editor.unapprovedImageLimitError', {
+        max: CONFIG.UNAPPROVED_MAX_IMAGES,
+      });
       els.editorError.classList.remove('hidden');
       return;
     }
@@ -835,7 +950,11 @@ export function wireEditorEvents({
           system: els.editorSystem.value,
           subtitle: els.editorSubtitle.value.trim(),
           quantity: els.editorQuantity.value,
-          lendable: els.editorLendable.checked,
+          is_public: canContribute(state.profile) && Boolean(els.editorIsPublic?.checked),
+          lendable:
+            canContribute(state.profile) &&
+            Boolean(els.editorIsPublic?.checked) &&
+            Boolean(els.editorLendable.checked),
           tags: state.editorTags,
           notes: els.editorNotes.value.trim(),
           location_override: els.editorLocationOverride?.value.trim() || '',
@@ -850,6 +969,9 @@ export function wireEditorEvents({
         primaryItem.file
       );
       rememberMiniatures([saved]);
+      if (state.serverSearchActive) {
+        await refreshServerFacets();
+      }
 
       if (existingId) {
         state.miniatures = state.miniatures.map((m) => (m.id === saved.id ? saved : m));
@@ -861,14 +983,20 @@ export function wireEditorEvents({
         showToast(t('editor.addedReadyNextToast', { name: saved.name }));
         const preservedOwner = els.editorOwner.value.trim() || saved.owner;
         const preservedSystem = els.editorSystem.value;
-        const preservedLendable = els.editorLendable.checked;
+        const preservedPublic =
+          canContribute(state.profile) && Boolean(els.editorIsPublic?.checked);
+        const preservedLendable = preservedPublic && els.editorLendable.checked;
         const preservedTags = [...state.editorTags];
 
         els.editorForm.reset();
         els.editorId.value = '';
         els.editorOwner.value = preservedOwner;
         els.editorSystem.value = preservedSystem;
+        if (els.editorIsPublic) {
+          els.editorIsPublic.checked = preservedPublic;
+        }
         els.editorLendable.checked = preservedLendable;
+        syncEditorVisibilityUI();
         els.editorQuantity.value = '1';
         if (els.editorModelInfoUrl) {
           els.editorModelInfoUrl.value = '';

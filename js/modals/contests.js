@@ -18,7 +18,12 @@ import { activateModal, deactivateModal } from '../modal-a11y.js';
 import {
   copyShareUrl,
   els,
+  ensureMiniaturesByIdsLoaded,
+  ensureOwnerMiniaturesLoaded,
+  findMiniatureById,
   getFallbackSvgUrl,
+  getMiniaturesMap,
+  rememberMiniatures,
   resolveImageUrl,
   showToast,
   state,
@@ -242,7 +247,7 @@ function getMyMiniatures() {
     .trim()
     .toLowerCase();
   if (!ownerKey) return [];
-  return state.miniatures
+  return Array.from(getMiniaturesMap().values())
     .filter(
       (m) =>
         m &&
@@ -329,6 +334,19 @@ export async function loadContests() {
     state.contests = contests;
     contestsTableMissing = Boolean(res?.tableMissing);
     syncContestBadgeOverrides();
+    if (state.serverSearchActive) {
+      const entryMiniIds = [];
+      for (const c of contests) {
+        for (const entry of c.entries || []) {
+          if (entry?.miniature_id) entryMiniIds.push(entry.miniature_id);
+        }
+      }
+      const tasks = [ensureMiniaturesByIdsLoaded(entryMiniIds)];
+      if (state.profile?.username) {
+        tasks.push(ensureOwnerMiniaturesLoaded(state.profile.username));
+      }
+      await Promise.all(tasks);
+    }
   } catch (err) {
     if (els.contestsError) {
       els.contestsError.textContent = err?.message || t('contests.loadFailed');
@@ -766,8 +784,16 @@ export function renderContestsModal() {
           const fallback = getFallbackSvgUrl();
           if (img.src !== fallback) img.src = fallback;
         });
-        img.addEventListener('click', () => {
-          const foundMini = state.miniatures.find((m) => m.id === entry.miniature_id);
+        img.addEventListener('click', async () => {
+          let foundMini = findMiniatureById(entry.miniature_id);
+          if (!foundMini && entry.miniature_id && typeof store.getMiniatureById === 'function') {
+            try {
+              foundMini = await store.getMiniatureById(entry.miniature_id);
+              if (foundMini) rememberMiniatures([foundMini]);
+            } catch {
+              foundMini = null;
+            }
+          }
           if (foundMini) {
             closeContestsModal({ syncUrl: false });
             onSelectMiniCb(foundMini);

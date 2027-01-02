@@ -279,10 +279,11 @@ export function renderSharedLibraryBanner() {
   }
 
   if (els.sharedLibraryMeta) {
-    const miniIdSet = new Set(state.miniatures.map((m) => m.id));
-    const count = (Array.isArray(shared.miniatureIds) ? shared.miniatureIds : []).filter((id) =>
-      miniIdSet.size > 0 ? miniIdSet.has(id) : true
-    ).length;
+    const rawIds = Array.isArray(shared.miniatureIds) ? shared.miniatureIds : [];
+    const miniIdSet = state.serverSearchActive ? null : new Set(state.miniatures.map((m) => m.id));
+    const count = miniIdSet
+      ? rawIds.filter((id) => (miniIdSet.size > 0 ? miniIdSet.has(id) : true)).length
+      : rawIds.length;
     const parts = [];
     if (shared.owner_name) {
       parts.push(t('libraries.sharedBannerBy', { owner: shared.owner_name }));
@@ -340,7 +341,10 @@ export function openPublicLibraryInGallery(library, ownerName = '') {
   onRenderCb();
 }
 
-export async function applySharedLibraryFromUrl(search = window.location.search) {
+export async function applySharedLibraryFromUrl(
+  search = window.location.search,
+  { render = true } = {}
+) {
   const parsed = parseSharedLibraryParams(search);
   if (!parsed) {
     state.sharedLibrary = null;
@@ -360,7 +364,7 @@ export async function applySharedLibraryFromUrl(search = window.location.search)
     state.filters.libraryId = '';
     state.currentPage = 1;
     renderSharedLibraryBanner();
-    onRenderCb();
+    if (render) onRenderCb();
     return true;
   }
 
@@ -386,7 +390,7 @@ export async function applySharedLibraryFromUrl(search = window.location.search)
     state.filters.libraryId = '';
     state.currentPage = 1;
     renderSharedLibraryBanner();
-    onRenderCb();
+    if (render) onRenderCb();
     return true;
   } catch {
     state.sharedLibrary = null;
@@ -412,7 +416,7 @@ export function renderLibrariesModal() {
     return;
   }
 
-  const miniIdSet = new Set(state.miniatures.map((m) => m.id));
+  const miniIdSet = state.serverSearchActive ? null : new Set(state.miniatures.map((m) => m.id));
 
   for (const lib of state.libraries) {
     const card = document.createElement('div');
@@ -713,10 +717,11 @@ export function wireLibrariesEvents({
         name: check.valid ? check.name : 'Shared Library',
         description: check.valid ? check.description : '',
       });
-      const miniIdSet = new Set(state.miniatures.map((m) => m.id));
-      const validIds = (Array.isArray(shared.miniatureIds) ? shared.miniatureIds : []).filter(
-        (id) => miniIdSet.has(id)
-      );
+      const rawSharedIds = Array.isArray(shared.miniatureIds) ? shared.miniatureIds : [];
+      const miniIdSet = state.serverSearchActive
+        ? null
+        : new Set(state.miniatures.map((m) => m.id));
+      const validIds = miniIdSet ? rawSharedIds.filter((id) => miniIdSet.has(id)) : rawSharedIds;
       for (const miniId of validIds) {
         await store.setLibraryMiniature(created.id, miniId, true);
       }

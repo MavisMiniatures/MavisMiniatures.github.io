@@ -1,13 +1,16 @@
 import { AI_FORBIDDEN_TAGS, CONFIG, CREATURE_TYPES, SIZES } from '../config.js';
 import {
   buildBorrowedQuantityMap,
+  canContribute,
   displayNameFromUser,
   formatAiRateLimitMessage,
+  generateRandomInviteCode,
   getActivePaintingContest,
   isAdmin,
   isModerator,
   isRealEmail,
   normalizeAdditionalImages,
+  normalizeInviteCode,
   normalizeTags,
   parseAuthCallbackParams,
   sanitizeAiNameHint,
@@ -23,6 +26,8 @@ import {
   validateForumCommentInput,
   validateForumPostInput,
   validateGameListingInput,
+  validateInviteCodeCreateInput,
+  validateInviteCodeFormat,
   validateModelInfoUrl,
   validateProfileDetailsInput,
   validateUsername,
@@ -55,6 +60,7 @@ import {
   isMissingFeedbackTableError,
   isMissingFollowsTableError,
   isMissingForumSchemaError,
+  isMissingInviteCodesSchemaError,
   isMissingLfgTableError,
   isMissingLoanBatchRpcError,
   isMissingLoansTableError,
@@ -65,6 +71,8 @@ import {
   isMissingSharedLibrarySchemaError,
   isMissingThumbnailColumnError,
   isMissingUsernameSymbolSchemaError,
+  isMissingVisibilityColumnError,
+  normalizeServerStatsPayload,
   sanitizeContestEntryRecord,
   sanitizeContestRecord,
   sanitizeDmConversationRecord,
@@ -75,6 +83,7 @@ import {
   sanitizeForumPostRecord,
   sanitizeGameListingRecord,
   sanitizeGameSignupRecord,
+  sanitizeInviteCodeRecord,
   sanitizeLibraryRecord,
   sanitizeLoanRecord,
   sanitizeMiniatureRecord,
@@ -305,7 +314,7 @@ export function createSupabaseStore() {
       return { user: currentUser, profile };
     },
 
-    async signUp(username, email, password) {
+    async signUp(username, email, password, inviteCode = '') {
       const userCheck = validateUsername(username);
       if (!userCheck.valid) {
         throw new Error(userCheck.error);
@@ -318,7 +327,25 @@ export function createSupabaseStore() {
         throw new Error(t('validation.passwordMinLength'));
       }
 
+      const inviteCheck = validateInviteCodeFormat(inviteCode, { required: false });
+      if (!inviteCheck.valid) {
+        throw new Error(inviteCheck.error);
+      }
+      const cleanInviteCode = inviteCheck.value;
+
       const supabase = await getClient();
+
+      if (cleanInviteCode) {
+        const { data: inviteValid, error: inviteErr } = await supabase.rpc('validate_invite_code', {
+          p_code: cleanInviteCode,
+        });
+        if (!inviteErr && inviteValid === false) {
+          throw new Error(t('auth.inviteCodeInvalid'));
+        }
+        if (inviteErr && !isMissingInviteCodesSchemaError(inviteErr)) {
+          throw inviteErr;
+        }
+      }
 
       try {
         const { data: available, error: availErr } = await supabase.rpc('is_username_available', {
@@ -335,11 +362,16 @@ export function createSupabaseStore() {
         }
       }
 
+      const signUpMeta = { display_name: userCheck.value };
+      if (cleanInviteCode) {
+        signUpMeta.invite_code = cleanInviteCode;
+      }
+
       const { data, error } = await supabase.auth.signUp({
         email: emailCheck.value,
         password: String(password),
         options: {
-          data: { display_name: userCheck.value },
+          data: signUpMeta,
           emailRedirectTo: getAuthRedirectUrl('email-confirmed'),
         },
       });
@@ -361,6 +393,7 @@ export function createSupabaseStore() {
         profile,
         needsEmailConfirmation,
         email: emailCheck.value,
+        usedInviteCode: Boolean(cleanInviteCode),
       };
     },
 
@@ -471,13 +504,53 @@ export function createSupabaseStore() {
       const { data, count, error } = await req.range(from, to);
       if (error) throw error;
       const totalCount = count ?? (data ? data.length : 0);
+      const profiles = (data || []).map(sanitizeProfileRecord);
+      const ids = profiles.map((p) => p.id).filter(Boolean);
+      if (ids.length > 0) {
+        try {
+          const { data: countRows, error: countErr } = await supabase.rpc(
+            'get_profile_upload_counts',
+            { p_user_ids: ids }
+          );
+          if (!countErr && Array.isArray(countRows)) {
+            const countMap = new Map(
+              countRows.map((row) => [String(row.user_id), Number(row.upload_count ?? 0)])
+            );
+            for (const p of profiles) {
+              p.upload_count = countMap.has(String(p.id)) ? countMap.get(String(p.id)) : 0;
+            }
+          }
+        } catch {
+          // Non-fatal if RPC is not deployed yet
+        }
+      }
       return {
-        profiles: (data || []).map(sanitizeProfileRecord),
+        profiles,
         totalCount,
         page: safePage,
         pageSize: safeSize,
         totalPages: Math.max(1, Math.ceil(totalCount / safeSize)),
       };
+    },
+
+    async getProfileByUsernameForModeration(username) {
+      const clean = String(username ?? '').trim();
+      if (!clean) return null;
+      const supabase = await getClient();
+      const escaped = clean.replace(/([%_\\])/g, '\\$1');
+      const { data, error } = await supabase
+        .from('profiles')
+        .select('*')
+        .ilike('username', escaped)
+        .limit(5);
+      if (error || !Array.isArray(data)) return null;
+      const match = data.find(
+        (row) =>
+          String(row?.username ?? '')
+            .trim()
+            .toLowerCase() === clean.toLowerCase()
+      );
+      return match ? sanitizeProfileRecord(match) : null;
     },
 
     async setUserApproval(profileId, approved) {
@@ -539,6 +612,7 @@ export function createSupabaseStore() {
       system = '',
       location = '',
       availability = '',
+      visibility = '',
       tags = [],
       tagMode = 'and',
       ids = null,
@@ -547,7 +621,7 @@ export function createSupabaseStore() {
       pageSize = CONFIG.PAGE_SIZE,
     } = {}) {
       const supabase = await getClient();
-      const { data, error } = await supabase.rpc('search_miniatures', {
+      const baseParams = {
         p_query: String(query ?? '').trim() || null,
         p_owners: Array.isArray(owners) && owners.length > 0 ? owners : null,
         p_creature_type: String(creatureType ?? '').trim() || null,
@@ -561,7 +635,18 @@ export function createSupabaseStore() {
         p_sort_by: String(sortBy ?? 'name-asc').trim() || 'name-asc',
         p_page: Math.max(1, Number.parseInt(page, 10) || 1),
         p_page_size: Math.min(500, Math.max(1, Number.parseInt(pageSize, 10) || CONFIG.PAGE_SIZE)),
+      };
+      let { data, error } = await supabase.rpc('search_miniatures_v2', {
+        ...baseParams,
+        p_visibility: String(visibility ?? '').trim() || null,
       });
+      if (error) {
+        const code = String(error.code ?? '').toUpperCase();
+        const msg = String(error.message ?? '').toLowerCase();
+        if (code === '42883' || code === 'PGRST202' || msg.includes('search_miniatures_v2')) {
+          ({ data, error } = await supabase.rpc('search_miniatures', baseParams));
+        }
+      }
       if (error) {
         const code = String(error.code ?? '').toUpperCase();
         const msg = String(error.message ?? '').toLowerCase();
@@ -577,6 +662,7 @@ export function createSupabaseStore() {
         page: Math.max(1, Number(payload.page ?? 1)),
         pageSize: Math.max(1, Number(payload.page_size ?? pageSize)),
         totalPages: Math.max(1, Number(payload.total_pages ?? 1)),
+        stats: normalizeServerStatsPayload(payload.stats),
         source: 'postgres',
       };
     },
@@ -593,7 +679,6 @@ export function createSupabaseStore() {
         throw error;
       }
       if (!data || typeof data !== 'object') return null;
-      const s = data.stats && typeof data.stats === 'object' ? data.stats : {};
       return {
         totalCount: Number(data.total_count ?? 0),
         owners: Array.isArray(data.owners) ? data.owners : [],
@@ -602,19 +687,16 @@ export function createSupabaseStore() {
         sizes: Array.isArray(data.sizes) ? data.sizes : [],
         systems: Array.isArray(data.systems) ? data.systems : [],
         locations: Array.isArray(data.locations) ? data.locations : [],
-        stats: {
-          uniqueCount: Number(s.unique_count ?? 0),
-          totalUnits: Number(s.total_units ?? 0),
-          paintedCount: Number(s.painted_count ?? 0),
-          paintedPercent:
-            Number(s.total_units ?? 0) > 0
-              ? Math.round((Number(s.painted_count ?? 0) / Number(s.total_units ?? 1)) * 100)
-              : 0,
-          lendableCount: Number(s.lendable_count ?? 0),
-          displayOnlyCount: Number(s.display_only_count ?? 0),
-          availableCount: Number(s.available_count ?? 0),
-          borrowedCount: Number(s.borrowed_count ?? 0),
-          borrowedUnits: Number(s.borrowed_units ?? 0),
+        stats: normalizeServerStatsPayload(data.stats) || {
+          uniqueCount: 0,
+          totalUnits: 0,
+          paintedCount: 0,
+          paintedPercent: 0,
+          lendableCount: 0,
+          displayOnlyCount: 0,
+          availableCount: 0,
+          borrowedCount: 0,
+          borrowedUnits: 0,
         },
         source: 'postgres',
       };
@@ -875,6 +957,10 @@ export function createSupabaseStore() {
         throw new Error(t('store.imageRequired'));
       }
 
+      const approved = canContribute(currentProfile);
+      const isPublic = approved ? data.is_public !== false : false;
+      const lendable = isPublic && data.lendable !== false;
+
       const effectiveOwner = isAdmin(currentProfile)
         ? String(data.owner ?? '').trim()
         : currentProfile?.username || String(data.owner ?? '').trim();
@@ -887,7 +973,8 @@ export function createSupabaseStore() {
         system: String(data.system ?? '').trim() || null,
         subtitle: String(data.subtitle ?? '').trim() || null,
         quantity: Math.max(1, Number.parseInt(data.quantity, 10) || 1),
-        lendable: data.lendable !== false,
+        is_public: isPublic,
+        lendable,
         tags: normalizeTags(data.tags),
         notes: String(data.notes ?? '').trim() || null,
         location_override: String(data.location_override ?? '').trim() || null,
@@ -930,6 +1017,25 @@ export function createSupabaseStore() {
         const missingLocOverride = isMissingLocationOverrideColumnError(err);
         const missingModelInfoUrl = isMissingModelInfoUrlColumnError(err);
         const missingAdditionalImages = isMissingAdditionalImagesColumnError(err);
+        const missingVisibility = isMissingVisibilityColumnError(err);
+        if (
+          String(err?.code ?? '') === '22023' &&
+          String(err?.message ?? '')
+            .toLowerCase()
+            .includes('5 private images')
+        ) {
+          if (uploadedPaths.length > 0) {
+            try {
+              await supabase.storage.from(CONFIG.STORAGE_BUCKET).remove(uploadedPaths);
+            } catch {
+              // Best-effort cleanup
+            }
+          }
+          throw new Error(
+            t('editor.unapprovedImageLimitError', { max: CONFIG.UNAPPROVED_MAX_IMAGES }),
+            { cause: err }
+          );
+        }
         if (missingModelInfoUrl && payload.model_info_url) {
           if (uploadedPaths.length > 0) {
             try {
@@ -950,7 +1056,13 @@ export function createSupabaseStore() {
           }
           throw new Error(t('store.multipleImagesMigrationRequired'), { cause: err });
         }
-        if (missingThumb || missingLocOverride || missingModelInfoUrl || missingAdditionalImages) {
+        if (
+          missingThumb ||
+          missingLocOverride ||
+          missingModelInfoUrl ||
+          missingAdditionalImages ||
+          missingVisibility
+        ) {
           const fallbackPayload = { ...payload };
           if (missingThumb) {
             delete fallbackPayload.thumbnail_url;
@@ -964,6 +1076,9 @@ export function createSupabaseStore() {
           }
           if (missingAdditionalImages) {
             delete fallbackPayload.additional_images;
+          }
+          if (missingVisibility) {
+            delete fallbackPayload.is_public;
           }
           try {
             savedRow = await persistRow(fallbackPayload);
@@ -2193,6 +2308,14 @@ export function createSupabaseStore() {
           }
           throw new Error(t('store.moderationMigrationRequired'));
         }
+        if (
+          String(error.code ?? '') === '22023' &&
+          String(error.message ?? '')
+            .toLowerCase()
+            .includes('at least one miniature')
+        ) {
+          throw new Error(t('users.approveRequiresUploadError'));
+        }
         throw error;
       }
       return sanitizeProfileRecord(data);
@@ -3012,6 +3135,120 @@ export function createSupabaseStore() {
         }
       }
 
+      currentProfile = sanitizeProfileRecord(data);
+      emitAuth();
+      return currentProfile;
+    },
+
+    async listInviteCodes() {
+      const supabase = await getClient();
+      const { data, error } = await supabase
+        .from('invite_codes')
+        .select('*')
+        .order('is_active', { ascending: false })
+        .order('created_at', { ascending: false });
+      if (error) {
+        if (isMissingInviteCodesSchemaError(error)) {
+          return { codes: [], tableMissing: true };
+        }
+        throw error;
+      }
+      return {
+        codes: (Array.isArray(data) ? data : []).map(sanitizeInviteCodeRecord).filter(Boolean),
+        tableMissing: false,
+      };
+    },
+
+    async createInviteCode({ code = '', label = '', maxUses = '', expiresInDays = '' } = {}) {
+      const check = validateInviteCodeCreateInput({ code, label, maxUses, expiresInDays });
+      if (!check.valid) {
+        throw new Error(check.error);
+      }
+      const supabase = await getClient();
+      const user = currentUser || (await supabase.auth.getUser()).data?.user;
+      if (!user) throw new Error(t('store.accountSignInUsername'));
+
+      const finalCode = check.value.code || generateRandomInviteCode('MAVIS');
+      const expiresAt = check.value.expiresInDays
+        ? new Date(Date.now() + check.value.expiresInDays * 86400000).toISOString()
+        : null;
+
+      const { data, error } = await supabase
+        .from('invite_codes')
+        .insert({
+          code: finalCode,
+          label: check.value.label,
+          max_uses: check.value.maxUses,
+          expires_at: expiresAt,
+          is_active: true,
+          created_by: user.id,
+          created_by_name: currentProfile?.username || displayNameFromUser(user),
+        })
+        .select()
+        .single();
+      if (error) {
+        if (isMissingInviteCodesSchemaError(error)) {
+          throw new Error(t('store.inviteMigrationRequired'));
+        }
+        if (String(error.code ?? '') === '23505') {
+          throw new Error(t('store.inviteCodeDuplicate'));
+        }
+        throw error;
+      }
+      return sanitizeInviteCodeRecord(data);
+    },
+
+    async setInviteCodeActive(id, isActive) {
+      const supabase = await getClient();
+      const active = Boolean(isActive);
+      const { data, error } = await supabase
+        .from('invite_codes')
+        .update({
+          is_active: active,
+          revoked_at: active ? null : new Date().toISOString(),
+        })
+        .eq('id', id)
+        .select()
+        .single();
+      if (error) {
+        if (isMissingInviteCodesSchemaError(error)) {
+          throw new Error(t('store.inviteMigrationRequired'));
+        }
+        throw error;
+      }
+      return sanitizeInviteCodeRecord(data);
+    },
+
+    async deleteInviteCode(id) {
+      const supabase = await getClient();
+      const { error } = await supabase.from('invite_codes').delete().eq('id', id);
+      if (error) {
+        if (isMissingInviteCodesSchemaError(error)) {
+          throw new Error(t('store.inviteMigrationRequired'));
+        }
+        throw error;
+      }
+    },
+
+    async redeemInviteCode(code) {
+      const check = validateInviteCodeFormat(code, { required: true });
+      if (!check.valid) {
+        throw new Error(check.error);
+      }
+      const cleanCode = normalizeInviteCode(check.value);
+      const supabase = await getClient();
+      const { data, error } = await supabase.rpc('redeem_invite_code', {
+        p_code: cleanCode,
+      });
+      if (error) {
+        if (isMissingInviteCodesSchemaError(error)) {
+          throw new Error(t('store.inviteMigrationRequired'));
+        }
+        if (String(error.code ?? '') === '22023') {
+          throw new Error(t('auth.inviteCodeInvalid'));
+        }
+        throw error;
+      }
       currentProfile = sanitizeProfileRecord(data);
       emitAuth();
       return currentProfile;
