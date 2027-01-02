@@ -30,6 +30,11 @@ import {
   store,
   syncFilterUrl,
 } from './state.js';
+import {
+  createUsernameSymbolElement,
+  resolveActiveUsernameSymbol,
+  resolveProfileForUsername,
+} from './username-symbols.js';
 
 const SEARCH_DEBOUNCE_MS = 180;
 const STATS_OPEN_PREF_KEY = 'mavis_stats_bar_open_v1';
@@ -627,8 +632,28 @@ function buildMiniatureCard(mini) {
   });
   ownerBadge.appendChild(ownerAvatarEl);
   const ownerText = document.createElement('span');
+  ownerText.className = 'owner-badge-name';
   ownerText.textContent = ownerName;
   ownerBadge.appendChild(ownerText);
+  if (mini.owner) {
+    const resolvedOwnerProfile = resolveProfileForUsername(mini.owner, {
+      contributorsByName: state.contributorsByName,
+      currentProfile: state.profile,
+      explicitProfile: ownerProfile,
+    });
+    const ownerMinis = state.miniatures.filter(
+      (m) =>
+        m &&
+        m.is_active !== false &&
+        String(m.owner ?? '')
+          .trim()
+          .toLowerCase() === String(mini.owner).trim().toLowerCase()
+    );
+    const ownerSymbol = resolveActiveUsernameSymbol(resolvedOwnerProfile, ownerMinis);
+    if (ownerSymbol) {
+      ownerBadge.appendChild(createUsernameSymbolElement(ownerSymbol));
+    }
+  }
   const ownerAria = t('detail.viewProfileAria', { name: ownerName });
   ownerBadge.setAttribute('aria-label', ownerAria);
   ownerBadge.title = ownerAria;

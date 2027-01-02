@@ -76,6 +76,18 @@ export function displayNameFromUser(user) {
   return t('common.adventurer');
 }
 
+const EMOJI_PATTERN = /(?:\p{Extended_Pictographic}|\p{Regional_Indicator}|\uFE0F|\u200D|\u20E3)/u;
+
+/**
+ * Returns true if the input string contains an emoji or pictographic sequence.
+ * Uses Extended_Pictographic rather than Emoji so ASCII digits, #, and * are allowed.
+ * @param {string} raw
+ * @returns {boolean}
+ */
+export function containsEmoji(raw) {
+  return EMOJI_PATTERN.test(String(raw ?? ''));
+}
+
 /**
  * Validates a contributor username for account updates.
  * @param {string} raw
@@ -103,6 +115,13 @@ export function validateUsername(raw) {
       valid: false,
       value,
       error: t('validation.usernameControl'),
+    };
+  }
+  if (containsEmoji(value)) {
+    return {
+      valid: false,
+      value,
+      error: t('validation.usernameEmoji'),
     };
   }
   return { valid: true, value, error: '' };

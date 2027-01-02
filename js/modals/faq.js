@@ -6,8 +6,9 @@ import {
   validateFeedbackCommentInput,
   validateFeedbackSubmission,
 } from '../filters.js';
-import { t, tp } from '../i18n.js';
+import { renderRichText, t, tp } from '../i18n.js';
 import { activateModal, deactivateModal } from '../modal-a11y.js';
+import { createUsernameNode, renderUsernameWithSymbol } from '../username-symbols.js';
 import { openCustomImageLightbox } from './detail.js';
 import {
   copyShareUrl,
@@ -265,10 +266,17 @@ export function renderFeedbackList() {
 
     const meta = document.createElement('div');
     meta.className = 'feedback-meta';
-    const metaParts = [t('feedback.submittedBy', { name: item.author_name })];
+    renderRichText(meta, 'feedback.submittedBy', {
+      name: createUsernameNode(item.author_name, {
+        contributorsByName: state.contributorsByName,
+        currentProfile: state.profile,
+        miniatures: state.miniatures,
+      }),
+    });
     const formattedDate = formatSubmissionDate(item.created_at);
-    if (formattedDate) metaParts.push(formattedDate);
-    meta.textContent = metaParts.join(' • ');
+    if (formattedDate) {
+      meta.appendChild(document.createTextNode(` • ${formattedDate}`));
+    }
     bodyEl.appendChild(meta);
 
     if (item.description) {
@@ -341,7 +349,11 @@ export function renderFeedbackList() {
         cHeader.className = 'feedback-comment-header';
 
         const cAuthor = document.createElement('strong');
-        cAuthor.textContent = c.author_name;
+        renderUsernameWithSymbol(cAuthor, c.author_name, {
+          contributorsByName: state.contributorsByName,
+          currentProfile: state.profile,
+          miniatures: state.miniatures,
+        });
         cHeader.appendChild(cAuthor);
 
         const cDateText = formatSubmissionDate(c.created_at);

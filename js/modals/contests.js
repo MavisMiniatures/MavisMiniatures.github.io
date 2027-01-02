@@ -10,7 +10,7 @@ import {
   isModerator,
   validateContestInput,
 } from '../filters.js';
-import { getLocale, t, tp } from '../i18n.js';
+import { getLocale, renderRichText, t, tp } from '../i18n.js';
 import { activateModal, deactivateModal } from '../modal-a11y.js';
 import {
   copyShareUrl,
@@ -23,6 +23,7 @@ import {
   syncModalUrl,
 } from '../state.js';
 import { openConfirmDialog } from './confirm.js';
+import { createUsernameNode } from '../username-symbols.js';
 
 const DISMISSED_BANNERS_STORAGE_KEY = 'mavis_dismissed_contest_banners_v1';
 const fallbackDismissedKeys = new Set();
@@ -524,7 +525,13 @@ export function renderContestsModal() {
       const winnerBox = document.createElement('div');
       winnerBox.className = 'contest-winner-banner';
       const winnerText = document.createElement('strong');
-      winnerText.textContent = t('contests.winnerBanner', { name: contest.winner_name });
+      renderRichText(winnerText, 'contests.winnerBanner', {
+        name: createUsernameNode(contest.winner_name, {
+          contributorsByName: state.contributorsByName,
+          currentProfile: state.profile,
+          miniatures: state.miniatures,
+        }),
+      });
       winnerBox.appendChild(winnerText);
       card.appendChild(winnerBox);
     }
@@ -635,7 +642,13 @@ export function renderContestsModal() {
         const authorBtn = document.createElement('button');
         authorBtn.type = 'button';
         authorBtn.className = 'owner-link-btn contest-entry-author';
-        authorBtn.textContent = t('contests.byAuthor', { author: entry.author_name });
+        renderRichText(authorBtn, 'contests.byAuthor', {
+          author: createUsernameNode(entry.author_name, {
+            contributorsByName: state.contributorsByName,
+            currentProfile: state.profile,
+            miniatures: state.miniatures,
+          }),
+        });
         authorBtn.addEventListener('click', () => {
           closeContestsModal({ syncUrl: false });
           onOpenProfileCb(entry.author_name);

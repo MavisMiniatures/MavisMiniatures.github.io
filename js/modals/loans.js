@@ -6,8 +6,9 @@ import {
   categorizeLoansForUser,
   summarizeBorrowBag,
 } from '../filters.js';
-import { t } from '../i18n.js';
+import { renderRichText, t } from '../i18n.js';
 import { activateModal, deactivateModal } from '../modal-a11y.js';
+import { createUsernameNode } from '../username-symbols.js';
 import { reconcileBorrowBag, renderBorrowBagPanel } from './borrow-bag.js';
 import {
   copyShareUrl,
@@ -249,25 +250,38 @@ function buildLoanRow(loan, mini, tab) {
         .toLowerCase() === profileName)
   );
 
-  const details = [];
+  const sub = document.createElement('span');
+  sub.className = 'user-sub';
   if (tab === 'mine' || (tab === 'history' && isBorrower)) {
-    details.push(t('loans.ownerDetail', { owner: mini?.owner || t('common.unknown') }));
+    renderRichText(sub, 'loans.ownerDetail', {
+      owner: createUsernameNode(mini?.owner || t('common.unknown'), {
+        contributorsByName: state.contributorsByName,
+        currentProfile: state.profile,
+        miniatures: state.miniatures,
+      }),
+    });
   } else {
-    details.push(t('loans.borrowerDetail', { name: loan.borrower_name }));
+    renderRichText(sub, 'loans.borrowerDetail', {
+      name: createUsernameNode(loan.borrower_name, {
+        contributorsByName: state.contributorsByName,
+        currentProfile: state.profile,
+        miniatures: state.miniatures,
+      }),
+    });
   }
+  const extraDetails = [];
   if (tab === 'history') {
     const rawDate = String(loan.returned_at || loan.updated_at || loan.created_at || '');
     if (rawDate) {
-      details.push(t('loans.historyDateDetail', { date: rawDate.slice(0, 10) }));
+      extraDetails.push(t('loans.historyDateDetail', { date: rawDate.slice(0, 10) }));
     }
   } else if (loan.needed_by) {
-    details.push(t('loans.neededByDetail', { date: loan.needed_by }));
+    extraDetails.push(t('loans.neededByDetail', { date: loan.needed_by }));
   }
-  if (loan.note) details.push(loan.note);
-
-  const sub = document.createElement('span');
-  sub.className = 'user-sub';
-  sub.textContent = details.join(' • ');
+  if (loan.note) extraDetails.push(loan.note);
+  if (extraDetails.length > 0) {
+    sub.appendChild(document.createTextNode(` • ${extraDetails.join(' • ')}`));
+  }
   meta.appendChild(sub);
 
   row.appendChild(meta);
@@ -478,10 +492,18 @@ export function renderLoansModal() {
       meta.className = 'user-meta';
       const title = document.createElement('span');
       title.className = 'loan-group-title';
-      title.textContent = t('loans.groupTitle', {
-        borrower: first.borrower_name,
-        count: entry.loans.length,
-      });
+      renderRichText(
+        title,
+        'loans.groupTitle',
+        {
+          borrower: createUsernameNode(first.borrower_name, {
+            contributorsByName: state.contributorsByName,
+            currentProfile: state.profile,
+            miniatures: state.miniatures,
+          }),
+        },
+        { count: entry.loans.length }
+      );
       meta.appendChild(title);
 
       const extraParts = [];

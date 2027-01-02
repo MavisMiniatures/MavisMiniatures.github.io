@@ -59,6 +59,7 @@ import {
   isMissingProfileDetailsSchemaError,
   isMissingSharedLibrarySchemaError,
   isMissingThumbnailColumnError,
+  isMissingUsernameSymbolSchemaError,
   sanitizeContestEntryRecord,
   sanitizeContestRecord,
   sanitizeDmConversationRecord,
@@ -1402,6 +1403,29 @@ export function createSupabaseStore() {
 
       currentProfile = sanitizeProfileRecord(data);
       emitAuth();
+      return currentProfile;
+    },
+
+    async updateUsernameSymbol({ show_username_symbol = true, username_symbol = '' } = {}) {
+      const supabase = await getClient();
+      const user = currentUser || (await supabase.auth.getUser()).data?.user;
+      if (!user) {
+        throw new Error(t('store.accountSignInUsername'));
+      }
+
+      const { data, error } = await supabase.rpc('update_own_username_symbol', {
+        p_show_username_symbol: show_username_symbol !== false,
+        p_username_symbol: String(username_symbol ?? '').trim() || null,
+      });
+      if (error) {
+        if (isMissingUsernameSymbolSchemaError(error)) {
+          throw new Error(t('store.accountMigrationUsernameSymbol'));
+        }
+        throw error;
+      }
+
+      currentProfile = sanitizeProfileRecord(data);
+      emitAuth('USER_UPDATED');
       return currentProfile;
     },
 

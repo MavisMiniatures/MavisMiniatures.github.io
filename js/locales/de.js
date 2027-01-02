@@ -701,6 +701,12 @@ export const de = {
     usernameLabel: 'Anzeige- & Anmelde-Benutzername',
     usernameHint: 'Aktualisiert deinen Benutzernamen und deine Besitzerangaben bei Miniaturen.',
     saveUsername: 'Benutzernamen speichern',
+    symbolPreviewLabel: 'Anzeige-Vorschau',
+    showUsernameSymbolLabel: 'Symbol neben Benutzernamen anzeigen',
+    chooseUsernameSymbolLabel: 'Angezeigtes Symbol',
+    usernameSymbolEmptyHint:
+      'Erreiche eine Rolle oder ein Meilenstein-Abzeichen (Gründungsmitglied, Moderation, Wettbewerbssieg oder Stufe-5-Abzeichen), um ein Symbol freizuschalten.',
+    usernameSymbolSavedToast: 'Benutzername-Symbol gespeichert!',
     saving: 'Wird gespeichert...',
     usernameUpdatedToast: 'Benutzername aktualisiert!',
     usernameFailed: 'Benutzername konnte nicht aktualisiert werden.',
@@ -1500,6 +1506,7 @@ export const de = {
     usernameLength: 'Der Benutzername muss zwischen 2 und 40 Zeichen lang sein.',
     usernameAt: 'Der Benutzername darf kein „@“ enthalten.',
     usernameControl: 'Der Benutzername enthält ungültige Steuerzeichen.',
+    usernameEmoji: 'Der Benutzername darf keine Emojis enthalten.',
     emailRequired: 'Bitte gib eine E-Mail-Adresse ein.',
     emailInvalid: 'Bitte gib eine gültige E-Mail-Adresse ein.',
     emailReal: 'Bitte gib eine echte E-Mail-Adresse ein.',
@@ -1591,6 +1598,8 @@ export const de = {
       'Bitte führe zuerst die neueste Supabase-Migration aus, um Profil- und Standortdaten zu speichern.',
     accountMigrationDecorations:
       'Bitte führe zuerst die neueste Supabase-Migration aus, um Profil-Dekorationen zu speichern.',
+    accountMigrationUsernameSymbol:
+      'Benutzername-Symbole erfordern die neueste Supabase-Migration.',
     accountMigrationAvatar:
       'Bitte führe zuerst die neueste Supabase-Migration aus, um ein eigenes Profilbild hochzuladen.',
     moderationMigrationRequired:
@@ -1631,6 +1640,43 @@ export const de = {
     storageQuotaExceeded:
       'Das Browser-localStorage-Limit wurde erreicht. Nutze kleinere Bilder, eine externe URL oder „Demo-Daten zurücksetzen“.',
   },
+  usernameSymbols: {
+    founder: {
+      label: 'Gründungsmitglied',
+      tooltip: "Gründungsmitglied von Mavis' Miniatures",
+      unlock: 'An Gründungsmitglieder verliehen.',
+    },
+    role_admin: {
+      label: 'Admin',
+      tooltip: 'Administrator:in',
+      unlock: 'An Administrator:innen vergeben.',
+    },
+    role_moderator: {
+      label: 'Moderation',
+      tooltip: 'Community-Moderation',
+      unlock: 'An Community-Moderation und Administrator:innen vergeben.',
+    },
+    contest_winner: {
+      label: 'Wettbewerbssieg',
+      tooltip: 'Gewinner:in eines Malwettbewerbs',
+      unlock: 'Gewinne einen beliebigen Malwettbewerb.',
+    },
+    tier_5_badge: {
+      label: 'Stufe-5-Meister',
+      tooltip: 'Stufe-5-Abzeichen erreicht',
+      unlock: 'Erreiche Stufe 5 (L5) in einem beliebigen Abzeichen-Track.',
+    },
+    monster_menagerie: {
+      label: 'Monster-Menagerie',
+      tooltip: 'Monster-Menagerie – Alle 14 Kreaturentypen hochgeladen',
+      unlock: 'Lade mindestens 1 Miniatur in allen 14 Kreaturentypen hoch.',
+    },
+    zero_pile_of_shame: {
+      label: 'Alles bemalt',
+      tooltip: 'Kein Pile of Shame – 10+ Miniaturen, alle bemalt',
+      unlock: 'Lade 10+ Miniaturen hoch, die alle als bemalt markiert sind.',
+    },
+  },
   preview: {
     title: 'Kosmetik-Vorschau',
     subtitle:
@@ -1640,12 +1686,14 @@ export const de = {
     tabAll: 'Alle',
     tabBadges: 'Abzeichen',
     tabFrames: 'Avatar-Rahmen',
+    tabSymbols: 'Benutzername-Symbole',
     tabBackdrops: 'Hintergründe',
     searchPlaceholder: 'Nach Name, ID oder Bedingung filtern...',
     sizeCompact: 'Avatare: 96px',
     sizeLarge: 'Avatare: 64px',
     sectionBadges: 'Abzeichen',
     sectionFrames: 'Avatar-Rahmen',
+    sectionSymbols: 'Benutzername-Symbole',
     sectionBackdrops: 'Profil-Hintergründe',
     groupAwarded: 'Verliehene & Wettbewerbs-Abzeichen',
     groupTracks: 'Mehrstufige Tracks (L1–L5)',
@@ -1676,6 +1724,9 @@ export const de = {
     tagContest: 'Wettbewerbspreis',
     tagAuto: 'Auto',
     tagPrestige: 'Prestige',
+    tagRole: 'Rolle',
+    tagBadge: 'Abzeichen',
+    symbolSampleName: 'Mavis',
     backdropSampleTitle: "Mavis' Held",
     backdropSampleSub: 'Vorschau der Profilkartentexte',
     noMatches: 'Keine Abzeichen, Rahmen oder Hintergründe passen zum Filter.',

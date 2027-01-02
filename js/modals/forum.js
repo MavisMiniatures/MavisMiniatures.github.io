@@ -17,6 +17,8 @@ import {
   syncModalUrl,
 } from '../state.js';
 import { openConfirmDialog } from './confirm.js';
+import { renderRichText } from '../i18n.js';
+import { createUsernameNode, renderUsernameWithSymbol } from '../username-symbols.js';
 
 let forumPosts = [];
 let forumTableMissing = false;
@@ -245,7 +247,13 @@ export function renderForumPage() {
     const authorBtn = document.createElement('button');
     authorBtn.type = 'button';
     authorBtn.className = 'owner-link-btn';
-    authorBtn.textContent = t('forum.postedBy', { author: post.author_name });
+    renderRichText(authorBtn, 'forum.postedBy', {
+      author: createUsernameNode(post.author_name, {
+        contributorsByName: state.contributorsByName,
+        currentProfile: state.profile,
+        miniatures: state.miniatures,
+      }),
+    });
     authorBtn.addEventListener('click', () => {
       closeForumPage({ syncUrl: false });
       onOpenProfileCb(post.author_name);
@@ -312,7 +320,11 @@ export function renderForumPage() {
         const cAuthor = document.createElement('button');
         cAuthor.type = 'button';
         cAuthor.className = 'owner-link-btn';
-        cAuthor.textContent = c.author_name;
+        renderUsernameWithSymbol(cAuthor, c.author_name, {
+          contributorsByName: state.contributorsByName,
+          currentProfile: state.profile,
+          miniatures: state.miniatures,
+        });
         cAuthor.addEventListener('click', () => {
           closeForumPage({ syncUrl: false });
           onOpenProfileCb(c.author_name);

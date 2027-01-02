@@ -5,7 +5,7 @@ import {
   isModerator,
   validateGameListingInput,
 } from '../filters.js';
-import { t } from '../i18n.js';
+import { renderRichText, t } from '../i18n.js';
 import { activateModal, deactivateModal } from '../modal-a11y.js';
 import {
   copyShareUrl,
@@ -17,6 +17,7 @@ import {
   syncModalUrl,
 } from '../state.js';
 import { openConfirmDialog } from './confirm.js';
+import { createUsernameNode } from '../username-symbols.js';
 
 let lfgListings = [];
 let lfgTableMissing = false;
@@ -256,7 +257,13 @@ export function renderLfgModal() {
     const hostBtn = document.createElement('button');
     hostBtn.type = 'button';
     hostBtn.className = 'owner-link-btn';
-    hostBtn.textContent = t('lfg.hostedBy', { host: listing.host_name });
+    renderRichText(hostBtn, 'lfg.hostedBy', {
+      host: createUsernameNode(listing.host_name, {
+        contributorsByName: state.contributorsByName,
+        currentProfile: state.profile,
+        miniatures: state.miniatures,
+      }),
+    });
     hostBtn.addEventListener('click', () => {
       closeLfgModal({ syncUrl: false });
       onOpenProfileCb(listing.host_name);
@@ -305,9 +312,16 @@ export function renderLfgModal() {
             : s.status === 'declined'
               ? t('lfg.signupDeclined')
               : t('lfg.signupInterested');
-        left.textContent = s.note
-          ? `${s.player_name} (${statusLabel}) — ${s.note}`
-          : `${s.player_name} (${statusLabel})`;
+        left.appendChild(
+          createUsernameNode(s.player_name, {
+            contributorsByName: state.contributorsByName,
+            currentProfile: state.profile,
+            miniatures: state.miniatures,
+          })
+        );
+        left.appendChild(
+          document.createTextNode(s.note ? ` (${statusLabel}) — ${s.note}` : ` (${statusLabel})`)
+        );
         sRow.appendChild(left);
 
         if (isHost) {

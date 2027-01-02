@@ -691,7 +691,8 @@ export const BADGE_DEFINITIONS = [
     icon: '💎',
     artUrl: null,
     check: (ctx) =>
-      MENAGERIE_CREATURE_TYPES.every((type) => (ctx.typeUploadCounts.get(type) || 0) >= 1),
+      MENAGERIE_CREATURE_TYPES.every((type) => (ctx.typeUploadCounts.get(type) || 0) >= 1) ||
+      (ctx.menagerieTypesCount || 0) >= MENAGERIE_CREATURE_TYPES.length,
   },
 ];
 
@@ -1228,9 +1229,9 @@ export function createWinnerBadgeElement(
  */
 function buildBadgeContext(miniatures, contributorProfile) {
   const list = Array.isArray(miniatures) ? miniatures : [];
-  let totalCount = 0;
+  let loadedTotalCount = 0;
   let lendableCount = 0;
-  let terrainCount = 0;
+  let loadedTerrainCount = 0;
   let validEntryCount = 0;
   let allEntriesPainted = true;
   const distinctSystems = new Set();
@@ -1241,10 +1242,10 @@ function buildBadgeContext(miniatures, contributorProfile) {
     if (!mini) continue;
     validEntryCount += 1;
     const qty = Math.max(1, Number.parseInt(mini.quantity, 10) || 1);
-    totalCount += qty;
+    loadedTotalCount += qty;
     if (mini.lendable !== false) lendableCount += qty;
     const creatureType = String(mini.creature_type ?? '').trim();
-    if (creatureType === 'Terrain') terrainCount += qty;
+    if (creatureType === 'Terrain') loadedTerrainCount += qty;
     if (creatureType) {
       // Type mastery & Monster Menagerie count individual uploads, not entry quantity.
       typeUploadCounts.set(creatureType, (typeUploadCounts.get(creatureType) || 0) + 1);
@@ -1260,6 +1261,27 @@ function buildBadgeContext(miniatures, contributorProfile) {
     const sys = String(mini.system ?? '').trim();
     if (sys) distinctSystems.add(sys);
   }
+
+  const serverTotalCount = Math.max(
+    0,
+    Number.parseInt(contributorProfile?.miniatures_total_count, 10) || 0
+  );
+  const serverTerrainCount = Math.max(
+    0,
+    Number.parseInt(contributorProfile?.terrain_total_count, 10) || 0
+  );
+  const menagerieTypesCount = Math.max(
+    0,
+    Number.parseInt(contributorProfile?.menagerie_types_count, 10) || 0
+  );
+  const serverAllPainted = contributorProfile?.all_miniatures_painted === true;
+
+  const totalCount = Math.max(loadedTotalCount, serverTotalCount);
+  const terrainCount = Math.max(loadedTerrainCount, serverTerrainCount);
+  const allPainted =
+    validEntryCount > 0
+      ? allEntriesPainted && (serverTotalCount <= loadedTotalCount || serverAllPainted)
+      : serverAllPainted;
 
   const lfgGamesCount = Math.max(0, Number.parseInt(contributorProfile?.lfg_games_count, 10) || 0);
   const lfgSignupsCount = Math.max(
@@ -1289,7 +1311,8 @@ function buildBadgeContext(miniatures, contributorProfile) {
     distinctSystems,
     typeUploadCounts,
     sizeUploadCounts,
-    allPainted: validEntryCount > 0 && allEntriesPainted,
+    menagerieTypesCount,
+    allPainted,
     lfgGamesCount,
     lfgSignupsCount,
     forumActivityCount,

@@ -2,6 +2,7 @@ import { canContribute, countUnreadMessages, validateDirectMessageInput } from '
 import { t } from '../i18n.js';
 import { activateModal, deactivateModal } from '../modal-a11y.js';
 import { copyShareUrl, els, showToast, state, store, syncModalUrl } from '../state.js';
+import { renderUsernameWithSymbol } from '../username-symbols.js';
 
 let conversations = [];
 let dmTableMissing = false;
@@ -165,7 +166,11 @@ export function renderMessagesModal() {
       const top = document.createElement('div');
       top.className = 'dm-conv-top';
       const name = document.createElement('strong');
-      name.textContent = other?.username || t('common.adventurer');
+      renderUsernameWithSymbol(name, other?.username || t('common.adventurer'), {
+        contributorsByName: state.contributorsByName,
+        currentProfile: state.profile,
+        miniatures: state.miniatures,
+      });
       top.appendChild(name);
       if (convUnread > 0) {
         const badge = document.createElement('span');
@@ -201,7 +206,11 @@ export function renderMessagesModal() {
 
   const other = getOtherParticipant(activeConv, myId);
   if (els.messagesThreadTitle) {
-    els.messagesThreadTitle.textContent = other?.username || t('common.adventurer');
+    renderUsernameWithSymbol(els.messagesThreadTitle, other?.username || t('common.adventurer'), {
+      contributorsByName: state.contributorsByName,
+      currentProfile: state.profile,
+      miniatures: state.miniatures,
+    });
   }
 
   const msgs = Array.isArray(activeConv.messages) ? activeConv.messages : [];
@@ -219,7 +228,11 @@ export function renderMessagesModal() {
       const meta = document.createElement('div');
       meta.className = 'dm-bubble-meta';
       const sender = document.createElement('strong');
-      sender.textContent = msg.sender_name;
+      renderUsernameWithSymbol(sender, msg.sender_name, {
+        contributorsByName: state.contributorsByName,
+        currentProfile: state.profile,
+        miniatures: state.miniatures,
+      });
       meta.appendChild(sender);
       const time = document.createElement('span');
       time.textContent = String(msg.created_at ?? '')

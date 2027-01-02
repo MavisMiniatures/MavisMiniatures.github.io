@@ -9,6 +9,11 @@ import { AVATAR_FRAMES, PROFILE_BACKDROPS } from '../decorations.js';
 import { isModerator } from '../filters.js';
 import { t } from '../i18n.js';
 import { copyShareUrl, els, showToast, state, syncModalUrl } from '../state.js';
+import {
+  USERNAME_SYMBOLS,
+  getUsernameSymbolDisplay,
+  renderUsernameWithSymbol,
+} from '../username-symbols.js';
 
 let activeTab = 'all';
 let searchQuery = '';
@@ -429,6 +434,78 @@ function buildFramesSection() {
   return { el: section, count: matched.length };
 }
 
+function buildUsernameSymbolsSection() {
+  const matched = [];
+  for (const sym of USERNAME_SYMBOLS) {
+    const display = getUsernameSymbolDisplay(sym.id);
+    if (!display) continue;
+    if (
+      !matchesQuery(
+        display.label,
+        sym.id,
+        display.tooltip,
+        display.unlock,
+        sym.category,
+        sym.emoji || ''
+      )
+    ) {
+      continue;
+    }
+    matched.push({ sym, display });
+  }
+
+  if (matched.length === 0) return { el: null, count: 0 };
+
+  const section = document.createElement('section');
+  section.className = 'preview-section';
+  section.appendChild(makeSectionHeader(t('preview.sectionSymbols'), matched.length));
+
+  const grid = document.createElement('div');
+  grid.className = 'preview-grid preview-grid--badges';
+
+  for (const { sym, display } of matched) {
+    const card = document.createElement('article');
+    card.className = 'preview-card preview-badge-card';
+
+    const stage = document.createElement('div');
+    stage.className = 'preview-badge-stage';
+    const sampleEl = document.createElement('span');
+    sampleEl.className = 'preview-symbol-sample';
+    renderUsernameWithSymbol(sampleEl, t('preview.symbolSampleName'), {
+      symbolOverride: display,
+    });
+    stage.appendChild(sampleEl);
+    card.appendChild(stage);
+
+    const info = document.createElement('div');
+    info.className = 'preview-card-info';
+
+    const title = document.createElement('h5');
+    title.className = 'preview-card-title';
+    title.textContent = display.label;
+    info.appendChild(title);
+
+    info.appendChild(makeMetaCode(sym.id));
+
+    const pills = document.createElement('div');
+    pills.className = 'preview-pills';
+    pills.appendChild(
+      makePill(
+        sym.category === 'role' ? t('preview.tagRole') : t('preview.tagBadge'),
+        sym.category === 'role' ? 'is-awarded' : ''
+      )
+    );
+    info.appendChild(pills);
+
+    info.appendChild(buildUnlockBox({ descText: display.unlock || display.tooltip }));
+    card.appendChild(info);
+    grid.appendChild(card);
+  }
+
+  section.appendChild(grid);
+  return { el: section, count: matched.length };
+}
+
 function buildBackdropsSection() {
   const matched = [];
   for (const backdrop of PROFILE_BACKDROPS) {
@@ -570,6 +647,13 @@ export function renderDecorationsPreviewPage() {
     if (frames.el) {
       els.decorationsPreviewContent.appendChild(frames.el);
       renderedCount += frames.count;
+    }
+  }
+  if (activeTab === 'all' || activeTab === 'symbols') {
+    const symbols = buildUsernameSymbolsSection();
+    if (symbols.el) {
+      els.decorationsPreviewContent.appendChild(symbols.el);
+      renderedCount += symbols.count;
     }
   }
   if (activeTab === 'all' || activeTab === 'backdrops') {

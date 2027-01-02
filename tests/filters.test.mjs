@@ -30,6 +30,7 @@ import {
   collectDistinctTags,
   collectFacets,
   computeCollectionStats,
+  containsEmoji,
   countUnreadMessages,
   describeAvailability,
   displayNameFromUser,
@@ -2899,4 +2900,34 @@ test('validateModelInfoUrl, formatModelInfoLinkLabel, and miniature model_info_u
     false
   );
   assert.equal(isMissingModelInfoUrlColumnError(null), false);
+});
+
+test('containsEmoji and validateUsername reject emojis while allowing normal characters', () => {
+  for (const ok of ['Mavis', 'Marc_91', 'Müller-Österreich', 'Jean-Luc', '12345', 'User #1']) {
+    assert.equal(containsEmoji(ok), false, `Expected no emoji in "${ok}"`);
+    assert.equal(validateUsername(ok).valid, true, `Expected valid username "${ok}"`);
+  }
+
+  for (const bad of [
+    'Mavis😀',
+    'Mavis🛡️',
+    'Mavis⚔️',
+    'Mavis👑',
+    'Mavis🖌️',
+    'Mavis✨',
+    'Mavis🐉',
+    'Mavis🇨🇭',
+    'Mavis1️⃣',
+    'Mavis❤️',
+    'Mavis👨‍🎨',
+  ]) {
+    assert.equal(containsEmoji(bad), true, `Expected emoji in "${bad}"`);
+    const res = validateUsername(bad);
+    assert.equal(res.valid, false, `Expected invalid username "${bad}"`);
+    assert.equal(res.error, 'Username cannot contain emojis.');
+  }
+
+  setLocale('de', { persist: false });
+  assert.match(validateUsername('Mavis😀').error, /Emojis/i);
+  setLocale('en', { persist: false });
 });

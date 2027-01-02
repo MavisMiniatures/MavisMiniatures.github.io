@@ -33,6 +33,7 @@ import {
   store,
   syncModalUrl,
 } from '../state.js';
+import { renderUsernameWithSymbol } from '../username-symbols.js';
 
 let onRenderCb = () => {};
 let onEditCb = () => {};
@@ -258,7 +259,11 @@ export function refreshDetailModalLanguage() {
   els.detailSubtitle.textContent =
     mini.subtitle ||
     [translateSize(mini.size), translateCreatureType(mini.creature_type)].filter(Boolean).join(' ');
-  els.detailOwner.textContent = mini.owner || t('common.unknown');
+  renderUsernameWithSymbol(els.detailOwner, mini.owner || t('common.unknown'), {
+    contributorsByName: state.contributorsByName,
+    currentProfile: state.profile,
+    miniatures: state.miniatures,
+  });
   const ownerAria = t('detail.viewProfileAria', { name: mini.owner || t('common.unknown') });
   els.detailOwner.setAttribute('aria-label', ownerAria);
   els.detailOwner.title = ownerAria;
@@ -299,7 +304,11 @@ export function openDetailModal(mini, { historyMode = 'push' } = {}) {
     }
   };
 
-  els.detailOwner.textContent = mini.owner || t('common.unknown');
+  renderUsernameWithSymbol(els.detailOwner, mini.owner || t('common.unknown'), {
+    contributorsByName: state.contributorsByName,
+    currentProfile: state.profile,
+    miniatures: state.miniatures,
+  });
   const ownerAria = t('detail.viewProfileAria', { name: mini.owner || t('common.unknown') });
   els.detailOwner.setAttribute('aria-label', ownerAria);
   els.detailOwner.title = ownerAria;

@@ -91,6 +91,12 @@ export function sanitizeProfileRecord(raw) {
       : [],
     featured_badge: String(raw.featured_badge ?? '').trim(),
     show_decorations_on_cards: raw.show_decorations_on_cards !== false,
+    show_username_symbol: raw.show_username_symbol !== false,
+    username_symbol: String(raw.username_symbol ?? '').trim(),
+    miniatures_total_count: Math.max(0, Number.parseInt(raw.miniatures_total_count, 10) || 0),
+    terrain_total_count: Math.max(0, Number.parseInt(raw.terrain_total_count, 10) || 0),
+    all_miniatures_painted: Boolean(raw.all_miniatures_painted),
+    menagerie_types_count: Math.max(0, Number.parseInt(raw.menagerie_types_count, 10) || 0),
     libraries_count: Math.max(0, Number.parseInt(raw.libraries_count, 10) || 0),
     forum_activity_count: Math.max(0, Number.parseInt(raw.forum_activity_count, 10) || 0),
     completed_loans_count: Math.max(0, Number.parseInt(raw.completed_loans_count, 10) || 0),
@@ -106,6 +112,14 @@ export function sanitizePublicContributorRecord(raw) {
   return {
     id: raw.id || null,
     username: String(raw.username ?? '').trim() || t('common.adventurer'),
+    role: ['contributor', 'community_admin', 'admin'].includes(raw.role)
+      ? raw.role
+      : raw.is_admin
+        ? 'admin'
+        : 'contributor',
+    is_admin: Boolean(raw.is_admin || raw.role === 'admin'),
+    show_username_symbol: raw.show_username_symbol !== false,
+    username_symbol: String(raw.username_symbol ?? '').trim(),
     location_place_id: String(raw.location_place_id ?? '').trim(),
     location_country: String(raw.location_country ?? '').trim(),
     location_region: String(raw.location_region ?? '').trim(),
@@ -145,6 +159,10 @@ export function sanitizePublicContributorRecord(raw) {
       : [],
     featured_badge: String(raw.featured_badge ?? '').trim(),
     show_decorations_on_cards: raw.show_decorations_on_cards !== false,
+    miniatures_total_count: Math.max(0, Number.parseInt(raw.miniatures_total_count, 10) || 0),
+    terrain_total_count: Math.max(0, Number.parseInt(raw.terrain_total_count, 10) || 0),
+    all_miniatures_painted: Boolean(raw.all_miniatures_painted),
+    menagerie_types_count: Math.max(0, Number.parseInt(raw.menagerie_types_count, 10) || 0),
     public_libraries: Array.isArray(raw.public_libraries)
       ? raw.public_libraries
           .filter((lib) => lib && lib.id && String(lib.name ?? '').trim())
@@ -199,6 +217,18 @@ export function isMissingDecorationsSchemaError(error) {
   return (
     (code === '42703' || code === '42883' || code === 'PGRST202' || code === 'PGRST204') &&
     (msg.includes('update_own_profile_decorations') || msg.includes('avatar_frame'))
+  );
+}
+
+export function isMissingUsernameSymbolSchemaError(error) {
+  if (!error) return false;
+  const code = String(error.code ?? '');
+  const msg = String(error.message ?? '').toLowerCase();
+  return (
+    (code === '42703' || code === '42883' || code === 'PGRST202' || code === 'PGRST204') &&
+    (msg.includes('update_own_username_symbol') ||
+      msg.includes('show_username_symbol') ||
+      msg.includes('username_symbol'))
   );
 }
 

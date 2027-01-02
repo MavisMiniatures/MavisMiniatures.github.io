@@ -1536,6 +1536,9 @@ a:hover {
   font: inherit;
   font-weight: 600;
   color: var(--crimson);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25em;
   text-decoration: underline;
   text-decoration-color: rgba(122, 32, 13, 0.35);
   text-underline-offset: 2px;
@@ -1810,8 +1813,8 @@ button.owner-badge:focus-visible,
   outline: none;
 }
 
-button.owner-badge:hover > span:last-child,
-button.owner-badge:focus-visible > span:last-child {
+button.owner-badge:hover > .owner-badge-name,
+button.owner-badge:focus-visible > .owner-badge-name {
   text-decoration: underline;
   text-underline-offset: 2px;
 }
@@ -6780,6 +6783,214 @@ button.user-badge:hover {
   font-size: 0.98rem;
   font-weight: 700;
   color: var(--crimson);
+}
+
+/* Username Symbols & Tooltip (#70) */
+.username-with-symbol {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28em;
+  vertical-align: baseline;
+}
+
+.username-symbol {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  font-size: 0.96em;
+  font-style: normal;
+  font-weight: 400;
+  text-decoration: none;
+  cursor: help;
+  flex-shrink: 0;
+}
+
+.username-symbol-img {
+  width: 1.15em;
+  height: 1.15em;
+  object-fit: contain;
+  display: block;
+  flex-shrink: 0;
+}
+
+.username-symbol[data-tooltip]:hover::after,
+.username-symbol[data-tooltip]:focus-visible::after {
+  content: attr(data-tooltip);
+  position: absolute;
+  bottom: calc(100% + 7px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 90;
+  pointer-events: none;
+  width: max-content;
+  max-width: 240px;
+  padding: 6px 9px;
+  border-radius: 4px;
+  background: #241c15;
+  color: #fdf1dc;
+  border: 1px solid #d59d3a;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+  font-family: var(--font-ui);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: 0.01em;
+  white-space: normal;
+  text-align: center;
+  text-transform: none;
+}
+
+.username-symbol[data-tooltip]:hover::before,
+.username-symbol[data-tooltip]:focus-visible::before {
+  content: '';
+  position: absolute;
+  bottom: calc(100% + 1px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 90;
+  pointer-events: none;
+  border: 6px solid transparent;
+  border-top-color: #d59d3a;
+}
+
+.profile-page-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.32em;
+}
+
+.account-symbol-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-warm);
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.45);
+}
+
+.account-symbol-preview-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.account-symbol-preview {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28em;
+  padding: 3px 10px;
+  border-radius: 3px;
+  background: var(--gold-soft);
+  border: 1px solid #d59d3a;
+  font-family: var(--font-ui);
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.account-symbol-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.account-symbol-picker.is-disabled {
+  opacity: 0.55;
+}
+
+.account-symbol-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 4px;
+  border: 1px solid var(--border-warm);
+  background: rgba(255, 255, 255, 0.72);
+  color: var(--ink);
+  font-family: var(--font-ui);
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color 0.14s ease,
+    border-color 0.14s ease,
+    box-shadow 0.14s ease;
+}
+
+.account-symbol-option:hover:not(:disabled),
+.account-symbol-option:focus-visible:not(:disabled) {
+  border-color: var(--crimson);
+  background: rgba(255, 248, 231, 0.95);
+  outline: none;
+}
+
+.account-symbol-option.is-selected {
+  border-color: var(--crimson);
+  background: color-mix(in srgb, var(--crimson) 12%, #fff8e7);
+  color: var(--crimson);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--crimson) 30%, transparent);
+}
+
+.account-symbol-option:disabled {
+  cursor: not-allowed;
+}
+
+.account-symbol-option-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  font-size: 1rem;
+}
+
+.preview-symbol-sample {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+  padding: 6px 12px;
+  border-radius: 4px;
+  background: var(--gold-soft);
+  border: 1px solid #d59d3a;
+  font-family: var(--font-ui);
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+html[data-theme='dark'] .account-symbol-section {
+  background: rgba(25, 20, 17, 0.45);
+  border-color: var(--border-warm);
+}
+
+html[data-theme='dark'] .account-symbol-preview,
+html[data-theme='dark'] .preview-symbol-sample {
+  background: rgba(213, 157, 58, 0.16);
+  border-color: rgba(213, 157, 58, 0.55);
+  color: #f4e6cf;
+}
+
+html[data-theme='dark'] .account-symbol-option {
+  background: rgba(40, 33, 28, 0.85);
+  border-color: rgba(118, 97, 78, 0.65);
+  color: #efe2cd;
+}
+
+html[data-theme='dark'] .account-symbol-option:hover:not(:disabled),
+html[data-theme='dark'] .account-symbol-option:focus-visible:not(:disabled) {
+  background: rgba(61, 48, 38, 0.95);
+  border-color: var(--gold);
+}
+
+html[data-theme='dark'] .account-symbol-option.is-selected {
+  background: rgba(169, 60, 34, 0.28);
+  border-color: #e69a28;
+  color: #ffe8c2;
+  box-shadow: 0 0 0 1px rgba(230, 154, 40, 0.35);
 }
 
 .account-email-status {

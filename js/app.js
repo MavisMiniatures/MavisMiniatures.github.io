@@ -50,6 +50,7 @@ import {
 } from './modals/borrow-bag.js';
 import { closeConfirmDialog, isConfirmDialogOpen, wireConfirmEvents } from './modals/confirm.js';
 import { captureError, initTelemetry, setMonitoringUser } from './telemetry.js';
+import { createUsernameNode } from './username-symbols.js';
 import {
   closeCameraModal,
   isMobileCameraSupported,
@@ -256,9 +257,14 @@ function renderAuth() {
 
   if (state.user) {
     const displayName = state.profile?.username || displayNameFromUser(state.user);
-    els.userBadge.textContent = approved
-      ? t('header.signedInAs', { name: displayName })
-      : t('header.pendingApprovalBadge', { name: displayName });
+    renderRichText(els.userBadge, approved ? 'header.signedInAs' : 'header.pendingApprovalBadge', {
+      name: createUsernameNode(displayName, {
+        contributorsByName: state.contributorsByName,
+        currentProfile: state.profile,
+        explicitProfile: state.profile,
+        miniatures: state.miniatures,
+      }),
+    });
     els.userBadge.classList.toggle('pending', !approved);
     els.userBadge.classList.remove('hidden');
 

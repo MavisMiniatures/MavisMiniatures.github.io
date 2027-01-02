@@ -693,6 +693,12 @@ export const en = {
     usernameLabel: 'Display & Sign-In Username',
     usernameHint: 'Updates your sign-in username and miniature owner labels.',
     saveUsername: 'Save Username',
+    symbolPreviewLabel: 'Display Preview',
+    showUsernameSymbolLabel: 'Show symbol next to username',
+    chooseUsernameSymbolLabel: 'Displayed Symbol',
+    usernameSymbolEmptyHint:
+      'Earn a role or milestone badge (Founder, Moderator, contest win, or Tier 5 badge) to unlock a username symbol.',
+    usernameSymbolSavedToast: 'Username symbol preference saved!',
     saving: 'Saving...',
     usernameUpdatedToast: 'Username updated!',
     usernameFailed: 'Could not update username.',
@@ -1481,6 +1487,7 @@ export const en = {
     usernameLength: 'Username must be between 2 and 40 characters.',
     usernameAt: 'Username cannot contain "@".',
     usernameControl: 'Username contains invalid control characters.',
+    usernameEmoji: 'Username cannot contain emojis.',
     emailRequired: 'Please enter an email address.',
     emailInvalid: 'Please enter a valid email address.',
     emailReal: 'Please enter a real email address.',
@@ -1564,6 +1571,8 @@ export const en = {
       'Please run the latest Supabase migration first to save profile & location details.',
     accountMigrationDecorations:
       'Please run the latest Supabase migration first to save profile decorations.',
+    accountMigrationUsernameSymbol:
+      'Username symbols require running the latest Supabase migration.',
     accountMigrationAvatar:
       'Please run the latest Supabase migration first to upload a custom profile picture.',
     moderationMigrationRequired:
@@ -1598,6 +1607,43 @@ export const en = {
     storageQuotaExceeded:
       'Browser localStorage quota exceeded. Try smaller images, an external URL, or Reset Demo Data.',
   },
+  usernameSymbols: {
+    founder: {
+      label: 'Founder',
+      tooltip: "Founder of Mavis' Miniatures",
+      unlock: 'Awarded to founding members.',
+    },
+    role_admin: {
+      label: 'Admin',
+      tooltip: 'Administrator',
+      unlock: 'Granted to site administrators.',
+    },
+    role_moderator: {
+      label: 'Moderator',
+      tooltip: 'Community Moderator',
+      unlock: 'Granted to community moderators and administrators.',
+    },
+    contest_winner: {
+      label: 'Contest Winner',
+      tooltip: 'Painting Contest Winner',
+      unlock: 'Win any painting contest.',
+    },
+    tier_5_badge: {
+      label: 'Tier 5 Master',
+      tooltip: 'Tier 5 Badge Achieved',
+      unlock: 'Reach Tier 5 (L5) in any leveled badge track.',
+    },
+    monster_menagerie: {
+      label: 'Monster Menagerie',
+      tooltip: 'Monster Menagerie — All 14 creature types uploaded',
+      unlock: 'Upload at least 1 miniature in all 14 creature types.',
+    },
+    zero_pile_of_shame: {
+      label: 'Fully Painted',
+      tooltip: 'Zero Pile of Shame — 10+ miniatures, all painted',
+      unlock: 'Have 10+ miniatures uploaded with every entry tagged painted.',
+    },
+  },
   preview: {
     title: 'Cosmetics Preview',
     subtitle:
@@ -1607,12 +1653,14 @@ export const en = {
     tabAll: 'All',
     tabBadges: 'Badges',
     tabFrames: 'Avatar Frames',
+    tabSymbols: 'Username Symbols',
     tabBackdrops: 'Backgrounds',
     searchPlaceholder: 'Filter by name, ID, or unlock condition...',
     sizeCompact: 'Avatars: 96px',
     sizeLarge: 'Avatars: 64px',
     sectionBadges: 'Badges',
     sectionFrames: 'Avatar Frames',
+    sectionSymbols: 'Username Symbols',
     sectionBackdrops: 'Profile Backgrounds',
     groupAwarded: 'Awarded & Contest Badges',
     groupTracks: 'Multi-Tier Tracks (L1–L5)',
@@ -1642,6 +1690,9 @@ export const en = {
     tagContest: 'Contest Prize',
     tagAuto: 'Auto',
     tagPrestige: 'Prestige',
+    tagRole: 'Role',
+    tagBadge: 'Badge',
+    symbolSampleName: 'Mavis',
     backdropSampleTitle: "Mavis' Hero",
     backdropSampleSub: 'Profile card text preview',
     noMatches: 'No badges, frames, or backgrounds match your filter.',

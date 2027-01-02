@@ -39,8 +39,17 @@ import {
   syncModalUrl,
 } from '../state.js';
 import { getTheme, toggleTheme } from '../theme.js';
+import {
+  getUnlockedUsernameSymbols,
+  getUsernameSymbolDisplay,
+  mergeContributorStatsForProfile,
+  renderUsernameWithSymbol,
+  validateUsernameSymbolInput,
+} from '../username-symbols.js';
 import { refreshLoans } from './loans.js';
 import { loadPublicContributors, openProfilePage } from './profile.js';
+
+let draftUsernameSymbol = '';
 
 let selectedProfileLocation = {
   location_place_id: '',
@@ -390,23 +399,147 @@ export function renderAccountMenuAvatar() {
 
 function enrichProfileForBadges(profile, publicSelf) {
   if (!profile) return profile;
-  const maxInt = (a, b) => Math.max(Number.parseInt(a, 10) || 0, Number.parseInt(b, 10) || 0);
+  const merged = mergeContributorStatsForProfile(profile, publicSelf);
   const localLibsCount = Array.isArray(state.libraries) ? state.libraries.length : 0;
   const publicLibsCount = Array.isArray(publicSelf?.public_libraries)
     ? publicSelf.public_libraries.length
     : 0;
   return {
-    ...profile,
-    lfg_games_count: maxInt(profile.lfg_games_count, publicSelf?.lfg_games_count),
-    lfg_signups_count: maxInt(profile.lfg_signups_count, publicSelf?.lfg_signups_count),
-    forum_activity_count: maxInt(profile.forum_activity_count, publicSelf?.forum_activity_count),
-    completed_loans_count: maxInt(profile.completed_loans_count, publicSelf?.completed_loans_count),
-    libraries_count: Math.max(
-      maxInt(profile.libraries_count, publicSelf?.libraries_count),
-      localLibsCount,
-      publicLibsCount
-    ),
+    ...merged,
+    libraries_count: Math.max(merged.libraries_count || 0, localLibsCount, publicLibsCount),
   };
+}
+
+function getCurrentUserMiniatures() {
+  const ownerKey = String(state.profile?.username ?? '')
+    .trim()
+    .toLowerCase();
+  if (!ownerKey) return [];
+  return state.miniatures.filter(
+    (m) =>
+      m &&
+      m.is_active !== false &&
+      String(m.owner ?? '')
+        .trim()
+        .toLowerCase() === ownerKey
+  );
+}
+
+function getCurrentUserUnlockedSymbols() {
+  const profile = state.profile;
+  if (!profile) return [];
+  const ownerKey = String(profile.username ?? '')
+    .trim()
+    .toLowerCase();
+  const publicSelf =
+    ownerKey && state.contributorsByName instanceof Map
+      ? state.contributorsByName.get(ownerKey)
+      : null;
+  const enriched = enrichProfileForBadges(profile, publicSelf);
+  return getUnlockedUsernameSymbols(enriched, getCurrentUserMiniatures());
+}
+
+function renderSubtitleWithSymbol(el, displayName, roleLabel) {
+  if (!el) return;
+  el.replaceChildren();
+  const nameWrap = document.createElement('span');
+  renderUsernameWithSymbol(nameWrap, displayName, {
+    contributorsByName: state.contributorsByName,
+    currentProfile: state.profile,
+    explicitProfile: state.profile,
+    miniatures: state.miniatures,
+  });
+  nameWrap.className = 'username-with-symbol';
+  el.appendChild(nameWrap);
+  el.appendChild(document.createTextNode(` • ${roleLabel}`));
+}
+
+function renderAccountUsernameSymbolPreview(unlocked) {
+  if (!els.accountUsernameSymbolPreview) return;
+  const previewName =
+    els.accountUsernameInput?.value.trim() ||
+    state.profile?.username ||
+    displayNameFromUser(state.user) ||
+    t('common.adventurer');
+  const enabled = els.accountShowUsernameSymbol ? els.accountShowUsernameSymbol.checked : true;
+  let activeSymbol = null;
+  if (enabled && unlocked.length > 0) {
+    const preferred =
+      draftUsernameSymbol && unlocked.some((s) => s.id === draftUsernameSymbol)
+        ? draftUsernameSymbol
+        : unlocked[0].id;
+    activeSymbol = getUsernameSymbolDisplay(preferred);
+  }
+  renderUsernameWithSymbol(els.accountUsernameSymbolPreview, previewName, {
+    symbolOverride: activeSymbol,
+  });
+}
+
+function renderAccountUsernameSymbolControls() {
+  if (!els.accountUsernameSymbolSection) return;
+  const unlocked = getCurrentUserUnlockedSymbols();
+  const hasSymbols = unlocked.length > 0;
+
+  if (els.accountShowUsernameSymbol) {
+    els.accountShowUsernameSymbol.disabled = !hasSymbols;
+    if (!hasSymbols) {
+      els.accountShowUsernameSymbol.checked = false;
+    }
+  }
+  els.accountUsernameSymbolEmptyHint?.classList.toggle('hidden', hasSymbols);
+  els.accountUsernameSymbolPickerWrap?.classList.toggle('hidden', !hasSymbols);
+
+  if (els.accountUsernameSymbolPicker) {
+    els.accountUsernameSymbolPicker.replaceChildren();
+    if (hasSymbols) {
+      const enabled = els.accountShowUsernameSymbol ? els.accountShowUsernameSymbol.checked : true;
+      els.accountUsernameSymbolPicker.classList.toggle('is-disabled', !enabled);
+      const selectedId =
+        draftUsernameSymbol && unlocked.some((s) => s.id === draftUsernameSymbol)
+          ? draftUsernameSymbol
+          : unlocked[0].id;
+      draftUsernameSymbol = selectedId;
+
+      for (const sym of unlocked) {
+        const display = getUsernameSymbolDisplay(sym.id);
+        if (!display) continue;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        const isSelected = sym.id === selectedId;
+        btn.className = isSelected ? 'account-symbol-option is-selected' : 'account-symbol-option';
+        btn.setAttribute('role', 'radio');
+        btn.setAttribute('aria-checked', String(isSelected));
+        btn.disabled = !enabled;
+        btn.title = display.tooltip;
+
+        const iconSpan = document.createElement('span');
+        iconSpan.className = 'account-symbol-option-icon';
+        iconSpan.setAttribute('aria-hidden', 'true');
+        if (display.artUrl) {
+          const img = document.createElement('img');
+          img.className = 'username-symbol-img';
+          img.src = display.artUrl;
+          img.alt = '';
+          iconSpan.appendChild(img);
+        } else {
+          iconSpan.textContent = display.emoji;
+        }
+        btn.appendChild(iconSpan);
+
+        const labelSpan = document.createElement('span');
+        labelSpan.textContent = display.label;
+        btn.appendChild(labelSpan);
+
+        btn.addEventListener('click', () => {
+          draftUsernameSymbol = sym.id;
+          renderAccountUsernameSymbolControls();
+        });
+        els.accountUsernameSymbolPicker.appendChild(btn);
+      }
+    }
+  }
+
+  renderAccountUsernameSymbolPreview(unlocked);
 }
 
 function renderDecorationAvatarPreview() {
@@ -469,8 +602,13 @@ export function renderAccountModal() {
     : canContribute(profile)
       ? t('account.roleApproved')
       : t('account.rolePending');
-  els.accountSubtitle.textContent = `${displayName} • ${roleLabel}`;
+  renderSubtitleWithSymbol(els.accountSubtitle, displayName, roleLabel);
   els.accountUsernameInput.value = profile?.username || displayName;
+  if (els.accountShowUsernameSymbol) {
+    els.accountShowUsernameSymbol.checked = profile?.show_username_symbol !== false;
+  }
+  draftUsernameSymbol = String(profile?.username_symbol ?? '').trim();
+  renderAccountUsernameSymbolControls();
 
   const emailState = getEmailConfirmationState(profile, CONFIG.USERNAME_EMAIL_DOMAIN);
   els.accountEmailStatus.classList.remove('registered', 'pending', 'unconfirmed');
@@ -525,7 +663,7 @@ export function renderProfileSettingsModal() {
       : canContribute(profile)
         ? t('account.roleApproved')
         : t('account.rolePending');
-    els.profileSettingsSubtitle.textContent = `${displayName} • ${roleLabel}`;
+    renderSubtitleWithSymbol(els.profileSettingsSubtitle, displayName, roleLabel);
   }
 
   setSelectedProfileLocation(profile);
@@ -1068,6 +1206,13 @@ export function wireAccountEvents({ onRender = () => {} } = {}) {
     }
   });
 
+  els.accountUsernameInput?.addEventListener('input', () => {
+    renderAccountUsernameSymbolPreview(getCurrentUserUnlockedSymbols());
+  });
+  els.accountShowUsernameSymbol?.addEventListener('change', () => {
+    renderAccountUsernameSymbolControls();
+  });
+
   els.accountUsernameForm.addEventListener('submit', async (e) => {
     e.preventDefault();
     els.accountUsernameError.classList.add('hidden');
@@ -1079,21 +1224,50 @@ export function wireAccountEvents({ onRender = () => {} } = {}) {
     }
 
     const oldUsername = state.profile?.username || '';
+    const usernameChanged = check.value !== oldUsername;
+    const unlocked = getCurrentUserUnlockedSymbols();
+    const hasSymbols = unlocked.length > 0;
+    const symbolCheck = validateUsernameSymbolInput(
+      {
+        show_username_symbol: hasSymbols
+          ? els.accountShowUsernameSymbol
+            ? els.accountShowUsernameSymbol.checked
+            : true
+          : state.profile?.show_username_symbol !== false,
+        username_symbol: hasSymbols ? draftUsernameSymbol : state.profile?.username_symbol || '',
+      },
+      unlocked.map((s) => s.id)
+    );
+    const prevShow = state.profile?.show_username_symbol !== false;
+    const prevSymbol = String(state.profile?.username_symbol ?? '').trim();
+    const symbolChanged =
+      hasSymbols &&
+      (prevShow !== symbolCheck.value.show_username_symbol ||
+        prevSymbol !== symbolCheck.value.username_symbol);
+
     els.accountUsernameSubmitBtn.disabled = true;
     els.accountUsernameSubmitBtn.textContent = t('account.saving');
     try {
-      await store.updateUsername(check.value);
-      if (oldUsername) {
-        const oldLower = oldUsername.trim().toLowerCase();
-        state.filters.owners = state.filters.owners.map((owner) =>
-          String(owner).trim().toLowerCase() === oldLower ? check.value : owner
-        );
+      if (usernameChanged) {
+        await store.updateUsername(check.value);
+        if (oldUsername) {
+          const oldLower = oldUsername.trim().toLowerCase();
+          state.filters.owners = state.filters.owners.map((owner) =>
+            String(owner).trim().toLowerCase() === oldLower ? check.value : owner
+          );
+        }
+        state.miniatures = await store.listMiniatures();
+        await refreshLoans();
       }
-      state.miniatures = await store.listMiniatures();
-      await refreshLoans();
+      if (symbolChanged && typeof store.updateUsernameSymbol === 'function') {
+        await store.updateUsernameSymbol(symbolCheck.value);
+      }
+      await loadPublicContributors();
       onRender();
       renderAccountModal();
-      showToast(t('account.usernameUpdatedToast'));
+      showToast(
+        usernameChanged ? t('account.usernameUpdatedToast') : t('account.usernameSymbolSavedToast')
+      );
     } catch (err) {
       els.accountUsernameError.textContent = err?.message || t('account.usernameFailed');
       els.accountUsernameError.classList.remove('hidden');

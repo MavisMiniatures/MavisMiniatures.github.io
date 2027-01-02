@@ -22,6 +22,7 @@ import {
   store,
   syncModalUrl,
 } from '../state.js';
+import { renderUsernameWithSymbol } from '../username-symbols.js';
 
 let onSelectMiniCb = () => {};
 let onFilterOwnerCb = () => {};
@@ -201,7 +202,12 @@ export function renderProfilePage() {
   }
 
   if (els.profilePageTitle) {
-    els.profilePageTitle.textContent = contrib?.username || targetName;
+    renderUsernameWithSymbol(els.profilePageTitle, contrib?.username || targetName, {
+      contributorsByName: state.contributorsByName,
+      currentProfile: state.profile,
+      explicitProfile: contrib,
+      miniatures: minis,
+    });
   }
   const theme = contrib?.profile_theme || 'crimson';
   const backdrop = contrib?.profile_backdrop || 'parchment_classic';
@@ -254,6 +260,14 @@ export function renderProfilePage() {
           ),
         }
       : contrib;
+  if (els.profilePageTitle) {
+    renderUsernameWithSymbol(els.profilePageTitle, contrib?.username || targetName, {
+      contributorsByName: state.contributorsByName,
+      currentProfile: state.profile,
+      explicitProfile: badgeProfile,
+      miniatures: minis,
+    });
+  }
   const earnedBadges = computeContributorBadges(minis, badgeProfile);
   const allEarnedBadges = computeAllEarnedBadges(minis, badgeProfile);
   if (els.profileFeaturedBadgeWrap) {

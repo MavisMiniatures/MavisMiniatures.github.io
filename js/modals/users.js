@@ -10,6 +10,7 @@ import {
 import { t } from '../i18n.js';
 import { activateModal, deactivateModal } from '../modal-a11y.js';
 import { els, showToast, state, store, syncModalUrl } from '../state.js';
+import { renderUsernameWithSymbol } from '../username-symbols.js';
 
 const USERS_SEARCH_DEBOUNCE_MS = 200;
 
@@ -147,7 +148,12 @@ function renderUsersList(profiles) {
     nameLine.className = 'user-name-line';
 
     const nameEl = document.createElement('span');
-    nameEl.textContent = profile.username;
+    renderUsernameWithSymbol(nameEl, profile.username, {
+      contributorsByName: state.contributorsByName,
+      currentProfile: state.profile,
+      explicitProfile: profile,
+      miniatures: state.miniatures,
+    });
     nameLine.appendChild(nameEl);
 
     const role = getUserRole(profile);

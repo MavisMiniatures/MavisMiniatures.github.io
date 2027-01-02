@@ -1,3 +1,4 @@
+import { MENAGERIE_CREATURE_TYPES } from '../badges.js';
 import { AI_FORBIDDEN_TAGS, CONFIG, CREATURE_TYPES, SIZES } from '../config.js';
 import { SEED_LOANS, SEED_MINIATURES } from '../seed-data.js';
 import {
@@ -1331,6 +1332,26 @@ export function createDemoStore() {
       return profiles[idx];
     },
 
+    async updateUsernameSymbol({ show_username_symbol = true, username_symbol = '' } = {}) {
+      const user = getUser();
+      if (!user) {
+        throw new Error(t('store.accountSignInUsername'));
+      }
+      const profiles = loadProfiles();
+      const idx = profiles.findIndex((p) => p.id === user.id);
+      if (idx === -1) {
+        throw new Error(t('store.accountProfileNotFound'));
+      }
+      profiles[idx] = sanitizeProfileRecord({
+        ...profiles[idx],
+        show_username_symbol: show_username_symbol !== false,
+        username_symbol: String(username_symbol ?? '').trim(),
+      });
+      saveProfiles(profiles);
+      notifyAuth('USER_UPDATED');
+      return profiles[idx];
+    },
+
     async updateContactEmail(newEmail) {
       const user = getUser();
       if (!user) {
@@ -1499,9 +1520,46 @@ export function createDemoStore() {
           }
         }
       }
-      const minisById = new Map(loadMiniatures().map((m) => [m.id, m]));
+      const allMinis = loadMiniatures();
+      const minisById = new Map(allMinis.map((m) => [m.id, m]));
       const allLoans = loadLoans();
       const profilesList = loadProfiles();
+      const menagerieSet = new Set(MENAGERIE_CREATURE_TYPES);
+      const miniStatsByUser = new Map();
+      for (const p of profilesList) {
+        const pKey = String(p.username ?? '')
+          .trim()
+          .toLowerCase();
+        let total = 0;
+        let terrain = 0;
+        let activeCount = 0;
+        let allPainted = true;
+        const typeSet = new Set();
+        for (const m of allMinis) {
+          if (!m || m.is_active === false) continue;
+          const mOwnerKey = String(m.owner ?? '')
+            .trim()
+            .toLowerCase();
+          const isOwner =
+            (m.owner_id && m.owner_id === p.id) || (!m.owner_id && pKey && mOwnerKey === pKey);
+          if (!isOwner) continue;
+          activeCount += 1;
+          const qty = Math.max(1, Number.parseInt(m.quantity, 10) || 1);
+          total += qty;
+          const ct = String(m.creature_type ?? '').trim();
+          if (ct === 'Terrain') terrain += qty;
+          if (menagerieSet.has(ct)) typeSet.add(ct);
+          if (!Array.isArray(m.tags) || !m.tags.includes('painted')) {
+            allPainted = false;
+          }
+        }
+        miniStatsByUser.set(p.id, {
+          miniatures_total_count: total,
+          terrain_total_count: terrain,
+          all_miniatures_painted: activeCount > 0 && allPainted,
+          menagerie_types_count: typeSet.size,
+        });
+      }
       const completedLoansByUser = new Map();
       for (const loan of allLoans) {
         if (loan?.status !== 'returned') continue;
@@ -1558,6 +1616,7 @@ export function createDemoStore() {
         .map((p) =>
           sanitizePublicContributorRecord({
             ...p,
+            ...(miniStatsByUser.get(p.id) || {}),
             public_libraries: p.id === activeUserId ? publicLibsForCurrent : [],
             libraries_count: p.id === activeUserId ? totalLibsForCurrent : 0,
             forum_activity_count: forumActivityByUser.get(p.id) || 0,

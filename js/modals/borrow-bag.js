@@ -4,8 +4,9 @@ import {
   getMiniatureAvailability,
   groupBorrowBagByOwner,
 } from '../filters.js';
-import { t, tp } from '../i18n.js';
+import { renderRichText, t, tp } from '../i18n.js';
 import { openConfirmDialog } from './confirm.js';
+import { createUsernameNode } from '../username-symbols.js';
 import {
   els,
   getFallbackSvgUrl,
@@ -194,7 +195,13 @@ export function renderBorrowBagPanel() {
     header.className = 'bag-group-header';
     const ownerTitle = document.createElement('h3');
     ownerTitle.className = 'bag-group-title';
-    ownerTitle.textContent = t('borrowBag.ownerHeader', { owner: group.owner });
+    renderRichText(ownerTitle, 'borrowBag.ownerHeader', {
+      owner: createUsernameNode(group.owner, {
+        contributorsByName: state.contributorsByName,
+        currentProfile: state.profile,
+        miniatures: state.miniatures,
+      }),
+    });
     const countLabel = document.createElement('span');
     countLabel.className = 'user-sub';
     countLabel.textContent = tp('borrowBag.itemCount', group.items.length);

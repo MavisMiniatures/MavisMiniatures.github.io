@@ -1029,6 +1029,16 @@
               <button
                 type="button"
                 class="btn btn-secondary btn-sm preview-tab"
+                data-preview-tab="symbols"
+                role="tab"
+                aria-selected="false"
+                data-i18n="preview.tabSymbols"
+              >
+                Username Symbols
+              </button>
+              <button
+                type="button"
+                class="btn btn-secondary btn-sm preview-tab"
                 data-preview-tab="backdrops"
                 role="tab"
                 aria-selected="false"
@@ -2620,6 +2630,40 @@
                 />
                 <p class="upload-hint" data-i18n="account.usernameHint">
                   Updates your sign-in username and miniature owner labels.
+                </p>
+              </div>
+              <div id="accountUsernameSymbolSection" class="account-symbol-section">
+                <div class="account-symbol-preview-row">
+                  <span class="field-label" data-i18n="account.symbolPreviewLabel"
+                    >Display Preview</span
+                  >
+                  <span id="accountUsernameSymbolPreview" class="account-symbol-preview"></span>
+                </div>
+                <label class="checkbox-row" for="accountShowUsernameSymbol">
+                  <input id="accountShowUsernameSymbol" type="checkbox" checked />
+                  <span data-i18n="account.showUsernameSymbolLabel"
+                    >Show symbol next to username</span
+                  >
+                </label>
+                <div id="accountUsernameSymbolPickerWrap" class="field-group">
+                  <span class="field-label" data-i18n="account.chooseUsernameSymbolLabel"
+                    >Displayed Symbol</span
+                  >
+                  <div
+                    id="accountUsernameSymbolPicker"
+                    class="account-symbol-picker"
+                    role="radiogroup"
+                    data-i18n-aria-label="account.chooseUsernameSymbolLabel"
+                    aria-label="Displayed Symbol"
+                  ></div>
+                </div>
+                <p
+                  id="accountUsernameSymbolEmptyHint"
+                  class="upload-hint hidden"
+                  data-i18n="account.usernameSymbolEmptyHint"
+                >
+                  Earn a role or milestone badge (Founder, Moderator, contest win, or Tier 5 badge)
+                  to unlock a username symbol.
                 </p>
               </div>
               <div id="accountUsernameError" class="form-error hidden"></div>
