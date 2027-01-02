@@ -7,7 +7,7 @@ import {
   getBadgeDisplay,
   getRealAwardedContestBadgeIds,
 } from '../badges.js';
-import { AVATAR_FRAMES, PROFILE_BACKDROPS } from '../decorations.js';
+import { AVATAR_FRAMES, PROFILE_BACKDROPS, PROFILE_THEMES } from '../decorations.js';
 import { isModerator } from '../filters.js';
 import { t } from '../i18n.js';
 import { copyShareUrl, els, showToast, state, store, syncModalUrl } from '../state.js';
@@ -684,6 +684,196 @@ function buildBackdropsSection() {
   return { el: section, count: matched.length };
 }
 
+function getThemeStyleMeta(style) {
+  switch (style) {
+    case 'gradient':
+      return { label: t('preview.tagGradient'), mod: 'is-gradient' };
+    case 'shifting':
+      return { label: t('preview.tagShifting'), mod: 'is-shifting' };
+    case 'flashing':
+      return { label: t('preview.tagFlashing'), mod: 'is-flashing' };
+    default:
+      return { label: t('preview.tagSolid'), mod: '' };
+  }
+}
+
+function buildThemeCard(theme, { label, styleMeta, isUnused }) {
+  const card = document.createElement('article');
+  card.className = 'preview-card preview-theme-card';
+
+  const stage = document.createElement('div');
+  stage.className = 'preview-theme-stage';
+  stage.setAttribute('data-profile-theme', theme.id);
+
+  const topBar = document.createElement('span');
+  topBar.className = 'orange-border';
+  stage.appendChild(topBar);
+
+  const body = document.createElement('div');
+  body.className = 'preview-theme-body';
+
+  const sampleTitle = document.createElement('span');
+  sampleTitle.className = 'preview-theme-sample-title';
+  sampleTitle.textContent = t('preview.themeSampleTitle');
+  body.appendChild(sampleTitle);
+
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('height', '5');
+  svg.setAttribute('width', '100%');
+  svg.setAttribute('class', 'tapered-rule');
+  svg.setAttribute('viewBox', '0 0 400 5');
+  svg.setAttribute('preserveAspectRatio', 'none');
+  const poly = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
+  poly.setAttribute('points', '0,0 400,2.5 0,5');
+  svg.appendChild(poly);
+  body.appendChild(svg);
+
+  const sampleRow = document.createElement('div');
+  sampleRow.className = 'preview-theme-sample-row';
+  const sampleStat = document.createElement('span');
+  sampleStat.className = 'preview-theme-sample-stat';
+  sampleStat.textContent = `${t('preview.themeSampleStat')}: 42`;
+  const samplePill = document.createElement('span');
+  samplePill.className = 'preview-theme-sample-pill';
+  samplePill.textContent = t('preview.themeSampleBadge');
+  sampleRow.appendChild(sampleStat);
+  sampleRow.appendChild(samplePill);
+  body.appendChild(sampleRow);
+
+  stage.appendChild(body);
+
+  const bottomBar = document.createElement('span');
+  bottomBar.className = 'orange-border';
+  stage.appendChild(bottomBar);
+
+  card.appendChild(stage);
+
+  const info = document.createElement('div');
+  info.className = 'preview-card-info';
+
+  const title = document.createElement('h5');
+  title.className = 'preview-card-title';
+  title.textContent = label;
+  info.appendChild(title);
+
+  info.appendChild(makeMetaCode(theme.id));
+
+  const pills = document.createElement('div');
+  pills.className = 'preview-pills';
+  pills.appendChild(makePill(styleMeta.label, styleMeta.mod));
+  pills.appendChild(
+    makePill(
+      theme.animated ? t('preview.tagAnimated') : t('preview.tagStatic'),
+      theme.animated ? 'is-animated' : ''
+    )
+  );
+  if (isUnused) {
+    pills.appendChild(makePill(t('preview.statusReserved'), 'is-reserved'));
+    pills.appendChild(makePill(t('preview.tagUnused'), 'is-unused'));
+  } else {
+    pills.appendChild(makePill(t('preview.statusStarter'), 'is-starter'));
+  }
+  info.appendChild(pills);
+
+  if (isUnused) {
+    info.appendChild(
+      buildUnlockBox({
+        statusLabel: t('preview.statusReserved'),
+        statusMod: 'is-reserved',
+        descText: t('preview.unusedThemeNote'),
+      })
+    );
+  } else {
+    info.appendChild(
+      buildUnlockBox({
+        statusLabel: t('preview.statusStarter'),
+        statusMod: 'is-starter',
+        descText: t('preview.starterNote'),
+      })
+    );
+  }
+
+  card.appendChild(info);
+  return card;
+}
+
+function buildThemesSection() {
+  const unusedLabel = t('preview.tagUnused');
+  const buckets = {
+    starter: [],
+    solid: [],
+    gradient: [],
+    shifting: [],
+    flashing: [],
+  };
+
+  let totalCount = 0;
+  for (const theme of PROFILE_THEMES) {
+    const isUnused = Boolean(theme.unavailable);
+    if (unusedOnly && !isUnused) continue;
+    const label = t(`decorations.themes.${theme.id}`);
+    const styleMeta = getThemeStyleMeta(theme.style);
+    const statusText = isUnused ? t('preview.statusReserved') : t('preview.statusStarter');
+    const animText = theme.animated ? t('preview.tagAnimated') : t('preview.tagStatic');
+    if (
+      !matchesQuery(
+        label,
+        theme.id,
+        theme.style || '',
+        styleMeta.label,
+        statusText,
+        animText,
+        isUnused ? unusedLabel : ''
+      )
+    ) {
+      continue;
+    }
+
+    const entry = { theme, label, styleMeta, isUnused };
+    if (!isUnused) {
+      buckets.starter.push(entry);
+    } else if (buckets[theme.style]) {
+      buckets[theme.style].push(entry);
+    } else {
+      buckets.solid.push(entry);
+    }
+    totalCount += 1;
+  }
+
+  if (totalCount === 0) return { el: null, count: 0 };
+
+  const section = document.createElement('section');
+  section.className = 'preview-section';
+  section.appendChild(makeSectionHeader(t('preview.sectionThemes'), totalCount));
+
+  const groups = [
+    ['starter', t('preview.groupStarterThemes')],
+    ['solid', t('preview.groupUnusedSolidThemes')],
+    ['gradient', t('preview.groupUnusedGradientThemes')],
+    ['shifting', t('preview.groupUnusedShiftingThemes')],
+    ['flashing', t('preview.groupUnusedFlashingThemes')],
+  ];
+
+  for (const [key, heading] of groups) {
+    const items = buckets[key];
+    if (!items || items.length === 0) continue;
+
+    const sub = document.createElement('h4');
+    sub.className = 'preview-subgroup-title';
+    sub.textContent = `${heading} (${items.length})`;
+    section.appendChild(sub);
+
+    const grid = document.createElement('div');
+    grid.className = 'preview-grid preview-grid--themes';
+    for (const entry of items) {
+      grid.appendChild(buildThemeCard(entry.theme, entry));
+    }
+    section.appendChild(grid);
+  }
+
+  return { el: section, count: totalCount };
+}
+
 export function isDecorationsPreviewPageOpen() {
   return Boolean(
     els.decorationsPreviewPage && !els.decorationsPreviewPage.classList.contains('hidden')
@@ -747,6 +937,13 @@ export function renderDecorationsPreviewPage() {
     if (backdrops.el) {
       els.decorationsPreviewContent.appendChild(backdrops.el);
       renderedCount += backdrops.count;
+    }
+  }
+  if (activeTab === 'all' || activeTab === 'themes') {
+    const themes = buildThemesSection();
+    if (themes.el) {
+      els.decorationsPreviewContent.appendChild(themes.el);
+      renderedCount += themes.count;
     }
   }
 

@@ -535,11 +535,134 @@ export const PROFILE_BACKDROPS = [
 ];
 
 export const PROFILE_THEMES = [
-  { id: 'crimson', requiredBadge: null },
-  { id: 'emerald', requiredBadge: null },
-  { id: 'sapphire', requiredBadge: null },
-  { id: 'amber', requiredBadge: null },
-  { id: 'obsidian', requiredBadge: null },
+  // Starter solid colors (available to everyone)
+  { id: 'crimson', requiredBadge: null, style: 'solid', animated: false },
+  { id: 'emerald', requiredBadge: null, style: 'solid', animated: false },
+  { id: 'sapphire', requiredBadge: null, style: 'solid', animated: false },
+  { id: 'amber', requiredBadge: null, style: 'solid', animated: false },
+  { id: 'obsidian', requiredBadge: null, style: 'solid', animated: false },
+
+  // Unused solid colors (preview only — not available to users yet)
+  { id: 'amethyst', requiredBadge: null, unavailable: true, style: 'solid', animated: false },
+  { id: 'teal', requiredBadge: null, unavailable: true, style: 'solid', animated: false },
+  { id: 'rose', requiredBadge: null, unavailable: true, style: 'solid', animated: false },
+  { id: 'copper', requiredBadge: null, unavailable: true, style: 'solid', animated: false },
+  { id: 'royal_gold', requiredBadge: null, unavailable: true, style: 'solid', animated: false },
+  { id: 'frost', requiredBadge: null, unavailable: true, style: 'solid', animated: false },
+  { id: 'venom', requiredBadge: null, unavailable: true, style: 'solid', animated: false },
+  { id: 'blood_wine', requiredBadge: null, unavailable: true, style: 'solid', animated: false },
+
+  // Unused gradients (preview only — not available to users yet)
+  {
+    id: 'sunset_forge',
+    requiredBadge: null,
+    unavailable: true,
+    style: 'gradient',
+    animated: false,
+  },
+  {
+    id: 'arcane_aurora',
+    requiredBadge: null,
+    unavailable: true,
+    style: 'gradient',
+    animated: false,
+  },
+  {
+    id: 'forest_canopy',
+    requiredBadge: null,
+    unavailable: true,
+    style: 'gradient',
+    animated: false,
+  },
+  {
+    id: 'abyssal_tide',
+    requiredBadge: null,
+    unavailable: true,
+    style: 'gradient',
+    animated: false,
+  },
+  {
+    id: 'fey_blossom',
+    requiredBadge: null,
+    unavailable: true,
+    style: 'gradient',
+    animated: false,
+  },
+  { id: 'dragonfire', requiredBadge: null, unavailable: true, style: 'gradient', animated: false },
+
+  // Unused changing/shifting color themes (preview only — not available to users yet)
+  {
+    id: 'chromatic_prism',
+    requiredBadge: null,
+    unavailable: true,
+    style: 'shifting',
+    animated: true,
+  },
+  {
+    id: 'twilight_shift',
+    requiredBadge: null,
+    unavailable: true,
+    style: 'shifting',
+    animated: true,
+  },
+  {
+    id: 'molten_shift',
+    requiredBadge: null,
+    unavailable: true,
+    style: 'shifting',
+    animated: true,
+  },
+  {
+    id: 'aurora_shift',
+    requiredBadge: null,
+    unavailable: true,
+    style: 'shifting',
+    animated: true,
+  },
+  {
+    id: 'eldritch_shift',
+    requiredBadge: null,
+    unavailable: true,
+    style: 'shifting',
+    animated: true,
+  },
+
+  // Unused flashing designs (preview only — not available to users yet)
+  {
+    id: 'arcane_flash',
+    requiredBadge: null,
+    unavailable: true,
+    style: 'flashing',
+    animated: true,
+  },
+  {
+    id: 'inferno_flash',
+    requiredBadge: null,
+    unavailable: true,
+    style: 'flashing',
+    animated: true,
+  },
+  {
+    id: 'lightning_flash',
+    requiredBadge: null,
+    unavailable: true,
+    style: 'flashing',
+    animated: true,
+  },
+  {
+    id: 'necrotic_flash',
+    requiredBadge: null,
+    unavailable: true,
+    style: 'flashing',
+    animated: true,
+  },
+  {
+    id: 'radiant_flash',
+    requiredBadge: null,
+    unavailable: true,
+    style: 'flashing',
+    animated: true,
+  },
 ];
 
 export const PROFILE_TITLES = [
@@ -575,6 +698,16 @@ export function getAvatarFrameDefinition(frameId) {
 export function getProfileBackdropDefinition(backdropId) {
   const clean = String(backdropId ?? '').trim();
   return BACKDROP_MAP.get(clean) || PROFILE_BACKDROPS[0];
+}
+
+/**
+ * Looks up a stat-block accent theme definition by ID, falling back to `'crimson'`.
+ * @param {string|null|undefined} themeId
+ * @returns {{ id: string, requiredBadge: string|null, style: 'solid'|'gradient'|'shifting'|'flashing', animated: boolean, unavailable?: boolean }}
+ */
+export function getProfileThemeDefinition(themeId) {
+  const clean = String(themeId ?? '').trim();
+  return THEME_MAP.get(clean) || PROFILE_THEMES[0];
 }
 
 /**
@@ -663,7 +796,8 @@ export function validateProfileDecorationsInput(input = {}, earnedBadgeIds = [])
 
   const rawTheme = String(input.profile_theme ?? 'crimson').trim() || 'crimson';
   const themeItem = THEME_MAP.get(rawTheme);
-  const profile_theme = themeItem ? themeItem.id : 'crimson';
+  const profile_theme =
+    themeItem && isDecorationUnlocked(themeItem, badgeSet) ? themeItem.id : 'crimson';
 
   const rawTitle = String(input.profile_title ?? '').trim();
   const titleItem = TITLE_MAP.get(rawTitle);

@@ -12,6 +12,7 @@ import {
   getAvatarFrameDefinition,
   getMiniatureCardDecorations,
   getProfileBackdropDefinition,
+  getProfileThemeDefinition,
   getProfileTitleLabel,
   isDecorationUnlocked,
   sortDecorationsByUnlock,
@@ -167,6 +168,8 @@ test('decoration catalogs expose expected starter and badge-gated entries', () =
     'moonlit_citadel'
   );
   assert.ok(PROFILE_THEMES.every((t) => t.requiredBadge === null));
+  assert.equal(getProfileThemeDefinition('unknown_theme').id, 'crimson');
+  assert.equal(getProfileThemeDefinition('sunset_forge').style, 'gradient');
   assert.ok(PROFILE_TITLES.some((t) => t.id === '' && t.requiredBadge === null));
   assert.ok(PROFILE_TITLES.some((t) => t.id === 'founder' && t.requiredBadge === 'founder'));
   assert.ok(
@@ -516,4 +519,77 @@ test('sortDecorationsByUnlock places unlocked items before locked items while pr
   assert.equal(sortedTitles[1].id, 'hoard_keeper');
   assert.equal(sortedTitles[2].id, 'dungeon_master_5');
   assert.equal(isDecorationUnlocked(sortedTitles[3], ['dungeon_master_5']), false);
+});
+
+test('stat-block accent themes keep new designs unavailable and cover locales & CSS (#73)', () => {
+  const starterIds = ['crimson', 'emerald', 'sapphire', 'amber', 'obsidian'];
+  const expectedUnusedCounts = {
+    solid: 8,
+    gradient: 6,
+    shifting: 5,
+    flashing: 5,
+  };
+
+  assert.equal(PROFILE_THEMES.length, 29);
+
+  const starters = PROFILE_THEMES.filter((t) => !t.unavailable);
+  assert.deepEqual(
+    starters.map((t) => t.id),
+    starterIds
+  );
+  for (const theme of starters) {
+    assert.equal(theme.style, 'solid');
+    assert.equal(theme.animated, false);
+    assert.equal(theme.requiredBadge, null);
+    assert.equal(isDecorationUnlocked(theme, []), true);
+    assert.equal(
+      validateProfileDecorationsInput({ profile_theme: theme.id }, []).value.profile_theme,
+      theme.id
+    );
+  }
+
+  const unused = PROFILE_THEMES.filter((t) => t.unavailable);
+  assert.equal(unused.length, 24);
+  const allBadgeIds = BADGE_DEFINITIONS.map((b) => b.id);
+  const counts = { solid: 0, gradient: 0, shifting: 0, flashing: 0 };
+
+  for (const theme of unused) {
+    assert.equal(theme.requiredBadge, null);
+    assert.ok(Object.prototype.hasOwnProperty.call(counts, theme.style));
+    counts[theme.style] += 1;
+    assert.equal(theme.animated, theme.style === 'shifting' || theme.style === 'flashing');
+    assert.equal(isDecorationUnlocked(theme, ['founder', ...allBadgeIds]), false);
+    assert.equal(
+      validateProfileDecorationsInput({ profile_theme: theme.id }, ['founder', ...allBadgeIds])
+        .value.profile_theme,
+      'crimson'
+    );
+    assert.equal(getProfileThemeDefinition(theme.id).id, theme.id);
+  }
+  assert.deepEqual(counts, expectedUnusedCounts);
+
+  const enSource = fs.readFileSync('js/locales/en.js', 'utf8');
+  const deSource = fs.readFileSync('js/locales/de.js', 'utf8');
+  const cssSource = fs.readFileSync('css/styles.css', 'utf8');
+
+  for (const theme of PROFILE_THEMES) {
+    assert.ok(enSource.includes(`${theme.id}:`), `Missing EN decorations.themes.${theme.id}`);
+    assert.ok(deSource.includes(`${theme.id}:`), `Missing DE decorations.themes.${theme.id}`);
+    assert.ok(
+      cssSource.includes(`[data-profile-theme='${theme.id}']`),
+      `Missing light CSS rule for theme ${theme.id}`
+    );
+    assert.ok(
+      cssSource.includes(`html[data-theme='dark'] [data-profile-theme='${theme.id}']`),
+      `Missing dark CSS rule for theme ${theme.id}`
+    );
+  }
+
+  // Ensure User Profile page top/bottom .orange-border bars follow the active theme accent
+  assert.ok(
+    /\.profile-page\s+\.orange-border[\s\S]*?background:\s*var\(--theme-bar-bg,\s*var\(--profile-accent\)\);/.test(
+      cssSource
+    ),
+    'Expected .profile-page .orange-border to use --theme-bar-bg / --profile-accent'
+  );
 });
