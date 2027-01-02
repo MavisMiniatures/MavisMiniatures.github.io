@@ -76,7 +76,7 @@ function buildSeedDemoContests() {
       description:
         'Paint your favorite cold-themed monster or hero with a snowy base. Voting opens after entries close!',
       status: 'voting',
-      badge_id: 'contest_winner',
+      badge_id: 'contest_1',
       created_by: 'demo-mavis',
       created_by_name: 'Mavis',
       winner_entry_id: null,
@@ -676,7 +676,7 @@ export function createDemoStore() {
           contest_id: c.id,
           contest_title: c.title,
           contest_theme: c.theme,
-          badge_id: c.badge_id || 'contest_winner',
+          badge_id: c.badge_id || 'contest_1',
           winner_name: c.winner_name || entry.author_name,
           completed_at: c.updated_at,
         });

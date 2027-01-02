@@ -929,29 +929,45 @@ export const en = {
         label: 'Founder',
         desc: "Early community founder of Mavis' Miniatures",
       },
-      contest_winner: {
+      contest_1: {
         label: 'Contest Winner',
         desc: 'Winner of a community painting contest',
       },
-      mini_painter: {
+      contest_2: {
         label: 'Mini Painter',
         desc: 'Awarded for a standout painting contest entry',
       },
-      brush_virtuoso: {
+      contest_3: {
         label: 'Brush Virtuoso',
         desc: 'Awarded for masterful brushwork in a painting contest',
       },
-      color_alchemist: {
+      contest_4: {
         label: 'Color Alchemist',
         desc: 'Awarded for extraordinary color blending and lighting',
       },
-      brushstroke_banner: {
+      contest_5: {
         label: 'Master of the Brush',
         desc: 'Awarded to a painting contest champion',
       },
-      golden_brush: {
+      contest_6: {
         label: 'Golden Brush',
         desc: 'Prestigious award for winning a featured painting contest',
+      },
+      design_spindle_scroll: {
+        label: 'Spindle Scroll',
+        desc: 'Saved badge design not yet assigned to a live achievement.',
+      },
+      design_canvas_plaque: {
+        label: 'Canvas Plaque',
+        desc: 'Saved badge design not yet assigned to a live achievement.',
+      },
+      design_orbit_gold: {
+        label: 'Gold Orbit',
+        desc: 'Saved badge design not yet assigned to a live achievement.',
+      },
+      design_heraldic_crest: {
+        label: 'Heraldic Crest',
+        desc: 'Saved badge design not yet assigned to a live achievement.',
       },
       compendium_builder_5: {
         label: 'Compendium Builder',
@@ -1157,10 +1173,6 @@ export const en = {
         label: 'Colossus Tamer',
         desc: '10+ individual Gargantuan miniature uploads',
       },
-      zero_pile_of_shame: {
-        label: 'Zero Pile of Shame',
-        desc: '10+ miniatures with 100% tagged painted',
-      },
       monster_menagerie: {
         label: 'Monster Menagerie',
         desc: '1+ upload in all 14 creature types (excluding Terrain & Other)',
@@ -1214,7 +1226,6 @@ export const en = {
       acid_cauldron: 'Acid Cauldron',
       living_vines: 'Verdant Brambles',
       soulfire_crypt: 'Necro Soulfire',
-      painted_sunburst: 'Painted Sunburst',
       prism_menagerie: 'Holographic Prism',
       colossus_monolith: 'Colossus Monolith',
     },
@@ -1654,11 +1665,6 @@ export const en = {
       tooltip: 'Monster Menagerie — All 14 creature types uploaded',
       unlock: 'Upload at least 1 miniature in all 14 creature types.',
     },
-    zero_pile_of_shame: {
-      label: 'Fully Painted',
-      tooltip: 'Zero Pile of Shame — 10+ miniatures, all painted',
-      unlock: 'Have 10+ miniatures uploaded with every entry tagged painted.',
-    },
   },
   preview: {
     title: 'Cosmetics Preview',
@@ -1672,6 +1678,7 @@ export const en = {
     tabSymbols: 'Username Symbols',
     tabBackdrops: 'Backgrounds',
     searchPlaceholder: 'Filter by name, ID, or unlock condition...',
+    filterUnused: 'Unused Only',
     sizeCompact: 'Avatars: 96px',
     sizeLarge: 'Avatars: 64px',
     sectionBadges: 'Badges',
@@ -1681,10 +1688,11 @@ export const en = {
     groupAwarded: 'Awarded & Contest Badges',
     groupTracks: 'Multi-Tier Tracks (L1–L5)',
     groupMastery: 'Creature-Type, Size Mastery & Milestones',
+    groupUnusedDesigns: 'Unused Saved Designs',
     trackTitles: {
-      collector: 'Collector Track',
-      painted: 'Painter Track',
+      compendium_builder: 'Compendium Builder Track',
       lender: 'Lender Track (Completed Loans)',
+      dungeon_master: 'Dungeon Master Track',
       terrain_architect: 'Terrain Architect Track',
       library_curator: 'Library Curator Track',
       forum_activity: 'Forum Activity Track',
@@ -1695,6 +1703,7 @@ export const en = {
     starterNote: 'Available to all contributors by default.',
     statusReserved: 'Reserved',
     reservedNote: 'Saved in the catalog for a future badge or event (currently unavailable).',
+    unusedDesignNote: 'Saved CSS badge shape ready to assign to a future badge.',
     founderAlsoUnlocks: 'Also automatically unlocked for Founders.',
     tagAnimated: 'Animated',
     tagStatic: 'Static',
@@ -1708,6 +1717,7 @@ export const en = {
     tagPrestige: 'Prestige',
     tagRole: 'Role',
     tagBadge: 'Badge',
+    tagUnused: 'Unused',
     symbolSampleName: 'Mavis',
     backdropSampleTitle: "Mavis' Hero",
     backdropSampleSub: 'Profile card text preview',

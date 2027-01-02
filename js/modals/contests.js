@@ -511,7 +511,7 @@ export function renderContestsModal() {
     prizeLabel.className = 'contest-prize-label';
     prizeLabel.textContent = t('contests.prizeBadgeLabel');
     prizeRow.appendChild(prizeLabel);
-    prizeRow.appendChild(createBadgeElement(contest.badge_id || 'contest_winner'));
+    prizeRow.appendChild(createBadgeElement(contest.badge_id || 'contest_1'));
     card.appendChild(prizeRow);
 
     if (contest.description) {

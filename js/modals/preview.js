@@ -2,13 +2,15 @@ import { renderFramedAvatar } from '../avatar.js';
 import {
   BADGE_DEFINITIONS,
   CONTEST_BADGE_DEFINITIONS,
+  RESERVED_BADGE_DESIGNS,
   createBadgeElement,
   getBadgeDisplay,
+  getRealAwardedContestBadgeIds,
 } from '../badges.js';
 import { AVATAR_FRAMES, PROFILE_BACKDROPS } from '../decorations.js';
 import { isModerator } from '../filters.js';
 import { t } from '../i18n.js';
-import { copyShareUrl, els, showToast, state, syncModalUrl } from '../state.js';
+import { copyShareUrl, els, showToast, state, store, syncModalUrl } from '../state.js';
 import {
   USERNAME_SYMBOLS,
   getUsernameSymbolDisplay,
@@ -18,11 +20,14 @@ import {
 let activeTab = 'all';
 let searchQuery = '';
 let compactAvatars = false;
+let unusedOnly = false;
+let previewContests = [];
+let previewContestsPromise = null;
 
 const TRACK_ORDER = [
-  'collector',
-  'painted',
+  'compendium_builder',
   'lender',
+  'dungeon_master',
   'terrain_architect',
   'library_curator',
   'forum_activity',
@@ -35,12 +40,17 @@ function getAllBadgeEntries() {
   for (const def of BADGE_DEFINITIONS) {
     if (!def || seen.has(def.id)) continue;
     seen.add(def.id);
-    entries.push({ def, isContest: def.id === 'contest_winner' });
+    entries.push({ def, isContest: def.id === 'contest_1', isReservedDesign: false });
   }
   for (const def of CONTEST_BADGE_DEFINITIONS) {
     if (!def || seen.has(def.id)) continue;
     seen.add(def.id);
-    entries.push({ def, isContest: true });
+    entries.push({ def, isContest: true, isReservedDesign: false });
+  }
+  for (const def of RESERVED_BADGE_DESIGNS) {
+    if (!def || seen.has(def.id)) continue;
+    seen.add(def.id);
+    entries.push({ def, isContest: false, isReservedDesign: true });
   }
   return entries;
 }
@@ -137,7 +147,10 @@ function buildUnlockBox({
   return box;
 }
 
-function buildBadgeCard(def, { isContest = false } = {}) {
+function buildBadgeCard(
+  def,
+  { isContest = false, isReservedDesign = false, isUnused = false } = {}
+) {
   const display = getBadgeDisplay(def.id);
   const card = document.createElement('article');
   card.className = 'preview-card preview-badge-card';
@@ -159,7 +172,9 @@ function buildBadgeCard(def, { isContest = false } = {}) {
 
   const pills = document.createElement('div');
   pills.className = 'preview-pills';
-  if (isContest) {
+  if (isReservedDesign) {
+    pills.appendChild(makePill(t('preview.statusReserved'), 'is-reserved'));
+  } else if (isContest) {
     pills.appendChild(makePill(t('preview.tagContest'), 'is-contest'));
   } else if (def.source === 'awarded') {
     pills.appendChild(makePill(t('preview.tagAwarded'), 'is-awarded'));
@@ -169,9 +184,18 @@ function buildBadgeCard(def, { isContest = false } = {}) {
   if (def.tier === 'prestige') {
     pills.appendChild(makePill(t('preview.tagPrestige'), 'is-prestige'));
   }
+  if (isUnused) {
+    pills.appendChild(makePill(t('preview.tagUnused'), 'is-unused'));
+  }
   info.appendChild(pills);
 
-  info.appendChild(buildUnlockBox({ descText: display.desc }));
+  info.appendChild(
+    buildUnlockBox({
+      statusLabel: isReservedDesign ? t('preview.statusReserved') : '',
+      statusMod: isReservedDesign ? 'is-reserved' : '',
+      descText: isReservedDesign ? t('preview.unusedDesignNote') : display.desc,
+    })
+  );
   card.appendChild(info);
   return card;
 }
@@ -241,27 +265,51 @@ function getTrackTitle(groupId) {
 
 function buildBadgesSection() {
   const allEntries = getAllBadgeEntries();
+  const realAwardedContestIds = getRealAwardedContestBadgeIds(
+    previewContests,
+    state.contributorsByName
+  );
+  const unusedLabel = t('preview.tagUnused');
   const awarded = [];
   const trackMap = new Map();
   const mastery = [];
+  const unusedDesigns = [];
 
   for (const entry of allEntries) {
-    const { def, isContest } = entry;
+    const { def, isContest, isReservedDesign } = entry;
+    const isUnused = isReservedDesign || (isContest && !realAwardedContestIds.has(def.id));
+    if (unusedOnly && !isUnused) continue;
     const display = getBadgeDisplay(def.id);
-    if (!matchesQuery(display.label, def.id, display.desc, def.group || '')) continue;
+    if (
+      !matchesQuery(
+        display.label,
+        def.id,
+        display.desc,
+        def.group || '',
+        isUnused ? unusedLabel : ''
+      )
+    ) {
+      continue;
+    }
 
-    if (def.source === 'awarded' || isContest) {
-      awarded.push(entry);
+    const enriched = { ...entry, isUnused };
+    if (isReservedDesign) {
+      unusedDesigns.push(enriched);
+    } else if (def.source === 'awarded' || isContest) {
+      awarded.push(enriched);
     } else if (def.group) {
       if (!trackMap.has(def.group)) trackMap.set(def.group, []);
-      trackMap.get(def.group).push(entry);
+      trackMap.get(def.group).push(enriched);
     } else {
-      mastery.push(entry);
+      mastery.push(enriched);
     }
   }
 
   const totalCount =
-    awarded.length + mastery.length + [...trackMap.values()].reduce((s, arr) => s + arr.length, 0);
+    awarded.length +
+    mastery.length +
+    unusedDesigns.length +
+    [...trackMap.values()].reduce((s, arr) => s + arr.length, 0);
   if (totalCount === 0) return { el: null, count: 0 };
 
   const section = document.createElement('section');
@@ -277,7 +325,12 @@ function buildBadgesSection() {
     const grid = document.createElement('div');
     grid.className = 'preview-grid preview-grid--badges';
     for (const entry of awarded) {
-      grid.appendChild(buildBadgeCard(entry.def, { isContest: entry.isContest }));
+      grid.appendChild(
+        buildBadgeCard(entry.def, {
+          isContest: entry.isContest,
+          isUnused: entry.isUnused,
+        })
+      );
     }
     section.appendChild(grid);
   }
@@ -310,7 +363,26 @@ function buildBadgesSection() {
     const grid = document.createElement('div');
     grid.className = 'preview-grid preview-grid--badges';
     for (const entry of mastery) {
-      grid.appendChild(buildBadgeCard(entry.def));
+      grid.appendChild(buildBadgeCard(entry.def, { isUnused: entry.isUnused }));
+    }
+    section.appendChild(grid);
+  }
+
+  if (unusedDesigns.length > 0) {
+    const sub = document.createElement('h4');
+    sub.className = 'preview-subgroup-title';
+    sub.textContent = `${t('preview.groupUnusedDesigns')} (${unusedDesigns.length})`;
+    section.appendChild(sub);
+
+    const grid = document.createElement('div');
+    grid.className = 'preview-grid preview-grid--badges';
+    for (const entry of unusedDesigns) {
+      grid.appendChild(
+        buildBadgeCard(entry.def, {
+          isReservedDesign: true,
+          isUnused: true,
+        })
+      );
     }
     section.appendChild(grid);
   }
@@ -320,7 +392,10 @@ function buildBadgesSection() {
 
 function buildFramesSection() {
   const matched = [];
+  const unusedLabel = t('preview.tagUnused');
   for (const frame of AVATAR_FRAMES) {
+    const isUnused = Boolean(frame.unavailable);
+    if (unusedOnly && !isUnused) continue;
     const label = t(`decorations.frames.${frame.id}`);
     const reqDisplay = frame.requiredBadge ? getBadgeDisplay(frame.requiredBadge) : null;
     const statusText = frame.unavailable
@@ -335,12 +410,13 @@ function buildFramesSection() {
         frame.requiredBadge || '',
         reqDisplay?.label || '',
         reqDisplay?.desc || '',
-        statusText
+        statusText,
+        isUnused ? unusedLabel : ''
       )
     ) {
       continue;
     }
-    matched.push({ frame, label });
+    matched.push({ frame, label, isUnused });
   }
 
   if (matched.length === 0) return { el: null, count: 0 };
@@ -352,7 +428,7 @@ function buildFramesSection() {
   const grid = document.createElement('div');
   grid.className = 'preview-grid preview-grid--frames';
 
-  for (const { frame, label } of matched) {
+  for (const { frame, label, isUnused } of matched) {
     const card = document.createElement('article');
     card.className = 'preview-card preview-frame-card';
 
@@ -393,6 +469,9 @@ function buildFramesSection() {
       pills.appendChild(makePill(t('preview.statusReserved'), 'is-reserved'));
     } else if (!frame.requiredBadge) {
       pills.appendChild(makePill(t('preview.statusStarter'), 'is-starter'));
+    }
+    if (isUnused) {
+      pills.appendChild(makePill(t('preview.tagUnused'), 'is-unused'));
     }
     info.appendChild(pills);
 
@@ -435,6 +514,7 @@ function buildFramesSection() {
 }
 
 function buildUsernameSymbolsSection() {
+  if (unusedOnly) return { el: null, count: 0 };
   const matched = [];
   for (const sym of USERNAME_SYMBOLS) {
     const display = getUsernameSymbolDisplay(sym.id);
@@ -507,6 +587,7 @@ function buildUsernameSymbolsSection() {
 }
 
 function buildBackdropsSection() {
+  if (unusedOnly) return { el: null, count: 0 };
   const matched = [];
   for (const backdrop of PROFILE_BACKDROPS) {
     const label = t(`decorations.backdrops.${backdrop.id}`);
@@ -622,6 +703,11 @@ export function renderDecorationsPreviewPage() {
       ? t('preview.sizeLarge')
       : t('preview.sizeCompact');
   }
+  if (els.decorationsPreviewUnusedBtn) {
+    els.decorationsPreviewUnusedBtn.classList.toggle('is-active', unusedOnly);
+    els.decorationsPreviewUnusedBtn.setAttribute('aria-pressed', unusedOnly ? 'true' : 'false');
+    els.decorationsPreviewUnusedBtn.textContent = t('preview.filterUnused');
+  }
 
   if (els.decorationsPreviewTabs) {
     for (const btn of els.decorationsPreviewTabs.querySelectorAll('[data-preview-tab]')) {
@@ -678,8 +764,33 @@ export function refreshDecorationsPreviewLanguage() {
       ? t('preview.sizeLarge')
       : t('preview.sizeCompact');
   }
+  if (els.decorationsPreviewUnusedBtn) {
+    els.decorationsPreviewUnusedBtn.textContent = t('preview.filterUnused');
+  }
   if (!isDecorationsPreviewPageOpen()) return;
   renderDecorationsPreviewPage();
+}
+
+async function loadPreviewContests() {
+  if (previewContestsPromise) return previewContestsPromise;
+  if (typeof store?.listPaintingContests !== 'function') {
+    return null;
+  }
+  previewContestsPromise = store
+    .listPaintingContests()
+    .then((result) => {
+      previewContests = Array.isArray(result?.contests) ? result.contests : [];
+      if (isDecorationsPreviewPageOpen()) {
+        renderDecorationsPreviewPage();
+      }
+    })
+    .catch(() => {
+      previewContests = [];
+    })
+    .finally(() => {
+      previewContestsPromise = null;
+    });
+  return previewContestsPromise;
 }
 
 export function openDecorationsPreviewPage({ historyMode = 'push' } = {}) {
@@ -693,6 +804,7 @@ export function openDecorationsPreviewPage({ historyMode = 'push' } = {}) {
   els.forumPage?.classList.add('hidden');
   els.decorationsPreviewPage.classList.remove('hidden');
   renderDecorationsPreviewPage();
+  loadPreviewContests();
   if (historyMode !== 'none') {
     syncModalUrl({ type: 'preview' }, historyMode);
   }
@@ -726,6 +838,10 @@ export function wireDecorationsPreviewEvents() {
   });
   els.decorationsPreviewSearch?.addEventListener('input', (e) => {
     searchQuery = String(e.target?.value ?? '');
+    renderDecorationsPreviewPage();
+  });
+  els.decorationsPreviewUnusedBtn?.addEventListener('click', () => {
+    unusedOnly = !unusedOnly;
     renderDecorationsPreviewPage();
   });
   els.decorationsPreviewSizeBtn?.addEventListener('click', () => {

@@ -123,6 +123,7 @@ export const els = {
   decorationsPreviewCloseBtn: document.getElementById('decorationsPreviewCloseBtn'),
   decorationsPreviewTabs: document.getElementById('decorationsPreviewTabs'),
   decorationsPreviewSearch: document.getElementById('decorationsPreviewSearch'),
+  decorationsPreviewUnusedBtn: document.getElementById('decorationsPreviewUnusedBtn'),
   decorationsPreviewSizeBtn: document.getElementById('decorationsPreviewSizeBtn'),
   decorationsPreviewContent: document.getElementById('decorationsPreviewContent'),
   messagesOpenBtn: document.getElementById('messagesOpenBtn'),

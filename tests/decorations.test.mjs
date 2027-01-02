@@ -90,8 +90,9 @@ test('decoration catalogs expose expected starter and badge-gated entries', () =
     AVATAR_FRAMES.some((f) => f.id === 'dragonscale' && f.requiredBadge === 'compendium_builder_5')
   );
   assert.ok(
-    AVATAR_FRAMES.some((f) => f.id === 'gilded_laurels' && f.requiredBadge === 'contest_winner')
+    AVATAR_FRAMES.some((f) => f.id === 'gilded_laurels' && f.requiredBadge === 'contest_1')
   );
+  assert.equal(getAvatarFrameDefinition('painted_sunburst').id, 'none');
   assert.ok(AVATAR_FRAMES.some((f) => f.id === 'arcane_rune' && f.requiredBadge === 'lender_1'));
   assert.ok(
     AVATAR_FRAMES.some(
@@ -225,8 +226,8 @@ test('badge-gated avatar frames map to valid unique badges and all asset files e
     }
   }
 
-  assert.equal(byBadge.size, 43);
-  assert.equal(AVATAR_FRAMES.length, 48);
+  assert.equal(byBadge.size, 42);
+  assert.equal(AVATAR_FRAMES.length, 47);
 
   // Verify EN/DE translations exist for every avatar frame
   for (const frame of AVATAR_FRAMES) {

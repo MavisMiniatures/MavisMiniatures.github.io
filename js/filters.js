@@ -2358,7 +2358,7 @@ export function validateContestInput(input = {}, now = Date.now()) {
   const title = String(input.title ?? '').trim();
   const theme = String(input.theme ?? '').trim();
   const description = String(input.description ?? '').trim();
-  const badge_id = String(input.badge_id ?? 'contest_winner').trim() || 'contest_winner';
+  const badge_id = String(input.badge_id ?? 'contest_1').trim() || 'contest_1';
 
   if (title.length < 3 || title.length > 100) {
     return { valid: false, value: null, error: t('validation.contestTitleLength') };

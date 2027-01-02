@@ -9,6 +9,7 @@ import {
   CONTEST_BADGE_DEFINITIONS,
   MENAGERIE_CREATURE_TYPES,
   PREVIEW_CONTEST_WINS,
+  RESERVED_BADGE_DESIGNS,
   computeAllEarnedBadges,
   computeContributorBadges,
   createBadgeElement,
@@ -18,6 +19,7 @@ import {
   getBadgeDisplay,
   getContestBadgeOptions,
   getPreviewProfileBadges,
+  getRealAwardedContestBadgeIds,
   mergePreviewContestWins,
 } from '../js/badges.js';
 import { setLocale } from '../js/i18n.js';
@@ -41,8 +43,9 @@ test('BADGE_DEFINITIONS contains unique IDs with valid metadata and removed obso
     }
   }
   assert.ok(getBadgeDefinition('founder'));
-  assert.ok(getBadgeDefinition('contest_winner'));
-  assert.equal(getBadgeDefinition('contest_winner').tier, 'award');
+  assert.ok(getBadgeDefinition('contest_1'));
+  assert.equal(getBadgeDefinition('contest_1').tier, 'award');
+  assert.equal(getBadgeDefinition('zero_pile_of_shame'), null);
   assert.equal(getBadgeDefinition('master_painter'), null);
   assert.equal(getBadgeDefinition('print_smith'), null);
   assert.equal(getBadgeDefinition('does_not_exist'), null);
@@ -136,13 +139,13 @@ test('getBadgeDisplay returns localized labels, prestige classes, and graceful f
   assert.equal(custom.icon, '🏅');
   assert.equal(custom.className, 'hobby-badge');
 
-  const winnerDe = getBadgeDisplay('contest_winner');
+  const winnerDe = getBadgeDisplay('contest_1');
   assert.equal(winnerDe.label, 'Wettbewerbssieger:in');
   assert.equal(winnerDe.icon, '🏆');
   assert.equal(winnerDe.className, 'hobby-badge hobby-badge-award');
 
   setLocale('en', { persist: false });
-  const winnerEn = getBadgeDisplay('contest_winner');
+  const winnerEn = getBadgeDisplay('contest_1');
   assert.equal(winnerEn.label, 'Contest Winner');
   assert.equal(winnerEn.level, null);
   assert.equal(winnerEn.className.includes('hobby-badge-level-'), false);
@@ -200,9 +203,9 @@ test('badge shapes assign beveled_plaque to Founder, rolled_scroll to Compendium
     'fiend_hellfire',
     'vanguard_steel',
     'apex_claw',
-    'sunburst_trophy',
     'holo_prism',
     'colossus_monolith',
+    'brick_wall',
   ]);
 
   assert.deepEqual(Object.keys(BADGE_ART_ICONS), [
@@ -258,11 +261,19 @@ test('badge shapes assign beveled_plaque to Founder, rolled_scroll to Compendium
   assert.ok(founder.className.includes('hobby-badge-shape-beveled-plaque'));
 
   for (const id of [
-    'contest_winner',
-    'system_explorer',
+    'terrain_architect_5',
+    'terrain_architect_20',
+    'terrain_architect_50',
     'terrain_architect_100',
-    'custom_future_badge',
+    'terrain_architect_200',
   ]) {
+    const display = getBadgeDisplay(id);
+    assert.equal(display.shape, 'brick_wall');
+    assert.ok(display.className.includes('hobby-badge-shaped'));
+    assert.ok(display.className.includes('hobby-badge-shape-brick-wall'));
+  }
+
+  for (const id of ['contest_1', 'system_explorer', 'custom_future_badge']) {
     const display = getBadgeDisplay(id);
     assert.equal(display.shape, 'pill');
     assert.equal(display.className.includes('hobby-badge-shaped'), false);
@@ -294,6 +305,7 @@ test('createBadgeElement builds flat DOM for pills, framed plaque for Founder, a
 
   const pillEl = createBadgeElement('system_explorer', mockDoc);
   assert.equal(pillEl.className, 'hobby-badge');
+  assert.equal(pillEl.attrs['data-badge-id'], 'system_explorer');
   assert.equal(pillEl.children.length, 2);
   assert.equal(pillEl.children[0].textContent, '🧭');
   assert.equal(pillEl.children[1].textContent, 'System Explorer');
@@ -348,12 +360,12 @@ test('multi-quantity miniature entries count each mini individually for compendi
 
 test('contest winner badges are registered, render custom shapes, and exclude already-awarded badges', () => {
   const expectedIds = [
-    'contest_winner',
-    'mini_painter',
-    'brush_virtuoso',
-    'color_alchemist',
-    'brushstroke_banner',
-    'golden_brush',
+    'contest_1',
+    'contest_2',
+    'contest_3',
+    'contest_4',
+    'contest_5',
+    'contest_6',
   ];
   assert.deepEqual(
     CONTEST_BADGE_DEFINITIONS.map((d) => d.id),
@@ -391,33 +403,41 @@ test('contest winner badges are registered, render custom shapes, and exclude al
     },
   };
 
-  assert.equal(getBadgeDisplay('brushstroke_banner').icon, '');
-  const strokeEl = createBadgeElement('brushstroke_banner', mockDoc);
+  assert.equal(getBadgeDisplay('contest_5').icon, '');
+  const strokeEl = createBadgeElement('contest_5', mockDoc);
   assert.ok(strokeEl.className.includes('hobby-badge-shape-brushstroke-banner'));
   assert.equal(strokeEl.children[0].className, 'hobby-badge-stroke-bg');
   assert.equal(strokeEl.children[1].className, 'hobby-badge-stroke-label');
   assert.equal(strokeEl.children[1].children.length, 1);
   assert.equal(strokeEl.children[2].className, 'hobby-badge-stroke-tool');
 
-  const goldenEl = createBadgeElement('golden_brush', mockDoc);
+  const goldenEl = createBadgeElement('contest_6', mockDoc);
   assert.ok(goldenEl.className.includes('hobby-badge-shape-golden-brush'));
   assert.equal(goldenEl.children[0].className, 'hobby-badge-frame');
   assert.equal(goldenEl.children[0].children[0].className, 'hobby-badge-core');
 
   const contributorsMap = new Map([
-    ['mavis', { username: 'Mavis', badges: ['founder', 'mini_painter'] }],
+    ['mavis', { username: 'Mavis', badges: ['founder', 'contest_2'] }],
+    [
+      'marc',
+      {
+        id: '128e97b0-910d-4adc-80d6-556806c920b2',
+        username: 'Marc',
+        badges: ['founder', 'contest_2'],
+      },
+    ],
   ]);
   const contests = [
     {
       id: 'c1',
       status: 'completed',
-      badge_id: 'golden_brush',
+      badge_id: 'contest_6',
       winner_name: 'Alex',
     },
     {
       id: 'c2',
       status: 'completed',
-      badge_id: 'color_alchemist',
+      badge_id: 'contest_4',
       winner_name: '',
       winner_user_id: null,
       winner_entry_id: null,
@@ -425,26 +445,32 @@ test('contest winner badges are registered, render custom shapes, and exclude al
     {
       id: 'c3',
       status: 'voting',
-      badge_id: 'brush_virtuoso',
+      badge_id: 'contest_3',
       winner_name: '',
     },
   ];
 
   const awarded = getAwardedContestBadgeIds(contests, contributorsMap);
-  assert.deepEqual([...awarded].sort(), ['golden_brush', 'mini_painter']);
+  assert.deepEqual([...awarded].sort(), ['contest_2', 'contest_6']);
+
+  // Excluding preview badges ignores Marc's injected contest_2 while keeping real contest wins
+  const realAwardedOnlyMarc = getRealAwardedContestBadgeIds(contests, [
+    contributorsMap.get('marc'),
+  ]);
+  assert.deepEqual([...realAwardedOnlyMarc].sort(), ['contest_6']);
 
   const awardedFromArray = getAwardedContestBadgeIds(contests, [
-    { username: 'Mavis', badges: ['brushstroke_banner'] },
+    { username: 'Mavis', badges: ['contest_5'] },
   ]);
-  assert.deepEqual([...awardedFromArray].sort(), ['brushstroke_banner', 'golden_brush']);
+  assert.deepEqual([...awardedFromArray].sort(), ['contest_5', 'contest_6']);
 
   const options = getContestBadgeOptions(contests, contributorsMap);
   const byId = new Map(options.map((o) => [o.id, o]));
-  assert.equal(byId.get('mini_painter').awarded, true);
-  assert.equal(byId.get('golden_brush').awarded, true);
-  assert.equal(byId.get('color_alchemist').awarded, false);
-  assert.equal(byId.get('brush_virtuoso').awarded, false);
-  assert.equal(byId.get('contest_winner').awarded, false);
+  assert.equal(byId.get('contest_2').awarded, true);
+  assert.equal(byId.get('contest_6').awarded, true);
+  assert.equal(byId.get('contest_4').awarded, false);
+  assert.equal(byId.get('contest_3').awarded, false);
+  assert.equal(byId.get('contest_1').awarded, false);
 });
 
 test('createWinnerBadgeElement renders styled contest badges with optional contest title', () => {
@@ -471,7 +497,7 @@ test('createWinnerBadgeElement renders styled contest badges with optional conte
   };
 
   const compactEl = createWinnerBadgeElement(
-    { badge_id: 'mini_painter', contest_title: 'Spring Brush Off' },
+    { badge_id: 'contest_2', contest_title: 'Spring Brush Off' },
     { compact: true, doc: mockDoc }
   );
   assert.ok(compactEl.className.includes('hobby-badge-shape-mini-painter'));
@@ -482,7 +508,7 @@ test('createWinnerBadgeElement renders styled contest badges with optional conte
   assert.equal(compactEl.children[1].textContent, 'Mini Painter');
 
   const detailEl = createWinnerBadgeElement(
-    { badge_id: 'mini_painter', contest_title: 'Spring Brush Off' },
+    { badge_id: 'contest_2', contest_title: 'Spring Brush Off' },
     { showContestTitle: true, doc: mockDoc }
   );
   assert.equal(detailEl.className, 'detail-winner-entry');
@@ -498,26 +524,24 @@ test('createWinnerBadgeElement renders styled contest badges with optional conte
 test('preview contest win and Marc profile badge merge cleanly without duplicates', () => {
   const preview = PREVIEW_CONTEST_WINS[0];
   assert.equal(preview.miniature_id, '05a8c9eb-5e33-4cc4-8022-63d81b67c946');
-  assert.equal(preview.badge_id, 'mini_painter');
+  assert.equal(preview.badge_id, 'contest_2');
 
   const mergedEmpty = mergePreviewContestWins([]);
   assert.equal(mergedEmpty.length, 1);
   assert.equal(mergedEmpty[0].miniature_id, preview.miniature_id);
-  assert.equal(mergedEmpty[0].badge_id, 'mini_painter');
+  assert.equal(mergedEmpty[0].badge_id, 'contest_2');
 
   const liveWin = {
     miniature_id: preview.miniature_id,
     contest_id: 'live-1',
     contest_title: 'Live Contest',
-    badge_id: 'mini_painter',
+    badge_id: 'contest_2',
   };
   const mergedDup = mergePreviewContestWins([liveWin]);
   assert.equal(mergedDup.length, 1);
   assert.equal(mergedDup[0].contest_id, 'live-1');
 
-  assert.deepEqual(getPreviewProfileBadges('128e97b0-910d-4adc-80d6-556806c920b2'), [
-    'mini_painter',
-  ]);
+  assert.deepEqual(getPreviewProfileBadges('128e97b0-910d-4adc-80d6-556806c920b2'), ['contest_2']);
   assert.deepEqual(getPreviewProfileBadges('someone-else'), []);
   assert.deepEqual(getPreviewProfileBadges(null), []);
 
@@ -526,14 +550,14 @@ test('preview contest win and Marc profile badge merge cleanly without duplicate
     username: 'Marc',
     badges: ['founder'],
   });
-  assert.deepEqual(marcPublic.badges, ['founder', 'mini_painter']);
+  assert.deepEqual(marcPublic.badges, ['founder', 'contest_2']);
 
   const marcSelf = sanitizeProfileRecord({
     id: '128e97b0-910d-4adc-80d6-556806c920b2',
     username: 'Marc',
-    badges: ['founder', 'mini_painter'],
+    badges: ['founder', 'contest_2'],
   });
-  assert.deepEqual(marcSelf.badges, ['founder', 'mini_painter']);
+  assert.deepEqual(marcSelf.badges, ['founder', 'contest_2']);
 
   const otherPublic = sanitizePublicContributorRecord({
     id: 'other-user-id',
@@ -668,28 +692,13 @@ test('creature-type mastery badges count individual uploads (ignoring quantity) 
   }
 });
 
-test('zero_pile_of_shame and monster_menagerie unlock rules', () => {
-  const ninePainted = Array.from({ length: 9 }, (_, i) => ({
+test('monster_menagerie unlock rule and removed zero_pile_of_shame', () => {
+  const tenAllPainted = Array.from({ length: 10 }, (_, i) => ({
     name: `Painted ${i}`,
     creature_type: 'Humanoid',
     tags: ['painted'],
   }));
-  assert.equal(computeContributorBadges(ninePainted, {}).includes('zero_pile_of_shame'), false);
-
-  const tenWithOneUnpainted = [
-    ...ninePainted,
-    { name: 'Grey Mini', creature_type: 'Humanoid', tags: ['unpainted'] },
-  ];
-  assert.equal(
-    computeContributorBadges(tenWithOneUnpainted, {}).includes('zero_pile_of_shame'),
-    false
-  );
-
-  const tenAllPainted = [
-    ...ninePainted,
-    { name: 'Painted 9', creature_type: 'Humanoid', tags: ['painted'] },
-  ];
-  assert.equal(computeContributorBadges(tenAllPainted, {}).includes('zero_pile_of_shame'), true);
+  assert.equal(computeContributorBadges(tenAllPainted, {}).includes('zero_pile_of_shame'), false);
 
   // 13 of 14 types + Terrain + Other must NOT unlock Monster Menagerie
   const thirteenTypes = [
@@ -783,9 +792,15 @@ test('createBadgeElement builds expected DOM structures for all new shapes', () 
   assert.ok(fey.className.includes('hobby-badge-shape-fey-aurora'));
   assert.equal(fey.children[0].className, 'hobby-badge-sheen-clip');
 
-  const shame = createBadgeElement('zero_pile_of_shame', mockDoc);
-  assert.ok(shame.className.includes('hobby-badge-shape-sunburst-trophy'));
-  assert.equal(shame.children[0].className, 'hobby-badge-sheen-clip');
+  const terrain1 = createBadgeElement('terrain_architect_5', mockDoc);
+  assert.ok(terrain1.className.includes('hobby-badge-shape-brick-wall'));
+  assert.equal(terrain1.children.length, 1);
+  assert.equal(terrain1.children[0].className, 'hobby-badge-body');
+
+  const terrain5 = createBadgeElement('terrain_architect_200', mockDoc);
+  assert.ok(terrain5.className.includes('hobby-badge-shape-brick-wall'));
+  assert.ok(terrain5.className.includes('hobby-badge-level-5'));
+  assert.equal(terrain5.children[0].className, 'hobby-badge-body');
 
   const construct = createBadgeElement('construct_master', mockDoc);
   assert.ok(construct.className.includes('hobby-badge-shape-arcane-scan'));
@@ -834,4 +849,27 @@ test('gargantuan_master counts individual Gargantuan uploads (ignoring quantity)
 
   const ten = [...nine, { name: 'Colossus 9', size: 'Gargantuan', quantity: 1 }];
   assert.equal(computeContributorBadges(ten, {}).includes('gargantuan_master'), true);
+});
+
+test('RESERVED_BADGE_DESIGNS are registered separately from BADGE_DEFINITIONS with EN/DE labels', () => {
+  const mainIds = new Set(BADGE_DEFINITIONS.map((d) => d.id));
+  assert.deepEqual(
+    RESERVED_BADGE_DESIGNS.map((d) => d.id),
+    ['design_spindle_scroll', 'design_canvas_plaque', 'design_orbit_gold', 'design_heraldic_crest']
+  );
+  for (const def of RESERVED_BADGE_DESIGNS) {
+    assert.equal(mainIds.has(def.id), false);
+    assert.equal(def.unused, true);
+    assert.equal(def.source, 'reserved');
+    assert.ok(getBadgeDefinition(def.id));
+    setLocale('en', { persist: false });
+    const enDisplay = getBadgeDisplay(def.id);
+    assert.notEqual(enDisplay.label, def.id);
+    assert.ok(enDisplay.desc.length > 0);
+    setLocale('de', { persist: false });
+    const deDisplay = getBadgeDisplay(def.id);
+    assert.notEqual(deDisplay.label, def.id);
+    assert.ok(deDisplay.desc.length > 0);
+  }
+  setLocale('en', { persist: false });
 });

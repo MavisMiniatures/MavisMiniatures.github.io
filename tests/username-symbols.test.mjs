@@ -75,12 +75,13 @@ test('getUnlockedUsernameSymbols checks roles, founder, contest wins, tier 5 bad
 
   // Any won painting contest badge unlocks contest_winner symbol
   for (const contestBadge of [
+    'contest_1',
+    'contest_2',
+    'contest_3',
+    'contest_4',
+    'contest_5',
+    'contest_6',
     'contest_winner',
-    'mini_painter',
-    'brush_virtuoso',
-    'color_alchemist',
-    'brushstroke_banner',
-    'golden_brush',
     'contest_winner_2027',
   ]) {
     assert.deepEqual(
@@ -152,33 +153,13 @@ test('getUnlockedUsernameSymbols checks roles, founder, contest wins, tier 5 bad
       menagerie_types_count: MENAGERIE_CREATURE_TYPES.length,
     }).some((s) => s.id === 'monster_menagerie')
   );
-
-  // Zero Pile of Shame via loaded minis and via server-aggregated count
-  const paintedMinis = Array.from({ length: 10 }, (_, i) => ({
-    id: `p-${i}`,
-    creature_type: 'Humanoid',
-    quantity: 1,
-    tags: ['painted'],
-  }));
-  assert.ok(
-    getUnlockedUsernameSymbols({ role: 'contributor' }, paintedMinis).some(
-      (s) => s.id === 'zero_pile_of_shame'
-    )
-  );
-  assert.ok(
-    getUnlockedUsernameSymbols({
-      role: 'contributor',
-      miniatures_total_count: 10,
-      all_miniatures_painted: true,
-    }).some((s) => s.id === 'zero_pile_of_shame')
-  );
 });
 
 test('resolveActiveUsernameSymbol respects toggle, explicit choice, priority, and lock fallback', () => {
   const multiProfile = {
     role: 'admin',
     is_admin: true,
-    badges: ['founder', 'mini_painter'],
+    badges: ['founder', 'contest_2'],
     show_username_symbol: true,
     username_symbol: '',
   };

@@ -2734,7 +2734,7 @@ test('transactional email builder, search expansion, and winning mini sanitizer 
       contest_id: 'c-1',
       contest_title: 'Winter Paint-Off',
       contest_theme: 'Frost',
-      badge_id: 'contest_winner',
+      badge_id: 'contest_1',
       winner_name: 'Mavis',
       completed_at: '2027-01-01T00:00:00Z',
     }),
@@ -2743,7 +2743,7 @@ test('transactional email builder, search expansion, and winning mini sanitizer 
       contest_id: 'c-1',
       contest_title: 'Winter Paint-Off',
       contest_theme: 'Frost',
-      badge_id: 'contest_winner',
+      badge_id: 'contest_1',
       winner_name: 'Mavis',
       completed_at: '2027-01-01T00:00:00Z',
     }

@@ -15,7 +15,7 @@ import { t } from './i18n.js';
  * @property {string|null} artUrl
  * @property {string} [group]
  * @property {number} [level]
- * @property {'pill'|'rolled_scroll'|'ribbon_banner'|'spindle_scroll'|'beveled_plaque'|'orbit_gold'|'heraldic_crest'|'mini_painter'|'brush_virtuoso'|'color_alchemist'|'brushstroke_banner'|'golden_brush'} [shape]
+ * @property {'pill'|'rolled_scroll'|'ribbon_banner'|'spindle_scroll'|'beveled_plaque'|'orbit_gold'|'heraldic_crest'|'mini_painter'|'brush_virtuoso'|'color_alchemist'|'brushstroke_banner'|'golden_brush'|'brick_wall'} [shape]
  * @property {((ctx: object) => boolean)|null} check
  */
 
@@ -77,9 +77,9 @@ export const BADGE_SHAPES = Object.freeze([
   'fiend_hellfire',
   'vanguard_steel',
   'apex_claw',
-  'sunburst_trophy',
   'holo_prism',
   'colossus_monolith',
+  'brick_wall',
 ]);
 
 /**
@@ -124,7 +124,7 @@ export const BADGE_DEFINITIONS = [
     check: null,
   },
   {
-    id: 'contest_winner',
+    id: 'contest_1',
     source: 'awarded',
     tier: 'award',
     icon: '🏆',
@@ -320,6 +320,7 @@ export const BADGE_DEFINITIONS = [
     tier: 'hobby',
     group: 'terrain_architect',
     level: 1,
+    shape: 'brick_wall',
     icon: '🥉',
     artUrl: null,
     check: (ctx) => ctx.terrainCount >= 5,
@@ -330,6 +331,7 @@ export const BADGE_DEFINITIONS = [
     tier: 'hobby',
     group: 'terrain_architect',
     level: 2,
+    shape: 'brick_wall',
     icon: '🥈',
     artUrl: null,
     check: (ctx) => ctx.terrainCount >= 20,
@@ -340,6 +342,7 @@ export const BADGE_DEFINITIONS = [
     tier: 'hobby',
     group: 'terrain_architect',
     level: 3,
+    shape: 'brick_wall',
     icon: '🥇',
     artUrl: null,
     check: (ctx) => ctx.terrainCount >= 50,
@@ -350,6 +353,7 @@ export const BADGE_DEFINITIONS = [
     tier: 'hobby',
     group: 'terrain_architect',
     level: 4,
+    shape: 'brick_wall',
     icon: '💎',
     artUrl: null,
     check: (ctx) => ctx.terrainCount >= 100,
@@ -360,6 +364,7 @@ export const BADGE_DEFINITIONS = [
     tier: 'prestige',
     group: 'terrain_architect',
     level: 5,
+    shape: 'brick_wall',
     icon: '👑',
     artUrl: null,
     check: (ctx) => ctx.terrainCount >= 200,
@@ -675,15 +680,6 @@ export const BADGE_DEFINITIONS = [
     check: (ctx) => (ctx.sizeUploadCounts.get('Gargantuan') || 0) >= 10,
   },
   {
-    id: 'zero_pile_of_shame',
-    source: 'auto',
-    tier: 'prestige',
-    shape: 'sunburst_trophy',
-    icon: '✨',
-    artUrl: null,
-    check: (ctx) => ctx.totalCount >= 10 && ctx.allPainted,
-  },
-  {
     id: 'monster_menagerie',
     source: 'auto',
     tier: 'prestige',
@@ -705,9 +701,9 @@ const BADGE_MAP = new Map(BADGE_DEFINITIONS.map((def) => [def.id, def]));
  * @type {BadgeDefinition[]}
  */
 export const CONTEST_BADGE_DEFINITIONS = [
-  BADGE_MAP.get('contest_winner'),
+  BADGE_MAP.get('contest_1'),
   {
-    id: 'mini_painter',
+    id: 'contest_2',
     source: 'awarded',
     tier: 'award',
     shape: 'mini_painter',
@@ -716,7 +712,7 @@ export const CONTEST_BADGE_DEFINITIONS = [
     check: null,
   },
   {
-    id: 'brush_virtuoso',
+    id: 'contest_3',
     source: 'awarded',
     tier: 'award',
     shape: 'brush_virtuoso',
@@ -725,7 +721,7 @@ export const CONTEST_BADGE_DEFINITIONS = [
     check: null,
   },
   {
-    id: 'color_alchemist',
+    id: 'contest_4',
     source: 'awarded',
     tier: 'award',
     shape: 'color_alchemist',
@@ -734,7 +730,7 @@ export const CONTEST_BADGE_DEFINITIONS = [
     check: null,
   },
   {
-    id: 'brushstroke_banner',
+    id: 'contest_5',
     source: 'awarded',
     tier: 'award',
     shape: 'brushstroke_banner',
@@ -743,7 +739,7 @@ export const CONTEST_BADGE_DEFINITIONS = [
     check: null,
   },
   {
-    id: 'golden_brush',
+    id: 'contest_6',
     source: 'awarded',
     tier: 'prestige',
     shape: 'golden_brush',
@@ -760,13 +756,64 @@ for (const def of CONTEST_BADGE_DEFINITIONS) {
 }
 
 /**
- * Collects painting-contest badge IDs that have already been awarded via
- * contributor profiles or completed contests with a winner.
- * @param {Array<object>} [contests=[]]
- * @param {Map<string, object>|Array<object>} [contributors=[]]
- * @returns {Set<string>}
+ * Saved CSS badge designs not yet assigned to any live badge.
+ * Registered only in `BADGE_MAP` (never `BADGE_DEFINITIONS`) so the 1:1 avatar
+ * frame invariant remains intact.
  */
-export function getAwardedContestBadgeIds(contests = [], contributors = []) {
+export const RESERVED_BADGE_DESIGNS = Object.freeze([
+  {
+    id: 'design_spindle_scroll',
+    source: 'reserved',
+    tier: 'hobby',
+    shape: 'spindle_scroll',
+    icon: '📜',
+    artUrl: null,
+    unused: true,
+    check: null,
+  },
+  {
+    id: 'design_canvas_plaque',
+    source: 'reserved',
+    tier: 'hobby',
+    shape: 'canvas_plaque',
+    icon: '🎨',
+    artUrl: null,
+    unused: true,
+    check: null,
+  },
+  {
+    id: 'design_orbit_gold',
+    source: 'reserved',
+    tier: 'prestige',
+    shape: 'orbit_gold',
+    icon: '✨',
+    artUrl: null,
+    unused: true,
+    check: null,
+  },
+  {
+    id: 'design_heraldic_crest',
+    source: 'reserved',
+    tier: 'prestige',
+    shape: 'heraldic_crest',
+    icon: '🛡️',
+    artUrl: null,
+    unused: true,
+    check: null,
+  },
+]);
+
+for (const def of RESERVED_BADGE_DESIGNS) {
+  if (def && !BADGE_MAP.has(def.id)) {
+    BADGE_MAP.set(def.id, def);
+  }
+}
+
+function collectAwardedContestBadgeIds(
+  contests = [],
+  contributors = [],
+  { excludePreview = false } = {}
+) {
   const contestBadgeIds = new Set(CONTEST_BADGE_DEFINITIONS.map((def) => def.id));
   const awarded = new Set();
 
@@ -778,9 +825,10 @@ export function getAwardedContestBadgeIds(contests = [], contributors = []) {
         : [];
   for (const profile of profiles) {
     if (!profile || !Array.isArray(profile.badges)) continue;
+    const previewSet = excludePreview ? new Set(getPreviewProfileBadges(profile.id)) : null;
     for (const rawId of profile.badges) {
       const id = String(rawId ?? '').trim();
-      if (contestBadgeIds.has(id)) {
+      if (contestBadgeIds.has(id) && !(previewSet && previewSet.has(id))) {
         awarded.add(id);
       }
     }
@@ -799,6 +847,28 @@ export function getAwardedContestBadgeIds(contests = [], contributors = []) {
   }
 
   return awarded;
+}
+
+/**
+ * Collects painting-contest badge IDs that have already been awarded via
+ * contributor profiles or completed contests with a winner.
+ * @param {Array<object>} [contests=[]]
+ * @param {Map<string, object>|Array<object>} [contributors=[]]
+ * @returns {Set<string>}
+ */
+export function getAwardedContestBadgeIds(contests = [], contributors = []) {
+  return collectAwardedContestBadgeIds(contests, contributors, { excludePreview: false });
+}
+
+/**
+ * Collects painting-contest badge IDs awarded in real contests or profiles,
+ * excluding frontend-only `PREVIEW_CONTEST_WINS` entries.
+ * @param {Array<object>} [contests=[]]
+ * @param {Map<string, object>|Array<object>} [contributors=[]]
+ * @returns {Set<string>}
+ */
+export function getRealAwardedContestBadgeIds(contests = [], contributors = []) {
+  return collectAwardedContestBadgeIds(contests, contributors, { excludePreview: true });
 }
 
 /**
@@ -932,6 +1002,9 @@ export function createBadgeElement(badgeId, doc = document) {
   const badge = getBadgeDisplay(badgeId);
   const el = doc.createElement('span');
   el.className = badge.className;
+  if (badge.id) {
+    el.setAttribute('data-badge-id', badge.id);
+  }
   if (badge.desc) {
     el.title = badge.desc;
   }
@@ -989,6 +1062,14 @@ export function createBadgeElement(badgeId, doc = document) {
     for (const pos of ['r-tl', 'r-tr', 'r-bl', 'r-br']) {
       appendDecorativeSpan(body, doc, `hobby-badge-rivet ${pos}`);
     }
+    appendContent(body);
+    el.appendChild(body);
+    return el;
+  }
+
+  if (badge.shape === 'brick_wall') {
+    const body = doc.createElement('span');
+    body.className = 'hobby-badge-body';
     appendContent(body);
     el.appendChild(body);
     return el;
@@ -1081,7 +1162,7 @@ export function createBadgeElement(badgeId, doc = document) {
     return el;
   }
 
-  if (badge.shape === 'fey_aurora' || badge.shape === 'sunburst_trophy') {
+  if (badge.shape === 'fey_aurora') {
     appendDecorativeSpan(el, doc, 'hobby-badge-sheen-clip');
     appendContent(el);
     return el;
@@ -1127,10 +1208,10 @@ export function createBadgeElement(badgeId, doc = document) {
 export const PREVIEW_CONTEST_WINS = [
   {
     miniature_id: '05a8c9eb-5e33-4cc4-8022-63d81b67c946',
-    contest_id: 'preview-mini-painter',
+    contest_id: 'preview-contest-2',
     contest_title: 'Painting Contest',
     contest_theme: '',
-    badge_id: 'mini_painter',
+    badge_id: 'contest_2',
     winner_user_id: '128e97b0-910d-4adc-80d6-556806c920b2',
     winner_name: 'Marc',
     completed_at: null,
@@ -1148,7 +1229,7 @@ export function mergePreviewContestWins(wins = []) {
   const seen = new Set();
   for (const win of Array.isArray(wins) ? wins : []) {
     if (!win || !win.miniature_id) continue;
-    const badgeId = String(win.badge_id ?? 'contest_winner').trim() || 'contest_winner';
+    const badgeId = String(win.badge_id ?? 'contest_1').trim() || 'contest_1';
     seen.add(`${win.miniature_id}:${badgeId}`);
     merged.push(win);
   }
@@ -1194,7 +1275,7 @@ export function createWinnerBadgeElement(
   win,
   { showContestTitle = false, compact = false, doc = document } = {}
 ) {
-  const badgeId = String(win?.badge_id ?? 'contest_winner').trim() || 'contest_winner';
+  const badgeId = String(win?.badge_id ?? 'contest_1').trim() || 'contest_1';
   const badgeEl = createBadgeElement(badgeId, doc);
   const extraClasses = ['mini-winner-badge'];
   if (compact) {

@@ -42,7 +42,7 @@ export const USERNAME_SYMBOLS = Object.freeze([
     emoji: '🖌️',
     check: (_profile, badges) => {
       for (const id of badges) {
-        if (CONTEST_BADGE_IDS.has(id) || id.startsWith('contest_winner')) {
+        if (CONTEST_BADGE_IDS.has(id) || id.startsWith('contest_')) {
           return true;
         }
       }
@@ -69,13 +69,6 @@ export const USERNAME_SYMBOLS = Object.freeze([
     artUrl: null,
     emoji: '🐉',
     check: (_profile, badges) => badges.has('monster_menagerie'),
-  },
-  {
-    id: 'zero_pile_of_shame',
-    category: 'badge',
-    artUrl: null,
-    emoji: '✨',
-    check: (_profile, badges) => badges.has('zero_pile_of_shame'),
   },
 ]);
 

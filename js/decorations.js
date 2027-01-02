@@ -80,7 +80,7 @@ export const AVATAR_FRAMES = [
   },
   {
     id: 'gilded_laurels',
-    requiredBadge: 'contest_winner',
+    requiredBadge: 'contest_1',
     animated: false,
     renderMode: 'css',
     artUrl: null,
@@ -462,15 +462,6 @@ export const AVATAR_FRAMES = [
     renderMode: 'asset',
     artUrl: '/frames/colossus-monolith.svg',
     staticArtUrl: '/frames/colossus-monolith-static.svg',
-    bleed: '-28%',
-  },
-  {
-    id: 'painted_sunburst',
-    requiredBadge: 'zero_pile_of_shame',
-    animated: true,
-    renderMode: 'asset',
-    artUrl: '/frames/painted-sunburst.svg',
-    staticArtUrl: '/frames/painted-sunburst-static.svg',
     bleed: '-28%',
   },
   {

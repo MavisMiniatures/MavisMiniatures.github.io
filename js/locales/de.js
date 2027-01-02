@@ -942,29 +942,45 @@ export const de = {
         label: 'Gründungsmitglied',
         desc: "Frühes Gründungsmitglied von Mavis' Miniatures",
       },
-      contest_winner: {
+      contest_1: {
         label: 'Wettbewerbssieger:in',
         desc: 'Gewinner:in eines Community-Malwettbewerbs',
       },
-      mini_painter: {
+      contest_2: {
         label: 'Mini-Maler:in',
         desc: 'Verliehen für einen herausragenden Beitrag im Malwettbewerb',
       },
-      brush_virtuoso: {
+      contest_3: {
         label: 'Pinsel-Virtuos:in',
         desc: 'Verliehen für meisterhafte Pinselführung im Malwettbewerb',
       },
-      color_alchemist: {
+      contest_4: {
         label: 'Farben-Alchemist:in',
         desc: 'Verliehen für außergewöhnliche Farbverläufe und Lichtsetzung',
       },
-      brushstroke_banner: {
+      contest_5: {
         label: 'Meister:in des Pinsels',
         desc: 'Verliehen an den Champion eines Malwettbewerbs',
       },
-      golden_brush: {
+      contest_6: {
         label: 'Goldener Pinsel',
         desc: 'Prestige-Auszeichnung für den Sieg in einem Malwettbewerb',
+      },
+      design_spindle_scroll: {
+        label: 'Spindel-Schriftrolle',
+        desc: 'Gespeichertes Abzeichen-Design, noch keinem Live-Erfolg zugewiesen.',
+      },
+      design_canvas_plaque: {
+        label: 'Leinwand-Plakette',
+        desc: 'Gespeichertes Abzeichen-Design, noch keinem Live-Erfolg zugewiesen.',
+      },
+      design_orbit_gold: {
+        label: 'Gold-Orbit',
+        desc: 'Gespeichertes Abzeichen-Design, noch keinem Live-Erfolg zugewiesen.',
+      },
+      design_heraldic_crest: {
+        label: 'Heraldisches Wappen',
+        desc: 'Gespeichertes Abzeichen-Design, noch keinem Live-Erfolg zugewiesen.',
       },
       compendium_builder_5: {
         label: 'Kompendium-Bauer',
@@ -1170,10 +1186,6 @@ export const de = {
         label: 'Koloss-Bändiger:in',
         desc: '10+ einzelne Gigantisch-Miniaturen-Einträge',
       },
-      zero_pile_of_shame: {
-        label: 'Kein grauer Berg',
-        desc: '10+ Miniaturen und 100 % als bemalt markiert',
-      },
       monster_menagerie: {
         label: 'Monster-Menagerie',
         desc: '1+ Eintrag in allen 14 Kreaturentypen (ohne Gelände & Sonstige)',
@@ -1227,7 +1239,6 @@ export const de = {
       acid_cauldron: 'Säurekessel',
       living_vines: 'Grünhain-Ranken',
       soulfire_crypt: 'Nekro-Seelenfeuer',
-      painted_sunburst: 'Farbglanz-Sonne',
       prism_menagerie: 'Holo-Prisma',
       colossus_monolith: 'Koloss-Monolith',
     },
@@ -1687,11 +1698,6 @@ export const de = {
       tooltip: 'Monster-Menagerie – Alle 14 Kreaturentypen hochgeladen',
       unlock: 'Lade mindestens 1 Miniatur in allen 14 Kreaturentypen hoch.',
     },
-    zero_pile_of_shame: {
-      label: 'Alles bemalt',
-      tooltip: 'Kein Pile of Shame – 10+ Miniaturen, alle bemalt',
-      unlock: 'Lade 10+ Miniaturen hoch, die alle als bemalt markiert sind.',
-    },
   },
   preview: {
     title: 'Kosmetik-Vorschau',
@@ -1705,6 +1711,7 @@ export const de = {
     tabSymbols: 'Benutzername-Symbole',
     tabBackdrops: 'Hintergründe',
     searchPlaceholder: 'Nach Name, ID oder Bedingung filtern...',
+    filterUnused: 'Nur ungenutzte',
     sizeCompact: 'Avatare: 96px',
     sizeLarge: 'Avatare: 64px',
     sectionBadges: 'Abzeichen',
@@ -1714,10 +1721,11 @@ export const de = {
     groupAwarded: 'Verliehene & Wettbewerbs-Abzeichen',
     groupTracks: 'Mehrstufige Tracks (L1–L5)',
     groupMastery: 'Kreaturentyp-, Größen-Meisterschaft & Meilensteine',
+    groupUnusedDesigns: 'Ungenutzte gespeicherte Designs',
     trackTitles: {
-      collector: 'Sammler-Track',
-      painted: 'Maler-Track',
+      compendium_builder: 'Kompendium-Bauer-Track',
       lender: 'Verleiher-Track (abgeschlossene Ausleihen)',
+      dungeon_master: 'Spielleitung-Track',
       terrain_architect: 'Gelände-Architekt-Track',
       library_curator: 'Bibliotheks-Kurator-Track',
       forum_activity: 'Forum-Aktivität-Track',
@@ -1729,6 +1737,7 @@ export const de = {
     statusReserved: 'Reserviert',
     reservedNote:
       'Im Katalog für ein zukünftiges Abzeichen oder Event gespeichert (derzeit nicht verfügbar).',
+    unusedDesignNote: 'Gespeicherte CSS-Abzeichenform für ein zukünftiges Abzeichen.',
     founderAlsoUnlocks: 'Wird auch für Gründer:innen automatisch freigeschaltet.',
     tagAnimated: 'Animiert',
     tagStatic: 'Statisch',
@@ -1742,6 +1751,7 @@ export const de = {
     tagPrestige: 'Prestige',
     tagRole: 'Rolle',
     tagBadge: 'Abzeichen',
+    tagUnused: 'Ungenutzt',
     symbolSampleName: 'Mavis',
     backdropSampleTitle: "Mavis' Held",
     backdropSampleSub: 'Vorschau der Profilkartentexte',
