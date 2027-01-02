@@ -522,7 +522,7 @@ test('sortDecorationsByUnlock places unlocked items before locked items while pr
 });
 
 test('stat-block accent themes keep new designs unavailable and cover locales & CSS (#73)', () => {
-  const starterIds = ['crimson', 'emerald', 'sapphire', 'amber', 'obsidian'];
+  const starterIds = ['crimson', 'deep_crimson', 'emerald', 'sapphire', 'amber', 'obsidian'];
   const expectedUnusedCounts = {
     solid: 8,
     gradient: 6,
@@ -530,7 +530,7 @@ test('stat-block accent themes keep new designs unavailable and cover locales & 
     flashing: 5,
   };
 
-  assert.equal(PROFILE_THEMES.length, 29);
+  assert.equal(PROFILE_THEMES.length, 30);
 
   const starters = PROFILE_THEMES.filter((t) => !t.unavailable);
   assert.deepEqual(
@@ -575,6 +575,19 @@ test('stat-block accent themes keep new designs unavailable and cover locales & 
   for (const theme of PROFILE_THEMES) {
     assert.ok(enSource.includes(`${theme.id}:`), `Missing EN decorations.themes.${theme.id}`);
     assert.ok(deSource.includes(`${theme.id}:`), `Missing DE decorations.themes.${theme.id}`);
+    const enMatch = enSource.match(new RegExp(`${theme.id}:\\s*['"]([^'"]+)['"]`));
+    const deMatch = deSource.match(new RegExp(`${theme.id}:\\s*['"]([^'"]+)['"]`));
+    assert.ok(enMatch && deMatch);
+    if (theme.style === 'solid') {
+      assert.ok(enMatch[1].includes('(Solid)'), `EN ${theme.id} should include (Solid)`);
+      assert.ok(deMatch[1].includes('(Vollfarbe)'), `DE ${theme.id} should include (Vollfarbe)`);
+    } else if (theme.style === 'gradient') {
+      assert.ok(enMatch[1].includes('(Gradient)'), `EN ${theme.id} should include (Gradient)`);
+      assert.ok(
+        deMatch[1].includes('(Farbverlauf)'),
+        `DE ${theme.id} should include (Farbverlauf)`
+      );
+    }
     assert.ok(
       cssSource.includes(`[data-profile-theme='${theme.id}']`),
       `Missing light CSS rule for theme ${theme.id}`
@@ -582,6 +595,51 @@ test('stat-block accent themes keep new designs unavailable and cover locales & 
     assert.ok(
       cssSource.includes(`html[data-theme='dark'] [data-profile-theme='${theme.id}']`),
       `Missing dark CSS rule for theme ${theme.id}`
+    );
+  }
+
+  // Verify deep_crimson uses #570303
+  assert.ok(
+    /\[data-profile-theme='deep_crimson'\][\s\S]*?#570303/.test(cssSource),
+    'Expected deep_crimson theme to use #570303'
+  );
+
+  // Verify starter & animated unused backdrops
+  for (const backdrop of PROFILE_BACKDROPS) {
+    assert.equal(typeof backdrop.animated, 'boolean', `${backdrop.id} should declare animated`);
+  }
+  for (const id of ['crimson_velvet', 'ocean_slate']) {
+    const bd = getProfileBackdropDefinition(id);
+    assert.equal(bd.id, id);
+    assert.equal(bd.requiredBadge, null);
+    assert.equal(bd.animated, false);
+    assert.notEqual(bd.unavailable, true);
+    assert.equal(isDecorationUnlocked(bd, []), true);
+    assert.equal(
+      validateProfileDecorationsInput({ profile_backdrop: id }, []).value.profile_backdrop,
+      id
+    );
+  }
+  for (const id of ['aurora_veil', 'ember_drift']) {
+    const bd = getProfileBackdropDefinition(id);
+    assert.equal(bd.id, id);
+    assert.equal(bd.requiredBadge, null);
+    assert.equal(bd.animated, true);
+    assert.equal(bd.unavailable, true);
+    assert.equal(isDecorationUnlocked(bd, ['founder', ...allBadgeIds]), false);
+    assert.equal(
+      validateProfileDecorationsInput({ profile_backdrop: id }, ['founder', ...allBadgeIds]).value
+        .profile_backdrop,
+      'parchment_classic'
+    );
+  }
+  for (const id of ['crimson_velvet', 'ocean_slate', 'aurora_veil', 'ember_drift']) {
+    assert.ok(enSource.includes(`${id}:`), `Missing EN decorations.backdrops.${id}`);
+    assert.ok(deSource.includes(`${id}:`), `Missing DE decorations.backdrops.${id}`);
+    assert.ok(cssSource.includes(`[data-backdrop='${id}']`), `Missing light CSS for ${id}`);
+    assert.ok(
+      cssSource.includes(`html[data-theme='dark'] .profile-hero-card[data-backdrop='${id}']`),
+      `Missing dark CSS for ${id}`
     );
   }
 

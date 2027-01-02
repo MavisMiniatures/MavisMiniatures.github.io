@@ -105,7 +105,7 @@ alter table public.profiles
     profile_backdrop ~ '^[a-z0-9_]{1,64}$'
   ),
   add constraint profiles_profile_theme_check check (
-    profile_theme in ('crimson', 'emerald', 'sapphire', 'amber', 'obsidian')
+    profile_theme ~ '^[a-z0-9_]{1,64}$'
   ),
   add constraint profiles_profile_title_check check (
     profile_title is null or profile_title ~ '^[a-z0-9_]{1,64}$'
@@ -2104,7 +2104,7 @@ begin
     raise exception 'Invalid profile backdrop.' using errcode = '22023';
   end if;
 
-  if v_theme not in ('crimson', 'emerald', 'sapphire', 'amber', 'obsidian') then
+  if v_theme !~ '^[a-z0-9_]{1,64}$' then
     raise exception 'Invalid profile theme.' using errcode = '22023';
   end if;
 
@@ -3548,7 +3548,7 @@ begin
     raise exception 'Invalid profile backdrop.' using errcode = '22023';
   end if;
 
-  if v_theme not in ('crimson', 'emerald', 'sapphire', 'amber', 'obsidian') then
+  if v_theme !~ '^[a-z0-9_]{1,64}$' then
     raise exception 'Invalid profile theme.' using errcode = '22023';
   end if;
 

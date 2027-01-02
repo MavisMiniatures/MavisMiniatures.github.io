@@ -587,12 +587,19 @@ function buildUsernameSymbolsSection() {
 }
 
 function buildBackdropsSection() {
-  if (unusedOnly) return { el: null, count: 0 };
+  const unusedLabel = t('preview.tagUnused');
   const matched = [];
   for (const backdrop of PROFILE_BACKDROPS) {
+    const isUnused = Boolean(backdrop.unavailable);
+    if (unusedOnly && !isUnused) continue;
     const label = t(`decorations.backdrops.${backdrop.id}`);
     const reqDisplay = backdrop.requiredBadge ? getBadgeDisplay(backdrop.requiredBadge) : null;
-    const statusText = !backdrop.requiredBadge ? t('preview.statusStarter') : '';
+    const statusText = backdrop.unavailable
+      ? t('preview.statusReserved')
+      : !backdrop.requiredBadge
+        ? t('preview.statusStarter')
+        : '';
+    const animText = backdrop.animated ? t('preview.tagAnimated') : t('preview.tagStatic');
     if (
       !matchesQuery(
         label,
@@ -600,12 +607,14 @@ function buildBackdropsSection() {
         backdrop.requiredBadge || '',
         reqDisplay?.label || '',
         reqDisplay?.desc || '',
-        statusText
+        statusText,
+        animText,
+        isUnused ? unusedLabel : ''
       )
     ) {
       continue;
     }
-    matched.push({ backdrop, label });
+    matched.push({ backdrop, label, isUnused });
   }
 
   if (matched.length === 0) return { el: null, count: 0 };
@@ -617,7 +626,7 @@ function buildBackdropsSection() {
   const grid = document.createElement('div');
   grid.className = 'preview-grid preview-grid--backdrops';
 
-  for (const { backdrop, label } of matched) {
+  for (const { backdrop, label, isUnused } of matched) {
     const card = document.createElement('article');
     card.className = 'preview-card preview-backdrop-card';
 
@@ -655,16 +664,35 @@ function buildBackdropsSection() {
 
     const pills = document.createElement('div');
     pills.className = 'preview-pills';
+    pills.appendChild(
+      makePill(
+        backdrop.animated ? t('preview.tagAnimated') : t('preview.tagStatic'),
+        backdrop.animated ? 'is-animated' : ''
+      )
+    );
     pills.appendChild(makePill(hasImage ? t('preview.tagImage') : t('preview.tagCss')));
     if (backdrop.aiGenerated) {
       pills.appendChild(makePill(t('preview.tagAiGenerated'), 'is-ai'));
     }
-    if (!backdrop.requiredBadge) {
+    if (backdrop.unavailable) {
+      pills.appendChild(makePill(t('preview.statusReserved'), 'is-reserved'));
+    } else if (!backdrop.requiredBadge) {
       pills.appendChild(makePill(t('preview.statusStarter'), 'is-starter'));
+    }
+    if (isUnused) {
+      pills.appendChild(makePill(t('preview.tagUnused'), 'is-unused'));
     }
     info.appendChild(pills);
 
-    if (!backdrop.requiredBadge) {
+    if (backdrop.unavailable) {
+      info.appendChild(
+        buildUnlockBox({
+          statusLabel: t('preview.statusReserved'),
+          statusMod: 'is-reserved',
+          descText: t('preview.unusedBackdropNote'),
+        })
+      );
+    } else if (!backdrop.requiredBadge) {
       info.appendChild(
         buildUnlockBox({
           statusLabel: t('preview.statusStarter'),

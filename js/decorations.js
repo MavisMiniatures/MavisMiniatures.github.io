@@ -482,6 +482,7 @@ export const PROFILE_BACKDROPS = [
     renderMode: 'css',
     imageUrl: null,
     aiGenerated: false,
+    animated: false,
   },
   {
     id: 'warm_tavern',
@@ -489,6 +490,7 @@ export const PROFILE_BACKDROPS = [
     renderMode: 'css',
     imageUrl: null,
     aiGenerated: false,
+    animated: false,
   },
   {
     id: 'dungeon_stone',
@@ -496,6 +498,23 @@ export const PROFILE_BACKDROPS = [
     renderMode: 'css',
     imageUrl: null,
     aiGenerated: false,
+    animated: false,
+  },
+  {
+    id: 'crimson_velvet',
+    requiredBadge: null,
+    renderMode: 'css',
+    imageUrl: null,
+    aiGenerated: false,
+    animated: false,
+  },
+  {
+    id: 'ocean_slate',
+    requiredBadge: null,
+    renderMode: 'css',
+    imageUrl: null,
+    aiGenerated: false,
+    animated: false,
   },
   {
     id: 'elven_forest',
@@ -503,6 +522,7 @@ export const PROFILE_BACKDROPS = [
     renderMode: 'css',
     imageUrl: null,
     aiGenerated: false,
+    animated: false,
   },
   {
     id: 'astral_starfield',
@@ -510,6 +530,7 @@ export const PROFILE_BACKDROPS = [
     renderMode: 'css',
     imageUrl: null,
     aiGenerated: false,
+    animated: false,
   },
   {
     id: 'forged_anvil',
@@ -517,6 +538,7 @@ export const PROFILE_BACKDROPS = [
     renderMode: 'css',
     imageUrl: null,
     aiGenerated: false,
+    animated: false,
   },
   {
     id: 'dragon_lair',
@@ -524,6 +546,7 @@ export const PROFILE_BACKDROPS = [
     renderMode: 'image',
     imageUrl: '/backdrops/dragon-lair.jpg',
     aiGenerated: true,
+    animated: false,
   },
   {
     id: 'moonlit_citadel',
@@ -531,12 +554,33 @@ export const PROFILE_BACKDROPS = [
     renderMode: 'image',
     imageUrl: '/backdrops/moonlit-citadel.jpg',
     aiGenerated: true,
+    animated: false,
+  },
+  // Animated backdrops (preview only — not available to users yet)
+  {
+    id: 'aurora_veil',
+    requiredBadge: null,
+    unavailable: true,
+    renderMode: 'css',
+    imageUrl: null,
+    aiGenerated: false,
+    animated: true,
+  },
+  {
+    id: 'ember_drift',
+    requiredBadge: null,
+    unavailable: true,
+    renderMode: 'css',
+    imageUrl: null,
+    aiGenerated: false,
+    animated: true,
   },
 ];
 
 export const PROFILE_THEMES = [
   // Starter solid colors (available to everyone)
   { id: 'crimson', requiredBadge: null, style: 'solid', animated: false },
+  { id: 'deep_crimson', requiredBadge: null, style: 'solid', animated: false },
   { id: 'emerald', requiredBadge: null, style: 'solid', animated: false },
   { id: 'sapphire', requiredBadge: null, style: 'solid', animated: false },
   { id: 'amber', requiredBadge: null, style: 'solid', animated: false },
@@ -693,7 +737,7 @@ export function getAvatarFrameDefinition(frameId) {
 /**
  * Looks up a profile backdrop definition by ID, falling back to `'parchment_classic'`.
  * @param {string|null|undefined} backdropId
- * @returns {{ id: string, requiredBadge: string|null, renderMode: 'css'|'image', imageUrl: string|null, aiGenerated: boolean }}
+ * @returns {{ id: string, requiredBadge: string|null, renderMode: 'css'|'image', imageUrl: string|null, aiGenerated: boolean, animated: boolean, unavailable?: boolean }}
  */
 export function getProfileBackdropDefinition(backdropId) {
   const clean = String(backdropId ?? '').trim();

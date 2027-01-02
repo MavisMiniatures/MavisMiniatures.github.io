@@ -1865,6 +1865,11 @@ button.owner-badge {
   --profile-accent-soft: rgba(122, 32, 13, 0.08);
 }
 
+[data-profile-theme='deep_crimson'] {
+  --profile-accent: #570303;
+  --profile-accent-soft: #f4e1e1;
+}
+
 [data-profile-theme='emerald'] {
   --profile-accent: #1d5e3a;
   --profile-accent-soft: #e3f2e8;
@@ -2241,7 +2246,13 @@ button.owner-badge {
   .preview-theme-stage[data-profile-theme],
   .preview-theme-stage[data-profile-theme] .orange-border,
   .preview-theme-stage[data-profile-theme] .tapered-rule,
-  .preview-theme-stage[data-profile-theme] .preview-theme-sample-title {
+  .preview-theme-stage[data-profile-theme] .preview-theme-sample-title,
+  .profile-hero-card[data-backdrop='aurora_veil'],
+  .mini-card[data-backdrop='aurora_veil'] .mini-card-body,
+  #detailModal[data-backdrop='aurora_veil'] .modal-card,
+  .profile-hero-card[data-backdrop='ember_drift'],
+  .mini-card[data-backdrop='ember_drift'] .mini-card-body,
+  #detailModal[data-backdrop='ember_drift'] .modal-card {
     animation: none !important;
   }
 }
@@ -5301,10 +5312,54 @@ button.user-badge:hover {
     radial-gradient(circle at 60% 72%, rgba(255, 232, 175, 0.5) 0 2px, transparent 4px),
     linear-gradient(135deg, #dde4f4 0%, #cdd7ef 55%, #d6cbe8 100%);
 }
+@keyframes backdrop-aurora-drift {
+  0%,
+  100% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+}
+
+@keyframes backdrop-ember-drift {
+  0%,
+  100% {
+    background-position: 0% 100%;
+  }
+  50% {
+    background-position: 100% 0%;
+  }
+}
+
 .profile-hero-card[data-backdrop='forged_anvil'],
 .mini-card[data-backdrop='forged_anvil'] .mini-card-body,
 #detailModal[data-backdrop='forged_anvil'] .modal-card {
   background: linear-gradient(135deg, #eee2da 0%, #e1c7b8 55%, #d9b09a 100%);
+}
+.profile-hero-card[data-backdrop='crimson_velvet'],
+.mini-card[data-backdrop='crimson_velvet'] .mini-card-body,
+#detailModal[data-backdrop='crimson_velvet'] .modal-card {
+  background: linear-gradient(135deg, #f3e0df 0%, #e4c1be 52%, #d4a3a0 100%);
+}
+.profile-hero-card[data-backdrop='ocean_slate'],
+.mini-card[data-backdrop='ocean_slate'] .mini-card-body,
+#detailModal[data-backdrop='ocean_slate'] .modal-card {
+  background: linear-gradient(135deg, #dfe9f2 0%, #c6d9ea 52%, #b0cae0 100%);
+}
+.profile-hero-card[data-backdrop='aurora_veil'],
+.mini-card[data-backdrop='aurora_veil'] .mini-card-body,
+#detailModal[data-backdrop='aurora_veil'] .modal-card {
+  background: linear-gradient(125deg, #d7f2ec 0%, #cce8f7 35%, #e3d7f6 70%, #d2f3e6 100%);
+  background-size: 240% 240%;
+  animation: backdrop-aurora-drift 12s ease-in-out infinite;
+}
+.profile-hero-card[data-backdrop='ember_drift'],
+.mini-card[data-backdrop='ember_drift'] .mini-card-body,
+#detailModal[data-backdrop='ember_drift'] .modal-card {
+  background: linear-gradient(135deg, #f6e2d5 0%, #ecc2ad 35%, #f2cf9e 68%, #e8b5a8 100%);
+  background-size: 240% 240%;
+  animation: backdrop-ember-drift 10s ease-in-out infinite;
 }
 
 .profile-hero-top {
@@ -8697,6 +8752,34 @@ html[data-theme='dark'] #detailModal[data-backdrop='forged_anvil'] .modal-card {
   background: linear-gradient(135deg, #2b1e1b 0%, #3b261f 55%, #261815 100%);
 }
 
+html[data-theme='dark'] .profile-hero-card[data-backdrop='crimson_velvet'],
+html[data-theme='dark'] .mini-card[data-backdrop='crimson_velvet'] .mini-card-body,
+html[data-theme='dark'] #detailModal[data-backdrop='crimson_velvet'] .modal-card {
+  background: linear-gradient(135deg, #2c1416 0%, #431a1d 52%, #241012 100%);
+}
+
+html[data-theme='dark'] .profile-hero-card[data-backdrop='ocean_slate'],
+html[data-theme='dark'] .mini-card[data-backdrop='ocean_slate'] .mini-card-body,
+html[data-theme='dark'] #detailModal[data-backdrop='ocean_slate'] .modal-card {
+  background: linear-gradient(135deg, #16222c 0%, #1f3344 52%, #131d26 100%);
+}
+
+html[data-theme='dark'] .profile-hero-card[data-backdrop='aurora_veil'],
+html[data-theme='dark'] .mini-card[data-backdrop='aurora_veil'] .mini-card-body,
+html[data-theme='dark'] #detailModal[data-backdrop='aurora_veil'] .modal-card {
+  background: linear-gradient(125deg, #122926 0%, #162a3d 35%, #271b3d 70%, #132c25 100%);
+  background-size: 240% 240%;
+  animation: backdrop-aurora-drift 12s ease-in-out infinite;
+}
+
+html[data-theme='dark'] .profile-hero-card[data-backdrop='ember_drift'],
+html[data-theme='dark'] .mini-card[data-backdrop='ember_drift'] .mini-card-body,
+html[data-theme='dark'] #detailModal[data-backdrop='ember_drift'] .modal-card {
+  background: linear-gradient(135deg, #2b1512 0%, #471d16 35%, #4a2a14 68%, #2e1214 100%);
+  background-size: 240% 240%;
+  animation: backdrop-ember-drift 10s ease-in-out infinite;
+}
+
 html[data-theme='dark'] [data-profile-theme],
 html[data-theme='dark'] .profile-page {
   --profile-accent: var(--crimson);
@@ -8707,6 +8790,12 @@ html[data-theme='dark'] .profile-page {
 html[data-theme='dark'] [data-profile-theme='crimson'] {
   --profile-accent: var(--crimson);
   --profile-accent-soft: rgba(227, 116, 91, 0.14);
+}
+
+html[data-theme='dark'] [data-profile-theme='deep_crimson'] {
+  --profile-accent: #d96b6b;
+  --profile-accent-soft: rgba(217, 107, 107, 0.16);
+  --theme-bar-bg: #570303;
 }
 
 html[data-theme='dark'] [data-profile-theme='emerald'] {
