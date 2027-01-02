@@ -6,6 +6,7 @@ import {
   isAdmin,
   normalizeTag,
   sanitizeAiNameHint,
+  validateModelInfoUrl,
 } from '../filters.js';
 import { t } from '../i18n.js';
 import { activateModal, deactivateModal } from '../modal-a11y.js';
@@ -343,6 +344,9 @@ export function openEditorModal(mini = null) {
     if (els.editorLocationOverride) {
       els.editorLocationOverride.value = mini.location_override || '';
     }
+    if (els.editorModelInfoUrl) {
+      els.editorModelInfoUrl.value = mini.model_info_url || '';
+    }
     els.editorImageUrl.value =
       mini.image_url && !mini.image_url.startsWith('data:') ? mini.image_url : '';
     state.editorExistingImagePath = mini.image_path || null;
@@ -359,6 +363,9 @@ export function openEditorModal(mini = null) {
     els.editorLendable.checked = true;
     if (els.editorLocationOverride) {
       els.editorLocationOverride.value = '';
+    }
+    if (els.editorModelInfoUrl) {
+      els.editorModelInfoUrl.value = '';
     }
     state.editorExistingImagePath = null;
     state.editorExistingThumbnailUrl = null;
@@ -517,6 +524,13 @@ export function wireEditorEvents({
       return;
     }
 
+    const modelInfoCheck = validateModelInfoUrl(els.editorModelInfoUrl?.value || '');
+    if (!modelInfoCheck.valid) {
+      els.editorError.textContent = modelInfoCheck.error;
+      els.editorError.classList.remove('hidden');
+      return;
+    }
+
     els.editorSubmitBtn.disabled = true;
     if (els.editorSaveAddAnotherBtn) {
       els.editorSaveAddAnotherBtn.disabled = true;
@@ -548,6 +562,7 @@ export function wireEditorEvents({
           tags: state.editorTags,
           notes: els.editorNotes.value.trim(),
           location_override: els.editorLocationOverride?.value.trim() || '',
+          model_info_url: modelInfoCheck.value,
           image_url: effectiveUrl,
           image_path: replacedExternalUrl ? null : state.editorExistingImagePath,
           thumbnail_url: replacedExternalUrl ? null : state.editorExistingThumbnailUrl,
@@ -575,6 +590,9 @@ export function wireEditorEvents({
         els.editorSystem.value = preservedSystem;
         els.editorLendable.checked = preservedLendable;
         els.editorQuantity.value = '1';
+        if (els.editorModelInfoUrl) {
+          els.editorModelInfoUrl.value = '';
+        }
         els.editorFileInput.value = '';
         state.editorFile = null;
         state.editorExistingImagePath = null;

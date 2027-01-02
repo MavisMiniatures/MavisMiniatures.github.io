@@ -15,15 +15,18 @@ import {
   parseAuthCallbackParams,
   sanitizeAiNameHint,
   sanitizeAiSuggestion,
+  sortFeedbackItems,
   sortProfilesForAdmin,
   usernameToEmail,
   validateContactEmail,
   validateContestInput,
   validateDirectMessageInput,
+  validateFeedbackCommentInput,
   validateFeedbackSubmission,
   validateForumCommentInput,
   validateForumPostInput,
   validateGameListingInput,
+  validateModelInfoUrl,
   validateProfileDetailsInput,
   validateUsername,
 } from '../filters.js';
@@ -36,6 +39,7 @@ import {
   sanitizeContestRecord,
   sanitizeDmConversationRecord,
   sanitizeDmMessageRecord,
+  sanitizeFeedbackCommentRecord,
   sanitizeFeedbackRecord,
   sanitizeForumCommentRecord,
   sanitizeForumPostRecord,
@@ -686,6 +690,11 @@ export function createDemoStore() {
         throw new Error(t('store.pendingApproval'));
       }
 
+      const modelInfoCheck = validateModelInfoUrl(data.model_info_url);
+      if (!modelInfoCheck.valid) {
+        throw new Error(modelInfoCheck.error);
+      }
+
       const list = loadMiniatures();
       let imageUrl = String(data.image_url ?? '').trim();
       let thumbnailUrl = String(data.thumbnail_url ?? '').trim();
@@ -729,6 +738,7 @@ export function createDemoStore() {
         const updated = sanitizeMiniatureRecord({
           ...list[idx],
           ...data,
+          model_info_url: modelInfoCheck.value,
           owner: effectiveOwner,
           tags,
           quantity,
@@ -749,6 +759,7 @@ export function createDemoStore() {
 
       const created = sanitizeMiniatureRecord({
         ...data,
+        model_info_url: modelInfoCheck.value,
         id: newId,
         owner: effectiveOwner,
         tags,
@@ -794,10 +805,8 @@ export function createDemoStore() {
       if (!user || !profile) {
         return { items: [], tableMissing: false };
       }
-      const list = loadFeedbackItems().sort(
-        (a, b) => (Date.parse(b.created_at) || 0) - (Date.parse(a.created_at) || 0)
-      );
-      if (profile.is_admin) {
+      const list = sortFeedbackItems(loadFeedbackItems());
+      if (isModerator(profile)) {
         return { items: list, tableMissing: false };
       }
       return { items: list.filter((entry) => entry.user_id === user.id), tableMissing: false };
@@ -861,7 +870,7 @@ export function createDemoStore() {
 
     async updateFeedbackStatus(id, status) {
       const profile = getProfile();
-      if (!profile?.is_admin) {
+      if (!isModerator(profile)) {
         throw new Error(t('store.feedbackAdminsOnlyUpdate'));
       }
       const cleanStatus =
@@ -883,6 +892,71 @@ export function createDemoStore() {
       list[idx] = updated;
       saveFeedbackItems(list);
       return updated;
+    },
+
+    async createFeedbackComment(feedbackId, body) {
+      const user = getUser();
+      const profile = getProfile();
+      if (!user) {
+        throw new Error(t('store.feedbackSignInRequired'));
+      }
+      if (!isModerator(profile)) {
+        throw new Error(t('store.feedbackAdminsOnlyUpdate'));
+      }
+      const check = validateFeedbackCommentInput(body);
+      if (!check.valid) {
+        throw new Error(check.error);
+      }
+      const list = loadFeedbackItems();
+      const idx = list.findIndex((entry) => entry.id === feedbackId);
+      if (idx === -1) {
+        throw new Error(t('store.feedbackNotFound'));
+      }
+      const created = sanitizeFeedbackCommentRecord({
+        id: `demo-feedback-comment-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        feedback_id: feedbackId,
+        author_id: user.id,
+        author_name: profile.username,
+        body: check.value,
+        created_at: new Date().toISOString(),
+      });
+      const existingComments = Array.isArray(list[idx].comments) ? list[idx].comments : [];
+      list[idx] = sanitizeFeedbackRecord({
+        ...list[idx],
+        comments: [...existingComments, created],
+      });
+      saveFeedbackItems(list);
+      return created;
+    },
+
+    async deleteFeedbackComment(commentId) {
+      const user = getUser();
+      const profile = getProfile();
+      if (!user) {
+        throw new Error(t('store.feedbackSignInRequired'));
+      }
+      if (!isModerator(profile)) {
+        throw new Error(t('store.feedbackAdminsOnlyUpdate'));
+      }
+      const list = loadFeedbackItems();
+      let found = false;
+      for (let i = 0; i < list.length; i++) {
+        const comments = Array.isArray(list[i].comments) ? list[i].comments : [];
+        const target = comments.find((c) => c.id === commentId);
+        if (!target) continue;
+        if (target.author_id !== user.id && !isAdmin(profile)) {
+          throw new Error(t('store.feedbackCommentDeleteDenied'));
+        }
+        list[i] = sanitizeFeedbackRecord({
+          ...list[i],
+          comments: comments.filter((c) => c.id !== commentId),
+        });
+        found = true;
+        break;
+      }
+      if (found) {
+        saveFeedbackItems(list);
+      }
     },
 
     async listAvailability() {

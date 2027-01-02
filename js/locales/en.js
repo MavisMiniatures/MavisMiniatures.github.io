@@ -228,6 +228,7 @@ export const en = {
     sizeLabel: 'Size:',
     systemLabel: 'System:',
     quantityLabel: 'Quantity:',
+    modelInfoLabel: 'Model Information:',
     locationLabel: 'Location:',
     locationOverrideTag: 'override',
     pickupHubsLabel: 'Pickup hubs: {hubs}',
@@ -423,6 +424,12 @@ export const en = {
     locationOverrideLabel: 'Location Override (optional)',
     locationOverridePlaceholder: 'e.g. Stored at Local Gaming Club',
     locationOverrideHint: 'Leave empty to use the coarse location from your Account Settings.',
+    modelInfoLabel: 'Model Information',
+    modelInfoPlaceholder: 'https://... (shop page or 3D print file link)',
+    modelInfoHint: 'Optional link to the shop page or 3D print file used for this miniature.',
+    modelInfoUrlProtocolError:
+      'Model Information link must be a valid URL starting with https:// or http://.',
+    modelInfoUrlTooLong: 'Model Information link must be 1000 characters or fewer.',
     saveBtn: 'Save Miniature',
     saveAndAddAnotherBtn: 'Save & Add Another',
     savingBtn: 'Saving...',
@@ -546,6 +553,18 @@ export const en = {
     imageTooLarge: 'Image must be 10 MB or smaller.',
     imageAttachmentAlt: 'Bug report screenshot for {title}',
     imageOpenLink: 'Open full image',
+    commentCount: {
+      one: '{count} comment',
+      other: '{count} comments',
+    },
+    commentsHeading: 'Comments',
+    noComments: 'No comments yet.',
+    commentPlaceholder: 'Add a comment...',
+    commentSubmitBtn: 'Comment',
+    commentAddedToast: 'Comment added.',
+    commentDeletedToast: 'Comment deleted.',
+    commentFailed: 'Could not save comment.',
+    commentDeleteFailed: 'Could not delete comment.',
   },
   camera: {
     title: 'Take Miniature Photo',
@@ -1450,6 +1469,7 @@ export const en = {
     feedbackCategory: 'Please choose Bug Report or Feature Request.',
     feedbackTitleLength: 'Please enter a summary between 3 and 120 characters.',
     feedbackDescLength: 'Please enter details between 10 and 2000 characters.',
+    feedbackCommentLength: 'Please enter a comment between 1 and 2000 characters.',
   },
   image: {
     readError: 'Could not read the selected image file.',
@@ -1477,6 +1497,8 @@ export const en = {
     miniatureNotFound: 'Miniature not found.',
     libraryNotFound: 'Library not found.',
     editOwnOnly: 'You can only edit or delete miniatures you own.',
+    modelInfoMigrationRequired:
+      'Please apply the latest Supabase migration first to save Model Information links.',
     feedbackSignInRequired: 'Please sign in to submit feedback.',
     feedbackApprovedOnly: 'Only approved contributors can submit bug reports or feature requests.',
     feedbackAdminsOnlyUpdate: 'Only admins can update feedback status.',
@@ -1485,6 +1507,9 @@ export const en = {
       'Please apply the latest Supabase migration first to enable feedback submissions.',
     feedbackImageMigrationRequired:
       'Please apply the latest Supabase migration first to attach screenshots to bug reports.',
+    feedbackCommentsMigrationRequired:
+      'Please apply the latest Supabase migration first to enable feedback comments.',
+    feedbackCommentDeleteDenied: 'You can only delete your own comments unless you are an admin.',
     loansApprovedOnly: 'Only approved contributors can request to borrow miniatures.',
     loansDisplayOnly: 'This miniature is marked as Display Only.',
     loansNamedDisplayOnly: '"{name}" is marked as Display Only.',

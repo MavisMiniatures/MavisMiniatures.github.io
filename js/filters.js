@@ -1212,6 +1212,46 @@ export function filterGameListings(listings = [], filters = {}) {
 }
 
 /**
+ * Validates an optional miniature Model Information URL (shop page or 3D print file link).
+ * @param {string} raw
+ * @returns {{ valid: boolean, value: string, error: string }}
+ */
+export function validateModelInfoUrl(raw) {
+  const clean = String(raw ?? '').trim();
+  if (!clean) {
+    return { valid: true, value: '', error: '' };
+  }
+  if (clean.length > 1000) {
+    return { valid: false, value: clean, error: t('editor.modelInfoUrlTooLong') };
+  }
+  try {
+    const parsed = new URL(clean);
+    if ((parsed.protocol !== 'https:' && parsed.protocol !== 'http:') || !parsed.hostname) {
+      return { valid: false, value: clean, error: t('editor.modelInfoUrlProtocolError') };
+    }
+    return { valid: true, value: clean, error: '' };
+  } catch {
+    return { valid: false, value: clean, error: t('editor.modelInfoUrlProtocolError') };
+  }
+}
+
+/**
+ * Formats a safe display label for a Model Information link using its hostname.
+ * @param {string} raw
+ * @returns {string}
+ */
+export function formatModelInfoLinkLabel(raw) {
+  const clean = String(raw ?? '').trim();
+  if (!clean) return '';
+  try {
+    const parsed = new URL(clean);
+    return parsed.hostname.replace(/^www\./i, '') || clean;
+  } catch {
+    return clean;
+  }
+}
+
+/**
  * Validates a user-submitted bug report or feature request.
  * @param {{ category?: string, title?: string, description?: string }} input
  * @returns {{ valid: boolean, category: string, title: string, description: string, error: string }}
@@ -1257,6 +1297,48 @@ export function validateFeedbackSubmission({ category = '', title = '', descript
     description: cleanDescription,
     error: '',
   };
+}
+
+/**
+ * Validates a comment on a submitted feedback entry.
+ * @param {string} body
+ * @returns {{ valid: boolean, value: string, error: string }}
+ */
+export function validateFeedbackCommentInput(body) {
+  const clean = String(body ?? '').trim();
+  if (clean.length < 1 || clean.length > 2000) {
+    return { valid: false, value: clean, error: t('validation.feedbackCommentLength') };
+  }
+  return { valid: true, value: clean, error: '' };
+}
+
+/**
+ * Sorts feedback submissions by state ('open' first, then 'reviewed', then others),
+ * newest first within each state, with id tie-breaking. Does not mutate input.
+ * @param {Array<object>} [items=[]]
+ * @returns {Array<object>}
+ */
+export function sortFeedbackItems(items = []) {
+  const rank = (status) => {
+    const clean = String(status ?? '')
+      .trim()
+      .toLowerCase();
+    if (clean === 'open') return 0;
+    if (clean === 'reviewed') return 1;
+    return 2;
+  };
+  const ts = (iso) => {
+    const parsed = Date.parse(iso || '');
+    return Number.isFinite(parsed) ? parsed : 0;
+  };
+
+  return (Array.isArray(items) ? items : []).filter(Boolean).sort((a, b) => {
+    const rankDiff = rank(a.status) - rank(b.status);
+    if (rankDiff !== 0) return rankDiff;
+    const timeDiff = ts(b.created_at) - ts(a.created_at);
+    if (timeDiff !== 0) return timeDiff;
+    return String(a.id ?? '').localeCompare(String(b.id ?? ''));
+  });
 }
 
 /**

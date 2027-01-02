@@ -5769,6 +5769,24 @@ button.user-badge:hover {
   color: var(--crimson);
 }
 
+.detail-model-info-link {
+  color: var(--crimson-bright);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  word-break: break-word;
+}
+
+.detail-model-info-link:hover {
+  color: var(--crimson);
+}
+
+.detail-model-info-link:focus-visible {
+  outline: 2px solid var(--crimson);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
 .detail-notes {
   margin: 10px 0;
   padding: 10px 12px;
@@ -6363,6 +6381,38 @@ button.user-badge:hover {
   gap: 10px;
 }
 
+.feedback-group-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid rgba(122, 32, 13, 0.18);
+  font-family: var(--font-ui);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+
+.feedback-group-heading:first-child {
+  margin-top: 0;
+}
+
+.feedback-group-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  background: rgba(122, 32, 13, 0.1);
+  color: var(--crimson);
+}
+
 .feedback-card {
   padding: 10px 12px;
   background: rgba(255, 255, 255, 0.58);
@@ -6376,13 +6426,51 @@ button.user-badge:hover {
   border-left-color: #6b8e6b;
 }
 
+.feedback-card.reviewed.expanded {
+  opacity: 0.96;
+}
+
 .feedback-card-header {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 8px;
-  margin-bottom: 4px;
+  margin-bottom: 0;
+}
+
+.feedback-toggle-btn {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.feedback-toggle-btn:focus-visible {
+  outline: 2px solid var(--crimson);
+  outline-offset: 3px;
+  border-radius: 2px;
+}
+
+.feedback-chevron {
+  display: inline-block;
+  margin-top: 2px;
+  font-size: 0.85rem;
+  line-height: 1;
+  color: var(--crimson-bright);
+  flex-shrink: 0;
+  transition: transform 0.16s ease;
+}
+
+.feedback-card.expanded .feedback-chevron {
+  transform: rotate(90deg);
 }
 
 .feedback-title-row {
@@ -6390,6 +6478,24 @@ button.user-badge:hover {
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
+}
+
+.feedback-comment-count {
+  display: inline-block;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-family: var(--font-ui);
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--ink-muted);
+  background: rgba(122, 32, 13, 0.08);
+  border: 1px solid rgba(122, 32, 13, 0.16);
+}
+
+.feedback-card-body {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed rgba(122, 32, 13, 0.18);
 }
 
 .feedback-card strong {
@@ -6435,6 +6541,78 @@ button.user-badge:hover {
   line-height: 1.45;
   color: var(--ink);
   white-space: pre-wrap;
+}
+
+.feedback-comments-box {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--border-warm);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.feedback-comments-title {
+  font-family: var(--font-ui);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+
+.feedback-comments-empty {
+  margin: 0;
+}
+
+.feedback-comment-row {
+  padding: 8px 10px;
+  border-radius: 4px;
+  background: var(--bg-parchment-alt);
+  border: 1px solid #e2d4bc;
+}
+
+.feedback-comment-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.feedback-comment-header strong {
+  font-family: var(--font-ui);
+  font-size: 0.85rem;
+  color: var(--crimson);
+}
+
+.feedback-comment-header .feedback-meta {
+  margin: 0;
+}
+
+.feedback-comment-delete {
+  margin-left: auto;
+  font-size: 0.78rem;
+}
+
+.feedback-comment-body {
+  margin: 4px 0 0;
+  font-size: 0.92rem;
+  line-height: 1.4;
+  color: var(--ink);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.feedback-comment-form {
+  display: flex;
+  gap: 8px;
+  align-items: flex-end;
+}
+
+.feedback-comment-input {
+  flex: 1;
+  min-height: 44px;
+  resize: vertical;
 }
 
 /* Lending marketplace & detail loan box */
@@ -7643,6 +7821,52 @@ html[data-theme='dark'] .feedback-attachment-img {
 
 html[data-theme='dark'] .feedback-attachment-link {
   color: var(--gold);
+}
+
+html[data-theme='dark'] .detail-model-info-link {
+  color: var(--gold);
+}
+
+html[data-theme='dark'] .detail-model-info-link:hover {
+  color: #f3d796;
+}
+
+html[data-theme='dark'] .detail-model-info-link:focus-visible {
+  outline-color: var(--gold);
+}
+
+html[data-theme='dark'] .feedback-group-heading {
+  border-bottom-color: rgba(212, 175, 110, 0.22);
+  color: var(--ink-muted);
+}
+
+html[data-theme='dark'] .feedback-group-count {
+  background: rgba(212, 175, 110, 0.16);
+  color: var(--gold);
+}
+
+html[data-theme='dark'] .feedback-chevron {
+  color: var(--gold);
+}
+
+html[data-theme='dark'] .feedback-comment-count {
+  background: rgba(212, 175, 110, 0.14);
+  border-color: rgba(212, 175, 110, 0.28);
+  color: var(--ink-muted);
+}
+
+html[data-theme='dark'] .feedback-card-body,
+html[data-theme='dark'] .feedback-comments-box {
+  border-top-color: rgba(212, 175, 110, 0.22);
+}
+
+html[data-theme='dark'] .feedback-comment-row {
+  background: rgba(28, 23, 19, 0.78);
+  border-color: var(--border-warm);
+}
+
+html[data-theme='dark'] .feedback-comment-body {
+  color: var(--ink);
 }
 
 html[data-theme='dark'] .profile-library-pill {

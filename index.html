@@ -1192,6 +1192,15 @@
             <strong data-i18n="detail.quantityLabel">Quantity:</strong>
             <span id="detailQuantity"></span>
           </p>
+          <p id="detailModelInfoRow" class="property-line hidden">
+            <strong data-i18n="detail.modelInfoLabel">Model Information:</strong>
+            <a
+              id="detailModelInfoLink"
+              class="detail-model-info-link"
+              target="_blank"
+              rel="noopener noreferrer"
+            ></a>
+          </p>
           <div id="detailDeactivatedNotice" class="info-box form-error hidden"></div>
           <div id="detailNotesWrap" class="detail-notes hidden"></div>
 
@@ -1904,6 +1913,27 @@
               />
               <span class="upload-hint" data-i18n="editor.locationOverrideHint">
                 Leave empty to use the coarse location from your Account Settings.
+              </span>
+            </div>
+
+            <div class="field-group">
+              <label
+                class="field-label"
+                for="editorModelInfoUrl"
+                data-i18n="editor.modelInfoLabel"
+              >
+                Model Information
+              </label>
+              <input
+                id="editorModelInfoUrl"
+                class="input"
+                type="url"
+                maxlength="1000"
+                data-i18n-placeholder="editor.modelInfoPlaceholder"
+                placeholder="https://... (shop page or 3D print file link)"
+              />
+              <span class="upload-hint" data-i18n="editor.modelInfoHint">
+                Optional link to the shop page or 3D print file used for this miniature.
               </span>
             </div>
 

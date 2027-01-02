@@ -40,6 +40,7 @@ import {
   filterProfilesByQuery,
   formatAiRateLimitMessage,
   formatCoarseLocation,
+  formatModelInfoLinkLabel,
   getDetailNavigationState,
   getEffectiveMiniatureLocation,
   getEmailConfirmationState,
@@ -70,17 +71,20 @@ import {
   sanitizeAiSuggestion,
   sanitizeAuthRedirectUrl,
   sanitizePostgrestSearchTerm,
+  sortFeedbackItems,
   sortProfilesForAdmin,
   summarizeBorrowBag,
   usernameToEmail,
   validateContactEmail,
   validateContestInput,
   validateDirectMessageInput,
+  validateFeedbackCommentInput,
   validateFeedbackSubmission,
   validateForumCommentInput,
   validateForumPostInput,
   validateGameListingInput,
   validateLibraryInput,
+  validateModelInfoUrl,
   validatePasswordChange,
   validateProfileDetailsInput,
   validateUsername,
@@ -93,7 +97,11 @@ import {
 import { buildSentryEnvelope, parseSentryDsn, scrubUrlForTelemetry } from '../js/telemetry.js';
 import { setLocale } from '../js/i18n.js';
 import {
+  isMissingFeedbackCommentsTableError,
+  isMissingModelInfoUrlColumnError,
+  sanitizeFeedbackCommentRecord,
   sanitizeFeedbackRecord,
+  sanitizeMiniatureRecord,
   sanitizePublicContributorRecord,
   sanitizeWinningMiniatureRecord,
 } from '../js/stores/shared.js';
@@ -2689,4 +2697,161 @@ test('transactional email builder, search expansion, and winning mini sanitizer 
       completed_at: '2027-01-01T00:00:00Z',
     }
   );
+});
+
+test('sortFeedbackItems groups open before reviewed, newest first, without mutating input', () => {
+  const input = [
+    { id: 'r-old', status: 'reviewed', created_at: '2026-12-01T10:00:00.000Z' },
+    { id: 'o-old', status: 'open', created_at: '2026-12-02T10:00:00.000Z' },
+    { id: 'u-1', status: 'archived', created_at: '2026-12-10T10:00:00.000Z' },
+    { id: 'r-new', status: 'reviewed', created_at: '2026-12-05T10:00:00.000Z' },
+    { id: 'o-new', status: 'open', created_at: '2026-12-08T10:00:00.000Z' },
+    { id: 'o-bad-date', status: 'open', created_at: 'not-a-date' },
+  ];
+  const originalIds = input.map((i) => i.id);
+
+  const sorted = sortFeedbackItems([...input, null]);
+  assert.deepEqual(
+    sorted.map((i) => i.id),
+    ['o-new', 'o-old', 'o-bad-date', 'r-new', 'r-old', 'u-1']
+  );
+  assert.deepEqual(
+    input.map((i) => i.id),
+    originalIds
+  );
+});
+
+test('validateFeedbackCommentInput validates length and localizes errors', () => {
+  assert.deepEqual(validateFeedbackCommentInput('  Looking into this  '), {
+    valid: true,
+    value: 'Looking into this',
+    error: '',
+  });
+
+  assert.equal(validateFeedbackCommentInput('   ').valid, false);
+  assert.match(validateFeedbackCommentInput('').error, /1 and 2000/i);
+  assert.equal(validateFeedbackCommentInput('a'.repeat(2001)).valid, false);
+
+  setLocale('de', { persist: false });
+  assert.match(validateFeedbackCommentInput('').error, /1 und 2000/i);
+  setLocale('en', { persist: false });
+});
+
+test('sanitizeFeedbackCommentRecord, sanitizeFeedbackRecord comments, and isMissingFeedbackCommentsTableError', () => {
+  const comment = sanitizeFeedbackCommentRecord({
+    id: 'c-1',
+    feedback_id: 'f-1',
+    author_id: 'u-1',
+    author_name: '  Mavis ',
+    body: '  Fixed in next release  ',
+    created_at: '2027-01-02T09:00:00.000Z',
+  });
+  assert.deepEqual(comment, {
+    id: 'c-1',
+    feedback_id: 'f-1',
+    author_id: 'u-1',
+    author_name: 'Mavis',
+    body: 'Fixed in next release',
+    created_at: '2027-01-02T09:00:00.000Z',
+  });
+
+  const withComments = sanitizeFeedbackRecord({
+    id: 'f-1',
+    title: 'Bug',
+    description: 'Something broke here',
+    comments: [comment],
+  });
+  assert.equal(withComments.comments.length, 1);
+  assert.equal(withComments.comments[0].body, 'Fixed in next release');
+
+  const withoutComments = sanitizeFeedbackRecord({
+    id: 'f-2',
+    title: 'Feature',
+    description: 'Add a cool new thing',
+  });
+  assert.deepEqual(withoutComments.comments, []);
+
+  assert.equal(isMissingFeedbackCommentsTableError({ code: '42P01', message: '' }), true);
+  assert.equal(isMissingFeedbackCommentsTableError({ code: 'PGRST205', message: '' }), true);
+  assert.equal(
+    isMissingFeedbackCommentsTableError({
+      code: '',
+      message: "Could not find the table 'public.feedback_comments' in the schema cache",
+    }),
+    true
+  );
+  assert.equal(
+    isMissingFeedbackCommentsTableError({
+      code: '42501',
+      message: 'permission denied for table feedback_comments',
+    }),
+    false
+  );
+  assert.equal(isMissingFeedbackCommentsTableError(null), false);
+});
+
+test('validateModelInfoUrl, formatModelInfoLinkLabel, and miniature model_info_url sanitizer/error helper', () => {
+  assert.deepEqual(validateModelInfoUrl(''), { valid: true, value: '', error: '' });
+  assert.deepEqual(validateModelInfoUrl('   '), { valid: true, value: '', error: '' });
+  assert.deepEqual(validateModelInfoUrl('  https://www.myminifactory.com/object/3d-print-123  '), {
+    valid: true,
+    value: 'https://www.myminifactory.com/object/3d-print-123',
+    error: '',
+  });
+  assert.deepEqual(validateModelInfoUrl('http://example.com/shop'), {
+    valid: true,
+    value: 'http://example.com/shop',
+    error: '',
+  });
+
+  assert.equal(validateModelInfoUrl('javascript:alert(1)').valid, false);
+  assert.equal(validateModelInfoUrl('ftp://example.com/file.stl').valid, false);
+  assert.equal(validateModelInfoUrl('not a url').valid, false);
+  assert.equal(validateModelInfoUrl(`https://example.com/${'a'.repeat(1000)}`).valid, false);
+
+  setLocale('de', { persist: false });
+  assert.match(validateModelInfoUrl('javascript:alert(1)').error, /https:\/\/ oder http:\/\//i);
+  setLocale('en', { persist: false });
+
+  assert.equal(
+    formatModelInfoLinkLabel('https://www.myminifactory.com/object/dragon'),
+    'myminifactory.com'
+  );
+  assert.equal(formatModelInfoLinkLabel('https://cults3d.com/en/3d-model/goblin'), 'cults3d.com');
+  assert.equal(formatModelInfoLinkLabel('not-a-url'), 'not-a-url');
+  assert.equal(formatModelInfoLinkLabel(''), '');
+
+  assert.equal(
+    sanitizeMiniatureRecord({
+      id: 'm-1',
+      name: 'Dragon',
+      owner: 'Mavis',
+      model_info_url: '  https://cults3d.com/dragon  ',
+    }).model_info_url,
+    'https://cults3d.com/dragon'
+  );
+  assert.equal(
+    sanitizeMiniatureRecord({ id: 'm-2', name: 'Goblin', owner: 'Mavis' }).model_info_url,
+    ''
+  );
+
+  assert.equal(
+    isMissingModelInfoUrlColumnError({ code: '42703', message: 'column model_info_url missing' }),
+    true
+  );
+  assert.equal(
+    isMissingModelInfoUrlColumnError({
+      code: 'PGRST204',
+      message: "Could not find the 'model_info_url' column of 'miniatures' in the schema cache",
+    }),
+    true
+  );
+  assert.equal(
+    isMissingModelInfoUrlColumnError({
+      code: '42703',
+      message: 'column location_override missing',
+    }),
+    false
+  );
+  assert.equal(isMissingModelInfoUrlColumnError(null), false);
 });

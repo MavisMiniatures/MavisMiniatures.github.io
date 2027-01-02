@@ -1,5 +1,12 @@
-import { canContribute, isModerator, validateFeedbackSubmission } from '../filters.js';
-import { t } from '../i18n.js';
+import {
+  canContribute,
+  isAdmin,
+  isModerator,
+  sortFeedbackItems,
+  validateFeedbackCommentInput,
+  validateFeedbackSubmission,
+} from '../filters.js';
+import { t, tp } from '../i18n.js';
 import { activateModal, deactivateModal } from '../modal-a11y.js';
 import { openCustomImageLightbox } from './detail.js';
 import {
@@ -14,6 +21,7 @@ import {
 
 const VALID_TABS = ['faq', 'disclaimer', 'feedback'];
 const MAX_FEEDBACK_IMAGE_BYTES = 10 * 1024 * 1024;
+const expandedFeedbackIds = new Set();
 let feedbackPreviewObjectUrl = null;
 
 function revokeFeedbackPreviewUrl() {
@@ -106,7 +114,9 @@ export function renderFeedbackList() {
   if (!els.feedbackAdminList) return;
   els.feedbackAdminList.replaceChildren();
 
-  if (state.feedbackItems.length === 0) {
+  const sortedItems = sortFeedbackItems(state.feedbackItems);
+
+  if (sortedItems.length === 0) {
     const empty = document.createElement('li');
     empty.className = 'upload-hint';
     empty.textContent = t('feedback.adminEmpty');
@@ -114,12 +124,63 @@ export function renderFeedbackList() {
     return;
   }
 
-  for (const item of state.feedbackItems) {
+  const stateCounts = new Map();
+  for (const item of sortedItems) {
+    const key = item.status === 'reviewed' ? 'reviewed' : 'open';
+    stateCounts.set(key, (stateCounts.get(key) || 0) + 1);
+  }
+
+  const mod = isModerator(state.profile);
+  const superAdmin = isAdmin(state.profile);
+  let lastGroupKey = null;
+
+  for (const item of sortedItems) {
+    const groupKey = item.status === 'reviewed' ? 'reviewed' : 'open';
+    if (groupKey !== lastGroupKey) {
+      lastGroupKey = groupKey;
+      const headingLi = document.createElement('li');
+      headingLi.className = 'feedback-group-heading';
+
+      const headingLabel = document.createElement('span');
+      headingLabel.textContent =
+        groupKey === 'reviewed' ? t('feedback.statusReviewed') : t('feedback.statusOpen');
+      headingLi.appendChild(headingLabel);
+
+      const countSpan = document.createElement('span');
+      countSpan.className = 'feedback-group-count';
+      countSpan.textContent = String(stateCounts.get(groupKey) || 0);
+      headingLi.appendChild(countSpan);
+
+      els.feedbackAdminList.appendChild(headingLi);
+    }
+
+    const isExpanded = expandedFeedbackIds.has(item.id);
+    const comments = Array.isArray(item.comments) ? item.comments : [];
+    const bodyId = `feedback-body-${item.id}`;
+
     const li = document.createElement('li');
-    li.className = item.status === 'reviewed' ? 'feedback-card reviewed' : 'feedback-card';
+    li.className = [
+      'feedback-card',
+      item.status === 'reviewed' ? 'reviewed' : '',
+      isExpanded ? 'expanded' : '',
+    ]
+      .filter(Boolean)
+      .join(' ');
 
     const header = document.createElement('div');
     header.className = 'feedback-card-header';
+
+    const toggleBtn = document.createElement('button');
+    toggleBtn.type = 'button';
+    toggleBtn.className = 'feedback-toggle-btn';
+    toggleBtn.setAttribute('aria-expanded', isExpanded ? 'true' : 'false');
+    toggleBtn.setAttribute('aria-controls', bodyId);
+
+    const chevron = document.createElement('span');
+    chevron.className = 'feedback-chevron';
+    chevron.setAttribute('aria-hidden', 'true');
+    chevron.textContent = '▸';
+    toggleBtn.appendChild(chevron);
 
     const titleRow = document.createElement('div');
     titleRow.className = 'feedback-title-row';
@@ -141,24 +202,32 @@ export function renderFeedbackList() {
     titleEl.textContent = item.title;
     titleRow.appendChild(titleEl);
 
-    header.appendChild(titleRow);
+    if (comments.length > 0) {
+      const commentCountPill = document.createElement('span');
+      commentCountPill.className = 'feedback-comment-count';
+      commentCountPill.textContent = tp('feedback.commentCount', comments.length);
+      titleRow.appendChild(commentCountPill);
+    }
 
-    if (isModerator(state.profile)) {
+    toggleBtn.appendChild(titleRow);
+    header.appendChild(toggleBtn);
+
+    if (mod) {
       const actions = document.createElement('div');
       actions.className = 'item-actions';
 
-      const toggleBtn = document.createElement('button');
-      toggleBtn.type = 'button';
-      toggleBtn.className = 'btn btn-secondary btn-sm';
+      const statusBtn = document.createElement('button');
+      statusBtn.type = 'button';
+      statusBtn.className = 'btn btn-secondary btn-sm';
       const nextStatus = item.status === 'reviewed' ? 'open' : 'reviewed';
-      toggleBtn.textContent =
+      statusBtn.textContent =
         item.status === 'reviewed' ? t('feedback.reopen') : t('feedback.markReviewed');
-      toggleBtn.addEventListener('click', async () => {
-        toggleBtn.disabled = true;
+      statusBtn.addEventListener('click', async () => {
+        statusBtn.disabled = true;
         try {
           const updated = await store.updateFeedbackStatus(item.id, nextStatus);
           state.feedbackItems = state.feedbackItems.map((entry) =>
-            entry.id === updated.id ? updated : entry
+            entry.id === updated.id ? { ...updated, comments: entry.comments || [] } : entry
           );
           renderFeedbackList();
           showToast(
@@ -168,15 +237,31 @@ export function renderFeedbackList() {
           );
         } catch (err) {
           showToast(err?.message || t('feedback.updateFailed'), true);
-          toggleBtn.disabled = false;
+          statusBtn.disabled = false;
         }
       });
 
-      actions.appendChild(toggleBtn);
+      actions.appendChild(statusBtn);
       header.appendChild(actions);
     }
 
     li.appendChild(header);
+
+    const bodyEl = document.createElement('div');
+    bodyEl.id = bodyId;
+    bodyEl.className = isExpanded ? 'feedback-card-body' : 'feedback-card-body hidden';
+
+    toggleBtn.addEventListener('click', () => {
+      const nextExpanded = !expandedFeedbackIds.has(item.id);
+      if (nextExpanded) {
+        expandedFeedbackIds.add(item.id);
+      } else {
+        expandedFeedbackIds.delete(item.id);
+      }
+      li.classList.toggle('expanded', nextExpanded);
+      toggleBtn.setAttribute('aria-expanded', nextExpanded ? 'true' : 'false');
+      bodyEl.classList.toggle('hidden', !nextExpanded);
+    });
 
     const meta = document.createElement('div');
     meta.className = 'feedback-meta';
@@ -184,13 +269,13 @@ export function renderFeedbackList() {
     const formattedDate = formatSubmissionDate(item.created_at);
     if (formattedDate) metaParts.push(formattedDate);
     meta.textContent = metaParts.join(' • ');
-    li.appendChild(meta);
+    bodyEl.appendChild(meta);
 
     if (item.description) {
       const descEl = document.createElement('p');
       descEl.className = 'feedback-desc';
       descEl.textContent = item.description;
-      li.appendChild(descEl);
+      bodyEl.appendChild(descEl);
     }
 
     if (item.image_url && isSafeImageUrl(item.image_url)) {
@@ -221,16 +306,147 @@ export function renderFeedbackList() {
         attachWrap.appendChild(openLink);
       }
 
-      li.appendChild(attachWrap);
+      bodyEl.appendChild(attachWrap);
     }
 
     if (item.page_url && /^https?:\/\//i.test(item.page_url)) {
       const pageLine = document.createElement('p');
       pageLine.className = 'feedback-meta';
       pageLine.textContent = t('feedback.pageLabel', { url: item.page_url });
-      li.appendChild(pageLine);
+      bodyEl.appendChild(pageLine);
     }
 
+    const commentsBox = document.createElement('div');
+    commentsBox.className = 'feedback-comments-box';
+
+    const commentsTitle = document.createElement('div');
+    commentsTitle.className = 'feedback-comments-title';
+    commentsTitle.textContent =
+      comments.length > 0
+        ? `${t('feedback.commentsHeading')} (${comments.length})`
+        : t('feedback.commentsHeading');
+    commentsBox.appendChild(commentsTitle);
+
+    if (comments.length === 0) {
+      const emptyComments = document.createElement('p');
+      emptyComments.className = 'upload-hint feedback-comments-empty';
+      emptyComments.textContent = t('feedback.noComments');
+      commentsBox.appendChild(emptyComments);
+    } else {
+      for (const c of comments) {
+        const cRow = document.createElement('div');
+        cRow.className = 'feedback-comment-row';
+
+        const cHeader = document.createElement('div');
+        cHeader.className = 'feedback-comment-header';
+
+        const cAuthor = document.createElement('strong');
+        cAuthor.textContent = c.author_name;
+        cHeader.appendChild(cAuthor);
+
+        const cDateText = formatSubmissionDate(c.created_at);
+        if (cDateText) {
+          const cDate = document.createElement('span');
+          cDate.className = 'feedback-meta';
+          cDate.textContent = cDateText;
+          cHeader.appendChild(cDate);
+        }
+
+        if ((state.user?.id && c.author_id === state.user.id) || superAdmin) {
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = 'btn-link feedback-comment-delete';
+          delBtn.textContent = t('common.delete');
+          delBtn.addEventListener('click', async () => {
+            delBtn.disabled = true;
+            try {
+              await store.deleteFeedbackComment(c.id);
+              state.feedbackItems = state.feedbackItems.map((entry) =>
+                entry.id === item.id
+                  ? {
+                      ...entry,
+                      comments: (entry.comments || []).filter((cc) => cc.id !== c.id),
+                    }
+                  : entry
+              );
+              renderFeedbackList();
+              showToast(t('feedback.commentDeletedToast'));
+            } catch (err) {
+              showToast(err?.message || t('feedback.commentDeleteFailed'), true);
+              delBtn.disabled = false;
+            }
+          });
+          cHeader.appendChild(delBtn);
+        }
+
+        const cBody = document.createElement('p');
+        cBody.className = 'feedback-comment-body';
+        cBody.textContent = c.body;
+
+        cRow.appendChild(cHeader);
+        cRow.appendChild(cBody);
+        commentsBox.appendChild(cRow);
+      }
+    }
+
+    if (mod) {
+      const commentForm = document.createElement('form');
+      commentForm.className = 'feedback-comment-form';
+
+      const commentInput = document.createElement('textarea');
+      commentInput.className = 'textarea feedback-comment-input';
+      commentInput.rows = 2;
+      commentInput.maxLength = 2000;
+      commentInput.required = true;
+      commentInput.placeholder = t('feedback.commentPlaceholder');
+      commentInput.setAttribute('aria-label', t('feedback.commentPlaceholder'));
+
+      const commentSubmitBtn = document.createElement('button');
+      commentSubmitBtn.type = 'submit';
+      commentSubmitBtn.className = 'btn btn-primary btn-sm';
+      commentSubmitBtn.textContent = t('feedback.commentSubmitBtn');
+
+      commentInput.addEventListener('keydown', (e) => {
+        if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+          e.preventDefault();
+          commentForm.requestSubmit();
+        }
+      });
+
+      commentForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const check = validateFeedbackCommentInput(commentInput.value);
+        if (!check.valid) {
+          showToast(check.error, true);
+          return;
+        }
+        commentSubmitBtn.disabled = true;
+        try {
+          const created = await store.createFeedbackComment(item.id, check.value);
+          state.feedbackItems = state.feedbackItems.map((entry) =>
+            entry.id === item.id
+              ? {
+                  ...entry,
+                  comments: [...(entry.comments || []), created],
+                }
+              : entry
+          );
+          expandedFeedbackIds.add(item.id);
+          renderFeedbackList();
+          showToast(t('feedback.commentAddedToast'));
+        } catch (err) {
+          showToast(err?.message || t('feedback.commentFailed'), true);
+          commentSubmitBtn.disabled = false;
+        }
+      });
+
+      commentForm.appendChild(commentInput);
+      commentForm.appendChild(commentSubmitBtn);
+      commentsBox.appendChild(commentForm);
+    }
+
+    bodyEl.appendChild(commentsBox);
+    li.appendChild(bodyEl);
     els.feedbackAdminList.appendChild(li);
   }
 }

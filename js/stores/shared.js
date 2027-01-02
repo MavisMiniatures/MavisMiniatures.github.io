@@ -21,6 +21,7 @@ export function sanitizeMiniatureRecord(raw) {
     thumbnail_path: raw.thumbnail_path || null,
     owner_id: raw.owner_id || null,
     location_override: String(raw.location_override ?? '').trim(),
+    model_info_url: String(raw.model_info_url ?? '').trim(),
     is_active: raw.is_active !== false,
     deactivated_at: raw.deactivated_at || null,
     deactivated_reason: String(raw.deactivated_reason ?? '').trim(),
@@ -285,6 +286,24 @@ export function isMissingLocationOverrideColumnError(error) {
   return (code === '42703' || code === 'PGRST204') && msg.includes('location_override');
 }
 
+export function isMissingModelInfoUrlColumnError(error) {
+  if (!error) return false;
+  const code = String(error.code ?? '');
+  const msg = String(error.message ?? '').toLowerCase();
+  return (code === '42703' || code === 'PGRST204') && msg.includes('model_info_url');
+}
+
+export function sanitizeFeedbackCommentRecord(raw) {
+  return {
+    id: String(raw?.id ?? ''),
+    feedback_id: String(raw?.feedback_id ?? ''),
+    author_id: raw?.author_id || null,
+    author_name: String(raw?.author_name ?? '').trim() || t('common.adventurer'),
+    body: String(raw?.body ?? '').trim(),
+    created_at: raw?.created_at || new Date().toISOString(),
+  };
+}
+
 export function sanitizeFeedbackRecord(raw) {
   return {
     id: raw.id,
@@ -308,6 +327,7 @@ export function sanitizeFeedbackRecord(raw) {
         .toLowerCase() === 'reviewed'
         ? 'reviewed'
         : 'open',
+    comments: Array.isArray(raw?.comments) ? raw.comments.map(sanitizeFeedbackCommentRecord) : [],
     created_at: raw.created_at || new Date().toISOString(),
     updated_at: raw.updated_at || new Date().toISOString(),
   };
@@ -321,6 +341,18 @@ export function isMissingFeedbackTableError(error) {
     code === '42P01' ||
     code === 'PGRST205' ||
     (msg.includes('feedback_submissions') &&
+      (msg.includes('does not exist') || msg.includes('schema cache')))
+  );
+}
+
+export function isMissingFeedbackCommentsTableError(error) {
+  if (!error) return false;
+  const code = String(error.code ?? '');
+  const msg = String(error.message ?? '').toLowerCase();
+  return (
+    code === '42P01' ||
+    code === 'PGRST205' ||
+    (msg.includes('feedback_comments') &&
       (msg.includes('does not exist') || msg.includes('schema cache')))
   );
 }

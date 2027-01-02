@@ -229,6 +229,7 @@ export const de = {
     sizeLabel: 'Größe:',
     systemLabel: 'System:',
     quantityLabel: 'Anzahl:',
+    modelInfoLabel: 'Modellinformationen:',
     locationLabel: 'Standort:',
     locationOverrideTag: 'Abweichung',
     pickupHubsLabel: 'Übergabeorte: {hubs}',
@@ -426,6 +427,13 @@ export const de = {
     locationOverridePlaceholder: 'z. B. Im Spiellokal hinterlegt',
     locationOverrideHint:
       'Leer lassen, um den groben Standort aus deinen Kontoeinstellungen zu nutzen.',
+    modelInfoLabel: 'Modellinformationen',
+    modelInfoPlaceholder: 'https://... (Shop-Seite oder 3D-Druckdatei-Link)',
+    modelInfoHint: 'Optionaler Link zur Shop-Seite oder 3D-Druckdatei dieser Miniatur.',
+    modelInfoUrlProtocolError:
+      'Der Link unter Modellinformationen muss eine gültige URL sein, die mit https:// oder http:// beginnt.',
+    modelInfoUrlTooLong:
+      'Der Link unter Modellinformationen darf höchstens 1000 Zeichen lang sein.',
     saveBtn: 'Miniatur speichern',
     saveAndAddAnotherBtn: 'Speichern & weitere hinzufügen',
     savingBtn: 'Wird gespeichert...',
@@ -551,6 +559,18 @@ export const de = {
     imageTooLarge: 'Das Bild darf höchstens 10 MB groß sein.',
     imageAttachmentAlt: 'Screenshot zur Bug-Meldung „{title}“',
     imageOpenLink: 'Bild in voller Größe öffnen',
+    commentCount: {
+      one: '{count} Kommentar',
+      other: '{count} Kommentare',
+    },
+    commentsHeading: 'Kommentare',
+    noComments: 'Noch keine Kommentare.',
+    commentPlaceholder: 'Kommentar hinzufügen...',
+    commentSubmitBtn: 'Kommentieren',
+    commentAddedToast: 'Kommentar hinzugefügt.',
+    commentDeletedToast: 'Kommentar gelöscht.',
+    commentFailed: 'Kommentar konnte nicht gespeichert werden.',
+    commentDeleteFailed: 'Kommentar konnte nicht gelöscht werden.',
   },
   camera: {
     title: 'Miniatur fotografieren',
@@ -1467,6 +1487,7 @@ export const de = {
     feedbackCategory: 'Bitte wähle Bug-Meldung oder Feature-Wunsch.',
     feedbackTitleLength: 'Bitte gib eine Zusammenfassung zwischen 3 und 120 Zeichen ein.',
     feedbackDescLength: 'Bitte gib Details zwischen 10 und 2000 Zeichen ein.',
+    feedbackCommentLength: 'Bitte gib einen Kommentar zwischen 1 und 2000 Zeichen ein.',
   },
   image: {
     readError: 'Die ausgewählte Bilddatei konnte nicht gelesen werden.',
@@ -1498,6 +1519,8 @@ export const de = {
     miniatureNotFound: 'Miniatur nicht gefunden.',
     libraryNotFound: 'Liste nicht gefunden.',
     editOwnOnly: 'Du kannst nur eigene Miniaturen bearbeiten oder löschen.',
+    modelInfoMigrationRequired:
+      'Bitte führe zuerst die neueste Supabase-Migration aus, um Modellinformationen-Links zu speichern.',
     feedbackSignInRequired: 'Bitte melde dich an, um Feedback zu senden.',
     feedbackApprovedOnly:
       'Nur freigegebene Mitwirkende können Bugs melden oder Feature-Wünsche senden.',
@@ -1507,6 +1530,10 @@ export const de = {
       'Bitte führe zuerst die neueste Supabase-Migration aus, um Feedback zu aktivieren.',
     feedbackImageMigrationRequired:
       'Bitte führe zuerst die neueste Supabase-Migration aus, um Screenshots an Bug-Meldungen anzuhängen.',
+    feedbackCommentsMigrationRequired:
+      'Bitte führe zuerst die neueste Supabase-Migration aus, um Feedback-Kommentare zu aktivieren.',
+    feedbackCommentDeleteDenied:
+      'Du kannst nur deine eigenen Kommentare löschen, außer du bist Admin.',
     loansApprovedOnly: 'Nur freigegebene Mitwirkende können Miniaturen ausleihen.',
     loansDisplayOnly: 'Diese Miniatur ist als „Nur Ausstellung“ markiert.',
     loansNamedDisplayOnly: '„{name}“ ist als „Nur Ausstellung“ markiert.',

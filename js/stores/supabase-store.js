@@ -4,20 +4,24 @@ import {
   displayNameFromUser,
   formatAiRateLimitMessage,
   isAdmin,
+  isModerator,
   isRealEmail,
   normalizeTags,
   parseAuthCallbackParams,
   sanitizeAiNameHint,
   sanitizeAiSuggestion,
   sanitizePostgrestSearchTerm,
+  sortFeedbackItems,
   usernameToEmail,
   validateContactEmail,
   validateContestInput,
   validateDirectMessageInput,
+  validateFeedbackCommentInput,
   validateFeedbackSubmission,
   validateForumCommentInput,
   validateForumPostInput,
   validateGameListingInput,
+  validateModelInfoUrl,
   validateProfileDetailsInput,
   validateUsername,
 } from '../filters.js';
@@ -42,6 +46,7 @@ import {
   isMissingContestsSchemaError,
   isMissingDecorationsSchemaError,
   isMissingDmSchemaError,
+  isMissingFeedbackCommentsTableError,
   isMissingFeedbackImageColumnError,
   isMissingFeedbackTableError,
   isMissingForumSchemaError,
@@ -49,6 +54,7 @@ import {
   isMissingLoanBatchRpcError,
   isMissingLoansTableError,
   isMissingLocationOverrideColumnError,
+  isMissingModelInfoUrlColumnError,
   isMissingModerationSchemaError,
   isMissingProfileDetailsSchemaError,
   isMissingSharedLibrarySchemaError,
@@ -57,6 +63,7 @@ import {
   sanitizeContestRecord,
   sanitizeDmConversationRecord,
   sanitizeDmMessageRecord,
+  sanitizeFeedbackCommentRecord,
   sanitizeFeedbackRecord,
   sanitizeForumCommentRecord,
   sanitizeForumPostRecord,
@@ -636,6 +643,11 @@ export function createSupabaseStore() {
         throw new Error(t('store.signInRequiredEdit'));
       }
 
+      const modelInfoCheck = validateModelInfoUrl(data.model_info_url);
+      if (!modelInfoCheck.valid) {
+        throw new Error(modelInfoCheck.error);
+      }
+
       let imageUrl = String(data.image_url ?? '').trim();
       let imagePath = data.image_path || null;
       let thumbnailUrl = String(data.thumbnail_url ?? '').trim() || null;
@@ -724,6 +736,7 @@ export function createSupabaseStore() {
         tags: normalizeTags(data.tags),
         notes: String(data.notes ?? '').trim() || null,
         location_override: String(data.location_override ?? '').trim() || null,
+        model_info_url: modelInfoCheck.value || null,
         image_url: imageUrl,
         image_path: imagePath,
         thumbnail_url: thumbnailUrl || null,
@@ -759,12 +772,28 @@ export function createSupabaseStore() {
       } catch (err) {
         const missingThumb = isMissingThumbnailColumnError(err);
         const missingLocOverride = isMissingLocationOverrideColumnError(err);
-        if (missingThumb || missingLocOverride) {
+        const missingModelInfoUrl = isMissingModelInfoUrlColumnError(err);
+        if (missingModelInfoUrl && payload.model_info_url) {
+          if (uploadedPaths.length > 0) {
+            try {
+              await supabase.storage.from(CONFIG.STORAGE_BUCKET).remove(uploadedPaths);
+            } catch {
+              // Best-effort cleanup
+            }
+          }
+          throw new Error(t('store.modelInfoMigrationRequired'), { cause: err });
+        }
+        if (missingThumb || missingLocOverride || missingModelInfoUrl) {
           const fallbackPayload = { ...payload };
-          delete fallbackPayload.thumbnail_url;
-          delete fallbackPayload.thumbnail_path;
+          if (missingThumb) {
+            delete fallbackPayload.thumbnail_url;
+            delete fallbackPayload.thumbnail_path;
+          }
           if (missingLocOverride) {
             delete fallbackPayload.location_override;
+          }
+          if (missingModelInfoUrl) {
+            delete fallbackPayload.model_info_url;
           }
           try {
             savedRow = await persistRow(fallbackPayload);
@@ -831,8 +860,9 @@ export function createSupabaseStore() {
       const { data, error } = await supabase
         .from('feedback_submissions')
         .select('*')
+        .order('status', { ascending: true })
         .order('created_at', { ascending: false })
-        .limit(50);
+        .limit(100);
 
       if (error) {
         if (isMissingFeedbackTableError(error)) {
@@ -841,8 +871,42 @@ export function createSupabaseStore() {
         throw error;
       }
 
+      const commentsByFeedback = new Map();
+      if (data && data.length > 0) {
+        const { data: comments, error: commentsError } = await supabase
+          .from('feedback_comments')
+          .select('*')
+          .in(
+            'feedback_id',
+            data.map((row) => row.id)
+          )
+          .order('created_at', { ascending: true });
+
+        if (commentsError) {
+          if (!isMissingFeedbackCommentsTableError(commentsError)) {
+            throw commentsError;
+          }
+        } else {
+          for (const comment of comments || []) {
+            if (!commentsByFeedback.has(comment.feedback_id)) {
+              commentsByFeedback.set(comment.feedback_id, []);
+            }
+            commentsByFeedback
+              .get(comment.feedback_id)
+              .push(sanitizeFeedbackCommentRecord(comment));
+          }
+        }
+      }
+
+      const items = (data || []).map((row) =>
+        sanitizeFeedbackRecord({
+          ...row,
+          comments: commentsByFeedback.get(row.id) || [],
+        })
+      );
+
       return {
-        items: (data || []).map(sanitizeFeedbackRecord),
+        items: sortFeedbackItems(items),
         tableMissing: false,
       };
     },
@@ -967,6 +1031,58 @@ export function createSupabaseStore() {
         throw error;
       }
       return sanitizeFeedbackRecord(data);
+    },
+
+    async createFeedbackComment(feedbackId, body) {
+      const check = validateFeedbackCommentInput(body);
+      if (!check.valid) {
+        throw new Error(check.error);
+      }
+
+      const supabase = await getClient();
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+      const user = session?.user || currentUser;
+      if (!user) {
+        throw new Error(t('store.feedbackSignInRequired'));
+      }
+
+      const profile = currentProfile || (await fetchProfileForUser(supabase, user));
+      if (!isModerator(profile)) {
+        throw new Error(t('store.feedbackAdminsOnlyUpdate'));
+      }
+
+      const { data, error } = await supabase
+        .from('feedback_comments')
+        .insert({
+          feedback_id: feedbackId,
+          author_id: user.id,
+          author_name: profile.username || displayNameFromUser(user),
+          body: check.value,
+        })
+        .select()
+        .single();
+
+      if (error) {
+        if (isMissingFeedbackCommentsTableError(error)) {
+          throw new Error(t('store.feedbackCommentsMigrationRequired'));
+        }
+        throw error;
+      }
+      return sanitizeFeedbackCommentRecord(data);
+    },
+
+    async deleteFeedbackComment(commentId) {
+      const supabase = await getClient();
+      const { error } = await supabase.from('feedback_comments').delete().eq('id', commentId);
+
+      if (error) {
+        if (isMissingFeedbackCommentsTableError(error)) {
+          throw new Error(t('store.feedbackCommentsMigrationRequired'));
+        }
+        throw error;
+      }
     },
 
     async listAvailability() {

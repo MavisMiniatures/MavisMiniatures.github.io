@@ -6,10 +6,12 @@ import {
   canEditMiniature,
   canRequestBorrow,
   describeAvailability,
+  formatModelInfoLinkLabel,
   getDetailNavigationState,
   getEffectiveMiniatureLocation,
   getMiniatureAvailability,
   isModerator,
+  validateModelInfoUrl,
 } from '../filters.js';
 import { t, translateCreatureType, translateSize } from '../i18n.js';
 import { activateModal, deactivateModal } from '../modal-a11y.js';
@@ -49,6 +51,22 @@ function resolveMiniatureOwnerId(mini) {
     return state.contributorsByName.get(ownerKey)?.id || null;
   }
   return null;
+}
+
+function renderDetailModelInfo(mini) {
+  if (!els.detailModelInfoRow || !els.detailModelInfoLink) return;
+  const check = validateModelInfoUrl(mini?.model_info_url);
+  if (check.valid && check.value) {
+    els.detailModelInfoLink.href = check.value;
+    els.detailModelInfoLink.textContent = `${formatModelInfoLinkLabel(check.value)} ↗`;
+    els.detailModelInfoLink.title = check.value;
+    els.detailModelInfoRow.classList.remove('hidden');
+  } else {
+    els.detailModelInfoLink.removeAttribute('href');
+    els.detailModelInfoLink.textContent = '';
+    els.detailModelInfoLink.removeAttribute('title');
+    els.detailModelInfoRow.classList.add('hidden');
+  }
 }
 
 function renderDetailLocation(mini) {
@@ -279,6 +297,7 @@ export function openDetailModal(mini, { historyMode = 'push' } = {}) {
   els.detailSize.textContent = mini.size ? translateSize(mini.size) : t('common.noneDash');
   els.detailSystem.textContent = mini.system || t('common.noneDash');
   els.detailQuantity.textContent = String(mini.quantity || 1);
+  renderDetailModelInfo(mini);
 
   if (mini.notes) {
     els.detailNotesWrap.textContent = mini.notes;
