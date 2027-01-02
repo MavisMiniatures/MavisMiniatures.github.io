@@ -1,16 +1,18 @@
-import { SUGGESTED_TAGS } from '../config.js';
+import { CONFIG, SUGGESTED_TAGS } from '../config.js';
 import {
   canContribute,
   canEditMiniature,
   displayNameFromUser,
+  getMiniatureImages,
   isAdmin,
+  normalizeAdditionalImages,
   normalizeTag,
   sanitizeAiNameHint,
   validateModelInfoUrl,
 } from '../filters.js';
 import { t } from '../i18n.js';
 import { activateModal, deactivateModal } from '../modal-a11y.js';
-import { els, isSafeImageUrl, showToast, state, store } from '../state.js';
+import { els, isSafeImageUrl, rememberMiniatures, showToast, state, store } from '../state.js';
 import { captureError } from '../telemetry.js';
 
 const AI_AUTO_PREF_KEY = 'mavis_ai_autofill_auto';
@@ -88,6 +90,35 @@ function addEditorTag(raw) {
   }
 }
 
+function revokeEditorImagePreview(item) {
+  if (item && item.objectUrl) {
+    URL.revokeObjectURL(item.objectUrl);
+    item.objectUrl = null;
+  }
+}
+
+function clearEditorImages() {
+  for (const item of state.editorImages) {
+    revokeEditorImagePreview(item);
+  }
+  state.editorImages = [];
+  state.editorActiveImageIndex = 0;
+  state.editorFile = null;
+}
+
+function syncEditorPrimaryRefs() {
+  const primary = state.editorImages[0] || null;
+  state.editorFile = primary?.file || null;
+  state.editorExistingImagePath = primary?.path || null;
+  state.editorExistingThumbnailUrl = primary?.thumbnail_url || null;
+  state.editorExistingThumbnailPath = primary?.thumbnail_path || null;
+}
+
+function getEditorImageDisplaySrc(item) {
+  if (!item) return '';
+  return item.objectUrl || item.url || '';
+}
+
 function showEditorPreview(src) {
   if (src && isSafeImageUrl(src)) {
     els.uploadPreview.src = src;
@@ -96,7 +127,141 @@ function showEditorPreview(src) {
     els.uploadPreview.removeAttribute('src');
     els.uploadPreview.classList.add('hidden');
   }
+  els.uploadPrompt?.classList.toggle('hidden', Boolean(src && isSafeImageUrl(src)));
   updateAiAutofillButtonState();
+}
+
+function renderEditorImagesStrip() {
+  syncEditorPrimaryRefs();
+  const images = state.editorImages;
+  if (state.editorActiveImageIndex >= images.length) {
+    state.editorActiveImageIndex = Math.max(0, images.length - 1);
+  }
+
+  const active = images[state.editorActiveImageIndex] || null;
+  if (active) {
+    showEditorPreview(getEditorImageDisplaySrc(active));
+  } else {
+    const typedUrl = els.editorImageUrl?.value.trim() || '';
+    showEditorPreview(typedUrl);
+  }
+
+  if (!els.editorImagesStripWrap || !els.editorImagesStrip) return;
+  const hasImages = images.length > 0;
+  els.editorImagesStripWrap.classList.toggle('hidden', !hasImages);
+  if (!hasImages) {
+    els.editorImagesStrip.replaceChildren();
+    if (els.editorImagesCount) els.editorImagesCount.textContent = '';
+    return;
+  }
+
+  if (els.editorImagesCount) {
+    els.editorImagesCount.textContent = t('editor.imagesCount', {
+      count: images.length,
+      max: CONFIG.MAX_MINIATURE_IMAGES,
+    });
+  }
+  if (els.editorAddMoreImagesBtn) {
+    els.editorAddMoreImagesBtn.disabled = images.length >= CONFIG.MAX_MINIATURE_IMAGES;
+  }
+
+  els.editorImagesStrip.replaceChildren();
+  images.forEach((item, index) => {
+    const isCover = index === 0;
+    const isActive = index === state.editorActiveImageIndex;
+    const tile = document.createElement('div');
+    tile.className = isActive ? 'editor-image-tile is-active' : 'editor-image-tile';
+    tile.setAttribute('role', 'listitem');
+
+    const thumbBtn = document.createElement('button');
+    thumbBtn.type = 'button';
+    thumbBtn.className = 'editor-image-thumb-btn';
+    thumbBtn.setAttribute(
+      'aria-label',
+      t('editor.selectImageAria', { index: index + 1, total: images.length })
+    );
+    thumbBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      state.editorActiveImageIndex = index;
+      renderEditorImagesStrip();
+    });
+    const img = document.createElement('img');
+    img.src = getEditorImageDisplaySrc(item);
+    img.alt = '';
+    thumbBtn.appendChild(img);
+    tile.appendChild(thumbBtn);
+
+    if (isCover) {
+      const coverBadge = document.createElement('span');
+      coverBadge.className = 'editor-image-cover-badge';
+      coverBadge.textContent = t('editor.coverBadge');
+      tile.appendChild(coverBadge);
+    }
+
+    const controls = document.createElement('div');
+    controls.className = 'editor-image-tile-controls';
+
+    const leftBtn = document.createElement('button');
+    leftBtn.type = 'button';
+    leftBtn.className = 'editor-image-ctrl-btn';
+    leftBtn.textContent = '‹';
+    leftBtn.disabled = index === 0;
+    leftBtn.title = t('editor.moveImageLeft');
+    leftBtn.setAttribute('aria-label', t('editor.moveImageLeft'));
+    leftBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (index === 0) return;
+      const [moved] = state.editorImages.splice(index, 1);
+      state.editorImages.splice(index - 1, 0, moved);
+      state.editorActiveImageIndex = index - 1;
+      renderEditorImagesStrip();
+    });
+    controls.appendChild(leftBtn);
+
+    const rightBtn = document.createElement('button');
+    rightBtn.type = 'button';
+    rightBtn.className = 'editor-image-ctrl-btn';
+    rightBtn.textContent = '›';
+    rightBtn.disabled = index >= images.length - 1;
+    rightBtn.title = t('editor.moveImageRight');
+    rightBtn.setAttribute('aria-label', t('editor.moveImageRight'));
+    rightBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (index >= images.length - 1) return;
+      const [moved] = state.editorImages.splice(index, 1);
+      state.editorImages.splice(index + 1, 0, moved);
+      state.editorActiveImageIndex = index + 1;
+      renderEditorImagesStrip();
+    });
+    controls.appendChild(rightBtn);
+
+    const removeBtn = document.createElement('button');
+    removeBtn.type = 'button';
+    removeBtn.className = 'editor-image-ctrl-btn is-danger';
+    removeBtn.textContent = '×';
+    removeBtn.title = t('editor.removeImageAria', { index: index + 1 });
+    removeBtn.setAttribute('aria-label', t('editor.removeImageAria', { index: index + 1 }));
+    removeBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const [removed] = state.editorImages.splice(index, 1);
+      revokeEditorImagePreview(removed);
+      if (state.editorActiveImageIndex >= state.editorImages.length) {
+        state.editorActiveImageIndex = Math.max(0, state.editorImages.length - 1);
+      }
+      if (index === 0 && els.editorImageUrl) {
+        const nextPrimary = state.editorImages[0];
+        els.editorImageUrl.value =
+          nextPrimary && !nextPrimary.file && !nextPrimary.url.startsWith('data:')
+            ? nextPrimary.url
+            : '';
+      }
+      renderEditorImagesStrip();
+    });
+    controls.appendChild(removeBtn);
+
+    tile.appendChild(controls);
+    els.editorImagesStrip.appendChild(tile);
+  });
 }
 
 function loadAiAutoPref() {
@@ -116,6 +281,8 @@ function saveAiAutoPref(enabled) {
 }
 
 function getEditorCurrentImageUrl() {
+  const primary = state.editorImages[0];
+  if (primary?.url) return primary.url;
   const inputUrl = els.editorImageUrl.value.trim();
   if (inputUrl) return inputUrl;
   const previewSrc = els.uploadPreview.getAttribute('src') || '';
@@ -249,23 +416,92 @@ async function runAiAutofill() {
   }
 }
 
-export function handleSelectedFile(file) {
-  if (!file || !file.type.startsWith('image/')) {
-    showToast(t('editor.chooseImageToast'), true);
-    return;
+export function handleSelectedFiles(fileList) {
+  const files = Array.from(fileList || []);
+  if (files.length === 0) return;
+
+  const wasEmpty = state.editorImages.length === 0;
+  let added = 0;
+  let skippedInvalid = 0;
+  let hitCap = false;
+
+  for (const file of files) {
+    if (!file || !file.type.startsWith('image/')) {
+      skippedInvalid += 1;
+      continue;
+    }
+    if (state.editorImages.length >= CONFIG.MAX_MINIATURE_IMAGES) {
+      hitCap = true;
+      break;
+    }
+    const objectUrl = URL.createObjectURL(file);
+    state.editorImages.push({
+      file,
+      url: '',
+      objectUrl,
+      path: null,
+      thumbnail_url: '',
+      thumbnail_path: null,
+    });
+    added += 1;
   }
-  state.editorFile = file;
+
+  if (skippedInvalid > 0) {
+    showToast(t('editor.chooseImageToast'), true);
+  }
+  if (hitCap) {
+    showToast(t('editor.maxImagesToast', { max: CONFIG.MAX_MINIATURE_IMAGES }), true);
+  }
+  if (added === 0) return;
+
+  state.editorActiveImageIndex = wasEmpty ? 0 : state.editorImages.length - added;
   state.aiUndoSnapshot = null;
   setAiStatus('');
-  updateAiAutofillButtonState();
+  renderEditorImagesStrip();
 
-  const reader = new FileReader();
-  reader.onload = () => showEditorPreview(String(reader.result));
-  reader.readAsDataURL(file);
-
-  if (els.editorAiAutoToggle?.checked && !els.editorId.value && !els.editorName.value.trim()) {
+  if (
+    wasEmpty &&
+    els.editorAiAutoToggle?.checked &&
+    !els.editorId.value &&
+    !els.editorName.value.trim()
+  ) {
     runAiAutofill();
   }
+}
+
+export function handleSelectedFile(file) {
+  if (!file) return;
+  handleSelectedFiles([file]);
+}
+
+function addEditorImageUrl(rawUrl) {
+  const url = String(rawUrl ?? '').trim();
+  if (!url) return false;
+  if (!isSafeImageUrl(url)) {
+    els.editorError.textContent = t('editor.imageUrlProtocolError');
+    els.editorError.classList.remove('hidden');
+    return false;
+  }
+  if (state.editorImages.length >= CONFIG.MAX_MINIATURE_IMAGES) {
+    showToast(t('editor.maxImagesToast', { max: CONFIG.MAX_MINIATURE_IMAGES }), true);
+    return false;
+  }
+  if (state.editorImages.some((img) => img.url === url)) {
+    return true;
+  }
+  state.editorImages.push({
+    file: null,
+    url,
+    objectUrl: null,
+    path: null,
+    thumbnail_url: '',
+    thumbnail_path: null,
+  });
+  state.editorActiveImageIndex = state.editorImages.length - 1;
+  els.editorError.classList.add('hidden');
+  els.editorImageUrl.value = '';
+  renderEditorImagesStrip();
+  return true;
 }
 
 export function refreshEditorModalLanguage() {
@@ -292,6 +528,7 @@ export function refreshEditorModalLanguage() {
         : t('editor.saveAndAddAnotherBtn');
   }
   updateAiAutofillButtonState();
+  renderEditorImagesStrip();
   renderEditorTags();
 }
 
@@ -317,7 +554,8 @@ export function openEditorModal(mini = null) {
   els.editorError.textContent = '';
   els.editorFileInput.value = '';
   editorSubmitMode = 'close';
-  state.editorFile = null;
+  clearEditorImages();
+  state.editorPreviousAdditionalImages = [];
   state.aiAnalyzing = false;
   state.aiUndoSnapshot = null;
   if (els.editorSaveAddAnotherBtn) {
@@ -347,13 +585,22 @@ export function openEditorModal(mini = null) {
     if (els.editorModelInfoUrl) {
       els.editorModelInfoUrl.value = mini.model_info_url || '';
     }
-    els.editorImageUrl.value =
-      mini.image_url && !mini.image_url.startsWith('data:') ? mini.image_url : '';
-    state.editorExistingImagePath = mini.image_path || null;
-    state.editorExistingThumbnailUrl = mini.thumbnail_url || null;
-    state.editorExistingThumbnailPath = mini.thumbnail_path || null;
+    els.editorImageUrl.value = '';
+    state.editorPreviousAdditionalImages = normalizeAdditionalImages(
+      mini.additional_images,
+      CONFIG.MAX_MINIATURE_IMAGES
+    );
+    state.editorImages = getMiniatureImages(mini).map((img) => ({
+      file: null,
+      url: img.url,
+      objectUrl: null,
+      path: img.path || null,
+      thumbnail_url: img.thumbnail_url || '',
+      thumbnail_path: img.thumbnail_path || null,
+    }));
+    state.editorActiveImageIndex = 0;
     state.editorTags = [...mini.tags];
-    showEditorPreview(mini.image_url);
+    renderEditorImagesStrip();
   } else {
     els.editorTitle.textContent = t('editor.addTitle');
     els.editorForm.reset();
@@ -367,11 +614,10 @@ export function openEditorModal(mini = null) {
     if (els.editorModelInfoUrl) {
       els.editorModelInfoUrl.value = '';
     }
-    state.editorExistingImagePath = null;
-    state.editorExistingThumbnailUrl = null;
-    state.editorExistingThumbnailPath = null;
+    state.editorPreviousAdditionalImages = [];
+    clearEditorImages();
     state.editorTags = [];
-    showEditorPreview('');
+    renderEditorImagesStrip();
   }
 
   renderEditorTags();
@@ -383,6 +629,7 @@ export function openEditorModal(mini = null) {
 export function closeEditorModal() {
   state.aiAnalyzing = false;
   state.aiUndoSnapshot = null;
+  clearEditorImages();
   setAiInfoOpen(false);
   setAiStatus('');
   updateAiAutofillButtonState();
@@ -425,19 +672,33 @@ export function wireEditorEvents({
   els.uploadDropzone.addEventListener('drop', (e) => {
     e.preventDefault();
     els.uploadDropzone.classList.remove('drag-over');
-    const file = e.dataTransfer?.files?.[0];
-    if (file) handleSelectedFile(file);
+    const files = e.dataTransfer?.files;
+    if (files && files.length > 0) handleSelectedFiles(files);
   });
 
   els.editorFileInput.addEventListener('change', (e) => {
-    const file = e.target.files?.[0];
-    if (file) handleSelectedFile(file);
+    const files = e.target.files;
+    if (files && files.length > 0) handleSelectedFiles(files);
+    els.editorFileInput.value = '';
+  });
+
+  els.editorAddMoreImagesBtn?.addEventListener('click', () => {
+    els.editorFileInput.click();
+  });
+
+  els.editorAddImageUrlBtn?.addEventListener('click', () => {
+    const typed = els.editorImageUrl.value.trim();
+    if (!typed) {
+      els.editorImageUrl.focus();
+      return;
+    }
+    addEditorImageUrl(typed);
   });
 
   els.editorTakePhotoBtn.addEventListener('click', () => onOpenCameraCb());
 
   els.editorImageUrl.addEventListener('input', (e) => {
-    if (!state.editorFile) {
+    if (state.editorImages.length === 0) {
       showEditorPreview(e.target.value.trim());
     }
     updateAiAutofillButtonState();
@@ -510,16 +771,29 @@ export function wireEditorEvents({
     const existingMini = existingId ? state.miniatures.find((m) => m.id === existingId) : null;
 
     const imageUrlInput = els.editorImageUrl.value.trim();
-    const effectiveUrl = imageUrlInput || (existingMini ? existingMini.image_url : '');
-
-    if (!state.editorFile && !effectiveUrl) {
-      els.editorError.textContent = t('editor.imageRequiredError');
-      els.editorError.classList.remove('hidden');
-      return;
+    if (imageUrlInput) {
+      if (!isSafeImageUrl(imageUrlInput)) {
+        els.editorError.textContent = t('editor.imageUrlProtocolError');
+        els.editorError.classList.remove('hidden');
+        return;
+      }
+      if (state.editorImages.length < CONFIG.MAX_MINIATURE_IMAGES) {
+        if (!state.editorImages.some((img) => img.url === imageUrlInput)) {
+          state.editorImages.push({
+            file: null,
+            url: imageUrlInput,
+            objectUrl: null,
+            path: null,
+            thumbnail_url: '',
+            thumbnail_path: null,
+          });
+        }
+        els.editorImageUrl.value = '';
+      }
     }
 
-    if (!state.editorFile && imageUrlInput && !isSafeImageUrl(imageUrlInput)) {
-      els.editorError.textContent = t('editor.imageUrlProtocolError');
+    if (state.editorImages.length === 0) {
+      els.editorError.textContent = t('editor.imageRequiredError');
       els.editorError.classList.remove('hidden');
       return;
     }
@@ -543,11 +817,14 @@ export function wireEditorEvents({
     }
 
     try {
-      const replacedExternalUrl =
-        !state.editorFile &&
-        Boolean(imageUrlInput) &&
-        Boolean(existingMini) &&
-        imageUrlInput !== existingMini.image_url;
+      const imageItems = state.editorImages.map((img) => ({
+        file: img.file || null,
+        url: img.url || '',
+        path: img.path || null,
+        thumbnail_url: img.thumbnail_url || '',
+        thumbnail_path: img.thumbnail_path || null,
+      }));
+      const primaryItem = imageItems[0];
       const saved = await store.saveMiniature(
         {
           id: existingId,
@@ -563,13 +840,16 @@ export function wireEditorEvents({
           notes: els.editorNotes.value.trim(),
           location_override: els.editorLocationOverride?.value.trim() || '',
           model_info_url: modelInfoCheck.value,
-          image_url: effectiveUrl,
-          image_path: replacedExternalUrl ? null : state.editorExistingImagePath,
-          thumbnail_url: replacedExternalUrl ? null : state.editorExistingThumbnailUrl,
-          thumbnail_path: replacedExternalUrl ? null : state.editorExistingThumbnailPath,
+          image_url: primaryItem.url || '',
+          image_path: existingMini ? existingMini.image_path || null : null,
+          thumbnail_url: existingMini ? existingMini.thumbnail_url || null : null,
+          thumbnail_path: existingMini ? existingMini.thumbnail_path || null : null,
+          previous_additional_images: state.editorPreviousAdditionalImages,
+          image_items: imageItems,
         },
-        state.editorFile
+        primaryItem.file
       );
+      rememberMiniatures([saved]);
 
       if (existingId) {
         state.miniatures = state.miniatures.map((m) => (m.id === saved.id ? saved : m));
@@ -594,15 +874,13 @@ export function wireEditorEvents({
           els.editorModelInfoUrl.value = '';
         }
         els.editorFileInput.value = '';
-        state.editorFile = null;
-        state.editorExistingImagePath = null;
-        state.editorExistingThumbnailUrl = null;
-        state.editorExistingThumbnailPath = null;
+        state.editorPreviousAdditionalImages = [];
+        clearEditorImages();
         state.aiAnalyzing = false;
         state.aiUndoSnapshot = null;
         state.editorTags = preservedTags;
         setAiStatus('');
-        showEditorPreview('');
+        renderEditorImagesStrip();
         renderEditorTags();
         updateAiAutofillButtonState();
         onSavedCb();

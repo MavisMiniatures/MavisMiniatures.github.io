@@ -1176,8 +1176,28 @@
               title="Click to view full size"
               alt=""
             />
+            <button
+              id="detailImgPrevBtn"
+              type="button"
+              class="detail-img-nav detail-img-prev hidden"
+              data-i18n-aria-label="detail.prevImageAria"
+              aria-label="Previous image"
+            >
+              &lsaquo;
+            </button>
+            <button
+              id="detailImgNextBtn"
+              type="button"
+              class="detail-img-nav detail-img-next hidden"
+              data-i18n-aria-label="detail.nextImageAria"
+              aria-label="Next image"
+            >
+              &rsaquo;
+            </button>
+            <span id="detailImgCounter" class="detail-img-counter hidden" aria-live="polite"></span>
             <div id="detailWinnerBadges" class="detail-winner-badges hidden"></div>
           </div>
+          <div id="detailImgThumbs" class="detail-img-thumbs hidden" role="group"></div>
 
           <div class="detail-meta-grid">
             <div class="detail-owner-col">
@@ -1750,8 +1770,23 @@
                   id="editorFileInput"
                   type="file"
                   accept="image/*"
+                  multiple
                   class="sr-only"
                 />
+              </div>
+              <div id="editorImagesStripWrap" class="editor-images-strip-wrap hidden">
+                <div class="editor-images-strip-header">
+                  <span id="editorImagesCount" class="upload-hint"></span>
+                  <button
+                    id="editorAddMoreImagesBtn"
+                    type="button"
+                    class="btn btn-secondary btn-sm"
+                    data-i18n="editor.addMorePhotosBtn"
+                  >
+                    + Add Photos
+                  </button>
+                </div>
+                <div id="editorImagesStrip" class="editor-images-strip" role="list"></div>
               </div>
               <div id="mobileCameraWrap" class="mobile-camera-wrap hidden">
                 <button
@@ -1825,12 +1860,22 @@
               <label class="field-label" for="editorImageUrl" data-i18n="editor.imageUrlLabel">
                 Or Image URL (optional if uploading a file)
               </label>
-              <input
-                id="editorImageUrl"
-                class="input"
-                type="url"
-                placeholder="https://..."
-              />
+              <div class="editor-image-url-row">
+                <input
+                  id="editorImageUrl"
+                  class="input"
+                  type="url"
+                  placeholder="https://..."
+                />
+                <button
+                  id="editorAddImageUrlBtn"
+                  type="button"
+                  class="btn btn-secondary btn-sm"
+                  data-i18n="editor.addImageUrlBtn"
+                >
+                  Add URL
+                </button>
+              </div>
             </div>
 
             <div class="form-grid-2">

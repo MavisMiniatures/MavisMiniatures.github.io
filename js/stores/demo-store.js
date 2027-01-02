@@ -11,6 +11,7 @@ import {
   getMiniatureAvailability,
   isAdmin,
   isModerator,
+  normalizeAdditionalImages,
   normalizeTags,
   paginateItems,
   parseAuthCallbackParams,
@@ -702,8 +703,64 @@ export function createDemoStore() {
       const list = loadMiniatures();
       let imageUrl = String(data.image_url ?? '').trim();
       let thumbnailUrl = String(data.thumbnail_url ?? '').trim();
+      let additionalImages = normalizeAdditionalImages(
+        data.additional_images,
+        CONFIG.MAX_MINIATURE_IMAGES - 1
+      );
+      let primaryImageChanged = Boolean(imageFile);
 
-      if (imageFile) {
+      if (Array.isArray(data.image_items)) {
+        const cappedItems = data.image_items
+          .filter((item) => item && (item.file || String(item.url ?? '').trim()))
+          .slice(0, CONFIG.MAX_MINIATURE_IMAGES);
+        if (cappedItems.length === 0) {
+          throw new Error(t('store.imageRequired'));
+        }
+        const resolvedItems = [];
+        for (let i = 0; i < cappedItems.length; i++) {
+          const item = cappedItems[i];
+          const isPrimary = i === 0;
+          if (item.file) {
+            if (isPrimary) {
+              primaryImageChanged = true;
+              const [compressed, thumb] = await Promise.all([
+                compressImage(item.file, {
+                  maxDimension: CONFIG.IMAGE_MAX_DIMENSION,
+                  quality: CONFIG.IMAGE_QUALITY,
+                }),
+                createGalleryThumbnail(item.file, {
+                  maxDimension: CONFIG.THUMBNAIL_MAX_DIMENSION,
+                  quality: CONFIG.THUMBNAIL_QUALITY,
+                }),
+              ]);
+              const [fullUrl, thumbUrl] = await Promise.all([
+                blobToDataUrl(compressed.blob),
+                blobToDataUrl(thumb.blob),
+              ]);
+              resolvedItems.push({ url: fullUrl, path: null, thumbnail_url: thumbUrl });
+            } else {
+              const compressed = await compressImage(item.file, {
+                maxDimension: CONFIG.IMAGE_MAX_DIMENSION,
+                quality: CONFIG.IMAGE_QUALITY,
+              });
+              const fullUrl = await blobToDataUrl(compressed.blob);
+              resolvedItems.push({ url: fullUrl, path: null, thumbnail_url: '' });
+            }
+          } else {
+            resolvedItems.push({
+              url: String(item.url ?? '').trim(),
+              path: item.path || null,
+              thumbnail_url: isPrimary ? String(item.thumbnail_url ?? '').trim() : '',
+            });
+          }
+        }
+        imageUrl = resolvedItems[0].url;
+        thumbnailUrl = resolvedItems[0].thumbnail_url;
+        additionalImages = resolvedItems.slice(1).map((img) => ({
+          url: img.url,
+          path: img.path || null,
+        }));
+      } else if (imageFile) {
         const [compressed, thumb] = await Promise.all([
           compressImage(imageFile, {
             maxDimension: CONFIG.IMAGE_MAX_DIMENSION,
@@ -739,7 +796,7 @@ export function createDemoStore() {
         if (!canEditMiniature(list[idx], profile)) {
           throw new Error(t('store.editOwnOnly'));
         }
-        const updated = sanitizeMiniatureRecord({
+        const nextRecord = {
           ...list[idx],
           ...data,
           model_info_url: modelInfoCheck.value,
@@ -747,10 +804,16 @@ export function createDemoStore() {
           tags,
           quantity,
           image_url: imageUrl,
-          thumbnail_url: imageFile ? thumbnailUrl : thumbnailUrl || list[idx].thumbnail_url,
+          additional_images: additionalImages,
+          thumbnail_url: primaryImageChanged
+            ? thumbnailUrl
+            : thumbnailUrl || (imageUrl === list[idx].image_url ? list[idx].thumbnail_url : ''),
           thumbnail_path: null,
           updated_at: now,
-        });
+        };
+        delete nextRecord.image_items;
+        delete nextRecord.previous_additional_images;
+        const updated = sanitizeMiniatureRecord(nextRecord);
         list[idx] = updated;
         saveMiniatures(list);
         return updated;
@@ -761,7 +824,7 @@ export function createDemoStore() {
           ? crypto.randomUUID()
           : `demo-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 
-      const created = sanitizeMiniatureRecord({
+      const nextRecord = {
         ...data,
         model_info_url: modelInfoCheck.value,
         id: newId,
@@ -772,10 +835,14 @@ export function createDemoStore() {
         image_path: null,
         thumbnail_url: thumbnailUrl,
         thumbnail_path: null,
+        additional_images: additionalImages,
         created_by: user.id,
         created_at: now,
         updated_at: now,
-      });
+      };
+      delete nextRecord.image_items;
+      delete nextRecord.previous_additional_images;
+      const created = sanitizeMiniatureRecord(nextRecord);
 
       list.push(created);
       saveMiniatures(list);

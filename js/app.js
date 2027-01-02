@@ -60,7 +60,7 @@ import {
 import {
   closeDetailModal,
   closeImageLightbox,
-  navigateDetail,
+  navigateDetailByArrow,
   openDetailModal,
   refreshDetailModalLanguage,
   renderDetailLoanSection,
@@ -798,7 +798,7 @@ function wireEvents() {
       if (blockedByOtherModal) return;
 
       e.preventDefault();
-      navigateDetail(e.key === 'ArrowLeft' ? -1 : 1);
+      navigateDetailByArrow(e.key === 'ArrowLeft' ? -1 : 1);
     }
   });
 

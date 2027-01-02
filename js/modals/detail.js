@@ -9,8 +9,11 @@ import {
   formatModelInfoLinkLabel,
   getDetailNavigationState,
   getEffectiveMiniatureLocation,
+  getImageNavigationState,
   getMiniatureAvailability,
+  getMiniatureImages,
   isModerator,
+  resolveDetailArrowAction,
   validateModelInfoUrl,
 } from '../filters.js';
 import { t, translateCreatureType, translateSize } from '../i18n.js';
@@ -229,24 +232,106 @@ export function renderDetailLoanSection(mini) {
   els.detailLogHandOffBtn.classList.toggle('hidden', !(canManage && avail.availableQty > 0));
 }
 
-export function updateDetailNavigation() {
-  const nav = getDetailNavigationState(state.visibleMiniatures, state.selectedMiniature?.id);
-  const showNav = nav.index >= 0 && nav.total > 1;
+function renderDetailImageCarousel(mini) {
+  const images = getMiniatureImages(mini);
+  const imgNav = getImageNavigationState(images, state.detailImageIndex);
+  state.detailImageIndex = imgNav.index >= 0 ? imgNav.index : 0;
+  const activeImg = imgNav.index >= 0 ? images[imgNav.index] : null;
+  const showCarousel = imgNav.total > 1;
 
-  els.detailNavBar.classList.toggle('hidden', !showNav);
-  els.detailNavCounter.textContent = showNav ? `${nav.index + 1} / ${nav.total}` : '';
+  if (els.detailImg) {
+    els.detailImg.src = resolveImageUrl(activeImg?.url || mini?.image_url);
+    els.detailImg.alt = showCarousel
+      ? `${mini.name} (${imgNav.index + 1} / ${imgNav.total})`
+      : mini?.name || '';
+    els.detailImg.onerror = () => {
+      const fallback = getFallbackSvgUrl();
+      if (els.detailImg.src !== fallback) {
+        els.detailImg.src = fallback;
+      }
+    };
+  }
+
+  if (els.detailImgPrevBtn) {
+    els.detailImgPrevBtn.classList.toggle('hidden', !showCarousel);
+    els.detailImgPrevBtn.disabled = !imgNav.hasPrev;
+  }
+  if (els.detailImgNextBtn) {
+    els.detailImgNextBtn.classList.toggle('hidden', !showCarousel);
+    els.detailImgNextBtn.disabled = !imgNav.hasNext;
+  }
+  if (els.detailImgCounter) {
+    els.detailImgCounter.classList.toggle('hidden', !showCarousel);
+    els.detailImgCounter.textContent = showCarousel ? `${imgNav.index + 1} / ${imgNav.total}` : '';
+  }
+
+  if (els.detailImgThumbs) {
+    els.detailImgThumbs.replaceChildren();
+    els.detailImgThumbs.classList.toggle('hidden', !showCarousel);
+    if (showCarousel) {
+      images.forEach((imgObj, idx) => {
+        const isSelected = idx === imgNav.index;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = isSelected ? 'detail-img-thumb is-active' : 'detail-img-thumb';
+        btn.setAttribute('aria-pressed', String(isSelected));
+        btn.setAttribute(
+          'aria-label',
+          t('detail.selectImageAria', { index: idx + 1, total: imgNav.total })
+        );
+        const thumbImg = document.createElement('img');
+        thumbImg.src = resolveImageUrl(imgObj.thumbnail_url || imgObj.url);
+        thumbImg.alt = '';
+        thumbImg.loading = 'lazy';
+        thumbImg.addEventListener('error', () => {
+          const fallback = getFallbackSvgUrl();
+          if (thumbImg.src !== fallback) thumbImg.src = fallback;
+        });
+        btn.appendChild(thumbImg);
+        btn.addEventListener('click', () => {
+          state.detailImageIndex = idx;
+          renderDetailImageCarousel(mini);
+          if (!els.imageLightbox.classList.contains('hidden')) {
+            syncLightboxToMiniature(mini);
+          }
+        });
+        els.detailImgThumbs.appendChild(btn);
+      });
+    }
+  }
+
+  return imgNav;
+}
+
+export function updateDetailNavigation() {
+  const mini = state.selectedMiniature;
+  const nav = getDetailNavigationState(state.visibleMiniatures, mini?.id);
+  const showMiniNav = nav.index >= 0 && nav.total > 1;
+  const images = getMiniatureImages(mini);
+  const imgNav = getImageNavigationState(images, state.detailImageIndex);
+
+  els.detailNavBar.classList.toggle('hidden', !showMiniNav);
+  els.detailNavCounter.textContent = showMiniNav ? `${nav.index + 1} / ${nav.total}` : '';
   els.detailPrevBtn.disabled = !nav.hasPrev;
   els.detailNextBtn.disabled = !nav.hasNext;
 
-  els.lightboxPrevBtn.classList.toggle('hidden', !showNav);
-  els.lightboxNextBtn.classList.toggle('hidden', !showNav);
-  els.lightboxPrevBtn.disabled = !nav.hasPrev;
-  els.lightboxNextBtn.disabled = !nav.hasNext;
+  const showLightboxNav = showMiniNav || imgNav.total > 1;
+  const canLightboxPrev = imgNav.hasPrev || nav.hasPrev;
+  const canLightboxNext = imgNav.hasNext || nav.hasNext;
+  els.lightboxPrevBtn.classList.toggle('hidden', !showLightboxNav);
+  els.lightboxNextBtn.classList.toggle('hidden', !showLightboxNav);
+  els.lightboxPrevBtn.disabled = !canLightboxPrev;
+  els.lightboxNextBtn.disabled = !canLightboxNext;
 
-  if (!els.imageLightbox.classList.contains('hidden') && state.selectedMiniature) {
-    els.lightboxCaption.textContent = showNav
-      ? `${state.selectedMiniature.name} (${nav.index + 1} / ${nav.total})`
-      : state.selectedMiniature.name || '';
+  if (!els.imageLightbox.classList.contains('hidden') && mini) {
+    const parts = [mini.name || ''];
+    if (imgNav.total > 1) {
+      parts.push(t('lightbox.imageCounter', { index: imgNav.index + 1, total: imgNav.total }));
+    }
+    if (showMiniNav) {
+      parts.push(`(${nav.index + 1} / ${nav.total})`);
+    }
+    els.lightboxCaption.textContent = parts.filter(Boolean).join(' ');
   }
 
   return nav;
@@ -280,6 +365,7 @@ export function refreshDetailModalLanguage() {
   els.detailSystem.textContent = mini.system || t('common.noneDash');
   renderDetailLoanSection(mini);
   renderDetailCollections(mini);
+  renderDetailImageCarousel(mini);
   if (!els.detailBorrowForm.classList.contains('hidden')) {
     els.detailBorrowSubmitBtn.textContent =
       state.detailBorrowMode === 'handoff' ? t('detail.logHandOff') : t('detail.sendRequest');
@@ -287,22 +373,20 @@ export function refreshDetailModalLanguage() {
   updateDetailNavigation();
 }
 
-export function openDetailModal(mini, { historyMode = 'push' } = {}) {
+export function openDetailModal(mini, { historyMode = 'push', imageIndex = 0 } = {}) {
   state.selectedMiniature = mini;
+  const images = getMiniatureImages(mini);
+  state.detailImageIndex =
+    imageIndex === 'last'
+      ? Math.max(0, images.length - 1)
+      : Math.min(Math.max(0, images.length - 1), Math.max(0, Number.parseInt(imageIndex, 10) || 0));
   closeDetailBorrowForm();
   closeDetailLibrariesPopover();
   els.detailName.textContent = mini.name;
   els.detailSubtitle.textContent =
     mini.subtitle ||
     [translateSize(mini.size), translateCreatureType(mini.creature_type)].filter(Boolean).join(' ');
-  els.detailImg.src = resolveImageUrl(mini.image_url);
-  els.detailImg.alt = mini.name;
-  els.detailImg.onerror = () => {
-    const fallback = getFallbackSvgUrl();
-    if (els.detailImg.src !== fallback) {
-      els.detailImg.src = fallback;
-    }
-  };
+  renderDetailImageCarousel(mini);
 
   renderUsernameWithSymbol(els.detailOwner, mini.owner || t('common.unknown'), {
     contributorsByName: state.contributorsByName,
@@ -394,6 +478,11 @@ export function closeDetailModal({ syncUrl = true } = {}) {
   closeDetailBorrowForm();
   closeDetailLibrariesPopover();
   state.selectedMiniature = null;
+  state.detailImageIndex = 0;
+  els.detailImgPrevBtn?.classList.add('hidden');
+  els.detailImgNextBtn?.classList.add('hidden');
+  els.detailImgCounter?.classList.add('hidden');
+  els.detailImgThumbs?.classList.add('hidden');
   els.detailModal.removeAttribute('data-profile-theme');
   els.detailModal.removeAttribute('data-backdrop');
   els.detailModal.classList.remove('has-backdrop-image');
@@ -410,19 +499,22 @@ export function closeDetailModal({ syncUrl = true } = {}) {
 
 export function syncLightboxToMiniature(mini) {
   if (!mini) return;
-  els.lightboxImg.src = resolveImageUrl(mini.image_url);
-  els.lightboxImg.alt = mini.name || t('detail.lightboxFallbackAlt');
+  const images = getMiniatureImages(mini);
+  const imgNav = getImageNavigationState(images, state.detailImageIndex);
+  state.detailImageIndex = imgNav.index >= 0 ? imgNav.index : 0;
+  const activeImg = imgNav.index >= 0 ? images[imgNav.index] : null;
+  els.lightboxImg.src = resolveImageUrl(activeImg?.url || mini.image_url);
+  els.lightboxImg.alt =
+    imgNav.total > 1
+      ? `${mini.name || t('detail.lightboxFallbackAlt')} (${imgNav.index + 1} / ${imgNav.total})`
+      : mini.name || t('detail.lightboxFallbackAlt');
   els.lightboxImg.onerror = () => {
     const fallback = getFallbackSvgUrl();
     if (els.lightboxImg.src !== fallback) {
       els.lightboxImg.src = fallback;
     }
   };
-  const nav = updateDetailNavigation();
-  els.lightboxCaption.textContent =
-    nav.index >= 0 && nav.total > 1
-      ? `${mini.name} (${nav.index + 1} / ${nav.total})`
-      : mini.name || '';
+  updateDetailNavigation();
 }
 
 export function openImageLightbox(mini) {
@@ -461,7 +553,24 @@ export function closeImageLightbox() {
   els.lightboxNextBtn.classList.add('hidden');
 }
 
-export function navigateDetail(direction) {
+export function navigateDetailImage(direction) {
+  const mini = state.selectedMiniature;
+  if (!mini || els.detailModal.classList.contains('hidden')) return false;
+  const images = getMiniatureImages(mini);
+  const imgNav = getImageNavigationState(images, state.detailImageIndex);
+  const nextIndex = imgNav.index + (direction < 0 ? -1 : 1);
+  if (nextIndex < 0 || nextIndex >= imgNav.total) return false;
+  state.detailImageIndex = nextIndex;
+  renderDetailImageCarousel(mini);
+  if (!els.imageLightbox.classList.contains('hidden')) {
+    syncLightboxToMiniature(mini);
+  } else {
+    updateDetailNavigation();
+  }
+  return true;
+}
+
+export function navigateDetail(direction, { imageIndex = 0 } = {}) {
   if (!state.selectedMiniature || els.detailModal.classList.contains('hidden')) {
     return;
   }
@@ -469,9 +578,34 @@ export function navigateDetail(direction) {
   const target = direction < 0 ? nav.prev : nav.next;
   if (!target) return;
 
-  openDetailModal(target, { historyMode: 'replace' });
+  openDetailModal(target, { historyMode: 'replace', imageIndex });
   if (!els.imageLightbox.classList.contains('hidden')) {
     syncLightboxToMiniature(target);
+  }
+}
+
+export function navigateDetailByArrow(direction) {
+  const mini = state.selectedMiniature;
+  if (!mini || els.detailModal.classList.contains('hidden')) return;
+  const images = getMiniatureImages(mini);
+  const nav = getDetailNavigationState(state.visibleMiniatures, mini.id);
+  const action = resolveDetailArrowAction({
+    imageCount: images.length,
+    imageIndex: state.detailImageIndex,
+    direction,
+    hasPrevMini: nav.hasPrev,
+    hasNextMini: nav.hasNext,
+  });
+  if (action.type === 'image') {
+    state.detailImageIndex = action.index;
+    renderDetailImageCarousel(mini);
+    if (!els.imageLightbox.classList.contains('hidden')) {
+      syncLightboxToMiniature(mini);
+    } else {
+      updateDetailNavigation();
+    }
+  } else if (action.type === 'mini') {
+    navigateDetail(action.direction, { imageIndex: action.direction < 0 ? 'last' : 0 });
   }
 }
 
@@ -612,6 +746,14 @@ export function wireDetailEvents({
   });
   els.detailPrevBtn.addEventListener('click', () => navigateDetail(-1));
   els.detailNextBtn.addEventListener('click', () => navigateDetail(1));
+  els.detailImgPrevBtn?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    navigateDetailImage(-1);
+  });
+  els.detailImgNextBtn?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    navigateDetailImage(1);
+  });
   els.detailImg.addEventListener('click', () => {
     const mini = state.selectedMiniature;
     if (mini) {
@@ -692,11 +834,11 @@ export function wireDetailEvents({
   els.lightboxCloseBtn.addEventListener('click', closeImageLightbox);
   els.lightboxPrevBtn.addEventListener('click', (e) => {
     e.stopPropagation();
-    navigateDetail(-1);
+    navigateDetailByArrow(-1);
   });
   els.lightboxNextBtn.addEventListener('click', (e) => {
     e.stopPropagation();
-    navigateDetail(1);
+    navigateDetailByArrow(1);
   });
   els.imageLightbox.addEventListener('click', (e) => {
     if (e.target === els.imageLightbox || e.target === els.lightboxImg) {

@@ -4989,3 +4989,23 @@ revoke all on function public.get_public_contributor_profiles() from public, ano
 grant execute on function public.get_public_contributor_profiles() to anon, authenticated;
 
 notify pgrst, 'reload schema';
+
+
+-- ============================================================================
+-- Multiple Images per Miniature (#80)
+-- ============================================================================
+
+alter table public.miniatures
+  add column if not exists additional_images jsonb not null default '[]'::jsonb;
+
+alter table public.miniatures
+  drop constraint if exists miniatures_additional_images_check;
+
+alter table public.miniatures
+  add constraint miniatures_additional_images_check
+    check (
+      jsonb_typeof(additional_images) = 'array'
+      and jsonb_array_length(additional_images) <= 10
+    );
+
+notify pgrst, 'reload schema';

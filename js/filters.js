@@ -1649,6 +1649,119 @@ const VALID_LOAN_TABS = new Set(['incoming', 'lent', 'mine', 'history', 'bag']);
 const VALID_FAQ_TABS = new Set(['faq', 'disclaimer', 'feedback']);
 
 /**
+ * Normalizes an array of additional miniature image records into clean `{ url, path }` objects.
+ * Deduplicates by URL and skips blank entries.
+ * @param {Array<object>|null|undefined} raw
+ * @param {number} [maxCount=10]
+ * @returns {Array<{ url: string, path: string|null }>}
+ */
+export function normalizeAdditionalImages(raw, maxCount = 10) {
+  if (!Array.isArray(raw)) return [];
+  const cap = Math.max(0, Number.parseInt(maxCount, 10) || 10);
+  const seen = new Set();
+  const out = [];
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue;
+    const url = String(item.url ?? item.image_url ?? '').trim();
+    if (!url || seen.has(url)) continue;
+    seen.add(url);
+    const rawPath = item.path ?? item.image_path ?? null;
+    const path = rawPath ? String(rawPath).trim() || null : null;
+    out.push({ url, path });
+    if (out.length >= cap) break;
+  }
+  return out;
+}
+
+/**
+ * Returns the ordered list of all images for a miniature, with the cover image first.
+ * @param {object|null|undefined} mini
+ * @returns {Array<{ url: string, path: string|null, thumbnail_url: string, thumbnail_path: string|null, isPrimary: boolean }>}
+ */
+export function getMiniatureImages(mini) {
+  if (!mini) return [];
+  const out = [];
+  const seen = new Set();
+  const primaryUrl = String(mini.image_url ?? '').trim();
+  if (primaryUrl) {
+    seen.add(primaryUrl);
+    out.push({
+      url: primaryUrl,
+      path: mini.image_path ? String(mini.image_path).trim() || null : null,
+      thumbnail_url: String(mini.thumbnail_url ?? '').trim(),
+      thumbnail_path: mini.thumbnail_path ? String(mini.thumbnail_path).trim() || null : null,
+      isPrimary: true,
+    });
+  }
+  for (const extra of normalizeAdditionalImages(mini.additional_images)) {
+    if (seen.has(extra.url)) continue;
+    seen.add(extra.url);
+    out.push({
+      url: extra.url,
+      path: extra.path,
+      thumbnail_url: '',
+      thumbnail_path: null,
+      isPrimary: false,
+    });
+  }
+  return out;
+}
+
+/**
+ * Computes non-looping previous/next state for images within a single miniature.
+ * @param {Array<object>} images
+ * @param {number} currentIndex
+ * @returns {{ index: number, total: number, hasPrev: boolean, hasNext: boolean }}
+ */
+export function getImageNavigationState(images, currentIndex) {
+  const total = Array.isArray(images) ? images.length : 0;
+  if (total === 0) {
+    return { index: -1, total: 0, hasPrev: false, hasNext: false };
+  }
+  const parsed = Number.parseInt(currentIndex, 10);
+  const clamped = Math.min(total - 1, Math.max(0, Number.isFinite(parsed) ? parsed : 0));
+  return {
+    index: clamped,
+    total,
+    hasPrev: clamped > 0,
+    hasNext: clamped < total - 1,
+  };
+}
+
+/**
+ * Resolves what Left/Right arrow navigation should do on the detail modal / lightbox:
+ * images of the current miniature take priority and do not loop; only at the first/last
+ * image does navigation skip to the previous/next miniature.
+ * @param {{ imageCount?: number, imageIndex?: number, direction?: number, hasPrevMini?: boolean, hasNextMini?: boolean }} params
+ * @returns {{ type: 'image', index: number } | { type: 'mini', direction: -1|1 } | { type: 'none' }}
+ */
+export function resolveDetailArrowAction({
+  imageCount = 0,
+  imageIndex = 0,
+  direction = 1,
+  hasPrevMini = false,
+  hasNextMini = false,
+} = {}) {
+  const nav = getImageNavigationState(Array.from({ length: Math.max(0, imageCount) }), imageIndex);
+  if (direction < 0) {
+    if (nav.hasPrev) {
+      return { type: 'image', index: nav.index - 1 };
+    }
+    if (hasPrevMini) {
+      return { type: 'mini', direction: -1 };
+    }
+    return { type: 'none' };
+  }
+  if (nav.hasNext) {
+    return { type: 'image', index: nav.index + 1 };
+  }
+  if (hasNextMini) {
+    return { type: 'mini', direction: 1 };
+  }
+  return { type: 'none' };
+}
+
+/**
  * Computes previous/next navigation state for a miniature within the current visible list.
  * Stops at the ends (no wrap-around).
  * @param {Array<object>} visibleMiniatures

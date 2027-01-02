@@ -45,7 +45,9 @@ import {
   getDetailNavigationState,
   getEffectiveMiniatureLocation,
   getEmailConfirmationState,
+  getImageNavigationState,
   getMiniatureAvailability,
+  getMiniatureImages,
   getPaginationRange,
   getPasswordResetEligibilityMessage,
   getRegisteredEmail,
@@ -58,6 +60,7 @@ import {
   isModerator,
   isMyMiniaturesFilterActive,
   isRealEmail,
+  normalizeAdditionalImages,
   normalizeTag,
   normalizeTags,
   paginateItems,
@@ -68,6 +71,7 @@ import {
   getContestBannerState,
   getEffectiveContestPhase,
   parseSharedLibraryParams,
+  resolveDetailArrowAction,
   sanitizeAiNameHint,
   sanitizeAiSuggestion,
   sanitizeAuthRedirectUrl,
@@ -98,6 +102,7 @@ import {
 import { buildSentryEnvelope, parseSentryDsn, scrubUrlForTelemetry } from '../js/telemetry.js';
 import { setLocale } from '../js/i18n.js';
 import {
+  isMissingAdditionalImagesColumnError,
   isMissingFeedbackCommentsTableError,
   isMissingModelInfoUrlColumnError,
   sanitizeFeedbackCommentRecord,
@@ -2930,4 +2935,169 @@ test('containsEmoji and validateUsername reject emojis while allowing normal cha
   setLocale('de', { persist: false });
   assert.match(validateUsername('Mavis😀').error, /Emojis/i);
   setLocale('en', { persist: false });
+});
+
+test('multiple miniature images helpers normalize, navigate without looping, and prioritize arrows (#80)', () => {
+  assert.deepEqual(normalizeAdditionalImages(null), []);
+  assert.deepEqual(
+    normalizeAdditionalImages([
+      { url: ' https://example.com/2.webp ', path: ' u/2.webp ' },
+      { url: 'https://example.com/2.webp', path: 'dup' },
+      { url: '' },
+      null,
+      { image_url: 'https://example.com/3.webp' },
+    ]),
+    [
+      { url: 'https://example.com/2.webp', path: 'u/2.webp' },
+      { url: 'https://example.com/3.webp', path: null },
+    ]
+  );
+  assert.equal(
+    normalizeAdditionalImages(
+      Array.from({ length: 15 }, (_, i) => ({ url: `https://example.com/${i}.webp` })),
+      9
+    ).length,
+    9
+  );
+
+  const mini = {
+    id: 'm1',
+    name: 'Knight',
+    owner: 'Mavis',
+    image_url: 'https://example.com/1.webp',
+    image_path: 'u/1.webp',
+    thumbnail_url: 'https://example.com/1-thumb.webp',
+    thumbnail_path: 'u/thumbs/1.webp',
+    additional_images: [
+      { url: 'https://example.com/1.webp', path: 'dup-primary' },
+      { url: 'https://example.com/2.webp', path: 'u/2.webp' },
+      { url: 'https://example.com/3.webp', path: null },
+    ],
+  };
+  const images = getMiniatureImages(mini);
+  assert.equal(images.length, 3);
+  assert.equal(images[0].isPrimary, true);
+  assert.equal(images[0].thumbnail_url, 'https://example.com/1-thumb.webp');
+  assert.equal(images[1].url, 'https://example.com/2.webp');
+  assert.equal(images[1].isPrimary, false);
+  assert.equal(images[2].url, 'https://example.com/3.webp');
+
+  assert.deepEqual(getImageNavigationState([], 0), {
+    index: -1,
+    total: 0,
+    hasPrev: false,
+    hasNext: false,
+  });
+  assert.deepEqual(getImageNavigationState(images, 0), {
+    index: 0,
+    total: 3,
+    hasPrev: false,
+    hasNext: true,
+  });
+  assert.deepEqual(getImageNavigationState(images, 1), {
+    index: 1,
+    total: 3,
+    hasPrev: true,
+    hasNext: true,
+  });
+  assert.deepEqual(getImageNavigationState(images, 2), {
+    index: 2,
+    total: 3,
+    hasPrev: true,
+    hasNext: false,
+  });
+  assert.deepEqual(getImageNavigationState(images, 99), {
+    index: 2,
+    total: 3,
+    hasPrev: true,
+    hasNext: false,
+  });
+
+  // Arrow priority: images first, skip to next/prev mini only at boundaries, no looping
+  assert.deepEqual(
+    resolveDetailArrowAction({
+      imageCount: 3,
+      imageIndex: 0,
+      direction: 1,
+      hasPrevMini: true,
+      hasNextMini: true,
+    }),
+    { type: 'image', index: 1 }
+  );
+  assert.deepEqual(
+    resolveDetailArrowAction({
+      imageCount: 3,
+      imageIndex: 2,
+      direction: 1,
+      hasPrevMini: true,
+      hasNextMini: true,
+    }),
+    { type: 'mini', direction: 1 }
+  );
+  assert.deepEqual(
+    resolveDetailArrowAction({
+      imageCount: 3,
+      imageIndex: 2,
+      direction: 1,
+      hasPrevMini: true,
+      hasNextMini: false,
+    }),
+    { type: 'none' }
+  );
+  assert.deepEqual(
+    resolveDetailArrowAction({
+      imageCount: 3,
+      imageIndex: 1,
+      direction: -1,
+      hasPrevMini: true,
+      hasNextMini: true,
+    }),
+    { type: 'image', index: 0 }
+  );
+  assert.deepEqual(
+    resolveDetailArrowAction({
+      imageCount: 3,
+      imageIndex: 0,
+      direction: -1,
+      hasPrevMini: true,
+      hasNextMini: true,
+    }),
+    { type: 'mini', direction: -1 }
+  );
+  assert.deepEqual(
+    resolveDetailArrowAction({
+      imageCount: 3,
+      imageIndex: 0,
+      direction: -1,
+      hasPrevMini: false,
+      hasNextMini: true,
+    }),
+    { type: 'none' }
+  );
+
+  // Sanitizer and missing column error helper
+  const sanitized = sanitizeMiniatureRecord(mini);
+  assert.deepEqual(sanitized.additional_images, [
+    { url: 'https://example.com/1.webp', path: 'dup-primary' },
+    { url: 'https://example.com/2.webp', path: 'u/2.webp' },
+    { url: 'https://example.com/3.webp', path: null },
+  ]);
+  assert.equal(
+    isMissingAdditionalImagesColumnError({
+      code: '42703',
+      message: 'column miniatures.additional_images does not exist',
+    }),
+    true
+  );
+  assert.equal(
+    isMissingAdditionalImagesColumnError({
+      code: 'PGRST204',
+      message: "Could not find the 'additional_images' column of 'miniatures' in the schema cache",
+    }),
+    true
+  );
+  assert.equal(
+    isMissingAdditionalImagesColumnError({ code: '42703', message: 'column other missing' }),
+    false
+  );
 });

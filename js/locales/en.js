@@ -165,6 +165,7 @@ export const en = {
     resultsPagedFiltered:
       'Showing {start}–{end} of {filtered} matching miniatures ({total} total) • Page {page} of {totalPages}',
     viewMiniAria: 'View {name}',
+    multiImageTitle: '{count} photos',
     ownerLabel: 'Owner: {owner}',
     contestWinnerBadge: 'Contest Winner',
     contestWinnerTooltip: 'Winner of "{contest}"',
@@ -222,6 +223,9 @@ export const en = {
     closeAria: 'Close detail dialog',
     prevAria: 'Previous miniature',
     nextAria: 'Next miniature',
+    prevImageAria: 'Previous image',
+    nextImageAria: 'Next image',
+    selectImageAria: 'Show image {index} of {total}',
     zoomTitle: 'Click to view full size',
     ownerLabel: 'Owner:',
     typeLabel: 'Type:',
@@ -389,6 +393,15 @@ export const en = {
     dropPromptTitle: 'Tap or drop an image here',
     dropPromptHint:
       'Photos are automatically resized and compressed in your browser before saving.',
+    addMorePhotosBtn: '+ Add Photos',
+    addImageUrlBtn: 'Add URL',
+    imagesCount: '{count} / {max} photos',
+    coverBadge: 'Cover',
+    selectImageAria: 'Preview photo {index} of {total}',
+    moveImageLeft: 'Move photo earlier',
+    moveImageRight: 'Move photo later',
+    removeImageAria: 'Remove photo {index}',
+    maxImagesToast: 'You can add up to {max} photos per miniature.',
     takePhoto: 'Take Photo',
     aiFillBtn: '✨ Auto-Fill with AI',
     aiAnalyzingBtn: 'Analyzing...',
@@ -821,6 +834,7 @@ export const en = {
   lightbox: {
     dialogAria: 'Full-size miniature image',
     closeAria: 'Close full-size image',
+    imageCounter: 'Image {index}/{total}',
   },
   share: {
     copyPrompt: 'Copy this link:',
@@ -1529,6 +1543,8 @@ export const en = {
     editOwnOnly: 'You can only edit or delete miniatures you own.',
     modelInfoMigrationRequired:
       'Please apply the latest Supabase migration first to save Model Links.',
+    multipleImagesMigrationRequired:
+      'Please apply the latest Supabase migration first to save multiple images.',
     feedbackSignInRequired: 'Please sign in to submit feedback.',
     feedbackApprovedOnly: 'Only approved contributors can submit bug reports or feature requests.',
     feedbackAdminsOnlyUpdate: 'Only admins can update feedback status.',

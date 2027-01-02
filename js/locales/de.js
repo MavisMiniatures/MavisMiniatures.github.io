@@ -165,6 +165,7 @@ export const de = {
     resultsPagedFiltered:
       '{start}–{end} von {filtered} passenden Miniaturen ({total} insgesamt) • Seite {page} von {totalPages}',
     viewMiniAria: '{name} ansehen',
+    multiImageTitle: '{count} Fotos',
     ownerLabel: 'Besitzer: {owner}',
     contestWinnerBadge: 'Wettbewerbssieger',
     contestWinnerTooltip: 'Gewinner von „{contest}“',
@@ -223,6 +224,9 @@ export const de = {
     closeAria: 'Detailansicht schließen',
     prevAria: 'Vorherige Miniatur',
     nextAria: 'Nächste Miniatur',
+    prevImageAria: 'Vorheriges Bild',
+    nextImageAria: 'Nächstes Bild',
+    selectImageAria: 'Bild {index} von {total} anzeigen',
     zoomTitle: 'Klicken für Vollbildansicht',
     ownerLabel: 'Besitzer:',
     typeLabel: 'Typ:',
@@ -391,6 +395,15 @@ export const de = {
     dropPromptTitle: 'Tippen oder Bild hierher ziehen',
     dropPromptHint:
       'Fotos werden vor dem Speichern automatisch im Browser verkleinert und komprimiert.',
+    addMorePhotosBtn: '+ Fotos hinzufügen',
+    addImageUrlBtn: 'URL hinzufügen',
+    imagesCount: '{count} / {max} Fotos',
+    coverBadge: 'Titelbild',
+    selectImageAria: 'Foto {index} von {total} anzeigen',
+    moveImageLeft: 'Foto nach vorne schieben',
+    moveImageRight: 'Foto nach hinten schieben',
+    removeImageAria: 'Foto {index} entfernen',
+    maxImagesToast: 'Du kannst bis zu {max} Fotos pro Miniatur hinzufügen.',
     takePhoto: 'Foto aufnehmen',
     aiFillBtn: '✨ Mit KI ausfüllen',
     aiAnalyzingBtn: 'Wird analysiert...',
@@ -833,6 +846,7 @@ export const de = {
   lightbox: {
     dialogAria: 'Miniaturbild in Vollbildgröße',
     closeAria: 'Vollbildansicht schließen',
+    imageCounter: 'Bild {index}/{total}',
   },
   share: {
     copyPrompt: 'Diesen Link kopieren:',
@@ -1552,6 +1566,8 @@ export const de = {
     editOwnOnly: 'Du kannst nur eigene Miniaturen bearbeiten oder löschen.',
     modelInfoMigrationRequired:
       'Bitte führe zuerst die neueste Supabase-Migration aus, um Modell-Links zu speichern.',
+    multipleImagesMigrationRequired:
+      'Bitte führe zuerst die neueste Supabase-Migration aus, um mehrere Bilder zu speichern.',
     feedbackSignInRequired: 'Bitte melde dich an, um Feedback zu senden.',
     feedbackApprovedOnly:
       'Nur freigegebene Mitwirkende können Bugs melden oder Feature-Wünsche senden.',

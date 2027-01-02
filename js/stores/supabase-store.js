@@ -6,6 +6,7 @@ import {
   isAdmin,
   isModerator,
   isRealEmail,
+  normalizeAdditionalImages,
   normalizeTags,
   parseAuthCallbackParams,
   sanitizeAiNameHint,
@@ -40,6 +41,7 @@ import {
   createLocalCollectionsAdapter,
   getAuthRedirectUrl,
   isMissingAccountRpcError,
+  isMissingAdditionalImagesColumnError,
   isMissingAvailabilityTableError,
   isMissingAvatarSchemaError,
   isMissingCollectionsTableError,
@@ -653,12 +655,158 @@ export function createSupabaseStore() {
       let imagePath = data.image_path || null;
       let thumbnailUrl = String(data.thumbnail_url ?? '').trim() || null;
       let thumbnailPath = data.thumbnail_path || null;
+      let additionalImages = normalizeAdditionalImages(
+        data.additional_images,
+        CONFIG.MAX_MINIATURE_IMAGES - 1
+      );
       const oldImagePath = data.image_path || null;
       const oldThumbnailPath = data.thumbnail_path || null;
+      const oldAdditionalPaths = normalizeAdditionalImages(
+        data.previous_additional_images ?? data.additional_images,
+        CONFIG.MAX_MINIATURE_IMAGES
+      )
+        .map((img) => img.path)
+        .filter(Boolean);
       const uploadedPaths = [];
       let newThumbPath = null;
+      const baseSlug = slugifyFilename(data.name);
 
-      if (imageFile) {
+      if (Array.isArray(data.image_items)) {
+        const cappedItems = data.image_items
+          .filter((item) => item && (item.file || String(item.url ?? '').trim()))
+          .slice(0, CONFIG.MAX_MINIATURE_IMAGES);
+
+        if (cappedItems.length === 0) {
+          throw new Error(t('store.imageRequired'));
+        }
+
+        const uploadBatchTs = Date.now();
+        const cleanupUploaded = async () => {
+          if (uploadedPaths.length > 0) {
+            try {
+              await supabase.storage.from(CONFIG.STORAGE_BUCKET).remove(uploadedPaths);
+            } catch {
+              // Best-effort cleanup
+            }
+          }
+        };
+
+        try {
+          const resolvedItems = [];
+          for (let i = 0; i < cappedItems.length; i++) {
+            const item = cappedItems[i];
+            const isPrimary = i === 0;
+            if (item.file) {
+              const itemSlug = isPrimary ? baseSlug : `${baseSlug}-${i + 1}`;
+              if (isPrimary) {
+                const [compressed, thumb] = await Promise.all([
+                  compressImage(item.file, {
+                    maxDimension: CONFIG.IMAGE_MAX_DIMENSION,
+                    quality: CONFIG.IMAGE_QUALITY,
+                  }),
+                  createGalleryThumbnail(item.file, {
+                    maxDimension: CONFIG.THUMBNAIL_MAX_DIMENSION,
+                    quality: CONFIG.THUMBNAIL_QUALITY,
+                  }),
+                ]);
+                const paths = buildStorageImagePaths(
+                  user.id,
+                  itemSlug,
+                  compressed.extension,
+                  thumb.extension,
+                  uploadBatchTs
+                );
+                const { error: uploadError } = await supabase.storage
+                  .from(CONFIG.STORAGE_BUCKET)
+                  .upload(paths.imagePath, compressed.blob, {
+                    contentType: compressed.contentType,
+                    cacheControl: CONFIG.IMAGE_CACHE_CONTROL,
+                    upsert: false,
+                  });
+                if (uploadError) throw uploadError;
+                uploadedPaths.push(paths.imagePath);
+
+                const { error: thumbError } = await supabase.storage
+                  .from(CONFIG.STORAGE_BUCKET)
+                  .upload(paths.thumbnailPath, thumb.blob, {
+                    contentType: thumb.contentType,
+                    cacheControl: CONFIG.IMAGE_CACHE_CONTROL,
+                    upsert: false,
+                  });
+                if (thumbError) throw thumbError;
+                uploadedPaths.push(paths.thumbnailPath);
+                newThumbPath = paths.thumbnailPath;
+
+                const { data: pubData } = supabase.storage
+                  .from(CONFIG.STORAGE_BUCKET)
+                  .getPublicUrl(paths.imagePath);
+                const { data: thumbPubData } = supabase.storage
+                  .from(CONFIG.STORAGE_BUCKET)
+                  .getPublicUrl(paths.thumbnailPath);
+
+                resolvedItems.push({
+                  url: pubData.publicUrl,
+                  path: paths.imagePath,
+                  thumbnail_url: thumbPubData.publicUrl,
+                  thumbnail_path: paths.thumbnailPath,
+                });
+              } else {
+                const compressed = await compressImage(item.file, {
+                  maxDimension: CONFIG.IMAGE_MAX_DIMENSION,
+                  quality: CONFIG.IMAGE_QUALITY,
+                });
+                const paths = buildStorageImagePaths(
+                  user.id,
+                  itemSlug,
+                  compressed.extension,
+                  compressed.extension,
+                  uploadBatchTs
+                );
+                const { error: uploadError } = await supabase.storage
+                  .from(CONFIG.STORAGE_BUCKET)
+                  .upload(paths.imagePath, compressed.blob, {
+                    contentType: compressed.contentType,
+                    cacheControl: CONFIG.IMAGE_CACHE_CONTROL,
+                    upsert: false,
+                  });
+                if (uploadError) throw uploadError;
+                uploadedPaths.push(paths.imagePath);
+
+                const { data: pubData } = supabase.storage
+                  .from(CONFIG.STORAGE_BUCKET)
+                  .getPublicUrl(paths.imagePath);
+
+                resolvedItems.push({
+                  url: pubData.publicUrl,
+                  path: paths.imagePath,
+                  thumbnail_url: null,
+                  thumbnail_path: null,
+                });
+              }
+            } else {
+              resolvedItems.push({
+                url: String(item.url ?? '').trim(),
+                path: item.path || null,
+                thumbnail_url: isPrimary ? String(item.thumbnail_url ?? '').trim() || null : null,
+                thumbnail_path: isPrimary ? item.thumbnail_path || null : null,
+              });
+            }
+          }
+
+          const primary = resolvedItems[0];
+          imageUrl = primary.url;
+          imagePath = primary.path;
+          thumbnailUrl = primary.thumbnail_url;
+          thumbnailPath = primary.thumbnail_path;
+          additionalImages = resolvedItems.slice(1).map((img) => ({
+            url: img.url,
+            path: img.path || null,
+          }));
+        } catch (uploadErr) {
+          await cleanupUploaded();
+          throw uploadErr;
+        }
+      } else if (imageFile) {
         const [compressed, thumb] = await Promise.all([
           compressImage(imageFile, {
             maxDimension: CONFIG.IMAGE_MAX_DIMENSION,
@@ -671,7 +819,7 @@ export function createSupabaseStore() {
         ]);
         const paths = buildStorageImagePaths(
           user.id,
-          slugifyFilename(data.name),
+          baseSlug,
           compressed.extension,
           thumb.extension
         );
@@ -742,6 +890,7 @@ export function createSupabaseStore() {
         image_path: imagePath,
         thumbnail_url: thumbnailUrl || null,
         thumbnail_path: thumbnailPath || null,
+        additional_images: additionalImages,
       };
 
       const persistRow = async (rowPayload) => {
@@ -774,6 +923,7 @@ export function createSupabaseStore() {
         const missingThumb = isMissingThumbnailColumnError(err);
         const missingLocOverride = isMissingLocationOverrideColumnError(err);
         const missingModelInfoUrl = isMissingModelInfoUrlColumnError(err);
+        const missingAdditionalImages = isMissingAdditionalImagesColumnError(err);
         if (missingModelInfoUrl && payload.model_info_url) {
           if (uploadedPaths.length > 0) {
             try {
@@ -784,7 +934,17 @@ export function createSupabaseStore() {
           }
           throw new Error(t('store.modelInfoMigrationRequired'), { cause: err });
         }
-        if (missingThumb || missingLocOverride || missingModelInfoUrl) {
+        if (missingAdditionalImages && payload.additional_images.length > 0) {
+          if (uploadedPaths.length > 0) {
+            try {
+              await supabase.storage.from(CONFIG.STORAGE_BUCKET).remove(uploadedPaths);
+            } catch {
+              // Best-effort cleanup
+            }
+          }
+          throw new Error(t('store.multipleImagesMigrationRequired'), { cause: err });
+        }
+        if (missingThumb || missingLocOverride || missingModelInfoUrl || missingAdditionalImages) {
           const fallbackPayload = { ...payload };
           if (missingThumb) {
             delete fallbackPayload.thumbnail_url;
@@ -795,6 +955,9 @@ export function createSupabaseStore() {
           }
           if (missingModelInfoUrl) {
             delete fallbackPayload.model_info_url;
+          }
+          if (missingAdditionalImages) {
+            delete fallbackPayload.additional_images;
           }
           try {
             savedRow = await persistRow(fallbackPayload);
@@ -829,13 +992,16 @@ export function createSupabaseStore() {
 
       const saved = sanitizeMiniatureRecord(savedRow);
 
-      if (data.id && imageFile) {
-        const stalePaths = [oldImagePath, oldThumbnailPath].filter(
-          (p) => p && p !== imagePath && p !== thumbnailPath
+      if (data.id) {
+        const nextPaths = new Set(
+          [imagePath, thumbnailPath, ...additionalImages.map((img) => img.path)].filter(Boolean)
+        );
+        const stalePaths = [oldImagePath, oldThumbnailPath, ...oldAdditionalPaths].filter(
+          (p) => p && !nextPaths.has(p)
         );
         if (stalePaths.length > 0) {
           try {
-            await supabase.storage.from(CONFIG.STORAGE_BUCKET).remove(stalePaths);
+            await supabase.storage.from(CONFIG.STORAGE_BUCKET).remove([...new Set(stalePaths)]);
           } catch {
             // Non-fatal cleanup error
           }
@@ -850,9 +1016,15 @@ export function createSupabaseStore() {
       const { error } = await supabase.from('miniatures').delete().eq('id', mini.id);
       if (error) throw error;
 
-      const paths = [mini.image_path, mini.thumbnail_path].filter(Boolean);
+      const paths = [
+        mini.image_path,
+        mini.thumbnail_path,
+        ...normalizeAdditionalImages(mini.additional_images, CONFIG.MAX_MINIATURE_IMAGES).map(
+          (img) => img.path
+        ),
+      ].filter(Boolean);
       if (paths.length > 0) {
-        await supabase.storage.from(CONFIG.STORAGE_BUCKET).remove(paths);
+        await supabase.storage.from(CONFIG.STORAGE_BUCKET).remove([...new Set(paths)]);
       }
     },
 

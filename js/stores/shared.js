@@ -1,5 +1,5 @@
 import { getPreviewProfileBadges } from '../badges.js';
-import { normalizeTags } from '../filters.js';
+import { normalizeAdditionalImages, normalizeTags } from '../filters.js';
 import { t } from '../i18n.js';
 
 export function sanitizeMiniatureRecord(raw) {
@@ -19,6 +19,7 @@ export function sanitizeMiniatureRecord(raw) {
     image_path: raw.image_path || null,
     thumbnail_url: String(raw.thumbnail_url ?? '').trim(),
     thumbnail_path: raw.thumbnail_path || null,
+    additional_images: normalizeAdditionalImages(raw.additional_images),
     owner_id: raw.owner_id || null,
     location_override: String(raw.location_override ?? '').trim(),
     model_info_url: String(raw.model_info_url ?? '').trim(),
@@ -327,6 +328,13 @@ export function isMissingModelInfoUrlColumnError(error) {
   const code = String(error.code ?? '');
   const msg = String(error.message ?? '').toLowerCase();
   return (code === '42703' || code === 'PGRST204') && msg.includes('model_info_url');
+}
+
+export function isMissingAdditionalImagesColumnError(error) {
+  if (!error) return false;
+  const code = String(error.code ?? '');
+  const msg = String(error.message ?? '').toLowerCase();
+  return (code === '42703' || code === 'PGRST204') && msg.includes('additional_images');
 }
 
 export function sanitizeFeedbackCommentRecord(raw) {

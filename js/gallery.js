@@ -11,6 +11,7 @@ import {
   filterMiniatures,
   getEffectiveMiniatureLocation,
   getMiniatureAvailability,
+  getMiniatureImages,
   getPaginationRange,
   isMyMiniaturesFilterActive,
   normalizeTag,
@@ -569,6 +570,16 @@ function buildMiniatureCard(mini) {
     decBadge.className = 'deactivated-badge';
     decBadge.textContent = t('detail.deactivatedBadge');
     media.appendChild(decBadge);
+  }
+  const imageCount = getMiniatureImages(mini).length;
+  if (imageCount > 1) {
+    const imgCountBadge = document.createElement('span');
+    imgCountBadge.className =
+      mini.is_active === false ? 'multi-image-badge has-deactivated' : 'multi-image-badge';
+    imgCountBadge.textContent = `1/${imageCount}`;
+    imgCountBadge.title = t('gallery.multiImageTitle', { count: imageCount });
+    imgCountBadge.setAttribute('aria-label', t('gallery.multiImageTitle', { count: imageCount }));
+    media.appendChild(imgCountBadge);
   }
   const wins =
     mini?.id && state.contestWinsByMiniId instanceof Map
